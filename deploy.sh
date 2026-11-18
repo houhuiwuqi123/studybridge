@@ -171,10 +171,75 @@ seed_course() {   # seed_course <强制 0|1>
   ok "课程库已导入（版本 $ver）"
 }
 
-# ---------------------------------------------------------------- Nginx 上传大小
-# 电子课本 PDF 一本 10~30MB：Nginx 默认只收 1MB 的请求，超了直接回 413，请求根本到不了后端
-nginx_conf_files() {
-  grep -rlsF "$DIST" /etc/nginx /www/server/panel/vhost/nginx /www/server/nginx/conf 2>/dev/null || true
+# ---------------------------------------------------------------- Nginx：有没有托管网页、上传上限
+# 以 nginx -T（Nginx 实际加载的全部配置，含 include 进来的文件）为准；拿不到（没装、没权限）再退回去搜常见目录
+nginx_bin() {
+  local b
+  for b in "$(command -v nginx 2>/dev/null || true)" /www/server/nginx/sbin/nginx /usr/sbin/nginx /usr/local/nginx/sbin/nginx /usr/local/openresty/nginx/sbin/nginx; do
+    [ -n "$b" ] && [ -x "$b" ] && { echo "$b"; return 0; }
+  done
+  return 1
+}
+NGINX_DUMP_DONE=0
+NGINX_DUMP=""
+nginx_dump() {   # 缓存一次
+  if [ "$NGINX_DUMP_DONE" = 0 ]; then
+    NGINX_DUMP_DONE=1
+    local b; b=$(nginx_bin) && NGINX_DUMP=$("$b" -T 2>/dev/null || true)
+  fi
+  printf '%s' "$NGINX_DUMP"
+}
+# 网页目录的几种写法：原样、解析掉软链接后的真实路径
+dist_paths() {
+  echo "$DIST"
+  local real; real=$(readlink -f "$DIST" 2>/dev/null || true)
+  [ -n "$real" ] && [ "$real" != "$DIST" ] && echo "$real"
+  return 0
+}
+# 逐个 server 块看：块里出现网页目录的，输出 “SERVER <client_max_body_size 或 none>”；server 块外（http 块）的上限输出 “HTTP <值>”
+nginx_scan() {
+  local d; d=$(dist_paths | tr '\n' '|')
+  awk -v dists="$d" '
+    BEGIN { n = split(dists, ds, "|") }
+    function hit(s,   i) { for (i = 1; i <= n; i++) if (ds[i] != "" && index(s, ds[i])) return 1; return 0 }
+    function size(s,   v) {
+      if (match(s, /client_max_body_size[ \t]+[0-9]+[kKmMgG]?/)) { v = substr(s, RSTART, RLENGTH); sub(/client_max_body_size[ \t]+/, "", v); return v }
+      return ""
+    }
+    /^# configuration file / { depth = 0; ins = 0; buf = ""; next }
+    {
+      line = $0; sub(/#.*/, "", line)
+      # “server {” 在同一行，或者宝塔那样 “server” 一行、“{” 下一行
+      if (!ins && (line ~ /(^|[ \t;{}])server[ \t]*\{/ || (pend && line ~ /^[ \t]*\{/))) { ins = 1; sd = depth; buf = "" }
+      pend = (!ins && line ~ /(^|[ \t;{}])server[ \t]*$/)
+      if (ins) buf = buf "\n" line
+      else if ((v = size(line)) != "") http = v
+      o = gsub(/\{/, "{", line); c = gsub(/\}/, "}", line); depth += o - c
+      if (ins && depth <= sd) {
+        if (hit(buf)) { v = size(buf); print "SERVER " (v == "" ? "none" : v) }
+        ins = 0; buf = ""
+      }
+    }
+    END { if (http != "") print "HTTP " http }'
+}
+# 退回方案：nginx -T 拿不到时，把常见目录里的配置文件拼起来（-R 跟着软链接走）
+nginx_files_dump() {
+  local f
+  for f in $(grep -RlsF -e "$DIST" $(dist_paths | sed "s|^|-e |") /etc/nginx /www/server/panel/vhost/nginx /www/server/nginx/conf /usr/local/nginx/conf 2>/dev/null | sort -u); do
+    echo "# configuration file $f:"; cat "$f"
+  done
+  for f in /www/server/nginx/conf/nginx.conf /etc/nginx/nginx.conf /usr/local/nginx/conf/nginx.conf; do
+    [ -f "$f" ] && { echo "# configuration file $f:"; cat "$f"; }
+  done
+  return 0
+}
+nginx_scan_result() {
+  local dump; dump=$(nginx_dump)
+  if [ -n "$dump" ]; then printf '%s\n' "$dump" | nginx_scan
+  else nginx_files_dump | nginx_scan; fi
+}
+nginx_hosted() {
+  nginx_scan_result | grep -q '^SERVER '
 }
 to_mb() {   # 50m / 600M / 1g / 1024k / 1048576 → MB
   local v; v=$(echo "$1" | tr 'A-Z' 'a-z')
@@ -186,27 +251,37 @@ to_mb() {   # 50m / 600M / 1g / 1024k / 1048576 → MB
     *) echo $(( v / 1048576 )) ;;
   esac
 }
-nginx_body_mb() {   # 网站配置里的 client_max_body_size；没写就看 nginx.conf 的 http 块；都没有就是默认 1MB
-  local f v
-  for f in $(nginx_conf_files); do
-    v=$(grep -hoE '^[^#]*client_max_body_size[[:space:]]+[0-9]+[kKmMgG]?' "$f" | grep -oE '[0-9]+[kKmMgG]?$' | head -1)
-    [ -n "$v" ] && { to_mb "$v"; return; }
-  done
-  for f in /www/server/nginx/conf/nginx.conf /etc/nginx/nginx.conf; do
-    [ -f "$f" ] || continue
-    v=$(grep -hoE '^[^#]*client_max_body_size[[:space:]]+[0-9]+[kKmMgG]?' "$f" | grep -oE '[0-9]+[kKmMgG]?$' | head -1)
-    [ -n "$v" ] && { to_mb "$v"; return; }
-  done
-  echo 1
+nginx_body_mb() {   # 托管网页的 server 块里的上限；块里没写就用 http 块的；都没有是 Nginx 默认的 1MB。有多个块（80 / 443）取最大的
+  local res http best=0 v mb
+  res=$(nginx_scan_result)
+  http=$(printf '%s\n' "$res" | awk '$1 == "HTTP" { print $2 }' | tail -1)
+  while read -r kind v; do
+    [ "$kind" = "SERVER" ] || continue
+    if [ "$v" = "none" ]; then mb=$([ -n "$http" ] && to_mb "$http" || echo 1); else mb=$(to_mb "$v"); fi
+    [ "$mb" -gt "$best" ] && best=$mb
+  done <<<"$res"
+  [ "$best" -gt 0 ] || best=1
+  echo "$best"
 }
 check_nginx_body() {   # 返回 1 表示太小
   nginx_hosted || return 0
   local mb; mb=$(nginx_body_mb)
-  if [ "$mb" -lt 100 ]; then
+  if [ "$mb" -lt 50 ]; then
     bad "Nginx 只收 ${mb}MB 以内的请求：上传电子课本（一本 10~30MB）会被拒（413）。在网站配置的 server 块里加 client_max_body_size 600m; 然后 nginx -t && nginx -s reload"
     return 1
   fi
+  if [ "$mb" -lt 600 ]; then
+    warn "Nginx 上传上限 ${mb}MB：电子课本够用，上传视频可能不够；建议在网站配置的 server 块里改成 client_max_body_size 600m;"
+    return 0
+  fi
   ok "Nginx 上传上限 ${mb}MB"
+}
+nginx_hint() {   # 没找到站点时：说明是怎么找的
+  if nginx_bin >/dev/null && [ -z "$(nginx_dump)" ]; then
+    echo "（nginx -T 读不到配置：请用 sudo 运行；或者网站配置里的 root 不是 $DIST）"
+  else
+    echo "（按 nginx -T 的实际配置找 root 为 $DIST 的 server 块；示例见 docs/deploy/nginx.conf.example）"
+  fi
 }
 
 # ---------------------------------------------------------------- 安装
@@ -340,7 +415,7 @@ cmd_install() {
   seed_course "$course"
 
   if ! nginx_hosted; then
-    warn "Nginx 里还没有指向 $DIST 的站点：示例见 docs/deploy/nginx.conf.example（改好后 nginx -t && nginx -s reload）"
+    warn "Nginx 里没找到指向 $DIST 的站点$(nginx_hint)"
   else
     check_nginx_body || true
   fi
@@ -355,9 +430,6 @@ cmd_ctl() {
   if [ "$1" != "stop" ]; then wait_healthy || true; fi
 }
 
-nginx_hosted() {
-  grep -rlsF "$DIST" /etc/nginx /www/server/panel/vhost/nginx /www/server/nginx/conf 2>/dev/null | grep -q .
-}
 
 svc_line() {   # 服务名 → 一行状态
   local name="$1" state sub pid since mem
@@ -496,7 +568,7 @@ cmd_check() {
 
   echo "Nginx"
   if nginx_hosted; then check_nginx_body || fails=$((fails+1))
-  else warn "Nginx 里还没有指向 $DIST 的站点（docs/deploy/nginx.conf.example）"; fi
+  else warn "Nginx 里没找到指向 $DIST 的站点$(nginx_hint)"; fi
 
   echo "$LINE"
   if [ "$fails" -eq 0 ]; then echo "${C_OK}全部正常${C_0}"; else echo "${C_ERR}$fails 项有问题${C_0}"; fi
