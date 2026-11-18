@@ -172,7 +172,20 @@ export interface ImportBookData {
   units: ImportUnit[];
 }
 /** marks：有 pdf_page 的单元 / 课对应的电子课本跳页标记（键同 BookFile.marks） */
-export const importBook = (data: ImportBookData) => post<{ id: number; units: number; lessons: number; points: number; marks: Record<string, number> }>('course/book/import', data);
+export type ImportBookResult = { id: number; units: number; lessons: number; points: number; marks: Record<string, number>; file?: boolean };
+export const importBook = (data: ImportBookData) => post<ImportBookResult>('course/book/import', data);
+/**
+ * 教材内容和电子课本一起导入（一个请求）：文件没传上去，教材内容也不会存，不会出现“只有数据、没有课本”的情况
+ * 跳页标记直接写进电子课本，不用再调 saveBookFileSetting
+ */
+export const importBookWithFile = (data: ImportBookData, extra: { child_id: number; page_count: number; file: File }) => {
+  const form = new FormData();
+  form.append('payload', JSON.stringify(data));
+  form.append('child_id', String(extra.child_id));
+  form.append('page_count', String(extra.page_count));
+  form.append('file', extra.file);
+  return post<ImportBookResult>('course/book/import', form as any, { timeout: 0 });
+};
 /** 调整顺序：同一父级下按 ids 顺序重排 sort */
 export const sortCourse = (type: 'unit' | 'lesson' | 'point', ids: number[]) => post('course/sort', { type, ids });
 
@@ -196,6 +209,8 @@ export interface BookFile {
   url: string;
   created_by: number;
   created_on: number;
+  /** 平台提供的电子课本（所有家庭共用）：家长不能删，可以上传自己的一份替换 */
+  platform?: boolean;
 }
 export const bookFile = (book_id: number, child_id: number) => get<BookFile | null>('course/book/file', { book_id, child_id });
 export const uploadBookFile = (data: { book_id: number; child_id: number; page_count: number; file: File }) => {

@@ -36,8 +36,9 @@
 
 - `./local.sh start | stop | restart | status`（开发）：后端代码改过会先重新编译（低优先级、最多 2 个并发），后端 :8005 和网页开发服务器 :5174 都在后台低优先级运行，日志在 `.run/`。
 - `./deploy.sh`（生产，Linux + systemd）：
-  - `build [all|backend|web|frontadmin]`：在本地编译。后端交叉编译成 Linux 二进制 `backend/studybridge`，网页构建到 `frontadmin/dist`（生产构建的接口地址是同域名，见 `frontadmin/.env.production`）。
-  - `install [--build]`：在服务器上运行（root）。默认直接用上传上来的二进制和 dist，缺了才在服务器上编译，`--build` 强制编译（低优先级、限并发、限内存）。会创建运行用户 `studybridge`、写 systemd 服务 `studybridge-api`，服务在运行就重启。第一次运行时会从模板生成 `config.yaml`（服务器上已有老的 `config.local.yaml` 会自动改名）；`app.jwtSecret` 为空或还是 `CHANGE_ME` 时会自动生成 64 位随机密钥写进去（已填过的不动），填好数据库密码后再运行。
+  - `build [all|backend|web|frontadmin|course]`：在本地编译。后端交叉编译成 Linux 二进制 `backend/studybridge`，网页构建到 `frontadmin/dist`（生产构建的接口地址是同域名，见 `frontadmin/.env.production`）。`course` 把本机数据库里的平台课程库（教材 / 单元 / 课 / 知识点、电子课本 PDF、已整理好的学习页）导出到 `backend/seed/course`（不进 git，约 500MB，上传服务器时连同这个目录一起传；`all` 也包含这一步）。
+  - `install [--build] [--course]`：在服务器上运行（root）。默认直接用上传上来的二进制和 dist，缺了才在服务器上编译，`--build` 强制编译（低优先级、限并发、限内存）。会创建运行用户 `studybridge`、写 systemd 服务 `studybridge-api`，服务在运行就重启。第一次运行时会从模板生成 `config.yaml`（服务器上已有老的 `config.local.yaml` 会自动改名）；`app.jwtSecret` 为空或还是 `CHANGE_ME` 时会自动生成 64 位随机密钥写进去（已填过的不动），填好数据库密码后再运行。课程库：服务器从没导入过时自动导入 `backend/seed/course`（替换开箱自带的示例教材，家庭自己导入的教材不动）；导入过、又传了新版本，要加 `--course` 才覆盖。导入的电子课本是“平台电子课本”，所有家庭共用，家长改页码只影响自己家、不能删除（可以换成自己的文件）。
+  - Nginx：电子课本一本 10~30MB，网站配置里要有 `client_max_body_size 600m;`（Nginx 默认只收 1MB，超了回 413）；`install` 和 `check` 会检查。
   - `start | stop | restart`、`status`（服务状态 + 监听端口）、`logs [行数]`（跟踪日志）、`check`（自检：本机 API、bootstrap 列表、端口、文件和磁盘）。
   - Nginx 站点示例：`docs/deploy/nginx.conf.example`（网页 + `/admin` 接口 + 组队 WebSocket + `/media`）。
 - 健康检查 `GET /admin/health`（不用登录）：数据库、数据表是否建全、初始数据（bootstrap 列表）是否都在。

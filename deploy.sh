@@ -2,14 +2,17 @@
 # =============================================================================
 # Study Bridges · 生产环境部署脚本（Go + GoFrame 后端 / Vue 网页 / systemd / Nginx）
 #
-#   ./deploy.sh build [all|backend|web|frontadmin]   编译（默认 all；web 和 frontadmin 是同一个：网页 frontadmin）
-#   ./deploy.sh install [--build]                    安装：二进制、网页、systemd 服务；服务在运行就重启
+#   ./deploy.sh build [all|backend|web|frontadmin|course]
+#                                                    编译（默认 all；web 和 frontadmin 是同一个：网页 frontadmin）
+#                                                    course：把本机的课程库（教材 + 电子课本 PDF + 整理好的学习页）导出到 backend/seed/course
+#   ./deploy.sh install [--build] [--course]         安装：二进制、网页、systemd 服务；服务在运行就重启
+#                                                    课程库：服务器第一次安装时自动导入 backend/seed/course；以后要覆盖加 --course
 #   ./deploy.sh start | stop | restart               控制 systemd 服务
 #   ./deploy.sh status                               服务状态 + 监听端口
 #   ./deploy.sh logs [行数]                          跟踪日志（默认最近 100 行）
 #   ./deploy.sh check                                自检：本机 API、bootstrap 列表、端口、GeoIP 文件
 #
-# 推荐流程：在本地编译（./deploy.sh build，Linux 二进制会交叉编译出来），连同 frontadmin/dist 一起传到服务器，
+# 推荐流程：在本地编译（./deploy.sh build，Linux 二进制会交叉编译出来），连同 frontadmin/dist、backend/seed/course 一起传到服务器，
 #          服务器上只跑 ./deploy.sh install。服务器上缺二进制或网页时 install 会自己编译（低优先级、限并发、限内存），
 #          加 --build 表示强制在服务器上重新编译。
 #
@@ -33,6 +36,7 @@ CONF="$CONF_DIR/config.yaml"                     # 生产配置（不进 git）�
 UNIT="/etc/systemd/system/$SERVICE.service"
 LOG_DIR="$BACKEND/logs"
 STORAGE="$BACKEND/storage"
+SEED_DIR="$BACKEND/seed/course"                 # 课程库快照（./deploy.sh build course 生成，不进 git）
 LINE="----------------------------------------------------------------------------------------"
 
 # ---------------------------------------------------------------- 输出
@@ -119,11 +123,90 @@ swap_dist() {
 
 cmd_build() {
   case "${1:-all}" in
-    all) build_backend; build_web ;;
+    all) build_backend; build_web; build_course ;;
     backend) build_backend ;;
     web|frontadmin) build_web ;;
-    *) die "build 只认 all | backend | web | frontadmin" ;;
+    course) build_course ;;
+    *) die "build 只认 all | backend | web | frontadmin | course" ;;
   esac
+}
+
+# ---------------------------------------------------------------- 课程库快照
+# 本机：./deploy.sh build course 把本机数据库里的平台课程库（教材 / 单元 / 课 / 知识点、电子课本 PDF、已整理好的学习页）
+#       导出到 backend/seed/course（不进 git：PDF 有版权、体积大），连同二进制、网页一起传到服务器
+# 服务器：install 时导入。服务器从没导入过就自动导入（替换开箱自带的示例教材）；导入过、又传了新版本，要加 --course 才覆盖
+build_course() {
+  info "导出课程库（本机数据库里的平台教材、电子课本 PDF、已整理好的学习页）→ $SEED_DIR"
+  [ -f "$CONF" ] || die "没有 $CONF：课程库从本机数据库导出，要先有本机配置"
+  command -v go >/dev/null 2>&1 || die "没有找到 go：导出课程库要用本机的 Go 编一个小工具"
+  local tool="$BACKEND/.course-tool"
+  case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) tool="$tool.exe" ;; esac
+  # 编本机能运行的版本（不要沿用交叉编译 Linux 的 GOOS / GOARCH）
+  ( cd "$BACKEND" && GOOS= GOARCH= CGO_ENABLED=0 GOMAXPROCS="$(build_jobs)" low go build -p "$(build_jobs)" -o "$tool" . ) || die "编译导出工具失败"
+  if ! ( cd "$BACKEND" && low "$tool" course export "$SEED_DIR" ); then
+    rm -f "$tool"; die "导出课程库失败，看上面的错误"
+  fi
+  rm -f "$tool"
+  ok "课程库已导出：$SEED_DIR（$(du -sh "$SEED_DIR" 2>/dev/null | cut -f1)），上传服务器时连同这个目录一起传"
+}
+
+seed_course() {   # seed_course <强制 0|1>
+  local force="${1:-0}" ver cur
+  if [ ! -f "$SEED_DIR/course.json" ]; then
+    echo "  ${C_DIM}没有课程库包（$SEED_DIR），用的是开箱自带的示例教材；要用本机的课程库：本地 ./deploy.sh build course，再把 backend/seed/course 传上来${C_0}"
+    return 0
+  fi
+  ver=$(tr -d ' \r\n' < "$SEED_DIR/VERSION" 2>/dev/null || true)
+  cur=$(tr -d ' \r\n' < "$STORAGE/.course-version" 2>/dev/null || true)
+  if [ -n "$cur" ] && [ "$force" != 1 ]; then
+    if [ "$cur" = "$ver" ]; then ok "课程库已是这个版本（$ver）"
+    else warn "传上来的课程库是新版本（$ver，服务器上是 $cur）。要用它替换服务器上的平台课程库：sudo ./deploy.sh install --course"; fi
+    return 0
+  fi
+  info "导入课程库（版本 $ver）：替换服务器上的平台教材和平台电子课本；家庭自己导入的教材、上传的课本不动"
+  chmod -R a+rX "$SEED_DIR"
+  if ! ( cd "$BACKEND" && runuser -u "$RUN_USER" -- "$BIN" course import "$SEED_DIR" ); then
+    die "课程库导入失败（服务器上的课程库没有改动），看上面的错误"
+  fi
+  ok "课程库已导入（版本 $ver）"
+}
+
+# ---------------------------------------------------------------- Nginx 上传大小
+# 电子课本 PDF 一本 10~30MB：Nginx 默认只收 1MB 的请求，超了直接回 413，请求根本到不了后端
+nginx_conf_files() {
+  grep -rlsF "$DIST" /etc/nginx /www/server/panel/vhost/nginx /www/server/nginx/conf 2>/dev/null || true
+}
+to_mb() {   # 50m / 600M / 1g / 1024k / 1048576 → MB
+  local v; v=$(echo "$1" | tr 'A-Z' 'a-z')
+  case "$v" in
+    *g) echo $(( ${v%g} * 1024 )) ;;
+    *m) echo "${v%m}" ;;
+    *k) echo $(( ${v%k} / 1024 )) ;;
+    0) echo 999999 ;;     # 0 表示不限制
+    *) echo $(( v / 1048576 )) ;;
+  esac
+}
+nginx_body_mb() {   # 网站配置里的 client_max_body_size；没写就看 nginx.conf 的 http 块；都没有就是默认 1MB
+  local f v
+  for f in $(nginx_conf_files); do
+    v=$(grep -hoE '^[^#]*client_max_body_size[[:space:]]+[0-9]+[kKmMgG]?' "$f" | grep -oE '[0-9]+[kKmMgG]?$' | head -1)
+    [ -n "$v" ] && { to_mb "$v"; return; }
+  done
+  for f in /www/server/nginx/conf/nginx.conf /etc/nginx/nginx.conf; do
+    [ -f "$f" ] || continue
+    v=$(grep -hoE '^[^#]*client_max_body_size[[:space:]]+[0-9]+[kKmMgG]?' "$f" | grep -oE '[0-9]+[kKmMgG]?$' | head -1)
+    [ -n "$v" ] && { to_mb "$v"; return; }
+  done
+  echo 1
+}
+check_nginx_body() {   # 返回 1 表示太小
+  nginx_hosted || return 0
+  local mb; mb=$(nginx_body_mb)
+  if [ "$mb" -lt 100 ]; then
+    bad "Nginx 只收 ${mb}MB 以内的请求：上传电子课本（一本 10~30MB）会被拒（413）。在网站配置的 server 块里加 client_max_body_size 600m; 然后 nginx -t && nginx -s reload"
+    return 1
+  fi
+  ok "Nginx 上传上限 ${mb}MB"
 }
 
 # ---------------------------------------------------------------- 安装
@@ -191,7 +274,15 @@ ensure_jwt_secret() {
 
 cmd_install() {
   need_systemd; need_root install
-  local force=0; [ "${1:-}" = "--build" ] && force=1
+  local force=0 course=0 a
+  for a in "$@"; do
+    case "$a" in
+      --build) force=1 ;;
+      --course) course=1 ;;
+      "") ;;
+      *) die "install 只认 --build（强制在服务器上编译）和 --course（用传上来的课程库覆盖服务器上的）" ;;
+    esac
+  done
 
   info "检查配置"
   # 老版本用的是 config.local.yaml：改名接着用
@@ -245,8 +336,13 @@ cmd_install() {
   fi
   wait_healthy || true
 
+  info "课程库"
+  seed_course "$course"
+
   if ! nginx_hosted; then
     warn "Nginx 里还没有指向 $DIST 的站点：示例见 docs/deploy/nginx.conf.example（改好后 nginx -t && nginx -s reload）"
+  else
+    check_nginx_body || true
   fi
   echo; cmd_status
 }
@@ -320,6 +416,8 @@ json_py() {   # 用 python 解析 health 接口的结果，按行输出
 import json, sys
 d = json.loads(sys.argv[1]).get("data") or {}
 print("STATUS", d.get("status", "?"))
+for p in d.get("problems") or []:
+    print("PROBLEM", " ".join(str(p).split()))
 for k, v in (d.get("db") or {}).items():
     print("DB", k, v)
 t = d.get("tables") or {}
@@ -349,10 +447,12 @@ cmd_check() {
   local body
   if body=$(curl -fsS -m 5 "http://127.0.0.1:$port/admin/health" 2>/dev/null); then
     if find_py >/dev/null; then
-      local boots=()
-      while read -r kind a b c d; do
+      local boots=() line
+      while read -r line; do
+        read -r kind a b c d <<<"$line"
         case "$kind" in
-          STATUS) if [ "$a" = "ok" ]; then ok "接口正常"; else bad "接口返回 $a"; fails=$((fails+1)); fi ;;
+          STATUS) if [ "$a" = "ok" ]; then ok "接口正常"; else bad "接口返回 $a（原因见下面几行）"; fails=$((fails+1)); fi ;;
+          PROBLEM) echo "      ${C_ERR}·${C_0} ${line#PROBLEM }" ;;
           DB) if [ "$b" = "ok" ]; then ok "数据库（$a）连得上"; else bad "数据库（$a）连不上"; fails=$((fails+1)); fi ;;
           TABLES) if [ "$a" -ge "$b" ]; then ok "数据表 $a 张（应有 $b）"; else bad "数据表只有 $a 张，应有 $b 张"; fails=$((fails+1)); fi ;;
           BOOT) boots+=("$a|$b|$c|$d") ;;
@@ -385,6 +485,19 @@ cmd_check() {
     if [ "$use" -ge 90 ]; then bad "磁盘已用 ${use}%（上传和数据库都会受影响，请清理）"; fails=$((fails+1)); else ok "磁盘已用 ${use}%"; fi
   fi
 
+  echo "课程库"
+  local cver sver
+  sver=$(tr -d ' \r\n' < "$STORAGE/.course-version" 2>/dev/null || true)
+  cver=$(tr -d ' \r\n' < "$SEED_DIR/VERSION" 2>/dev/null || true)
+  if [ -z "$cver" ]; then ok "${sver:+已导入版本 $sver；}没有待导入的课程库包"
+  elif [ "$cver" = "$sver" ]; then ok "已导入课程库包（版本 $sver）"
+  elif [ -z "$sver" ]; then warn "有课程库包（版本 $cver）还没导入：sudo ./deploy.sh install"
+  else warn "课程库包是新版本（$cver，服务器上是 $sver）：要覆盖运行 sudo ./deploy.sh install --course"; fi
+
+  echo "Nginx"
+  if nginx_hosted; then check_nginx_body || fails=$((fails+1))
+  else warn "Nginx 里还没有指向 $DIST 的站点（docs/deploy/nginx.conf.example）"; fi
+
   echo "$LINE"
   if [ "$fails" -eq 0 ]; then echo "${C_OK}全部正常${C_0}"; else echo "${C_ERR}$fails 项有问题${C_0}"; fi
   echo
@@ -395,7 +508,7 @@ usage() { sed -n '3,10p' "$0" | sed 's/^# \{0,1\}//'; }
 
 case "${1:-}" in
   build)   shift; cmd_build "${1:-all}" ;;
-  install) shift; cmd_install "${1:-}" ;;
+  install) shift; cmd_install "$@" ;;
   start|stop|restart) cmd_ctl "$1" ;;
   status)  cmd_status ;;
   logs)    shift; cmd_logs "${1:-100}" ;;

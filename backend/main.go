@@ -25,6 +25,14 @@ func main() {
 		fmt.Fprintln(os.Stderr, "没有找到配置文件 manifest/config/config.yaml：请把同目录的 config.example.yaml 复制成 config.yaml，填好数据库账号密码和 app.jwtSecret")
 		os.Exit(1)
 	}
+	// 课程库快照：studybridge course export|import <目录>（deploy.sh 调用），做完就退出，不启动服务
+	if len(os.Args) > 1 && os.Args[1] == "course" {
+		if err := cmd.CourseCLI(ctx, os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "错误：", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := cmd.Run(ctx); err != nil {
 		g.Log().Fatal(ctx, err)
 	}

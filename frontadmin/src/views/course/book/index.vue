@@ -201,6 +201,7 @@ import {
     removeBookFile,
     saveBookFileSetting,
     importBook,
+    importBookWithFile,
     hideBook,
     lessonContent,
     bookDoc,
@@ -459,13 +460,14 @@ const rebuildFromPdf = async (f: File, pages: number, parsed: ImportParsed) => {
     const term = m.term || b.term;
     // 书架按孩子的年级显示：书留在这个孩子的书架上，名字照电子课本（比如给三年级的孩子用二年级的书复习）
     const title = `${subjectMeta(subject).label} ${gradeLabel(m.grade || b.grade)}${TERMS[term]}`;
-    const r = await importBook({
+    const data = {
         id: b.editable && b.owner_id ? b.id : undefined,
         book: { subject, grade: b.grade, term, edition: m.edition || b.edition, version: '按电子课本目录', title, cover: b.cover },
         units: withBasicPoints(parsed.units, subject),
-    });
+    };
+    // 新建一本（平台书复制成自己家的）：教材内容和电子课本一个请求一起存，失败就什么都不留
+    const r = data.id ? await importBook(data) : await importBookWithFile(data, { child_id: family.currentId!, page_count: pages, file: f });
     if (r.id !== b.id) {
-        await uploadBookFile({ book_id: r.id, child_id: family.currentId, page_count: pages, file: f });
         await removeBookFile(b.id, family.currentId).catch(() => undefined);
         // 平台那本从自己家的书架上拿掉（课程库里可以恢复）
         if (!b.owner_id) await hideBook(b.id, true).catch(() => undefined);
@@ -497,12 +499,13 @@ const markHere = async () => {
     file.value = await saveBookFileSetting({ book_id: bookId.value, child_id: family.currentId, key: selKey.value, page: markedHere.value ? 0 : pdfPage.value });
     message.success(markedHere.value ? '已记住：这一课从这页开始' : '已取消标记');
 };
-const fileMenu = [
+/** 平台提供的电子课本：家长不能删（可以“更换文件”换成自己的一份），管理员可以删 */
+const fileMenu = computed(() => [
     { label: '按电子课本重新对齐目录', key: 'realign' },
     { label: '页码对齐', key: 'offset' },
-    { label: '更换文件', key: 'replace' },
-    { label: '删除电子课本', key: 'remove' },
-];
+    { label: file.value?.platform ? '换成自己的文件' : '更换文件', key: 'replace' },
+    ...(!file.value?.platform || store.isSuper ? [{ label: file.value?.platform ? '删除平台电子课本' : '删除电子课本', key: 'remove' }] : []),
+]);
 const offsetShow = ref(false);
 const offsetPage = ref(1);
 const onFileMenu = (key: string) => {
@@ -515,7 +518,9 @@ const onFileMenu = (key: string) => {
     }
     dialog.warning({
         title: '删除电子课本',
-        content: `确定删除「${file.value?.name}」吗？标记过的页码也会一起删除。`,
+        content: file.value?.platform
+            ? `「${file.value?.name}」是平台电子课本，所有家庭都在用。确定删除吗？各家庭标记过的页码也会一起删除。`
+            : `确定删除「${file.value?.name}」吗？标记过的页码也会一起删除。`,
         positiveText: '删除',
         negativeText: '取消',
         onPositiveClick: async () => {

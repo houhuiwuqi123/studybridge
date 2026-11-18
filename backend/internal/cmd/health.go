@@ -1,7 +1,9 @@
 package cmd
 
 import (
+	"fmt"
 	"io/fs"
+	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/frame/g"
@@ -19,38 +21,42 @@ var startedAt = time.Now()
 func health(r *ghttp.Request) (any, error) {
 	ctx := r.Context()
 	ok := true
+	// problems：哪里不对，用一句话说清楚（./deploy.sh check 会逐条打印）
+	problems := []string{}
 	db := g.Map{}
 	for name, d := range map[string]interface{ PingMaster() error }{"business": g.DB(), "admin": store.SysDB()} {
 		if err := d.PingMaster(); err != nil {
 			db[name], ok = "down", false
+			problems = append(problems, fmt.Sprintf("数据库（%s）连不上：%v", map[string]string{"business": "业务库", "admin": "后台库"}[name], err))
 		} else {
 			db[name] = "ok"
 		}
 	}
-	// 应该有的表：embed 进来的建表语句
-	expected := 0
+	// 应该有的表：embed 进来的建表语句；按表名逐个对，缺哪张就说哪张
+	want := []string{}
 	files, _ := fs.Glob(manifest.SQL, "sql/*.sql")
 	for _, f := range files {
 		raw, _ := manifest.SQL.ReadFile(f)
-		expected += len(splitSQL(string(raw)))
+		for _, stmt := range splitSQL(string(raw)) {
+			if strings.HasPrefix(strings.ToUpper(strings.TrimSpace(stmt)), "CREATE TABLE") {
+				want = append(want, tableOf(stmt))
+			}
+		}
 	}
-	actual := 0
-	for _, d := range []string{"business", "admin"} {
-		if db[d] != "ok" {
+	missing := []string{}
+	for _, t := range want {
+		if db[map[bool]string{true: "admin", false: "business"}[store.IsSys(t)]] != "ok" {
 			continue
 		}
-		dbx := g.DB()
-		if d == "admin" {
-			if store.SysDB() == g.DB() {
-				continue
-			}
-			dbx = store.SysDB()
+		n, err := store.DBOf(t).GetCount(ctx, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?", t)
+		if err != nil || n == 0 {
+			missing = append(missing, t)
 		}
-		n, _ := dbx.GetCount(ctx, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()")
-		actual += n
 	}
-	if actual < expected {
+	expected, actual := len(want), len(want)-len(missing)
+	if len(missing) > 0 {
 		ok = false
+		problems = append(problems, "缺少数据表："+strings.Join(missing, "、")+"（启动时会自动建表：看看 app.autoMigrate 是不是 true、数据库账号有没有建表权限）")
 	}
 	// bootstrap 列表：启动时写进去的初始数据
 	type item struct {
@@ -71,6 +77,7 @@ func health(r *ghttp.Request) (any, error) {
 		}
 		if !it.Ok {
 			ok = false
+			problems = append(problems, fmt.Sprintf("初始数据「%s」是空的（表 %s）", name, table))
 		}
 		boot = append(boot, it)
 	}
@@ -91,5 +98,5 @@ func health(r *ghttp.Request) (any, error) {
 	if !ok {
 		status = "degraded"
 	}
-	return g.Map{"status": status, "uptime": int64(time.Since(startedAt).Seconds()), "db": db, "tables": g.Map{"expected": expected, "actual": actual}, "bootstrap": boot}, nil
+	return g.Map{"status": status, "uptime": int64(time.Since(startedAt).Seconds()), "db": db, "tables": g.Map{"expected": expected, "actual": actual, "missing": missing}, "bootstrap": boot, "problems": problems}, nil
 }

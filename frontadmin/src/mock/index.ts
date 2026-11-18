@@ -1217,6 +1217,14 @@ const routes: Record<string, Handler> = {
   // 从文件导入：前端已把 PDF 目录 / 表格解析成 单元 → 课 → 知识点；带 id 表示替换那本教材的内容
   'POST course/book/import': async (p, { user }) => {
     if (memberOf(user)?.role === 'child') fail('教材请爸爸妈妈来导入');
+    // 带电子课本一起导入（multipart：payload + file）：先检查文件，不对就什么都不改
+    const withFile = typeof p.payload === 'string';
+    const fileChild = withFile ? childOr404(user, p.child_id) : null;
+    if (withFile) {
+      const f = p.file;
+      if (!(f instanceof File) || (f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name))) fail('只能上传 PDF 文件');
+      p = { ...JSON.parse(p.payload), child_id: p.child_id, page_count: p.page_count, file: f };
+    }
     const units = (p.units ?? []) as ImportUnit[];
     let book: Book;
     if (p.id) {
@@ -1249,7 +1257,13 @@ const routes: Record<string, Handler> = {
       });
     });
     await persistImported();
-    return { id: book.id, units: units.length, lessons, points, marks };
+    if (fileChild) {
+      const key = bookFileKey(fileChild, book.id);
+      const meta: BookFile = { id: Date.now(), book_id: book.id, name: p.file.name, size: p.file.size, page_count: Number(p.page_count) || 0, offset: 0, marks: { ...marks }, url: `idb:${key}:blob`, created_by: user!.id, created_on: now() };
+      await idbSet(`${key}:blob`, p.file);
+      await idbSet(key, meta);
+    }
+    return { id: book.id, units: units.length, lessons, points, marks, file: !!fileChild };
   },
   'POST course/book/save': (p, { user }) => {
     if (p.id) assertEditable(user, 'book', p);

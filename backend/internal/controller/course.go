@@ -345,14 +345,36 @@ func CourseBookImport(r *ghttp.Request) (any, error) {
 		return nil, resp.Fail("教材请爸爸妈妈来导入")
 	}
 	var units []importUnit
-	if err := r.Get("units").Scan(&units); err != nil {
-		return nil, resp.Fail("导入的内容格式不对")
+	var book g.Map
+	id := r.Get("id").Int64()
+	// 带电子课本一起导入（multipart：file + payload）：文件和教材内容一起成功或一起失败，
+	// 不会出现“文件没传上去，教材内容却已经存了”的情况
+	pdf := r.GetUploadFile("file")
+	if pdf != nil {
+		var in struct {
+			Id    int64          `json:"id"`
+			Book  map[string]any `json:"book"`
+			Units []importUnit   `json:"units"`
+		}
+		if err := json.Unmarshal([]byte(r.Get("payload").String()), &in); err != nil {
+			return nil, resp.Fail("导入的内容格式不对")
+		}
+		units, id, book = in.Units, in.Id, g.Map{}
+		for _, f := range bookFields {
+			if v, ok := in.Book[f]; ok && v != nil {
+				book[f] = v
+			}
+		}
+	} else {
+		if err := r.Get("units").Scan(&units); err != nil {
+			return nil, resp.Fail("导入的内容格式不对")
+		}
+		book = pickReq(r, "book", bookFields)
 	}
-	book := pickReq(r, "book", bookFields)
 	if g.NewVar(book["title"]).String() == "" || g.NewVar(book["subject"]).String() == "" {
 		return nil, resp.Fail("请填写教材名称和学科")
 	}
-	id := r.Get("id").Int64()
+	var owner int64
 	if id > 0 {
 		b, err := bookByID(ctx, id)
 		if err != nil {
@@ -361,6 +383,34 @@ func CourseBookImport(r *ghttp.Request) (any, error) {
 		if err := a.mustEdit(b); err != nil {
 			return nil, err
 		}
+		owner = b.OwnerId
+	} else if !a.s.Super {
+		owner = a.s.User.Id
+	}
+	// 电子课本先存到临时文件；教材内容写进数据库的同一个事务里再挪到正式位置，任何一步失败都整个撤回
+	var tmp, fileName string
+	var fam int64
+	if pdf != nil {
+		if _, fam, err = familyOfChild(r); err != nil {
+			return nil, err
+		}
+		if a.s.Super && owner == 0 {
+			fam = platformFamily
+		}
+		if err := checkPDF(pdf); err != nil {
+			return nil, err
+		}
+		dir := filepath.Join(storageDir(), "bookfile", "tmp")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return nil, err
+		}
+		fileName = clipStr(pdf.Filename, 200)
+		pdf.Filename = fmt.Sprintf("%d-%d.pdf", a.s.User.Id, time.Now().UnixNano())
+		if _, err := pdf.Save(dir); err != nil {
+			return nil, err
+		}
+		tmp = filepath.Join(dir, pdf.Filename)
+		defer os.Remove(tmp) // 已经挪走时什么也不做
 	}
 	now := time.Now().Unix()
 	marks := map[string]int{}
@@ -378,10 +428,6 @@ func CourseBookImport(r *ghttp.Request) (any, error) {
 			n, err := tx.Model("course_book").Ctx(ctx).Count()
 			if err != nil {
 				return err
-			}
-			owner := a.s.User.Id
-			if a.s.Super {
-				owner = 0
 			}
 			book["owner_id"], book["status"], book["sort"], book["created_on"] = owner, 1, n, now
 			if id, err = tx.Model("course_book").Ctx(ctx).Data(book).InsertAndGetId(); err != nil {
@@ -441,12 +487,53 @@ func CourseBookImport(r *ghttp.Request) (any, error) {
 				}
 			}
 		}
-		return nil
+		if tmp == "" {
+			return nil
+		}
+		// 电子课本：记下来，再把临时文件挪到正式位置（挪失败就整个撤回）
+		rel := filepath.ToSlash(filepath.Join("bookfile", fmt.Sprint(fam)))
+		if err := os.MkdirAll(filepath.Join(storageDir(), rel), 0o755); err != nil {
+			return err
+		}
+		name := fmt.Sprintf("%d.pdf", id)
+		sha, err := sha256File(tmp)
+		if err != nil {
+			return err
+		}
+		st, err := os.Stat(tmp)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Model("course_book_file").Ctx(ctx).Data(g.Map{
+			"family_id": fam, "book_id": id, "name": fileName, "size": st.Size(), "page_count": r.Get("page_count").Int(), "offset": 0,
+			"marks": jsonStr(marks), "path": rel + "/" + name, "sha256": sha, "created_by": a.s.User.Id, "created_on": now, "modified_on": now,
+		}).Save(); err != nil {
+			return err
+		}
+		return os.Rename(tmp, filepath.Join(storageDir(), filepath.FromSlash(rel), name))
 	})
 	if err != nil {
 		return nil, err
 	}
-	return g.Map{"id": id, "units": len(units), "lessons": lessons, "points": points, "marks": marks}, nil
+	return g.Map{"id": id, "units": len(units), "lessons": lessons, "points": points, "marks": marks, "file": tmp != ""}, nil
+}
+
+// checkPDF 只收 PDF：看扩展名 / 类型，再看文件头
+func checkPDF(up *ghttp.UploadFile) error {
+	if !strings.EqualFold(filepath.Ext(up.Filename), ".pdf") && up.Header.Get("Content-Type") != "application/pdf" {
+		return resp.Fail("只能上传 PDF 文件")
+	}
+	src, err := up.Open()
+	if err != nil {
+		return err
+	}
+	head := make([]byte, 5)
+	_, _ = src.Read(head)
+	_ = src.Close()
+	if string(head) != "%PDF-" {
+		return resp.Fail("这不是一个 PDF 文件")
+	}
+	return nil
 }
 
 // CourseBookSave POST course/book/save：改教材信息；新增只给有编辑权限的（家长用“导入教材”）
@@ -689,7 +776,9 @@ func (f *bookFileRow) out() g.Map {
 	_ = json.Unmarshal([]byte(f.Marks), &marks)
 	// api: 开头的地址由前端 utils/filestore.ts 带上登录令牌去取
 	return g.Map{"id": f.Id, "book_id": f.BookId, "name": f.Name, "size": f.Size, "page_count": f.PageCount, "offset": f.Offset, "marks": marks,
-		"url": fmt.Sprintf("api:course/book/file/raw?id=%d&v=%d", f.Id, f.CreatedOn), "created_by": f.CreatedBy, "created_on": f.CreatedOn}
+		"url": fmt.Sprintf("api:course/book/file/raw?id=%d&v=%d", f.Id, f.CreatedOn), "created_by": f.CreatedBy, "created_on": f.CreatedOn,
+		// 平台提供的电子课本（所有家庭共用）：家长不能删，只能上传自己的一份替换
+		"platform": f.FamilyId == platformFamily}
 }
 
 // familyOfChild 当前账号能看的孩子 + 他所在的家庭
@@ -708,10 +797,28 @@ func familyOfChild(r *ghttp.Request) (*account.Child, int64, error) {
 	return c, fam, nil
 }
 
+// platformFamily 平台电子课本的 family_id：管理员给平台教材上传的 PDF（以及部署时导入的课程库）放这里，所有家庭共用
+const platformFamily = 0
+
+// bookFileOf 这个家庭这一册的电子课本：自己家上传的优先，没有就用平台提供的
 func bookFileOf(ctx context.Context, fam, bookID int64) (*bookFileRow, error) {
 	var f *bookFileRow
-	err := g.Model("course_book_file").Ctx(ctx).Where("family_id", fam).Where("book_id", bookID).Scan(&f)
+	if err := g.Model("course_book_file").Ctx(ctx).Where("family_id", fam).Where("book_id", bookID).Scan(&f); err != nil || f != nil {
+		return f, err
+	}
+	err := g.Model("course_book_file").Ctx(ctx).Where("family_id", platformFamily).Where("book_id", bookID).Scan(&f)
 	return f, err
+}
+
+// removeBookFileRows 删掉这些记录；文件没有别的记录再用（家庭改过页码会复制一条指向同一个平台文件的记录）才删文件
+func removeBookFileRows(ctx context.Context, m *gdb.Model, path string) error {
+	if _, err := m.Delete(); err != nil {
+		return err
+	}
+	if n, err := g.Model("course_book_file").Ctx(ctx).Where("path", path).Count(); err == nil && n == 0 {
+		_ = os.Remove(filepath.Join(storageDir(), filepath.FromSlash(path)))
+	}
+	return nil
 }
 
 func storageDir() string {
@@ -784,22 +891,16 @@ func CourseBookFileUpload(r *ghttp.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	// 管理员给平台教材上传：作为平台电子课本，所有家庭都能用
+	if a.s.Super && b.OwnerId == 0 {
+		fam = platformFamily
+	}
 	up := r.GetUploadFile("file")
 	if up == nil {
 		return nil, resp.Fail("请选择 PDF 文件")
 	}
-	if !strings.EqualFold(filepath.Ext(up.Filename), ".pdf") && up.Header.Get("Content-Type") != "application/pdf" {
-		return nil, resp.Fail("只能上传 PDF 文件")
-	}
-	src, err := up.Open()
-	if err != nil {
+	if err := checkPDF(up); err != nil {
 		return nil, err
-	}
-	head := make([]byte, 5)
-	_, _ = src.Read(head)
-	_ = src.Close()
-	if string(head) != "%PDF-" {
-		return nil, resp.Fail("这不是一个 PDF 文件")
 	}
 	rel := filepath.ToSlash(filepath.Join("bookfile", fmt.Sprint(fam)))
 	dir := filepath.Join(storageDir(), rel)
@@ -842,7 +943,7 @@ func CourseBookFileRaw(r *ghttp.Request) (any, error) {
 	if f == nil {
 		return nil, resp.Fail("文件不存在")
 	}
-	if !s.Super {
+	if !s.Super && f.FamilyId != platformFamily {
 		key, err := account.FamilyKey(ctx, s)
 		if err != nil {
 			return nil, err
@@ -894,7 +995,22 @@ func CourseBookFileSetting(r *ghttp.Request) (any, error) {
 		}
 	}
 	f.Marks = jsonStr(marks)
-	if _, err := g.Model("course_book_file").Ctx(ctx).Where("id", f.Id).Data(g.Map{"offset": f.Offset, "marks": f.Marks, "modified_on": time.Now().Unix()}).Update(); err != nil {
+	now := time.Now().Unix()
+	// 家长改平台电子课本的页码：给自己家复制一条（指向同一个文件），不影响别的家庭
+	if f.FamilyId == platformFamily && fam != platformFamily && !account.Current(r).Super {
+		if _, err := g.Model("course_book_file").Ctx(ctx).Data(g.Map{
+			"family_id": fam, "book_id": f.BookId, "name": f.Name, "size": f.Size, "page_count": f.PageCount, "offset": f.Offset, "marks": f.Marks,
+			"path": f.Path, "sha256": f.Sha256, "created_by": account.Current(r).User.Id, "created_on": now, "modified_on": now,
+		}).Insert(); err != nil {
+			return nil, err
+		}
+		nf, err := bookFileOf(ctx, fam, f.BookId)
+		if err != nil || nf == nil {
+			return nil, err
+		}
+		return nf.out(), nil
+	}
+	if _, err := g.Model("course_book_file").Ctx(ctx).Where("id", f.Id).Data(g.Map{"offset": f.Offset, "marks": f.Marks, "modified_on": now}).Update(); err != nil {
 		return nil, err
 	}
 	return f.out(), nil
@@ -914,9 +1030,14 @@ func CourseBookFileRemove(r *ghttp.Request) (any, error) {
 	if err != nil || f == nil {
 		return nil, err
 	}
-	_ = os.Remove(filepath.Join(storageDir(), filepath.FromSlash(f.Path)))
-	_, err = g.Model("course_book_file").Ctx(ctx).Where("id", f.Id).Delete()
-	return nil, err
+	if f.FamilyId == platformFamily {
+		if !account.Current(r).Super {
+			return nil, resp.Fail("这是平台提供的电子课本，不能删除；可以上传自己的一份替换它")
+		}
+		// 管理员删平台电子课本：连同各家庭改页码时复制的记录一起删
+		return nil, removeBookFileRows(ctx, g.Model("course_book_file").Ctx(ctx).Where("path", f.Path), f.Path)
+	}
+	return nil, removeBookFileRows(ctx, g.Model("course_book_file").Ctx(ctx).Where("id", f.Id), f.Path)
 }
 
 // ---------------------------------------------------------------- 进度

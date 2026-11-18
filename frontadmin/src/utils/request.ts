@@ -37,7 +37,12 @@ const cleanMsg = (msg: string) => msg.replace(/^错误码: \d+, 错误信息: /,
 
 let redirecting = false;
 const handleError = (body?: ApiResp, status?: number, quiet = false) => {
-  const msg = body?.msg ? cleanMsg(body.msg) : '网络异常，请稍后重试';
+  // 413：请求被 Nginx 拦下了（上传的文件超过了它的上限），根本没到后端
+  const msg = body?.msg
+    ? cleanMsg(body.msg)
+    : status === 413
+      ? '文件太大，被服务器拒收了（413）：请管理员把 Nginx 的 client_max_body_size 调大（建议 600m）'
+      : '网络异常，请稍后重试';
   if (status === 401 || body?.code === 70001) {
     if (!redirecting) {
       redirecting = true;

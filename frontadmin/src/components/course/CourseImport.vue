@@ -128,7 +128,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
 import { useMessage } from 'naive-ui';
-import { importBook, saveBookFileSetting, uploadBookFile, type CourseBookItem, type CourseTerm, type ImportLesson, type ImportUnit } from '@/api/course';
+import { importBook, importBookWithFile, type CourseBookItem, type CourseTerm, type ImportLesson, type ImportUnit } from '@/api/course';
 import { GRADES, gradeLabel, subjectMeta, subjectOptions } from '@/utils/study';
 import { LESSON_KINDS, POINT_KINDS, TERMS, termOptions } from '@/utils/course';
 import { IMPORT_ACCEPT, countOf, downloadText, parseImportFile, templateCsv, withBasicPoints, type ImportParsed } from '@/utils/courseImport';
@@ -309,22 +309,17 @@ const submitBatch = async () => {
 const importOne = async (p: ImportParsed, f: File | null, meta: { subject: string; grade: number; term: CourseTerm; edition: string }, list: ImportUnit[], replaceId: number) => {
     const old = props.books.find((b) => b.id === replaceId);
     const title = `${subjectMeta(meta.subject).label} ${gradeLabel(meta.grade)}${TERMS[meta.term]}`;
-    const r = await importBook({
+    const data = {
         id: replaceId || undefined,
         book: { subject: meta.subject, grade: meta.grade, term: meta.term, edition: meta.edition || '人教版', version: old?.version ?? '', title, cover: old?.cover ?? COVERS[meta.subject] ?? '📘' },
         units: list,
-    });
-    let note = '';
+    };
+    // 带电子课本：内容和文件一个请求一起存，文件传不上去就整本都不存（不会只留下数据）
     if (p.source === 'pdf' && attach.value && props.childId && f) {
-        try {
-            await uploadBookFile({ book_id: r.id, child_id: props.childId, page_count: p.pageCount ?? 0, file: f });
-            if (Object.keys(r.marks).length) await saveBookFileSetting({ book_id: r.id, child_id: props.childId, marks: r.marks });
-            note = '，电子课本也放好了';
-        } catch {
-            note = '；电子课本没有存上，可以到“我的课本”里再上传';
-        }
+        const r = await importBookWithFile(data, { child_id: props.childId, page_count: p.pageCount ?? 0, file: f });
+        return { ...r, note: '，电子课本也放好了' };
     }
-    return { ...r, note };
+    return { ...(await importBook(data)), note: '' };
 };
 
 const submit = async () => {
