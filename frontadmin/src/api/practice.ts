@@ -21,13 +21,15 @@ import type { CheckinResult, Task } from './study';
  *   dialog 情景对话  stem 为场景说明，emoji 为角色形象，options 每项为一轮 “角色说的话|关键词1,关键词2|参考回答”；
  *                    孩子用语音（或打字）回答，包含任一关键词即算通过（关键词可以是词组，单复数通用）
  */
-export type QuestionType = 'choice' | 'judge' | 'fill' | 'word' | 'read' | 'dictation' | 'recite' | 'listen' | 'match' | 'order' | 'dialog';
+export type QuestionType = 'choice' | 'judge' | 'fill' | 'word' | 'read' | 'dictation' | 'recite' | 'listen' | 'match' | 'order' | 'dialog' | 'make';
 
 export interface Question {
   id: number;
   /** 所属任务；视频的练习题为 0，用 video_id 标明所属视频 */
   task_id: number;
   video_id?: number;
+  /** “我的课本”练习页出的题：所属的课（单元页为单元 id 取负数） */
+  lesson_id?: number;
   type: QuestionType;
   stem: string;
   options: string[];
@@ -52,7 +54,7 @@ export interface AnswerRecord {
   score: number;
   /** 作答次数（答错可以再试一次） */
   attempts: number;
-  /** 是否请导师提示过 */
+  /** 是否请学习助手提示过 */
   hinted: boolean;
 }
 
@@ -72,7 +74,7 @@ export const practiceQuestions = (task_id: number) => get<{ task: Task; question
 /** 提交整套练习：后端复核判分、写入打卡记录（含得分），答错的题加入错题本 */
 export const submitPractice = (data: { task_id: number; minutes: number; mood: number; note: string; answers: AnswerRecord[] }) =>
   post<PracticeResult>('practice/submit', data);
-/** 答错时请 AI 导师给提示（引导思考，不直接给答案） */
+/** 答错时请 学习助手给提示（引导思考，不直接给答案） */
 export const practiceHint = (question_id: number, answer: string) => post<{ hint: string }>('practice/hint', { question_id, answer }, LLM);
 
 // ---------------------------------------------------------------- 题目管理

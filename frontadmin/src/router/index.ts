@@ -2,6 +2,7 @@ import { createRouter, createWebHashHistory, type RouteRecordRaw } from 'vue-rou
 import type { MenuNode } from '@/api/auth';
 import { useUserStore } from '@/store/user';
 import { loadingBar } from '@/utils/discrete';
+import { menuPath } from '@/utils/permission';
 import Layout from '@/layout/index.vue';
 
 const TITLE = import.meta.env.VITE_APP_TITLE || 'Study Bridges';
@@ -36,7 +37,7 @@ const views = import.meta.glob('../views/**/*.vue');
 function menuRoutes(menus: MenuNode[], base = ''): RouteRecordRaw[] {
   const routes: RouteRecordRaw[] = [];
   for (const menu of menus) {
-    const path = `${base}/${menu.path}`.replace(/\/+/g, '/');
+    const path = menuPath(base, menu.path);
     if (menu.type === 'C') {
       const component = views[`../views/${menu.component}.vue`];
       routes.push({

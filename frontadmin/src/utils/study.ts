@@ -139,6 +139,7 @@ export const QUESTION_TYPES: Record<string, { label: string; emoji: string }> = 
   match: { label: '连连看', emoji: '🔗' },
   order: { label: '拼句子', emoji: '🧩' },
   dialog: { label: '情景对话', emoji: '💬' },
+  make: { label: '造句', emoji: '✍️' },
 };
 export const questionTypeOptions = Object.entries(QUESTION_TYPES).map(([value, t]) => ({ label: `${t.emoji} ${t.label}`, value }));
 

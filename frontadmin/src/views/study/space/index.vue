@@ -1,39 +1,44 @@
 <template>
     <div class="space">
-        <EnglishToday v-if="family.currentId && userStore.can('english:read:view')" class="en-hero" :child-id="family.currentId" :tutor-name="tutor.config.name || '导师'" :unit-hint="enUnitHint" />
-        <section class="tasks">
-            <div class="today-head">
-                <div>
-                    <h2>{{ family.current ? `${family.current.avatar} ${family.current.nickname || family.current.name} 的今日任务` : '今日任务' }}</h2>
-                    <div class="muted">{{ todayText }} · 每个小任务 10~15 分钟，完成后记得打卡哦</div>
-                </div>
-                <div class="today-progress">
-                    <n-progress type="line" :percentage="pct" :height="14" :border-radius="7" color="var(--sb-primary)" rail-color="var(--sb-primary-soft)" indicator-placement="inside" />
-                    <span>{{ doneCount }}/{{ allTasks.length }}</span>
-                </div>
-            </div>
-
-            <n-spin :show="loading">
-                <div v-if="!family.currentId" class="empty">请先在顶部选择一个孩子</div>
-                <template v-else>
-                    <h3 class="group-title">🎯 主线任务 <small>校内必修，按顺序完成</small></h3>
-                    <div class="cards">
-                        <TaskCard v-for="t in main" :key="t.id" :task="t" @start="start(t)" @checkin="openCheckin(t)" />
-                        <div v-if="!main.length" class="empty small">今天没有主线任务，休息一下吧 🌈</div>
+        <EnglishToday v-if="family.currentId && userStore.can('english:read:view')" class="en-hero" :child-id="family.currentId" :tutor-name="tutor.config.name || '学习助手'" :unit-hint="enUnitHint" />
+        <div class="main">
+            <section class="tasks">
+                <div class="today-head">
+                    <div>
+                        <h2>{{ family.current ? `${family.current.avatar} ${family.current.nickname || family.current.name} 的今日任务` : '今日任务' }}</h2>
+                        <div class="muted">{{ todayText }} · 每个小任务 10~15 分钟，完成后记得打卡哦</div>
                     </div>
-
-                    <h3 class="group-title">🧭 支线任务 <small>兴趣拓展，自由探索</small></h3>
-                    <div class="cards">
-                        <TaskCard v-for="t in side" :key="t.id" :task="t" @start="start(t)" @checkin="openCheckin(t)" />
-                        <div v-if="!side.length" class="empty small">还没有支线任务，去右边开一个兴趣盲盒吧 🎁</div>
+                    <div class="today-progress">
+                        <n-progress type="line" :percentage="pct" :height="14" :border-radius="7" color="var(--sb-primary)" rail-color="var(--sb-primary-soft)" indicator-placement="inside" />
+                        <span>{{ doneCount }}/{{ allTasks.length }}</span>
                     </div>
-                </template>
-            </n-spin>
-        </section>
+                </div>
+
+                <n-spin :show="loading">
+                    <div v-if="!family.currentId" class="empty">请先在顶部选择一个孩子</div>
+                    <template v-else>
+                        <h3 class="group-title">🎯 主线任务 <small>校内必修，按顺序完成</small></h3>
+                        <div class="cards">
+                            <TaskCard v-for="t in main" :key="t.id" :task="t" @start="start(t)" @checkin="openCheckin(t)" />
+                            <div v-if="!main.length" class="empty small">今天没有主线任务，休息一下吧 🌈</div>
+                        </div>
+
+                        <h3 class="group-title">🧭 支线任务 <small>兴趣拓展，自由探索</small></h3>
+                        <div class="cards">
+                            <TaskCard v-for="t in side" :key="t.id" :task="t" @start="start(t)" @checkin="openCheckin(t)" />
+                            <div v-if="!side.length" class="empty small">还没有支线任务，去右边开一个兴趣盲盒吧 🎁</div>
+                        </div>
+                    </template>
+                </n-spin>
+            </section>
+        </div>
 
         <aside class="aside">
-            <div class="tutor-box">
-                <TutorChat />
+            <!-- 爸爸妈妈在“每日反馈”里写给孩子的话（今天或昨天的） -->
+            <div v-if="parentWord" class="word-card">
+                <b>💌 爸爸妈妈的话 <small>{{ parentWord.date === today ? '今天' : '昨天' }}</small></b>
+                <p v-if="parentWord.comment">{{ parentWord.comment }}</p>
+                <span v-if="parentWord.liked" class="liked">👍 为你那天的表现点了赞</span>
             </div>
 
             <button v-if="todayStory" type="button" class="story-card" :style="{ background: STORY_CATEGORIES[todayStory.category].bg }" @click="router.push({ path: '/story/hall', query: { open: todayStory.id } })">
@@ -146,10 +151,9 @@
 <script setup lang="ts">
 import { computed, defineComponent, h, onBeforeUnmount, reactive, ref, type PropType } from 'vue';
 import { NButton, useMessage } from 'naive-ui';
-import TutorChat from '@/components/tutor/TutorChat.vue';
 import EnglishToday from '@/components/english/EnglishToday.vue';
 import PracticeRunner from '@/components/practice/PracticeRunner.vue';
-import { addWish, checkin, drawBox, listWish, setTaskStatus, todayTasks, type BoxItem, type CheckinResult, type ChildBadge, type Task, type Wish } from '@/api/study';
+import { addWish, checkin, dailyFeedback, drawBox, listWish, setTaskStatus, todayTasks, type BoxItem, type CheckinResult, type ChildBadge, type Task, type Wish } from '@/api/study';
 import { practiceQuestions, submitPractice, type AnswerRecord, type Question } from '@/api/practice';
 import { useCurrentChild } from '@/utils/child';
 import { celebrate } from '@/utils/celebrate';
@@ -159,7 +163,7 @@ import { useUserStore } from '@/store/user';
 import { storyHall, type StoryItem } from '@/api/story';
 import { STORY_CATEGORIES } from '@/utils/story';
 import { useRouter } from 'vue-router';
-import { BADGE_LEVELS, CATEGORIES, DIFFICULTY, MOOD_LABELS, MOODS, WISH_STATUS, categoryOptions, starsOf, subjectMeta, weekday, ymd } from '@/utils/study';
+import { addDays, BADGE_LEVELS, CATEGORIES, DIFFICULTY, MOOD_LABELS, MOODS, WISH_STATUS, categoryOptions, starsOf, subjectMeta, weekday, ymd } from '@/utils/study';
 
 /** 任务卡片 */
 const TaskCard = defineComponent({
@@ -218,6 +222,19 @@ const loadStory = async (id: number) => {
     todayStory.value = userStore.can('story:hall:view') ? (await storyHall(id).catch(() => null))?.today ?? null : null;
 };
 
+// 爸爸妈妈的话：取今天的反馈，没有就取昨天的
+const parentWord = ref<{ date: string; comment: string; liked: boolean } | null>(null);
+const loadParentWord = async (id: number) => {
+    parentWord.value = null;
+    for (const date of [today, addDays(today, -1)]) {
+        const f = await dailyFeedback(id, date).catch(() => null);
+        if (f && (f.comment || f.liked)) {
+            parentWord.value = { date, comment: f.comment, liked: f.liked };
+            return;
+        }
+    }
+};
+
 const { family, reload } = useCurrentChild(async (id) => {
     loading.value = true;
     drawn.value = null;
@@ -227,6 +244,7 @@ const { family, reload } = useCurrentChild(async (id) => {
         side.value = r.side;
         loadWishes(id);
         loadStory(id);
+        loadParentWord(id);
     } finally {
         loading.value = false;
     }
@@ -410,12 +428,18 @@ defineExpose({ reload });
 <style scoped>
 .space {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 380px;
+    grid-template-columns: minmax(0, 1fr) 360px;
     gap: 16px;
     align-items: start;
 }
 .en-hero {
     grid-column: 1 / -1;
+}
+.main {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
 }
 .tasks {
     background: var(--sb-surface);
@@ -588,11 +612,26 @@ defineExpose({ reload });
     gap: 16px;
     min-width: 0;
 }
-.tutor-box {
-    height: 480px;
-    border-radius: 18px;
-    overflow: hidden;
-    border: 3px solid var(--sb-primary-border);
+.word-card {
+    background: var(--sb-highlight);
+    color: #5c4400;
+    border-radius: 16px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    line-height: 1.6;
+}
+.word-card small {
+    font-weight: 400;
+    opacity: 0.7;
+    margin-left: 4px;
+}
+.word-card p {
+    margin: 0;
+}
+.liked {
+    font-size: 13px;
 }
 .box-card {
     background: var(--sb-surface);
@@ -764,6 +803,12 @@ defineExpose({ reload });
 @media (max-width: 1100px) {
     .space {
         grid-template-columns: 1fr;
+    }
+    /* 窄屏时右栏排到下面：三张卡片并排，放不下再换行 */
+    .aside {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        align-items: start;
     }
 }
 @media (max-width: 640px) {

@@ -132,7 +132,7 @@ const POOLS: Record<string, Partial<Record<QuestionType, Draft[]>>> = {
   },
   other: {
     choice: [{ type: 'choice', stem: '完成这个任务最重要的是什么？', options: ['做得最快', '认真观察、动手尝试', '让别人帮忙做', '只看不做'], answer: ['1'], explain: '探索任务最重要的是自己观察和动手 🔍' }],
-    judge: [{ type: 'judge', stem: '遇到不懂的问题，可以问 AI 导师或爸爸妈妈。', answer: ['1'], explain: '会提问是很棒的学习习惯！' }],
+    judge: [{ type: 'judge', stem: '遇到不懂的问题，可以问 学习助手或爸爸妈妈。', answer: ['1'], explain: '会提问是很棒的学习习惯！' }],
     read: [{ type: 'read', stem: '我会认真观察，大胆尝试。' }],
   },
 };

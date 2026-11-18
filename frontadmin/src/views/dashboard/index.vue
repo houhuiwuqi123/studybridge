@@ -45,6 +45,46 @@
                     </n-gi>
                 </n-grid>
 
+                <!-- 探索档案：做过的探索就是作品集；做到一半的可以直接接着做（没有分数，只有尝试） -->
+                <section v-if="lab" class="journal">
+                    <header class="journal-head">
+                        <div>
+                            <small>🧭 探索档案</small>
+                            <h3>{{ journalTitle }}</h3>
+                        </div>
+                        <div class="journal-nums">
+                            <span><b>{{ lab.stats.challenges }}</b>个挑战</span>
+                            <span><b>{{ lab.stats.attempts }}</b>次尝试</span>
+                            <span><b>{{ lab.stats.retries }}</b>次跌倒再来</span>
+                            <span><b>{{ lab.stats.works }}</b>件作品</span>
+                        </div>
+                    </header>
+
+                    <div v-if="recent.length" class="journal-list">
+                        <button v-for="r in recent" :key="r.challenge.id" type="button" class="trip" :class="{ doing: r.status === 'doing' }" @click="openTrip(r)">
+                            <span class="trip-emoji" :style="{ background: LAB_KINDS[r.kind].bg }" aria-hidden="true">{{ r.challenge.emoji }}</span>
+                            <span class="trip-body">
+                                <b>{{ r.challenge.title }}</b>
+                                <span class="trip-meta">
+                                    <i :style="{ color: LAB_KINDS[r.kind].color }">{{ LAB_KINDS[r.kind].label }}</i>
+                                    · 第 {{ r.no }} 次 · {{ ago(r.modified_on) }}
+                                </span>
+                            </span>
+                            <span class="trip-act">{{ r.status === 'doing' ? (canPlay ? '▶ 接着做' : '做到一半') : canPlay ? '↻ 再试一次' : '看看记录' }}</span>
+                        </button>
+                    </div>
+                    <p v-else class="journal-empty">还没有出发过。去星辰学院点亮第一颗星，做过的挑战都会收进这里，做到一半也能从这里接着来。</p>
+
+                    <footer class="journal-foot">
+                        <span class="muted">{{ LAB_RULES.join(' · ') }}</span>
+                        <div class="journal-btns">
+                            <n-button v-if="store.can('growth:footprint:list')" size="small" round ghost color="#ffffff" text-color="#ffffff" @click="router.push('/growth/footprint')">📒 全部作品集</n-button>
+                            <n-button v-if="store.can('lab:hall:view')" size="small" type="primary" round @click="router.push('/lab/hall')">🚀 找新的挑战</n-button>
+                        </div>
+                    </footer>
+                </section>
+                <LabPlayer v-if="tripCur && board" :show="tripShow" :child-id="board.child.id" :challenge="tripCur" @close="tripShow = false" @change="loadLab(board.child.id)" />
+
                 <n-grid cols="1 l:3" responsive="screen" :x-gap="16" :y-gap="16">
                     <n-gi span="1 l:2">
                         <n-card title="近 7 天完成任务" :bordered="false" size="small" class="card">
@@ -110,6 +150,9 @@ import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import WeekBars from '@/components/WeekBars.vue';
 import { growthBoard, type Board } from '@/api/study';
+import LabPlayer from '@/components/lab/LabPlayer.vue';
+import { listLabAttempts, type LabAttemptItem, type LabChallenge, type LabStats } from '@/api/lab';
+import { LAB_KINDS, LAB_RULES } from '@/utils/lab';
 import { useUserStore } from '@/store/user';
 import { useCurrentChild } from '@/utils/child';
 import { BADGE_LEVELS, BADGE_RULES, duration, gradeLabel, subjectMeta } from '@/utils/study';
@@ -121,12 +164,53 @@ const loading = ref(false);
 
 const { family } = useCurrentChild(async (id) => {
     loading.value = true;
+    loadLab(id);
     try {
         board.value = await growthBoard(id);
     } finally {
         loading.value = false;
     }
 });
+
+// 探索档案：最近做过的几个挑战（同一个挑战只留最近一次）
+const lab = ref<{ stats: LabStats; list: LabAttemptItem[] } | null>(null);
+const loadLab = (id: number) =>
+    listLabAttempts({ child_id: id, page: 1, page_size: 20 })
+        .then((r) => (lab.value = { stats: r.stats, list: r.list }))
+        .catch(() => (lab.value = null));
+const recent = computed(() => {
+    const seen = new Set<number>();
+    const out: LabAttemptItem[] = [];
+    // 做到一半的排前面
+    for (const a of [...(lab.value?.list ?? [])].sort((x, y) => Number(y.status === 'doing') - Number(x.status === 'doing') || y.modified_on - x.modified_on)) {
+        if (seen.has(a.challenge_id)) continue;
+        seen.add(a.challenge_id);
+        out.push(a);
+    }
+    return out.slice(0, 4);
+});
+const journalTitle = computed(() => {
+    const doing = recent.value.filter((r) => r.status === 'doing').length;
+    if (!recent.value.length) return '第一次探索，等你出发';
+    if (doing) return store.isChild() ? `有 ${doing} 个挑战做到一半，接着来吧` : `孩子有 ${doing} 个挑战做到一半`;
+    return store.isChild() ? '你走过的路都记在这里' : '孩子最近的探索';
+});
+/** 孩子自己能直接接着做；家长看记录 */
+const canPlay = computed(() => store.isChild() && store.can('lab:hall:view'));
+const tripCur = ref<LabChallenge | null>(null);
+const tripShow = ref(false);
+const openTrip = (r: LabAttemptItem) => {
+    if (!canPlay.value) {
+        if (store.can('growth:footprint:list')) router.push('/growth/footprint');
+        return;
+    }
+    tripCur.value = r.challenge;
+    tripShow.value = true;
+};
+const ago = (t: number) => {
+    const d = Math.floor((Date.now() / 1000 - t) / 86400);
+    return d <= 0 ? '今天' : d === 1 ? '昨天' : d < 30 ? `${d} 天前` : new Date(t * 1000).toLocaleDateString();
+};
 
 const hour = new Date().getHours();
 const greeting = hour < 11 ? '早上好' : hour < 14 ? '中午好' : hour < 18 ? '下午好' : '晚上好';
@@ -158,6 +242,149 @@ const formatDate = (ts: number) => {
 </script>
 
 <style scoped>
+.journal {
+    position: relative;
+    overflow: hidden;
+    border-radius: 18px;
+    padding: 18px 20px 14px;
+    margin-bottom: 16px;
+    color: #e6edf7;
+    background: radial-gradient(120% 140% at 100% 0%, #3b2a7a 0%, transparent 55%), radial-gradient(90% 120% at 0% 100%, #0e4a6b 0%, transparent 60%), #10142b;
+    box-shadow: 0 10px 30px rgba(16, 20, 43, 0.18);
+}
+.journal::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: radial-gradient(1px 1px at 12% 30%, #fff8, transparent), radial-gradient(1px 1px at 68% 18%, #fff6, transparent), radial-gradient(1.5px 1.5px at 86% 64%, #fff7, transparent), radial-gradient(1px 1px at 38% 80%, #fff5, transparent);
+}
+.journal-head {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px 24px;
+    flex-wrap: wrap;
+}
+.journal-head small {
+    color: #a5b4fc;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+}
+.journal-head h3 {
+    margin: 2px 0 0;
+    font-size: 19px;
+    color: #fff;
+}
+.journal-nums {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: #94a3b8;
+}
+.journal-nums b {
+    display: block;
+    font-size: 20px;
+    line-height: 1.2;
+    color: #fbbf24;
+    font-variant-numeric: tabular-nums;
+}
+.journal-list {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 10px;
+    margin-top: 14px;
+}
+.trip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.05);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: transform 0.15s, background 0.15s, border-color 0.15s;
+}
+.trip:hover,
+.trip:focus-visible {
+    transform: translateY(-2px);
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(165, 180, 252, 0.5);
+    outline: none;
+}
+.trip.doing {
+    border-color: rgba(251, 191, 36, 0.55);
+    box-shadow: inset 3px 0 0 #fbbf24;
+}
+.trip-emoji {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    font-size: 22px;
+}
+.trip-body {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: 2px;
+}
+.trip-body b {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: #fff;
+}
+.trip-meta {
+    font-size: 12px;
+    color: #94a3b8;
+}
+.trip-meta i {
+    font-style: normal;
+    filter: brightness(1.6);
+}
+.trip-act {
+    flex: none;
+    font-size: 12px;
+    font-weight: 600;
+    color: #a5b4fc;
+}
+.trip.doing .trip-act {
+    color: #fbbf24;
+}
+.journal-empty {
+    position: relative;
+    margin: 14px 0 4px;
+    color: #cbd5e1;
+    font-size: 13px;
+}
+.journal-foot {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 12px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+}
+.journal-foot .muted {
+    font-size: 12px;
+    color: #94a3b8;
+}
+.journal-btns {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
 .hero {
     display: flex;
     justify-content: space-between;

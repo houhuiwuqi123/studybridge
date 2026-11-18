@@ -1,0 +1,998 @@
+/**
+ * 3D 毛绒伙伴：用 three.js 实时渲染的原创卡通形象（不使用任何已有产品的角色）
+ *
+ *   毛绒感 —— “壳层毛发”：同一个形状往外套十几层，每层按噪声挖掉一部分，越往外越稀，看起来就是一根根短绒毛；
+ *             根部颜色深、毛尖颜色浅，边缘加一圈柔光
+ *   形象   —— 都由圆球、圆锥等基本形状拼成：大头、小身体、手脚、耳朵、尾巴，按 SPEC 里的参数换颜色和零件
+ *   动作   —— 全部是程序算出来的（呼吸、眨眼、看向鼠标、走路、被拎起来、摸头、吃东西、打瞌睡……），
+ *             各个关节朝目标角度平滑过渡；耳朵、尾巴、手会随拖动的速度甩动
+ */
+import * as THREE from 'three';
+
+export type PetExpr = '' | 'laugh' | 'love' | 'dizzy';
+export interface PetPose {
+  mood: string;
+  expr: PetExpr;
+  walking: boolean;
+  dir: 'left' | 'right';
+  held: boolean;
+  flying: boolean;
+  petted: boolean;
+  /** 动作名（和 2D 版一致）：wave jump spin wiggle peek heart face glasses knock watch point yawn doze eat play */
+  action: string;
+  look: { x: number; y: number };
+  /** 屏幕上的位置，用来算拖动速度 */
+  x: number;
+  y: number;
+}
+
+interface Spec {
+  body: number;
+  belly: number;
+  head?: number;
+  /** 脸上的浅色区域（没有就整头一个颜色） */
+  face?: number;
+  limb: number;
+  foot: number;
+  ear: 'round' | 'point' | 'long' | 'tuft' | 'none' | 'antenna';
+  earColor?: number;
+  earInner?: number;
+  snout: 'beak' | 'muzzle' | 'nose' | 'dino' | 'screen';
+  tail: 'fox' | 'cat' | 'puff' | 'dino' | 'none';
+  /** 毛的长度（0 表示光滑，比如机器人） */
+  fur: number;
+  eye: 'dot' | 'disc';
+  patches?: boolean;
+  spikes?: boolean;
+  nose?: number;
+}
+export const PET_SPECS: Record<string, Spec> = {
+  owl: { body: 0x9c6b4a, belly: 0xf3dfc0, face: 0xf3dfc0, limb: 0x86573a, foot: 0xf5a524, ear: 'tuft', snout: 'beak', tail: 'none', fur: 0.112, eye: 'disc' },
+  fox: { body: 0xf58a2e, belly: 0xfff6ea, face: 0xfff6ea, limb: 0xe5701a, foot: 0x5a3a26, ear: 'point', earInner: 0x4a2f20, snout: 'muzzle', tail: 'fox', fur: 0.128, eye: 'dot', nose: 0x2b2b2b },
+  cat: { body: 0xf6c38a, belly: 0xfffaf0, face: 0xfffaf0, limb: 0xf0b070, foot: 0xfffaf0, ear: 'point', earInner: 0xffc9c9, snout: 'nose', tail: 'cat', fur: 0.12, eye: 'dot', nose: 0xff8fa3 },
+  rabbit: { body: 0xffffff, belly: 0xffffff, limb: 0xf6f6f6, foot: 0xffd6e4, ear: 'long', earInner: 0xffc2d6, snout: 'nose', tail: 'puff', fur: 0.152, eye: 'dot', nose: 0xff8fb0 },
+  panda: { body: 0xffffff, belly: 0xffffff, limb: 0x2e2e2e, foot: 0x2e2e2e, ear: 'round', earColor: 0x2e2e2e, snout: 'nose', tail: 'none', fur: 0.128, eye: 'dot', patches: true, nose: 0x2b2b2b },
+  dino: { body: 0x6fd486, belly: 0xdff7e1, face: 0xdff7e1, limb: 0x58c472, foot: 0x3aa655, ear: 'none', snout: 'dino', tail: 'dino', fur: 0.056, eye: 'disc', spikes: true },
+  robot: { body: 0x7a93f5, belly: 0xdfe7ff, face: 0xdfe7ff, limb: 0x637df0, foot: 0x4c6ef5, ear: 'antenna', snout: 'screen', tail: 'none', fur: 0, eye: 'dot' },
+};
+
+// ---------------------------------------------------------------- 毛绒材质
+const FUR_VERT = /* glsl */ `
+uniform float uShell;
+uniform float uLen;
+uniform vec3 uSway;
+varying vec3 vObj;
+varying vec3 vN;
+varying vec3 vView;
+void main() {
+  vObj = position;
+  vec3 p = position + normal * uLen * uShell;
+  // 毛尖受重力下垂一点，并随运动甩动
+  p += (vec3(0.0, -0.3, 0.0) * uLen + uSway) * uShell * uShell;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  vN = normalize(normalMatrix * normal);
+  vView = normalize(-mv.xyz);
+  gl_Position = projectionMatrix * mv;
+}`;
+const FUR_FRAG = /* glsl */ `
+uniform float uShell;
+uniform float uDensity;
+uniform vec3 uColor;
+uniform vec3 uPatchColor;
+uniform vec3 uPatchDir;
+uniform float uPatchCos;
+varying vec3 vObj;
+varying vec3 vN;
+varying vec3 vView;
+float hash(vec3 p) {
+  p = fract(p * 0.3183099 + 0.1);
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+void main() {
+  vec3 d = normalize(vObj);
+  vec3 q = d * uDensity;
+  float h = hash(floor(q));
+  if (uShell > 0.0) {
+    // 每个小格子一根毛：高度随机，越往外越细
+    float r = length(fract(q) - 0.5);
+    // 中间几层留得多、只在毛尖收细：看起来是密实的短绒，而不是稀稀拉拉的颗粒
+    if (h < uShell * uShell * 0.88 || r > 0.7 * (1.0 - uShell * 0.55)) discard;
+  }
+  vec3 base = mix(uColor, uPatchColor, smoothstep(uPatchCos - 0.05, uPatchCos + 0.05, dot(d, normalize(uPatchDir))));
+  // 根部暗、毛尖亮，再带一点随机深浅
+  vec3 col = base * mix(0.8, 1.04, uShell) * (0.97 + 0.06 * h);
+  float ndl = dot(vN, normalize(vec3(0.3, 0.75, 0.6)));
+  col *= 0.74 + 0.36 * clamp(ndl * 0.5 + 0.5, 0.0, 1.0);
+  // 底部稍暗，显得有体积
+  col *= 0.9 + 0.1 * clamp(vN.y * 0.5 + 0.6, 0.0, 1.0);
+  float rim = pow(1.0 - max(dot(vN, vView), 0.0), 2.4);
+  col += vec3(rim * 0.14);
+  gl_FragColor = vec4(col, 1.0);
+  #include <colorspace_fragment>
+}`;
+
+const SPHERE = new THREE.SphereGeometry(1, 32, 22);
+const SPHERE_LOW = new THREE.SphereGeometry(1, 20, 14);
+
+/**
+ * 这台设备是不是在用 CPU 模拟显卡（没有独立 / 核显的服务器、远程桌面、虚拟机常见）。
+ * 这种情况下每一帧都是 CPU 在算，必须降画质、降帧率，否则会把 CPU 占满
+ */
+export function isSoftwareGL(): boolean {
+  try {
+    const c = document.createElement('canvas');
+    const gl = (c.getContext('webgl2') || c.getContext('webgl')) as WebGLRenderingContext | null;
+    if (!gl) return true;
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = String((ext && gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || '');
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return /swiftshader|llvmpipe|softpipe|software|basic render|warp/i.test(name);
+  } catch {
+    return true;
+  }
+}
+/** 毛的层数系数：省电模式下层数减半（层数 = 每个零件要画的遍数，是最主要的开销） */
+let SHELL_Q = 1;
+
+interface FurOpts {
+  color: number;
+  len: number;
+  patch?: number;
+  patchDir?: [number, number, number];
+  patchCos?: number;
+  density?: number;
+  shells?: number;
+  geometry?: THREE.BufferGeometry;
+}
+/** 一个毛绒零件：返回的组里是一层层的壳 */
+function furPart(o: FurOpts, sway: { value: THREE.Vector3 }): THREE.Group {
+  const g = new THREE.Group();
+  const shells = o.len > 0 ? Math.max(5, Math.round((o.shells ?? 14) * SHELL_Q)) : 1;
+  const geo = o.geometry ?? SPHERE;
+  for (let i = 0; i < shells; i++) {
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: FUR_VERT,
+      fragmentShader: FUR_FRAG,
+      uniforms: {
+        uShell: { value: shells > 1 ? i / (shells - 1) : 0 },
+        uLen: { value: o.len },
+        uDensity: { value: o.density ?? 30 },
+        uColor: { value: new THREE.Color(o.color) },
+        uPatchColor: { value: new THREE.Color(o.patch ?? o.color) },
+        uPatchDir: { value: new THREE.Vector3(...(o.patchDir ?? [0, 0, 1])) },
+        uPatchCos: { value: o.patch === undefined ? 2 : (o.patchCos ?? 0.6) },
+        uSway: sway,
+      },
+    });
+    g.add(new THREE.Mesh(geo, mat));
+  }
+  return g;
+}
+const smooth = (color: number, rough = 0.45) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0.02 });
+const ball = (mat: THREE.Material, sx: number, sy = sx, sz = sx, geo: THREE.BufferGeometry = SPHERE_LOW) => {
+  const m = new THREE.Mesh(geo, mat);
+  m.scale.set(sx, sy, sz);
+  return m;
+};
+const at = <T extends THREE.Object3D>(o: T, x: number, y: number, z: number) => {
+  o.position.set(x, y, z);
+  return o;
+};
+
+// ---------------------------------------------------------------- 装扮（3D 小道具）
+type Slot = 'hat' | 'glasses' | 'neck' | 'hand';
+function makeOutfit(key: string): THREE.Object3D | null {
+  const g = new THREE.Group();
+  const M = smooth;
+  switch (key) {
+    case 'bow': {
+      const m = M(0xff5c8a, 0.6);
+      g.add(at(ball(m, 0.3, 0.22, 0.14), -0.3, 0, 0), at(ball(m, 0.3, 0.22, 0.14), 0.3, 0, 0), ball(m, 0.13));
+      g.rotation.z = 0.25;
+      g.position.set(0.45, 0.82, 0.2);
+      return g;
+    }
+    case 'cap': {
+      const m = M(0x3b82f6, 0.6);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.62, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), m);
+      const brim = at(ball(m, 0.42, 0.05, 0.36), 0, 0.02, 0.6);
+      g.add(dome, brim, at(ball(M(0xffffff), 0.07), 0, 0.62, 0));
+      g.position.set(0, 0.62, 0.05);
+      g.rotation.x = -0.12;
+      return g;
+    }
+    case 'flower': {
+      const p = M(0xffa6c9, 0.6);
+      for (let i = 0; i < 5; i++) g.add(at(ball(p, 0.13, 0.13, 0.06), Math.cos((i * Math.PI * 2) / 5) * 0.16, Math.sin((i * Math.PI * 2) / 5) * 0.16, 0));
+      g.add(at(ball(M(0xffd43b), 0.09), 0, 0, 0.04));
+      g.position.set(-0.55, 0.72, 0.35);
+      g.rotation.set(-0.5, -0.5, 0);
+      return g;
+    }
+    case 'tophat': {
+      const m = M(0x2b2b33, 0.5);
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.4, 0.6, 24), m), at(new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.06, 28), m), 0, -0.3, 0), at(new THREE.Mesh(new THREE.CylinderGeometry(0.405, 0.41, 0.12, 24), M(0xe03131, 0.6)), 0, -0.2, 0));
+      g.position.set(0.12, 1.18, 0);
+      g.rotation.z = -0.14;
+      return g;
+    }
+    case 'grad': {
+      const m = M(0x2b3a67, 0.6);
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.44, 0.24, 20), m), at(new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.05, 1.15), m), 0, 0.14, 0), at(ball(M(0xffd43b), 0.06), 0, 0.19, 0), at(new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.4, 6), M(0xffd43b)), 0.5, -0.02, 0.4), at(ball(M(0xffd43b), 0.06, 0.1, 0.06), 0.5, -0.25, 0.4));
+      g.position.set(0, 1.02, 0);
+      g.rotation.set(0.05, 0.4, -0.08);
+      return g;
+    }
+    case 'crown': {
+      const m = new THREE.MeshStandardMaterial({ color: 0xffc928, roughness: 0.3, metalness: 0.6 });
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.36, 0.22, 20, 1, true), m));
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI * 2) / 6;
+        g.add(at(new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.24, 8), m), Math.cos(a) * 0.38, 0.2, Math.sin(a) * 0.38));
+        g.add(at(ball(M(i % 2 ? 0xe03131 : 0x4dabf7, 0.2), 0.045), Math.cos(a) * 0.4, 0, Math.sin(a) * 0.4));
+      }
+      g.position.set(0, 1.02, 0);
+      g.rotation.z = -0.1;
+      return g;
+    }
+    case 'glasses':
+    case 'shades': {
+      const dark = key === 'shades';
+      const m = M(dark ? 0x1f2933 : 0x3b3b46, 0.3);
+      for (const x of [-0.3, 0.3]) {
+        g.add(at(new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.03, 8, 24), m), x, 0, 0));
+        if (dark) g.add(at(new THREE.Mesh(new THREE.CircleGeometry(0.19, 20), new THREE.MeshStandardMaterial({ color: 0x1b1f24, roughness: 0.15, metalness: 0.4 })), x, 0, 0));
+      }
+      g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.2, 6), m), 0, 0.02, 0));
+      g.children[g.children.length - 1].rotation.z = Math.PI / 2;
+      g.position.set(0, 0.12, 0.99);
+      return g;
+    }
+    case 'scarf': {
+      const m = M(0xe8384f, 0.85);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.17, 12, 28), m);
+      ring.rotation.x = Math.PI / 2;
+      ring.scale.set(1, 1, 0.8);
+      const end = at(new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.6, 0.1), m), 0.42, -0.36, 0.5);
+      end.rotation.z = 0.15;
+      g.add(ring, end);
+      g.position.set(0, 1.52, 0.02);
+      return g;
+    }
+    case 'tie': {
+      const m = M(0x2f6fed, 0.6);
+      const knot = ball(m, 0.1, 0.09, 0.07);
+      const blade = at(new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.6, 4), m), 0, -0.36, 0);
+      blade.rotation.set(Math.PI, Math.PI / 4, 0);
+      blade.scale.z = 0.35;
+      g.add(knot, blade);
+      g.position.set(0, 1.5, 0.84);
+      g.rotation.x = -0.25;
+      return g;
+    }
+    case 'medal': {
+      const ribbon = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.05, 8, 24), M(0xe03131, 0.7));
+      ribbon.rotation.x = Math.PI / 2 - 0.5;
+      const disc = at(new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.05, 20), new THREE.MeshStandardMaterial({ color: 0xffc928, roughness: 0.3, metalness: 0.7 })), 0, -0.32, 0.6);
+      disc.rotation.x = Math.PI / 2;
+      g.add(ribbon, disc);
+      g.position.set(0, 1.5, 0.2);
+      return g;
+    }
+    case 'balloon': {
+      g.add(at(ball(M(0xff5b5b, 0.25), 0.36, 0.43, 0.36), 0, 1.45, 0), at(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.1, 5), M(0xdddddd)), 0, 0.5, 0), at(new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.08, 8), M(0xff5b5b, 0.25)), 0, 1.02, 0));
+      g.userData.float = true;
+      return g;
+    }
+    case 'lolly': {
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.08, 24), M(0xff8fc7, 0.3));
+      disc.rotation.x = Math.PI / 2;
+      g.add(at(disc, 0, 0.5, 0), at(new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.035, 8, 20), M(0xffffff, 0.3)), 0, 0.5, 0.045), at(new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.5, 6), M(0xffffff)), 0, 0.12, 0));
+      return g;
+    }
+    case 'book': {
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.52, 0.1), M(0x2f9e44, 0.7)), at(new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.48, 0.105), M(0xffffff, 0.9)), 0.02, 0, 0), at(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.11), M(0xffd43b)), -0.02, 0.1, 0.001));
+      g.position.y = 0.1;
+      g.rotation.z = 0.2;
+      return g;
+    }
+    case 'flag': {
+      const cloth = at(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.28, 0.02), M(0xe03131, 0.8)), 0.22, 0.72, 0);
+      g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1, 6), M(0xb08968)), 0, 0.4, 0), cloth);
+      g.userData.wave = cloth;
+      return g;
+    }
+    case 'scope': {
+      const m = M(0x495057, 0.4);
+      const tube = new THREE.Group();
+      tube.add(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.4, 14), m), at(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.3, 14), M(0xffc928, 0.4)), 0, 0.33, 0));
+      tube.rotation.z = -1.0;
+      g.add(at(tube, 0.05, 0.25, 0));
+      return g;
+    }
+  }
+  return null;
+}
+export const OUTFIT_SLOT_OF: Record<string, Slot> = { bow: 'hat', cap: 'hat', flower: 'hat', tophat: 'hat', grad: 'hat', crown: 'hat', glasses: 'glasses', shades: 'glasses', scarf: 'neck', tie: 'neck', medal: 'neck', balloon: 'hand', lolly: 'hand', book: 'hand', flag: 'hand', scope: 'hand' };
+
+// ---------------------------------------------------------------- 伙伴
+const damp = (cur: number, target: number, k: number, dt: number) => cur + (target - cur) * (1 - Math.exp(-k * dt));
+
+export class PlushPet {
+  private renderer: THREE.WebGLRenderer;
+  private scene = new THREE.Scene();
+  private camera: THREE.PerspectiveCamera;
+  private root = new THREE.Group();
+  /** 甩出去时整个身体绕中心翻滚：flipG 在身体中心，inner 把内容放回原位 */
+  private flipG = new THREE.Group();
+  private inner = new THREE.Group();
+  private kind = '';
+  private pose: PetPose = { mood: '', expr: '', walking: false, dir: 'right', held: false, flying: false, petted: false, action: '', look: { x: 0, y: 0 }, x: 0, y: 0 };
+  private raf = 0;
+  private last = 0;
+  private t = 0;
+  private running = false;
+  /** 省电模式：CPU 模拟显卡时自动打开 */
+  readonly lite: boolean;
+  /** 最近一次有动静的时刻：之后一小段时间按“活动”帧率画，其余时间按“待机”帧率画 */
+  private wake = 0;
+  private sway = { value: new THREE.Vector3() };
+  // 关节
+  private bodyG = new THREE.Group();
+  private headG = new THREE.Group();
+  private armL = new THREE.Group();
+  private armR = new THREE.Group();
+  private footL = new THREE.Group();
+  private footR = new THREE.Group();
+  private tailG = new THREE.Group();
+  private ears: THREE.Object3D[] = [];
+  private eyes = new THREE.Group();
+  private eyeBalls: THREE.Object3D[] = [];
+  private pupils: THREE.Object3D[] = [];
+  private exprLaugh = new THREE.Group();
+  private exprSleep = new THREE.Group();
+  private exprLove = new THREE.Group();
+  private exprDizzy = new THREE.Group();
+  private mouthSmile = new THREE.Group();
+  private mouthOpen = new THREE.Group();
+  private blush: THREE.Mesh[] = [];
+  private shadow!: THREE.Mesh;
+  private outfitG: Partial<Record<Slot, THREE.Object3D>> = {};
+  private outfitKeys = '';
+  // 动画状态
+  private actionKey = '';
+  private actionT = 0;
+  private blinkAt = 2;
+  private blinkT = 1;
+  private vel = new THREE.Vector2();
+  private lastXY: [number, number] | null = null;
+  private landT = 9;
+  private wasAir = false;
+  private facing = 0;
+  private spin = 0;
+  private cur = { armLz: 0.35, armRz: -0.35, armLx: 0, armRx: 0, headX: 0, headY: 0, headZ: 0, rootY: 0, rootZ: 0, squash: 1, eyeOpen: 1, mouth: 0, blush: 0, footL: 0, footR: 0, tail: 0, ear: 0 };
+
+  constructor(
+    private canvas: HTMLCanvasElement,
+    kind: string,
+  ) {
+    this.lite = isSoftwareGL();
+    this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: !this.lite, powerPreference: 'low-power' });
+    this.renderer.setClearColor(0x000000, 0);
+    this.camera = new THREE.PerspectiveCamera(20, 1, 1, 40);
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xd8cfc4, 1.9));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+    sun.position.set(2, 5, 4);
+    this.scene.add(sun);
+    this.scene.add(this.root);
+    // 脚下的影子
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const ctx = c.getContext('2d')!;
+    const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    grad.addColorStop(0, 'rgba(0,0,0,0.32)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 64, 64);
+    this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+    this.shadow.rotation.x = -Math.PI / 2;
+    this.shadow.position.y = 0.01;
+    this.scene.add(this.shadow);
+    this.setKind(kind);
+    this.resize();
+  }
+
+  resize() {
+    const w = this.canvas.clientWidth || 120;
+    const h = this.canvas.clientHeight || 144;
+    // 省电模式关掉了抗锯齿，改用 1.5 倍分辨率再缩小显示，边缘和毛更柔和
+    this.renderer.setPixelRatio(this.lite ? 1.5 : Math.min(2, Math.max(1.5, window.devicePixelRatio || 1)));
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    // 让 4.9 个单位高的范围正好放进画面
+    const dist = 4.9 / 2 / Math.tan((this.camera.fov * Math.PI) / 360);
+    this.camera.position.set(0, 2.75, dist);
+    this.camera.lookAt(0, 2.12, 0);
+    this.camera.updateProjectionMatrix();
+  }
+
+  setKind(kind: string) {
+    const k = PET_SPECS[kind] ? kind : 'owl';
+    if (k === this.kind) return;
+    this.kind = k;
+    SHELL_Q = this.lite ? 0.6 : 1;
+    this.build(PET_SPECS[k]);
+    this.wake = performance.now() + 800;
+    this.outfitKeys = '';
+  }
+
+  private disposeTree(o: THREE.Object3D) {
+    o.traverse((x) => {
+      const m = x as THREE.Mesh;
+      if (!m.isMesh) return;
+      if (m.geometry !== SPHERE && m.geometry !== SPHERE_LOW) m.geometry.dispose();
+      (Array.isArray(m.material) ? m.material : [m.material]).forEach((mat) => mat.dispose());
+    });
+  }
+
+  private build(s: Spec) {
+    this.disposeTree(this.root);
+    this.root.clear();
+    this.flipG.position.y = 1.6;
+    this.inner.position.y = -1.6;
+    this.root.add(this.flipG);
+    this.flipG.add(this.inner);
+    for (const g of [this.inner, this.bodyG, this.headG, this.armL, this.armR, this.footL, this.footR, this.tailG, this.eyes, this.exprLaugh, this.exprSleep, this.exprLove, this.exprDizzy, this.mouthSmile, this.mouthOpen]) g.clear();
+    this.ears = [];
+    this.eyeBalls = [];
+    this.pupils = [];
+    this.blush = [];
+    this.outfitG = {};
+    const sway = this.sway;
+    const fur = (o: Omit<FurOpts, 'len'> & { len?: number }) => furPart({ len: s.fur, ...o }, sway);
+    const robot = s.fur === 0;
+
+    // 身体
+    const body = fur({ color: s.body, patch: s.belly, patchDir: [0, -0.15, 1], patchCos: 0.58 });
+    body.scale.set(0.98, 1.0, 0.9);
+    body.position.y = 1.02;
+    this.bodyG.add(body);
+    // 头
+    const headColor = s.head ?? s.body;
+    const head = fur({ color: headColor, patch: s.face, patchDir: [0, -0.42, 1], patchCos: s.snout === 'beak' ? 0.5 : 0.72 });
+    head.scale.set(1.12, 0.98, 1.0);
+    this.headG.add(head);
+    this.headG.position.set(0, 2.42, 0.05);
+    this.bodyG.add(this.headG);
+
+    // 耳朵 / 角
+    const earColor = s.earColor ?? headColor;
+    const addEar = (side: number) => {
+      const g = new THREE.Group();
+      if (s.ear === 'round') {
+        const e = fur({ color: earColor, shells: 10, geometry: SPHERE_LOW });
+        e.scale.set(0.34, 0.34, 0.22);
+        g.add(e);
+        g.position.set(side * 0.78, 0.74, -0.05);
+      } else if (s.ear === 'point' || s.ear === 'tuft') {
+        const tuft = s.ear === 'tuft';
+        const e = fur({ color: tuft ? s.limb : earColor, shells: 10, geometry: new THREE.ConeGeometry(1, 2, 20, 6) });
+        e.scale.set(tuft ? 0.2 : 0.32, tuft ? 0.26 : 0.36, tuft ? 0.14 : 0.2);
+        g.add(e);
+        if (s.earInner && !tuft) {
+          const inner = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.5, 12), smooth(s.earInner, 0.9));
+          inner.position.set(0, -0.06, 0.13);
+          inner.scale.z = 0.3;
+          g.add(inner);
+        }
+        g.position.set(side * (tuft ? 0.62 : 0.66), tuft ? 0.9 : 0.92, 0);
+        g.rotation.z = -side * (tuft ? 0.55 : 0.3);
+      } else if (s.ear === 'long') {
+        const e = fur({ color: earColor, shells: 10, geometry: SPHERE_LOW, len: s.fur * 0.7 });
+        e.scale.set(0.24, 0.78, 0.16);
+        e.position.y = 0.7;
+        g.add(e);
+        const inner = ball(smooth(s.earInner ?? 0xffc2d6, 0.9), 0.12, 0.56, 0.05);
+        inner.position.set(0, 0.7, 0.15);
+        g.add(inner);
+        g.position.set(side * 0.42, 0.72, -0.05);
+        g.rotation.z = -side * 0.16;
+      } else if (s.ear === 'antenna' && side > 0) {
+        g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.5, 8), smooth(0x637df0)), 0, 0.25, 0));
+        const bulb = at(ball(new THREE.MeshStandardMaterial({ color: 0xffa94d, emissive: 0xff922b, emissiveIntensity: 0.9, roughness: 0.3 }), 0.13), 0, 0.56, 0);
+        g.add(bulb);
+        g.position.set(0, 0.95, 0);
+      } else return;
+      this.headG.add(g);
+      this.ears.push(g);
+    };
+    addEar(-1);
+    addEar(1);
+    if (s.spikes) for (let i = 0; i < 4; i++) this.headG.add(at(new THREE.Mesh(new THREE.ConeGeometry(0.15 - i * 0.012, 0.34, 10), smooth(0x3aa655, 0.7)), 0, 0.98 - i * 0.14, 0.12 - i * 0.36)).rotation.x = -0.25 - i * 0.42;
+
+    // 眼睛
+    const eyeY = s.snout === 'beak' ? 0.16 : 0.1;
+    const eyeX = s.eye === 'disc' ? 0.4 : 0.36;
+    const eyeZ = 0.93;
+    const black = new THREE.MeshStandardMaterial({ color: robot ? 0x2b3a8c : 0x1c1c1f, roughness: 0.12, metalness: 0.1 });
+    const white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 });
+    if (s.patches) for (const side of [-1, 1]) {
+      const p = fur({ color: 0x2e2e2e, shells: 8, geometry: SPHERE_LOW, len: s.fur * 0.5 });
+      p.scale.set(0.25, 0.31, 0.12);
+      p.position.set(side * 0.37, eyeY - 0.02, eyeZ - 0.07);
+      p.rotation.z = side * 0.45;
+      this.headG.add(p);
+    }
+    for (const side of [-1, 1]) {
+      const eye = new THREE.Group();
+      if (s.eye === 'disc') {
+        eye.add(ball(white, 0.27, 0.29, 0.1));
+        const pupil = new THREE.Group();
+        pupil.add(at(ball(black, 0.13, 0.14, 0.06), 0, 0, 0.07), at(ball(white, 0.045), 0.045, 0.055, 0.12));
+        eye.add(pupil);
+        this.pupils.push(pupil);
+      } else {
+        const pupil = new THREE.Group();
+        pupil.add(ball(black, 0.125, 0.15, 0.08), at(ball(white, 0.043), 0.04, 0.06, 0.065), at(ball(white, 0.02), -0.04, -0.045, 0.07));
+        eye.add(pupil);
+        this.pupils.push(pupil);
+      }
+      eye.position.set(side * eyeX, eyeY, eyeZ + (s.eye === 'disc' ? 0.02 : 0.03));
+      eye.rotation.y = side * 0.3;
+      this.eyes.add(eye);
+      this.eyeBalls.push(eye);
+      // 表情用的替换眼睛
+      const ink = smooth(s.patches ? 0xffffff : 0x1c1c1f, 0.4);
+      const arc = (flip: boolean) => {
+        const m = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.034, 8, 16, Math.PI), ink);
+        m.position.set(side * eyeX, eyeY + (flip ? 0.05 : -0.03), eyeZ + 0.07);
+        m.rotation.set(0, side * 0.3, flip ? Math.PI : 0);
+        return m;
+      };
+      this.exprLaugh.add(arc(false));
+      this.exprSleep.add(arc(true));
+      const heartShape = new THREE.Shape();
+      heartShape.moveTo(0, -0.14);
+      heartShape.bezierCurveTo(-0.26, 0.04, -0.12, 0.22, 0, 0.08);
+      heartShape.bezierCurveTo(0.12, 0.22, 0.26, 0.04, 0, -0.14);
+      const heart = new THREE.Mesh(new THREE.ExtrudeGeometry(heartShape, { depth: 0.04, bevelEnabled: false }), smooth(0xff4d6d, 0.35));
+      heart.position.set(side * eyeX, eyeY, eyeZ + 0.06);
+      heart.rotation.y = side * 0.3;
+      this.exprLove.add(heart);
+      const dz = new THREE.Group();
+      dz.add(new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.028, 6, 18, Math.PI * 1.5), ink), new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.028, 6, 14, Math.PI * 1.5), ink));
+      dz.children[1].rotation.z = Math.PI;
+      dz.position.set(side * eyeX, eyeY, eyeZ + 0.08);
+      dz.rotation.y = side * 0.3;
+      this.exprDizzy.add(dz);
+    }
+    this.headG.add(this.eyes, this.exprLaugh, this.exprSleep, this.exprLove, this.exprDizzy);
+
+    // 嘴 / 鼻子
+    const mouthY = -0.3;
+    let mouthZ = 0.97;
+    if (s.snout === 'beak') {
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.3, 14), smooth(0xf5a524, 0.4));
+      beak.rotation.x = Math.PI / 2 + 0.25;
+      beak.scale.set(1.25, 1, 0.8);
+      this.headG.add(at(beak, 0, -0.14, 1.08));
+    } else if (s.snout === 'muzzle') {
+      const mz = fur({ color: s.face ?? 0xffffff, shells: 9, geometry: SPHERE_LOW, len: s.fur * 0.6 });
+      mz.scale.set(0.36, 0.27, 0.3);
+      this.headG.add(at(mz, 0, -0.22, 0.86));
+      this.headG.add(at(ball(smooth(s.nose ?? 0x2b2b2b, 0.25), 0.1, 0.075, 0.07), 0, -0.13, 1.17));
+      mouthZ = 1.14;
+    } else if (s.snout === 'nose') {
+      this.headG.add(at(ball(smooth(s.nose ?? 0x2b2b2b, 0.3), 0.085, 0.06, 0.05), 0, -0.14, 1.04));
+      mouthZ = 1.0;
+    } else if (s.snout === 'dino') {
+      const sn = fur({ color: s.face ?? s.body, shells: 8, geometry: SPHERE_LOW, len: s.fur });
+      sn.scale.set(0.62, 0.4, 0.46);
+      this.headG.add(at(sn, 0, -0.34, 0.74));
+      for (const side of [-1, 1]) this.headG.add(at(ball(smooth(0x3aa655, 0.6), 0.04), side * 0.16, -0.2, 1.15));
+      mouthZ = 1.17;
+    } else if (s.snout === 'screen') {
+      mouthZ = 1.0;
+    }
+    if (s.snout !== 'beak') {
+      const smile = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.026, 8, 16, Math.PI), smooth(0x3a2a2a, 0.5));
+      smile.rotation.z = Math.PI;
+      this.mouthSmile.add(smile);
+      this.mouthSmile.position.set(0, mouthY - (s.snout === 'dino' ? 0.16 : 0.02), mouthZ);
+      const open = ball(smooth(0x7a2e3a, 0.6), 0.12, 0.12, 0.05);
+      const tongue = at(ball(smooth(0xff8fa3, 0.6), 0.075, 0.055, 0.04), 0, -0.05, 0.02);
+      this.mouthOpen.add(open, tongue);
+      this.mouthOpen.position.set(0, mouthY - (s.snout === 'dino' ? 0.2 : 0.1), mouthZ - 0.01);
+      this.headG.add(this.mouthSmile, this.mouthOpen);
+    }
+    // 腮红
+    for (const side of [-1, 1]) {
+      const b = new THREE.Mesh(new THREE.CircleGeometry(0.15, 18), new THREE.MeshBasicMaterial({ color: 0xff8fa3, transparent: true, opacity: 0.28, depthWrite: false }));
+      b.position.set(side * 0.68, -0.18, 0.84 + s.fur);
+      b.rotation.y = side * 0.75;
+      b.scale.y = 0.7;
+      this.headG.add(b);
+      this.blush.push(b);
+    }
+
+    // 手
+    for (const [g, side] of [
+      [this.armL, -1],
+      [this.armR, 1],
+    ] as const) {
+      const arm = fur({ color: s.limb, shells: 10, geometry: SPHERE_LOW, len: s.fur * 0.8 });
+      arm.scale.set(0.27, 0.52, 0.27);
+      arm.position.y = -0.4;
+      g.add(arm);
+      g.position.set(side * 0.9, 1.5, 0.08);
+      this.bodyG.add(g);
+    }
+    // 脚
+    for (const [g, side] of [
+      [this.footL, -1],
+      [this.footR, 1],
+    ] as const) {
+      const f = robot || s.snout === 'beak' ? ball(smooth(s.foot, 0.5), 0.34, 0.17, 0.46) : (() => {
+        const x = fur({ color: s.foot, shells: 8, geometry: SPHERE_LOW, len: s.fur * 0.55 });
+        x.scale.set(0.34, 0.2, 0.46);
+        return x;
+      })();
+      f.position.set(0, 0.16, 0.14);
+      g.add(f);
+      g.position.set(side * 0.44, 0, 0.2);
+      this.inner.add(g);
+    }
+    // 尾巴
+    this.tailG.position.set(0, 0.62, -0.72);
+    if (s.tail === 'fox') {
+      const t = fur({ color: s.body, patch: 0xfff6ea, patchDir: [0, 1, 0], patchCos: 0.55, len: s.fur * 1.5 });
+      t.scale.set(0.4, 0.8, 0.4);
+      t.position.y = 0.66;
+      this.tailG.add(t);
+      this.tailG.rotation.set(-0.9, 0, 0.7);
+    } else if (s.tail === 'cat') {
+      const t = fur({ color: s.limb, shells: 10, geometry: SPHERE_LOW });
+      t.scale.set(0.15, 0.72, 0.15);
+      t.position.y = 0.62;
+      this.tailG.add(t);
+      this.tailG.rotation.set(-0.6, 0, 0.9);
+    } else if (s.tail === 'puff') {
+      const t = fur({ color: 0xffffff, shells: 12, geometry: SPHERE_LOW, len: s.fur * 1.3 });
+      t.scale.setScalar(0.24);
+      this.tailG.add(t);
+      this.tailG.position.set(0, 0.5, -0.92);
+    } else if (s.tail === 'dino') {
+      const t = fur({ color: s.limb, shells: 8, geometry: new THREE.ConeGeometry(1, 2, 20, 6) });
+      t.scale.set(0.42, 0.72, 0.38);
+      t.position.y = 0.6;
+      this.tailG.add(t);
+      this.tailG.rotation.set(-1.25, 0, 0.75);
+    }
+    this.bodyG.add(this.tailG);
+    this.inner.add(this.bodyG);
+  }
+
+  setOutfit(outfit: Partial<Record<Slot, string>>) {
+    const keys = JSON.stringify(outfit);
+    if (keys === this.outfitKeys) return;
+    this.outfitKeys = keys;
+    (Object.keys(this.outfitG) as Slot[]).forEach((slot) => {
+      const o = this.outfitG[slot]!;
+      o.parent?.remove(o);
+      this.disposeTree(o);
+    });
+    this.outfitG = {};
+    this.wake = performance.now() + 700;
+    (['hat', 'glasses', 'neck', 'hand'] as Slot[]).forEach((slot) => {
+      const key = outfit[slot];
+      const o = key ? makeOutfit(key) : null;
+      if (!o) return;
+      this.outfitG[slot] = o;
+      if (slot === 'hat' || slot === 'glasses') this.headG.add(o);
+      else if (slot === 'neck') this.bodyG.add(o);
+      else {
+        // 拿在左手：挂在手臂末端
+        o.position.y += -0.86;
+        o.rotation.z += 0.35;
+        this.armL.add(o);
+      }
+    });
+  }
+
+  setPose(p: Partial<PetPose>) {
+    Object.assign(this.pose, p);
+    this.wake = performance.now() + 700;
+  }
+
+  /** 现在是不是有动作在进行（走路、被拖、做小动作、眨眼……）；没有的话只是呼吸，慢慢画就够了 */
+  private busy(now: number) {
+    const p = this.pose;
+    return now < this.wake || p.walking || p.held || p.flying || p.petted || !!p.action || !!p.expr || this.blinkT < 0.25 || this.landT < 0.6 || Math.abs(this.vel.x) + Math.abs(this.vel.y) > 0.03;
+  }
+
+  start() {
+    if (this.running) return;
+    this.running = true;
+    this.last = performance.now();
+    const loop = (now: number) => {
+      if (!this.running) return;
+      this.raf = requestAnimationFrame(loop);
+      // 限帧：有动作时 30 帧，待机（只有呼吸）12 帧；省电模式 12 / 4 帧。没到时间的帧直接跳过，不计算也不绘制
+      const fps = this.busy(now) ? (this.lite ? 12 : 30) : this.lite ? 4 : 12;
+      if (now - this.last < 1000 / fps - 2) return;
+      const dt = Math.min(0.3, (now - this.last) / 1000);
+      this.last = now;
+      this.update(dt);
+      this.renderer.render(this.scene, this.camera);
+    };
+    this.raf = requestAnimationFrame(loop);
+  }
+  stop() {
+    this.running = false;
+    cancelAnimationFrame(this.raf);
+  }
+  /** 只画一帧（减少动画时用） */
+  renderOnce() {
+    this.update(0.016);
+    this.renderer.render(this.scene, this.camera);
+  }
+  dispose() {
+    this.stop();
+    this.disposeTree(this.scene);
+    this.renderer.dispose();
+  }
+
+  private update(dt: number) {
+    const p = this.pose;
+    const c = this.cur;
+    this.t += dt;
+    const t = this.t;
+    const sleepy = p.mood === 'sleepy';
+    const air = p.held || p.flying;
+
+    // 拖动速度 → 毛、耳朵、尾巴、手往反方向甩
+    if (this.lastXY) {
+      const vx = (p.x - this.lastXY[0]) / Math.max(dt, 0.008);
+      const vy = (p.y - this.lastXY[1]) / Math.max(dt, 0.008);
+      this.vel.x = damp(this.vel.x, THREE.MathUtils.clamp(vx / 900, -1.2, 1.2), 10, dt);
+      this.vel.y = damp(this.vel.y, THREE.MathUtils.clamp(vy / 900, -1.2, 1.2), 10, dt);
+    }
+    this.lastXY = [p.x, p.y];
+    const vx = p.walking ? 0 : this.vel.x;
+    const vy = this.vel.y;
+    this.sway.value.set(-vx * 0.16, vy * 0.12, 0);
+
+    // 动作计时
+    if (p.action !== this.actionKey) {
+      this.actionKey = p.action;
+      this.actionT = 0;
+    }
+    this.actionT += dt;
+    const a = p.action;
+    const at = this.actionT;
+    // 落地：压扁再弹回
+    if (this.wasAir && !air) this.landT = 0;
+    this.wasAir = air;
+    this.landT += dt;
+
+    // ---- 目标姿势
+    const breathe = Math.sin(t * (sleepy ? 1.3 : 2.1));
+    let armLz = 0.32 + breathe * 0.04;
+    let armRz = -0.32 - breathe * 0.04;
+    let armLx = 0;
+    let armRx = 0;
+    let headX = -p.look.y * 0.16;
+    let headY = p.look.x * 0.42;
+    let headZ = Math.sin(t * 0.9) * 0.03;
+    let rootY = 0;
+    let rootZ = 0;
+    let squash = 1 + breathe * 0.012;
+    let eyeOpen = 1;
+    let mouth = 0;
+    let footL = 0;
+    let footR = 0;
+    let tail = Math.sin(t * (p.mood === 'happy' || p.mood === 'proud' ? 6 : 2.4)) * 0.22;
+    let ear = Math.sin(t * 1.7) * 0.03;
+    let facing = 0;
+    let blush = 0.28;
+
+    if (sleepy) {
+      eyeOpen = 0.32;
+      headX += 0.16 + Math.sin(t * 0.8) * 0.05;
+      headZ += 0.08;
+    }
+    if (p.mood === 'worried') {
+      headX += 0.06;
+      armLz = 0.9;
+      armRz = -0.9;
+      armLx = armRx = -0.5;
+      rootZ = Math.sin(t * 9) * 0.012;
+    }
+    if (p.mood === 'proud') {
+      headX -= 0.1;
+      squash += 0.015;
+    }
+    if (p.walking) {
+      const w = t * 11;
+      facing = p.dir === 'right' ? 0.75 : -0.75;
+      footL = Math.max(0, Math.sin(w));
+      footR = Math.max(0, -Math.sin(w));
+      rootZ = Math.sin(w) * 0.09;
+      rootY = Math.abs(Math.sin(w)) * 0.07;
+      armLx = Math.sin(w) * 0.7;
+      armRx = -Math.sin(w) * 0.7;
+      headY = facing * 0.3;
+      tail += Math.sin(w) * 0.3;
+    }
+    if (p.held) {
+      // 被拎起来：手举高乱挥，脚悬空晃，身体随移动方向摆
+      armLz = 2.5 + Math.sin(t * 16) * 0.25;
+      armRz = -2.5 - Math.sin(t * 16 + 1) * 0.25;
+      footL = 0.35 + Math.sin(t * 9) * 0.3;
+      footR = 0.35 - Math.sin(t * 9) * 0.3;
+      rootZ = THREE.MathUtils.clamp(-vx * 0.5, -0.5, 0.5) + Math.sin(t * 5) * 0.05;
+      eyeOpen = 1.22;
+      mouth = 0.8;
+      headX -= 0.1;
+    }
+    if (p.petted) {
+      headZ += Math.sin(t * 7) * 0.12;
+      headX += 0.1;
+      blush = 0.75;
+      squash -= 0.03;
+      tail = Math.sin(t * 12) * 0.4;
+    }
+    // 小动作
+    const jump = (period: number, height: number) => Math.abs(Math.sin((at * Math.PI) / period)) * height;
+    switch (a) {
+      case 'wave':
+      case 'heart':
+        armRz = -2.6 + Math.sin(at * 14) * 0.35;
+        headZ -= 0.1;
+        mouth = 0.5;
+        break;
+      case 'jump':
+      case 'play':
+        rootY = jump(0.5, 0.42);
+        armLz = 2.2;
+        armRz = -2.2;
+        footL = footR = rootY * 0.8;
+        mouth = 0.7;
+        break;
+      case 'spin':
+        break;
+      case 'wiggle':
+      case 'face':
+        rootZ = Math.sin(at * 16) * 0.16;
+        headZ = -Math.sin(at * 16) * 0.12;
+        break;
+      case 'peek':
+        rootY = -Math.sin(Math.min(1, at / 1.6) * Math.PI) * 0.5;
+        break;
+      case 'glasses':
+        armRz = -1.9;
+        armRx = -1.3;
+        headX += 0.12;
+        break;
+      case 'knock':
+      case 'watch':
+        armRz = -1.1;
+        armRx = -1.2 + Math.sin(at * 14) * 0.3;
+        headX += 0.08;
+        break;
+      case 'point':
+        armLz = 1.4;
+        armLx = -0.4;
+        headY -= 0.3;
+        break;
+      case 'yawn':
+        mouth = Math.sin(Math.min(1, at / 1.6) * Math.PI) * 1.5;
+        eyeOpen = 0.15;
+        armRz = -1.7;
+        armRx = -1.5;
+        headX -= 0.15;
+        break;
+      case 'doze':
+        eyeOpen = 0;
+        headX += 0.3;
+        headZ += 0.2;
+        break;
+      case 'eat':
+        armLz = 1.5;
+        armRz = -1.5;
+        armLx = armRx = -1.5;
+        mouth = 0.5 + Math.sin(at * 18) * 0.5;
+        squash += Math.sin(at * 18) * 0.02;
+        blush = 0.6;
+        break;
+    }
+    if (a === 'spin') this.spin = damp(this.spin, Math.PI * 2, 5, dt);
+    else this.spin = this.spin > Math.PI * 1.9 ? 0 : damp(this.spin, 0, 8, dt);
+    if (this.landT < 0.5) squash *= 1 - Math.sin((this.landT / 0.5) * Math.PI) * 0.16 * Math.cos((this.landT / 0.5) * 5);
+
+    // 眨眼
+    this.blinkAt -= dt;
+    if (this.blinkAt <= 0) {
+      this.blinkAt = 2.2 + Math.random() * 3.2;
+      this.blinkT = 0;
+    }
+    this.blinkT += dt;
+    if (this.blinkT < 0.14) eyeOpen = Math.min(eyeOpen, Math.abs(this.blinkT - 0.07) / 0.07);
+
+    // ---- 平滑过渡
+    const k = 14;
+    c.armLz = damp(c.armLz, armLz, k, dt);
+    c.armRz = damp(c.armRz, armRz, k, dt);
+    c.armLx = damp(c.armLx, armLx, k, dt);
+    c.armRx = damp(c.armRx, armRx, k, dt);
+    c.headX = damp(c.headX, headX, 10, dt);
+    c.headY = damp(c.headY, headY, 10, dt);
+    c.headZ = damp(c.headZ, headZ, 10, dt);
+    c.rootY = damp(c.rootY, rootY, 22, dt);
+    c.rootZ = damp(c.rootZ, rootZ, 12, dt);
+    c.squash = damp(c.squash, squash, 20, dt);
+    c.eyeOpen = damp(c.eyeOpen, eyeOpen, 30, dt);
+    c.mouth = damp(c.mouth, mouth, 18, dt);
+    c.blush = damp(c.blush, blush, 6, dt);
+    c.footL = damp(c.footL, footL, 20, dt);
+    c.footR = damp(c.footR, footR, 20, dt);
+    c.tail = damp(c.tail, tail, 10, dt);
+    c.ear = damp(c.ear, ear - vx * 0.5, 8, dt);
+    this.facing = damp(this.facing, facing, 9, dt);
+
+    // ---- 写回关节
+    this.root.rotation.set(0, this.facing + this.spin, 0);
+    this.flipG.rotation.z = p.flying ? t * 11 : damp(this.flipG.rotation.z % (Math.PI * 2), 0, 14, dt);
+    this.bodyG.position.y = c.rootY;
+    this.bodyG.rotation.z = c.rootZ;
+    // 以脚为支点压扁 / 拉长
+    this.bodyG.scale.set(1 / Math.sqrt(c.squash), c.squash, 1 / Math.sqrt(c.squash));
+    this.headG.rotation.set(c.headX, c.headY, c.headZ);
+    this.armL.rotation.set(c.armLx, 0, -c.armLz + vx * 0.5);
+    this.armR.rotation.set(c.armRx, 0, -c.armRz + vx * 0.5);
+    this.footL.position.y = c.footL * 0.3 + (air ? 0.2 : 0);
+    this.footR.position.y = c.footR * 0.3 + (air ? 0.2 : 0);
+    this.footL.rotation.x = c.footL * 0.6;
+    this.footR.rotation.x = c.footR * 0.6;
+    this.tailG.rotation.y = c.tail - vx * 0.6;
+    this.ears.forEach((e, i) => {
+      const base = e.userData.baseZ ?? (e.userData.baseZ = e.rotation.z);
+      e.rotation.z = base + c.ear + (p.held ? Math.sin(t * 9 + i) * 0.05 : 0);
+      e.rotation.x = -vy * 0.35;
+    });
+
+    // 眼睛、表情
+    const closed = c.eyeOpen < 0.12 && (sleepy || a === 'doze' || a === 'yawn');
+    const expr = p.expr;
+    this.eyes.visible = !expr && !closed;
+    this.exprLaugh.visible = expr === 'laugh';
+    this.exprLove.visible = expr === 'love';
+    this.exprDizzy.visible = expr === 'dizzy';
+    this.exprSleep.visible = !expr && closed;
+    this.eyeBalls.forEach((e) => (e.scale.y = Math.max(0.06, c.eyeOpen)));
+    this.pupils.forEach((pu) => pu.position.set(p.look.x * 0.07, -p.look.y * 0.055, 0));
+    if (expr === 'love') this.exprLove.children.forEach((h) => h.scale.setScalar(1 + Math.sin(t * 9) * 0.12));
+    if (expr === 'dizzy') {
+      this.exprDizzy.children.forEach((d, i) => (d.rotation.z = t * (i ? -7 : 7)));
+      this.headG.rotation.z += Math.sin(t * 6) * 0.14;
+    }
+    const open = Math.max(0, c.mouth);
+    this.mouthOpen.visible = open > 0.12;
+    this.mouthSmile.visible = !this.mouthOpen.visible;
+    this.mouthOpen.scale.set(0.75 + open * 0.3, 0.3 + open * 0.75, 1);
+    this.mouthSmile.scale.setScalar(p.mood === 'happy' || p.mood === 'proud' || expr === 'laugh' || expr === 'love' ? 1.25 : p.mood === 'worried' ? 0.7 : 1);
+    this.mouthSmile.rotation.z = p.mood === 'worried' ? Math.PI : 0;
+    this.blush.forEach((b) => ((b.material as THREE.MeshBasicMaterial).opacity = c.blush));
+
+    // 手里的东西
+    const hand = this.outfitG.hand;
+    if (hand?.userData.float) hand.rotation.z = 0.35 + c.armLz - 0.32 + Math.sin(t * 1.6) * 0.08 + vx * 0.6;
+    if (hand?.userData.wave) (hand.userData.wave as THREE.Object3D).rotation.y = Math.sin(t * 6) * 0.35;
+
+    // 影子：离地越高越小越淡
+    const lift = (air ? 1 : 0) + c.rootY;
+    this.shadow.scale.setScalar(1 / (1 + lift * 0.6));
+    (this.shadow.material as THREE.MeshBasicMaterial).opacity = air ? 0.35 : 1;
+  }
+}

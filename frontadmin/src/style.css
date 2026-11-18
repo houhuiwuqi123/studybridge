@@ -9,6 +9,20 @@ body,
     height: 100%;
 }
 
+/* 只给读屏软件看的内容：不占位置、不撑开滚动区域（里面放表格也要用 div 包一层） */
+.sr-only {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0 0 0 0) !important;
+    clip-path: inset(50%) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
+
 /*
  * 学习装扮：主题变量（store/theme.ts 在 <html> 上设置 data-sb-theme）
  *   页面样式只用这些变量，不写死品牌色；学科色、成功绿 / 信息蓝等状态色不随主题变化

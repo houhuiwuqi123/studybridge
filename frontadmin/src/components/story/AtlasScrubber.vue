@@ -1,6 +1,12 @@
 <template>
     <div class="scrub">
-        <button type="button" class="play" :aria-label="playing ? '暂停' : '播放历史'" @click="togglePlay">{{ playing ? '⏸' : '▶' }}</button>
+        <div class="ctrl">
+            <button type="button" class="play" :aria-label="playing ? '暂停' : '播放历史'" @click="togglePlay">{{ playing ? '⏸' : '▶' }}</button>
+            <!-- 播放速度：播放中也能换，马上生效 -->
+            <n-popselect :value="speed" :options="SPEED_OPTIONS" trigger="click" placement="top" @update:value="setSpeed">
+                <button type="button" class="speed" :title="`播放速度 ${speed}×（点一下换）`" aria-label="播放速度">{{ speed }}×</button>
+            </n-popselect>
+        </div>
 
         <div ref="track" class="track" @pointerdown="onDown" @pointermove="onDrag" @pointerup="onUp" @pointercancel="onUp">
             <div class="myth" :style="{ width: pct(MYTH) }"><span>神话</span></div>
@@ -102,6 +108,28 @@ const onInput = (e: Event) => {
 };
 
 // 播放：沿着时间轴匀速前进（按位置而不是按年份，否则远古会走很久）
+/** 播放速度：0.25 / 0.5 / 0.75 / 1 / 2 倍，记在这台设备上 */
+const SPEED_KEY = 'studybridges_atlas_speed';
+const SPEEDS = [0.25, 0.5, 0.75, 1, 2];
+const SPEED_OPTIONS = SPEEDS.map((v) => ({ label: `${v}×`, value: v }));
+const speed = ref(
+    (() => {
+        try {
+            const v = Number(localStorage.getItem(SPEED_KEY));
+            return SPEEDS.includes(v) ? v : 1;
+        } catch {
+            return 1;
+        }
+    })(),
+);
+const setSpeed = (v: number) => {
+    speed.value = v;
+    try {
+        localStorage.setItem(SPEED_KEY, String(v));
+    } catch {
+        /* 存不了就只管这一次 */
+    }
+};
 const playing = ref(false);
 let timer = 0;
 const stop = () => {
@@ -112,13 +140,19 @@ const togglePlay = () => {
     if (playing.value) return stop();
     playing.value = true;
     if (props.year >= 2026) emit('update:year', MYTH_YEAR);
+    // 自己记着精确的位置（不从取整后的年份倒推），慢速时才真的慢：近代刻度很密，取整会让 0.25× 和 0.5× 一样快
+    let cursor = props.year >= 2026 ? 0 : xOfYear(props.year);
+    let sent = props.year >= 2026 ? MYTH_YEAR : props.year;
     timer = window.setInterval(() => {
-        const x = xOfYear(props.year) + 0.0025;
-        if (x >= 1) {
+        // 播放中年份被别处改了（比如在地图上点了一件事）：从那里接着走
+        if (props.year !== sent) cursor = xOfYear(props.year);
+        cursor += 0.0025 * speed.value;
+        if (cursor >= 1) {
             emit('update:year', 2026);
             return stop();
         }
-        emit('update:year', Math.max(yearOfX(x), props.year <= MYTH_YEAR ? -3000 : props.year + 1));
+        const y = sent <= MYTH_YEAR && cursor >= MYTH ? -3000 : yearOfX(cursor);
+        if (y !== sent) emit('update:year', (sent = y));
     }, 80);
 };
 onBeforeUnmount(() => {
@@ -136,6 +170,28 @@ defineExpose({ stop });
     padding: 30px 14px 8px;
     background: #fbf7ee;
     border-top: 1px solid #e9dfc7;
+}
+.ctrl {
+    flex: 0 0 auto;
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+}
+.speed {
+    min-width: 40px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    border: 1px solid #d8c9a3;
+    background: #fff;
+    color: #5c3c00;
+    font: inherit;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+}
+.speed:hover,
+.play:hover {
+    border-color: #b08a3c;
 }
 .play {
     flex: 0 0 auto;

@@ -5,13 +5,27 @@
  * 演示账号：admin / admin123（超级管理员）、mama / 123456（家长）、xiaomi / 123456（孩子）
  */
 import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios';
+import { idbDel, idbGet, idbSet } from '@/utils/filestore';
+import { readMockPlaza } from '@/utils/collab';
+import type { BookFile, ImportUnit } from '@/api/course';
+import type { LabAttempt, LabStats } from '@/api/lab';
+import { labAskReplyText } from './lab';
 import * as D from './data';
+import type { AutoRun } from '@/api/auto';
+import * as A from './auto';
+import { STORY_ERAS } from '@/utils/story';
 import { addDays, parseYmd, starsOf, subjectMeta, weekStart, ymd } from '@/utils/study';
 import { isObjective, judge } from '@/utils/practice';
 import { hintFor, makeQuestions, nextQuestionId } from './questions';
 import { discussReply, draftStory } from './stories';
 import { makeVideoQuestions } from './videos';
-import { orderedPoints, pointQuestions } from './course';
+import { EBOOK_HOME, orderedPoints, pointQuestions } from './course';
+import { lessonGuide, lessonQuestions } from './lessonStudy';
+import { isTip, structureContent, type StructureHint } from '@/utils/structure';
+import { COURSES, GRAPHS, labChallengeNodes, nodeState, type CourseKey } from '@/utils/academy';
+import { lessonOf } from '@/utils/academyLessons';
+import type { LessonContent } from '@/api/course';
+import type { Question } from '@/api/practice';
 import { lookup, nextReview, REVIEW_ROUNDS, tokenize } from '@/utils/english';
 import type { EnSentence, EnText } from '@/api/english';
 import type { Video } from '@/api/video';
@@ -184,6 +198,128 @@ const autoAward = (childId: number) => {
 
 // ---------------------------------------------------------------- AI（演示用的固定话术）
 const delay = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+
+// ---------------------------------------------------------------- 电子课本整理（演示：按页、只整理一次，用规则代替大模型，结果存在浏览器本地）
+// 真实环境由后端做：每一页交给大模型整理后存库（见 backend/internal/service/course/content.go）
+const DOC_KEY = 'doc-pages';
+type DocPage = { status: 'queued' | 'running' | 'done' | 'failed'; content: LessonContent | null; raw?: { paras: string[]; notes: Record<string, string> }; hint?: StructureHint };
+/** 电子课本（按文件）→ 页码 → 整理结果 */
+const docStore: Record<string, Record<number, DocPage>> = {};
+let docLoaded: Promise<void> | null = null;
+const loadDocStore = () =>
+  (docLoaded ??= idbGet<Record<string, Record<number, DocPage>>>(DOC_KEY)
+    .then((v) => {
+      for (const [k, pages] of Object.entries(v ?? {})) docStore[k] = Object.fromEntries(Object.entries(pages).filter(([, x]) => x.status === 'done'));
+    })
+    .catch(() => undefined));
+const saveDocStore = () =>
+  idbSet(DOC_KEY, Object.fromEntries(Object.entries(docStore).map(([k, pages]) => [k, Object.fromEntries(Object.entries(pages).filter(([, x]) => x.status === 'done').map(([n, x]) => [n, { status: x.status, content: x.content }]))]))).catch(() => undefined);
+const docQueue: [string, number][] = [];
+let docWorking = false;
+const runDocQueue = async () => {
+  if (docWorking) return;
+  docWorking = true;
+  try {
+    while (docQueue.length) {
+      const [k, n] = docQueue[0];
+      const pg = docStore[k]?.[n];
+      if (pg && pg.status === 'queued') {
+        pg.status = 'running';
+        await delay(300 + Math.min(900, (pg.raw?.paras.join('').length ?? 0) / 4));
+        try {
+          pg.content = structureContent(pg.raw ?? { paras: [], notes: {} }, pg.hint ?? { subject: '', lesson_kind: '', unit_title: '', title: '' });
+          pg.status = 'done';
+        } catch {
+          pg.status = 'failed';
+        }
+        delete pg.raw;
+        saveDocStore();
+      }
+      docQueue.shift();
+    }
+  } finally {
+    docWorking = false;
+  }
+};
+const docStateOf = (k: string) => {
+  const pages = docStore[k] ?? {};
+  const list = Object.values(pages);
+  const done = list.filter((x) => x.status === 'done').length;
+  const failed = list.filter((x) => x.status === 'failed').length;
+  const status = !list.length ? 'none' : done + failed < list.length ? 'organizing' : failed ? 'partial' : 'done';
+  return { status, total: list.length, done, failed, pages: Object.fromEntries(Object.entries(pages).map(([n, x]) => [n, x.status])), model_ready: true };
+};
+/** 一课的几页拼起来（同后端 course.Merge） */
+const mergePages = (pages: LessonContent[]): LessonContent => {
+  const out: LessonContent = { subject: '', pageType: 'empty', blocks: [], notes: {}, source: 'rules', built_on: 0 };
+  let any = false;
+  for (const c of pages) {
+    out.subject ||= c.subject;
+    out.built_on = Math.max(out.built_on, c.built_on);
+    if (c.pageType !== 'content') {
+      if (!any && out.pageType === 'empty') out.pageType = c.pageType;
+      continue;
+    }
+    any = true;
+    out.pageType = 'content';
+    Object.assign(out.notes, c.notes);
+    out.tips = [...(out.tips ?? []), ...(c.tips ?? [])];
+    c.blocks.forEach((b, i) => {
+      if (c.subject !== 'math' && b.t === 'para' && isTip(b.text)) {
+        out.tips!.push(b.text.trim());
+        return;
+      }
+      const last = out.blocks[out.blocks.length - 1];
+      if (i === 0 && last?.t === 'para' && b.t === 'para' && !/[。！？”…；：]$/.test(last.text.trim())) last.text += b.text;
+      else out.blocks.push({ ...b });
+    });
+  }
+  return out;
+};
+// ---------------------------------------------------------------- 探索工坊
+/** 足迹（不是分数）：碰过几个挑战、一共尝试几次、其中重来的几次、留下几件作品 / 想法 */
+const labStats = (childId: number): LabStats => {
+  const mine = D.labAttempts.filter((x) => x.child_id === childId);
+  return { challenges: new Set(mine.map((x) => x.challenge_id)).size, attempts: mine.length, retries: mine.filter((x) => x.no > 1).length, works: mine.filter((x) => x.status === 'done').length };
+};
+/** 这一次尝试有没有达成目标：造物做成了、模拟撑到最后、大问题聊完 */
+const attemptCompleted = (a: LabAttempt) => a.status === 'done' && (a.kind === 'make' ? a.make?.result === 'ok' : a.kind === 'sim' ? a.sim?.outcome === 'made' : !!a.ask?.final);
+/** 星辰学院的进度（默认值） */
+const gameOf = (childId: number) => {
+  const g = D.labGames[childId] ?? { rover: { levels: [], designs: [] }, trainbot: { best: 0, examples: 0 }, stars: {}, thoughts: {}, learned: {}, cleared: {} };
+  g.stars ??= {};
+  g.thoughts ??= {};
+  g.learned ??= {};
+  g.cleared ??= {};
+  return g;
+};
+/** 星辰学院：挑战所在的知识星还暗着（和它相连的还没点亮），就不能开始 */
+const labLockedReason = (childId: number, challengeId: number) => {
+  const c = D.labChallenges.find((x) => x.id === challengeId);
+  if (!c) return '';
+  const g = gameOf(childId);
+  const at = labChallengeNodes(c.title);
+  if (at.length && at.every(({ course, node }) => nodeState(node, g.stars[course] ?? []) === 'locked')) return `先点亮「${at[0].node.needs.map((id) => GRAPHS[at[0].course].find((n) => n.id === id)?.name).join('、')}」，这颗星才会亮起来`;
+  return '';
+};
+const labChallengeOr404 = (id: unknown) => D.labChallenges.find((x) => x.id === Number(id) && x.status === 1) ?? fail('挑战不存在');
+// ---------------------------------------------------------------- 内容自动化（演示：真实环境是后端每天跑一次的定时任务）
+const autoRunOf = (runs: AutoRun[], added: number, note: string): AutoRun => {
+  const run: AutoRun = { id: nextId(runs), at: now(), by: 'manual', added, note };
+  runs.unshift(run);
+  runs.splice(20);
+  return run;
+};
+const nextMorning = () => {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  d.setHours(6, 0, 0, 0);
+  return Math.floor(d.getTime() / 1000);
+};
+const storyListItem = (s: Story) => {
+  const { segments, ...rest } = s;
+  return { ...rest, segment_count: segments.length, question_count: segments.filter((x) => x.question).length };
+};
 const tutorReply = (text: string, child?: (typeof D.children)[number]) => {
   const name = child?.nickname || '小朋友';
   if (/完成|做完|打卡/.test(text))
@@ -255,10 +391,105 @@ const everCompleted = (childId: number, videoId: number) => D.videoWatches.some(
 const seriesSort = (a: Video, b: Video) => (a.series === b.series ? a.episode - b.episode || a.id - b.id : !a.series ? 1 : !b.series ? -1 : a.series.localeCompare(b.series, 'zh'));
 
 // ---------------------------------------------------------------- 课程库
-const bookItem = (b: (typeof D.courseBooks)[number]) => {
-  const unitIds = D.courseUnits.filter((u) => u.book_id === b.id).map((u) => u.id);
-  return { ...b, unit_count: unitIds.length, point_count: D.coursePoints.filter((x) => unitIds.includes(x.unit_id)).length };
+type Book = (typeof D.courseBooks)[number];
+/** 一个家庭里所有家长的账号 id（家长账号看自己家；孩子账号看自己的家长） */
+const familyUserIds = (u: Ctx['user']) => {
+  const mem = memberOf(u);
+  if (!u || !mem) return u ? [u.id] : [];
+  const kids = mem.role === 'child' ? D.children.filter((c) => c.id === mem.id) : D.children.filter((c) => c.parent_ids.includes(mem.id));
+  const parentIds = new Set(kids.flatMap((c) => c.parent_ids));
+  return [...new Set([...D.parents.filter((x) => parentIds.has(x.id)).map((x) => x.sys_user_id), ...(mem.role === 'child' ? [] : [u.id])])];
 };
+const canManageCourse = (u: Ctx['user']) => permsOf(u).some((x) => x === '*:*:*' || x === 'course:manage:edit');
+/** 平台教材所有人可见；家长导入的只有自己家（和管理员）可见 */
+const bookVisible = (b: Book, u: Ctx['user']) => !b.owner_id || isSuper(u) || familyUserIds(u).includes(b.owner_id);
+/** 管理员（有编辑教材权限）可以改所有教材；家长只能改自己家导入的 */
+const bookEditable = (b: Book, u: Ctx['user']) => canManageCourse(u) || (!!b.owner_id && memberOf(u)?.role !== 'child' && familyUserIds(u).includes(b.owner_id));
+const bookItem = (b: Book, u?: Ctx['user']) => {
+  const unitIds = D.courseUnits.filter((x) => x.book_id === b.id).map((x) => x.id);
+  return { ...b, unit_count: unitIds.length, point_count: D.coursePoints.filter((x) => unitIds.includes(x.unit_id)).length, editable: u ? bookEditable(b, u) : false };
+};
+/** 练习页题目：按课缓存（单元页用单元 id 取负数做 key） */
+const lessonQuestionCache = new Map<number, { sig: number; list: Question[] }>();
+const lessonKey = (p: Params) => (Number(p.lesson_id) || -Number(p.unit_id));
+/** 一课（或一个单元页）用到的知识点 */
+const lessonScope = (p: Params) => {
+  const unit = D.courseUnits.find((u) => u.id === Number(p.unit_id)) ?? fail('单元不存在');
+  const subject = D.courseBooks.find((b) => b.id === unit.book_id)?.subject ?? '';
+  const lesson = Number(p.lesson_id) ? (D.courseLessons.find((l) => l.id === Number(p.lesson_id)) ?? fail('课不存在')) : null;
+  const all = D.coursePoints.filter((x) => x.unit_id === unit.id).sort((a, b) => a.sort - b.sort);
+  const hasLessons = D.courseLessons.some((l) => l.unit_id === unit.id);
+  const points = lesson ? all.filter((x) => x.lesson_id === lesson.id) : hasLessons ? all.filter((x) => !x.lesson_id) : all;
+  return { unit, subject, lesson, points, unitPoints: all.filter((x) => !x.lesson_id && !points.includes(x)) };
+};
+const bookOfUnit = (unitId: unknown) => D.courseBooks.find((b) => b.id === D.courseUnits.find((x) => x.id === Number(unitId))?.book_id);
+/** 改教材内容前检查：p 是提交的数据（新增时带父级 id）；byId 表示 p.id 是要删除的那一行 */
+const assertEditable = (u: Ctx['user'], type: 'book' | 'unit' | 'lesson' | 'point', p: Params) => {
+  let b: Book | undefined;
+  if (type === 'book') b = D.courseBooks.find((x) => x.id === Number(p.id));
+  else if (type === 'unit') b = p.id ? bookOfUnit(p.id) : D.courseBooks.find((x) => x.id === Number(p.book_id));
+  else {
+    const row = p.id ? (type === 'lesson' ? D.courseLessons : D.coursePoints).find((x) => x.id === Number(p.id)) : undefined;
+    b = bookOfUnit(row?.unit_id ?? p.unit_id);
+  }
+  if (!b) return fail('教材不存在');
+  if (!bookEditable(b, u)) fail('平台教材由管理员维护；自己家导入的教材才能修改');
+  return b;
+};
+/** 导入的教材 id 从这里开始编，避免和演示数据撞号 */
+const IMPORT_ID_BASE = 100000;
+const importId = (list: { id: number }[]) => Math.max(IMPORT_ID_BASE, nextId(list));
+/** 导入的教材存在浏览器本地（演示模式刷新页面数据会重置，导入的内容不应该跟着丢） */
+const IMPORTED_KEY = 'course:imported';
+const persistImported = () => {
+  const books = D.courseBooks.filter((b) => b.id >= IMPORT_ID_BASE);
+  const units = D.courseUnits.filter((x) => books.some((b) => b.id === x.book_id));
+  const ids = new Set(units.map((x) => x.id));
+  const data = { books, units, lessons: D.courseLessons.filter((x) => ids.has(x.unit_id)), points: D.coursePoints.filter((x) => ids.has(x.unit_id)), hidden: hiddenBooks, deleted: deletedBooks };
+  return idbSet(IMPORTED_KEY, JSON.parse(JSON.stringify(data))).catch(() => undefined);
+};
+/** 每个家庭从自己家移除（隐藏）的平台教材：家庭键 → 教材 id；平台教材是共用的，家长删的只是自己家的显示 */
+const hiddenBooks: Record<number, number[]> = {};
+/** 管理员删掉的演示教材（刷新后也不再出现） */
+const deletedBooks: number[] = [];
+const familyKey = (u: Ctx['user']) => {
+  // 没有绑定账号的家长 sys_user_id 是 0，不算
+  const ids = familyUserIds(u).filter(Boolean);
+  return ids.length ? Math.min(...ids) : (u?.id ?? 0);
+};
+const childFamilyKey = (childId: number) => {
+  const child = D.children.find((c) => c.id === childId);
+  const ids = D.parents.filter((x) => child?.parent_ids.includes(x.id) && x.sys_user_id).map((x) => x.sys_user_id);
+  return ids.length ? Math.min(...ids) : 0;
+};
+const isHidden = (key: number, bookId: number) => (hiddenBooks[key] ?? []).includes(bookId);
+const restoreImported = (async () => {
+  try {
+    const saved = await idbGet<{ books: Book[]; units: typeof D.courseUnits; lessons: typeof D.courseLessons; points: typeof D.coursePoints; hidden?: Record<number, number[]>; deleted?: number[] }>(IMPORTED_KEY);
+    if (!saved) return;
+    Object.assign(hiddenBooks, saved.hidden ?? {});
+    for (const id of saved.deleted ?? []) {
+      deletedBooks.push(id);
+      clearBook(id);
+      const i = D.courseBooks.findIndex((b) => b.id === id);
+      if (i >= 0) D.courseBooks.splice(i, 1);
+    }
+    D.courseBooks.push(...saved.books);
+    D.courseUnits.push(...saved.units);
+    D.courseLessons.push(...saved.lessons);
+    D.coursePoints.push(...saved.points);
+  } catch {
+    /* 本地文件库不可用（隐私模式）时忽略 */
+  }
+})();
+/** 清空一本教材的内容；已经排好的任务保留，但不再关联知识点 */
+function clearBook(bookId: number) {
+  const old = new Set(D.courseUnits.filter((x) => x.book_id === bookId).map((x) => x.id));
+  const oldPoints = new Set(D.coursePoints.filter((x) => old.has(x.unit_id)).map((x) => x.id));
+  D.tasks.filter((t) => t.point_id && oldPoints.has(t.point_id)).forEach((t) => (t.point_id = undefined));
+  for (const table of [D.courseLessons, D.coursePoints] as { unit_id: number }[][]) for (let i = table.length - 1; i >= 0; i--) if (old.has(table[i].unit_id)) table.splice(i, 1);
+  for (let i = D.courseUnits.length - 1; i >= 0; i--) if (old.has(D.courseUnits[i].id)) D.courseUnits.splice(i, 1);
+}
 /** 知识点进度由关联任务推出：最近一个没被跳过的任务，已完成 = 已学，未完成 = 已排课 */
 const pointProgress = (childId: number, pointId: number) => {
   const t = D.tasks
@@ -274,17 +505,28 @@ const pointProgress = (childId: number, pointId: number) => {
 };
 
 // ---------------------------------------------------------------- 英语精读
-/** 演示课文所有家庭可见；家长录入的课文只有这个孩子的家长可见 */
-const textVisible = (t: EnText, childId: number) => {
-  if (t.source === 'demo') return true;
+/** 家庭内容（家长录入的课文）：只有这个孩子的家长（和管理员录入的）可见 */
+const familyVisible = (createdBy: number, childId: number) => {
   const child = D.children.find((c) => c.id === childId);
   const parentUserIds = D.parents.filter((x) => child?.parent_ids.includes(x.id)).map((x) => x.sys_user_id);
-  return parentUserIds.includes(t.created_by) || D.users.some((u) => u.id === t.created_by && isSuper(u));
+  return parentUserIds.includes(createdBy) || D.users.some((u) => u.id === createdBy && isSuper(u));
 };
+/** 是不是这个孩子家里的家长导入的 */
+const familyOwns = (ownerId: number, childId: number) => {
+  const child = D.children.find((c) => c.id === childId);
+  return D.parents.some((x) => child?.parent_ids.includes(x.id) && x.sys_user_id === ownerId);
+};
+/** 家庭电子课本在本地文件库里的键：同一家庭（按第一位家长）同一册一份 */
+const bookFileKey = (child: (typeof D.children)[number], bookId: unknown) => `bookfile:${[...child.parent_ids].sort((a, b) => a - b)[0] ?? 0}:${Number(bookId)}`;
+/** 演示课文所有家庭可见；家长录入的课文只有这个孩子的家长可见 */
+const textVisible = (t: EnText, childId: number) => t.source !== 'family' || familyVisible(t.created_by, childId);
+/** 查词典：先按词尾变化找原形，再查不规则变化（went → go） */
+const dictHit = (key: string) => lookup(D.dictionary, key) ?? (D.wordBase[key] && D.dictionary[D.wordBase[key]] ? { base: D.wordBase[key], entry: D.dictionary[D.wordBase[key]] } : null);
 const textItem = (t: EnText) => {
   const { sentences, glossary, ...rest } = t;
   const u = D.courseUnits.find((x) => x.id === t.unit_id);
-  return { ...rest, sentence_count: sentences.length, unit_title: u ? [u.no, u.title].filter(Boolean).join(' ') : '' };
+  const series = D.enSeries.find((x) => x.key === t.series);
+  return { ...rest, sentence_count: sentences.length, unit_title: u ? [u.no, u.title].filter(Boolean).join(' ') : (series?.title ?? (t.source === 'family' ? '我家的读物' : '')) };
 };
 /** 单元重点词：课程库里这个单元的英语单词条目 */
 const unitWords = (unitId: number) =>
@@ -396,6 +638,27 @@ const routes: Record<string, Handler> = {
     return null;
   },
 
+  // 服务监控：演示模式没有后端，给一份模拟数据（demo=true，页面上会标出来）
+  'GET system/monitor/server': () => {
+    const up = Math.floor(performance.now() / 1000);
+    const wave = (base: number, amp: number) => Math.round((base + Math.sin(Date.now() / 7000) * amp) * 10) / 10;
+    const svc = (key: string, name: string, status: string, detail: string, info: [string, string | number][] = [], latency_ms = 0) => ({ key, name, status, detail, latency_ms, info: info.map(([label, value]) => ({ label, value: String(value) })) });
+    return {
+      demo: true,
+      checked_on: now(),
+      server: { hostname: 'demo-server', os: 'windows', platform: 'Windows Server 2025', arch: 'amd64', cpus: 4, cpu_model: '演示 CPU', cpu_percent: wave(18, 8), uptime: 86400 * 3 + up, mem: { total: 16 * 2 ** 30, used: wave(7.2, 0.4) * 2 ** 30, percent: wave(45, 2.5) }, disk: { path: 'C:', total: 200 * 2 ** 30, used: 92 * 2 ** 30, percent: 46 }, go_version: 'go1.25', pid: 4242, started_on: now() - up, app_uptime: up, process: { rss: 48 * 2 ** 20, goroutines: 23, cpu_percent: 0.4 } },
+      services: [
+        svc('api', '后端接口', 'warn', '演示模式：没有连接后端，所有数据在浏览器里模拟', [['模式', '演示']]),
+        svc('mysql', '业务库（MySQL）', 'off', '演示模式不连数据库'),
+        svc('mysql_admin', '后台库（MySQL）', 'off', '演示模式不连数据库'),
+        svc('redis', 'Redis', 'off', '演示模式不连 Redis'),
+        svc('llm', '大模型', 'off', '演示模式：AI 回复是固定话术'),
+        svc('rooms', '组队房间（WebSocket）', 'ok', '演示模式用浏览器标签页之间的广播代替', [['方式', 'BroadcastChannel']]),
+        svc('content_queue', '学习页整理队列', 'ok', '空闲（演示模式在浏览器里整理）', [['排队中', 0]]),
+        svc('storage', '文件存储', 'ok', '电子课本存在这台设备的浏览器里', [['位置', 'IndexedDB']]),
+      ],
+    };
+  },
   'GET system/dept/list': (p) => tree(D.depts.filter(kw({ keyword: p.name }, 'name'))),
   'GET system/dept/treeselect': () => tree(D.depts),
   'POST system/dept/add': (p) => D.depts.push({ ...p, id: nextId(D.depts), created_on: now() }) && null,
@@ -724,7 +987,13 @@ const routes: Record<string, Handler> = {
     const term = new Date().getMonth() >= 7 || new Date().getMonth() === 0 ? 1 : 2;
     const books = D.courseBooks.filter((b) => b.subject === 'english' && b.grade === child.grade && b.status === 1);
     const book = books.find((b) => b.term === term) ?? books[0];
-    if (!book) return { book_id: 0, book_title: '', units: [] };
+    const withLogs = (t: EnText) => {
+      const logs = D.readLogs.filter((r) => r.child_id === child.id && r.text_id === t.id);
+      return { ...textItem(t), read_count: logs.length, read_on: logs.reduce((m, r) => Math.max(m, r.created_on), 0) };
+    };
+    const family = D.enTexts.filter((t) => t.source === 'family' && !t.unit_id && textVisible(t, child.id)).map(withLogs);
+    const series = D.enSeries.map((x) => ({ ...x, texts: D.enTexts.filter((t) => t.source === 'library' && t.series === x.key).map(withLogs) }));
+    if (!book) return { book_id: 0, book_title: '', units: [], family, series };
     const units = D.courseUnits
       .filter((u) => u.book_id === book.id)
       .sort((a, b) => a.sort - b.sort)
@@ -739,7 +1008,21 @@ const routes: Record<string, Handler> = {
             return { ...textItem(t), read_count: logs.length, read_on: logs.reduce((m, r) => Math.max(m, r.created_on), 0) };
           }),
       }));
-    return { book_id: book.id, book_title: book.title, units };
+    return { book_id: book.id, book_title: book.title, units, family, series };
+  },
+  'GET english/read/logs': (p, { user }) => {
+    const child = childOr404(user, p.child_id);
+    const logs = D.readLogs.filter((r) => r.child_id === child.id).sort((a, b) => a.created_on - b.created_on);
+    const seen: Record<number, number> = {};
+    const list = logs
+      .map((r) => {
+        const t = D.enTexts.find((x) => x.id === r.text_id);
+        const u = t && D.courseUnits.find((x) => x.id === t.unit_id);
+        seen[r.text_id] = (seen[r.text_id] ?? 0) + 1;
+        return { ...r, text_title: t?.title ?? '(已删除的课文)', unit_title: u ? [u.no, u.title].filter(Boolean).join(' ') : t ? textItem(t).unit_title : '', nth: seen[r.text_id] };
+      })
+      .reverse();
+    return { ...page(list, p), stats: { texts: Object.keys(seen).length, times: logs.length, seconds: logs.reduce((n, r) => n + r.seconds, 0) } };
   },
   'GET english/text/detail': (p, { user }) => {
     const child = childOr404(user, p.child_id);
@@ -750,7 +1033,7 @@ const routes: Record<string, Handler> = {
       for (const tk of tokenize(s.en)) {
         if (!tk.word || dict[tk.key]) continue;
         const own = t.glossary[tk.key];
-        const hit = lookup(D.dictionary, tk.key);
+        const hit = dictHit(tk.key);
         if (own) dict[tk.key] = { zh: own, phonetic: hit?.entry.phonetic ?? '' };
         else if (hit) dict[tk.key] = hit.entry;
       }
@@ -844,23 +1127,62 @@ const routes: Record<string, Handler> = {
     child.points += points;
     return { advanced, mastered, points };
   },
+  // 词库：采集的常用词表
+  'GET english/wordlists': (p, { user }) => {
+    const child = childOr404(user, p.child_id);
+    const mine = new Set(D.wordBook.filter((w) => w.child_id === child.id).map((w) => w.word));
+    return D.wordLists.map((l) => {
+      const words = l.words.map((w) => {
+        const key = w.toLowerCase();
+        const e = dictHit(key)?.entry;
+        return { word: w, zh: e?.zh ?? '', phonetic: e?.phonetic ?? '', added: mine.has(key) };
+      });
+      return { key: l.key, title: l.title, total: words.length, added: words.filter((w) => w.added).length, words };
+    });
+  },
+  'POST english/wordlist/add': (p, { user }) => {
+    const child = childOr404(user, p.child_id);
+    const l = D.wordLists.find((x) => x.key === p.key) ?? fail('词表不存在');
+    const mine = new Set(D.wordBook.filter((w) => w.child_id === child.id).map((w) => w.word));
+    const todo = l.words.filter((w) => !mine.has(w.toLowerCase())).slice(0, Math.min(20, Math.max(1, Number(p.count) || 10)));
+    for (const w of todo) {
+      const key = w.toLowerCase();
+      const e = dictHit(key)?.entry;
+      D.wordBook.push({ id: nextId(D.wordBook), child_id: child.id, word: key, zh: e?.zh ?? '', phonetic: e?.phonetic ?? '', sentence: '', text_id: 0, mark: 'both', note: '', stage: 0, next_review: ymd(), last_review: 0, created_on: now() });
+    }
+    return { added: todo.length };
+  },
+  // 读物库概览（管理端）
+  'GET english/library': (_p, { user }) => {
+    const item = (t: EnText) => ({ ...textItem(t), has_zh: t.sentences.every((x) => !!x.zh) });
+    const fam = familyUserIds(user);
+    return {
+      series: D.enSeries.map((x) => ({ ...x, texts: D.enTexts.filter((t) => t.source === 'library' && t.series === x.key).map(item) })),
+      dict_words: Object.keys(D.dictionary).length,
+      mine: D.enTexts.filter((t) => t.source === 'family' && (isSuper(user) || fam.includes(t.created_by))).map(item),
+    };
+  },
+  'GET english/text/preview': (p) => D.enTexts.find((x) => x.id === Number(p.id)) ?? fail('课文不存在'),
   'GET english/text/list': (p, { user }) => D.enTexts.filter((t) => t.unit_id === Number(p.unit_id) && (t.source === 'demo' || t.created_by === user!.id)),
   'POST english/text/save': (p, { user }) => {
     if (!p.sentences?.length) fail('课文至少要有一句');
     if (p.id) {
       const t = D.enTexts.find((x) => x.id === p.id) ?? fail('课文不存在');
-      if (t.source === 'demo' && !isSuper(user)) fail('演示课文只有管理员能修改，可以新建一篇自己的');
+      if (t.source !== 'family' && !isSuper(user)) fail('平台的课文只有管理员能修改');
       Object.assign(t, { title: p.title, intro: p.intro, sentences: p.sentences, glossary: p.glossary ?? {} });
       return { id: t.id };
     }
-    const unit = D.courseUnits.find((u) => u.id === p.unit_id) ?? fail('单元不存在');
-    const id = nextId(D.enTexts);
-    D.enTexts.push({ id, book_id: unit.book_id, unit_id: unit.id, title: p.title, intro: p.intro ?? '', sentences: p.sentences, glossary: p.glossary ?? {}, source: isSuper(user) ? 'demo' : 'family', created_by: user!.id, created_on: now() });
+    // 可以挂到课本的某个单元，也可以不挂（unit_id = 0，显示在“我家的读物”）
+    const unit = p.unit_id ? (D.courseUnits.find((u) => u.id === p.unit_id) ?? fail('单元不存在')) : null;
+    // 家长导入的从 500 开始编号，不和读物库（1000 起）撞
+    const id = Math.max(500, ...D.enTexts.filter((t) => t.id < 1000).map((t) => t.id + 1));
+    D.enTexts.push({ id, book_id: unit?.book_id ?? 0, unit_id: unit?.id ?? 0, title: p.title, intro: p.intro ?? '', sentences: p.sentences, glossary: p.glossary ?? {}, source: 'family', series: '', level: 0, origin: p.origin ?? '', created_by: user!.id, created_on: now() });
     return { id };
   },
   'POST english/text/remove': (p, { user }) => {
     const t = D.enTexts.find((x) => x.id === p.id) ?? fail('课文不存在');
-    if (t.created_by !== user!.id && !isSuper(user)) fail('只能删除自己录入的课文');
+    if (t.source !== 'family') fail('平台读物不能删除');
+    if (!familyUserIds(user).includes(t.created_by) && !isSuper(user)) fail('只能删除自己家导入的读物');
     D.enTexts.splice(D.enTexts.indexOf(t), 1);
     return null;
   },
@@ -870,15 +1192,18 @@ const routes: Record<string, Handler> = {
   },
 
   // ======== 课程库
-  'GET course/book/list': (p) =>
+  // hidden=1 只返回自己家移除的平台教材（用来恢复）；默认不含它们
+  'GET course/book/list': (p, { user }) =>
     D.courseBooks
+      .filter((b) => bookVisible(b, user))
+      .filter((b) => isHidden(familyKey(user), b.id) === (Number(p.hidden) === 1))
       .filter((b) => !has(p.subject) || b.subject === p.subject)
       .filter((b) => !has(p.grade) || b.grade === Number(p.grade))
       .filter((b) => !has(p.term) || b.term === Number(p.term))
       .sort((a, b) => a.grade - b.grade || a.term - b.term || a.sort - b.sort)
-      .map(bookItem),
-  'GET course/book/detail': (p) => {
-    const b = D.courseBooks.find((x) => x.id === Number(p.id)) ?? fail('教材不存在');
+      .map((b) => bookItem(b, user)),
+  'GET course/book/detail': (p, { user }) => {
+    const b = D.courseBooks.find((x) => x.id === Number(p.id) && bookVisible(x, user)) ?? fail('教材不存在');
     const units = D.courseUnits
       .filter((u) => u.book_id === b.id)
       .sort((x, y) => x.sort - y.sort)
@@ -887,9 +1212,48 @@ const routes: Record<string, Handler> = {
         lessons: D.courseLessons.filter((l) => l.unit_id === u.id).sort((x, y) => x.sort - y.sort),
         points: orderedPoints(b.id).filter((pt) => pt.unit_id === u.id),
       }));
-    return { ...b, units };
+    return { ...b, units, editable: bookEditable(b, user) };
   },
-  'POST course/book/save': (p) => {
+  // 从文件导入：前端已把 PDF 目录 / 表格解析成 单元 → 课 → 知识点；带 id 表示替换那本教材的内容
+  'POST course/book/import': async (p, { user }) => {
+    if (memberOf(user)?.role === 'child') fail('教材请爸爸妈妈来导入');
+    const units = (p.units ?? []) as ImportUnit[];
+    let book: Book;
+    if (p.id) {
+      book = assertEditable(user, 'book', p);
+      Object.assign(book, p.book);
+      clearBook(book.id);
+    } else {
+      book = { ...p.book, id: importId(D.courseBooks), ebook_url: EBOOK_HOME, status: 1, sort: D.courseBooks.length, created_on: now(), owner_id: isSuper(user) ? 0 : user!.id };
+      D.courseBooks.push(book);
+    }
+    const marks: Record<string, number> = {};
+    let lessons = 0;
+    let points = 0;
+    units.forEach((u, ui) => {
+      const unit_id = importId(D.courseUnits);
+      D.courseUnits.push({ id: unit_id, book_id: book.id, no: u.no ?? '', title: u.title, goal: u.goal ?? '', weeks: u.weeks || 2, sort: ui });
+      if (u.pdf_page) marks[`u${unit_id}`] = u.pdf_page;
+      let ps = 0;
+      const addPoint = (pt: ImportUnit['points'][number], lesson_id: number) => {
+        D.coursePoints.push({ id: importId(D.coursePoints), unit_id, lesson_id, kind: pt.kind, title: pt.title, detail: pt.detail ?? '', items: pt.items ?? [], minutes: pt.minutes || 10, level: pt.level || 1, sort: ps++ });
+        points++;
+      };
+      (u.points ?? []).forEach((pt) => addPoint(pt, 0));
+      (u.lessons ?? []).forEach((l, li) => {
+        const lesson_id = importId(D.courseLessons);
+        D.courseLessons.push({ id: lesson_id, unit_id, kind: l.kind, no: l.no ?? '', title: l.title, optional: !!l.optional, author: l.author ?? '', content: l.content ?? '', page: l.page ?? null, sort: li });
+        if (l.pdf_page) marks[`l${lesson_id}`] = l.pdf_page;
+        lessons++;
+        (l.points ?? []).forEach((pt) => addPoint(pt, lesson_id));
+      });
+    });
+    await persistImported();
+    return { id: book.id, units: units.length, lessons, points, marks };
+  },
+  'POST course/book/save': (p, { user }) => {
+    if (p.id) assertEditable(user, 'book', p);
+    else if (!canManageCourse(user)) fail('请用“导入教材”添加');
     if (p.id) {
       Object.assign(D.courseBooks.find((b) => b.id === p.id) ?? fail('教材不存在'), p);
       return { id: p.id };
@@ -898,12 +1262,28 @@ const routes: Record<string, Handler> = {
     D.courseBooks.push({ ...p, id, sort: D.courseBooks.length, created_on: now() });
     return { id };
   },
-  'POST course/book/remove': (p) => {
-    if (D.courseUnits.some((u) => u.book_id === p.id)) fail('请先删除这本教材里的单元');
-    D.courseBooks.splice(D.courseBooks.findIndex((b) => b.id === p.id), 1);
+  // 从自己家移除 / 恢复平台教材：教材本身不动，别的家庭不受影响
+  'POST course/book/hide': async (p, { user }) => {
+    if (memberOf(user)?.role === 'child') fail('请爸爸妈妈来操作');
+    const b = D.courseBooks.find((x) => x.id === Number(p.id) && bookVisible(x, user)) ?? fail('教材不存在');
+    const key = familyKey(user);
+    const list = (hiddenBooks[key] ?? []).filter((id) => id !== b.id);
+    if (p.hidden) list.push(b.id);
+    hiddenBooks[key] = list;
+    await persistImported();
     return null;
   },
-  'POST course/unit/save': (p) => {
+  'POST course/book/remove': (p, { user }) => {
+    assertEditable(user, 'book', p);
+    if (p.id < IMPORT_ID_BASE) deletedBooks.push(p.id);
+    // 整本删除：单元、课、知识点一起删
+    clearBook(p.id);
+    D.courseBooks.splice(D.courseBooks.findIndex((b) => b.id === p.id), 1);
+    persistImported();
+    return null;
+  },
+  'POST course/unit/save': (p, { user }) => {
+    assertEditable(user, 'unit', p);
     if (p.id) {
       Object.assign(D.courseUnits.find((u) => u.id === p.id) ?? fail('单元不存在'), p);
       return { id: p.id };
@@ -912,12 +1292,14 @@ const routes: Record<string, Handler> = {
     D.courseUnits.push({ ...p, id, sort: D.courseUnits.filter((u) => u.book_id === p.book_id).length });
     return { id };
   },
-  'POST course/unit/remove': (p) => {
+  'POST course/unit/remove': (p, { user }) => {
+    assertEditable(user, 'unit', p);
     if (D.courseLessons.some((l) => l.unit_id === p.id) || D.coursePoints.some((x) => x.unit_id === p.id)) fail('请先删除单元里的课和知识点');
     D.courseUnits.splice(D.courseUnits.findIndex((u) => u.id === p.id), 1);
     return null;
   },
-  'POST course/lesson/save': (p) => {
+  'POST course/lesson/save': (p, { user }) => {
+    assertEditable(user, 'lesson', p);
     if (p.id) {
       Object.assign(D.courseLessons.find((l) => l.id === p.id) ?? fail('课不存在'), p);
       return { id: p.id };
@@ -926,12 +1308,14 @@ const routes: Record<string, Handler> = {
     D.courseLessons.push({ ...p, id, sort: D.courseLessons.filter((l) => l.unit_id === p.unit_id).length });
     return { id };
   },
-  'POST course/lesson/remove': (p) => {
+  'POST course/lesson/remove': (p, { user }) => {
+    assertEditable(user, 'lesson', p);
     if (D.coursePoints.some((x) => x.lesson_id === p.id)) fail('请先删除这一课的知识点');
     D.courseLessons.splice(D.courseLessons.findIndex((l) => l.id === p.id), 1);
     return null;
   },
-  'POST course/point/save': (p) => {
+  'POST course/point/save': (p, { user }) => {
+    assertEditable(user, 'point', p);
     if (p.id) {
       Object.assign(D.coursePoints.find((x) => x.id === p.id) ?? fail('知识点不存在'), p);
       return { id: p.id };
@@ -940,7 +1324,8 @@ const routes: Record<string, Handler> = {
     D.coursePoints.push({ ...p, id, sort: D.coursePoints.filter((x) => x.unit_id === p.unit_id && x.lesson_id === p.lesson_id).length + 100 });
     return { id };
   },
-  'POST course/point/remove': (p) => {
+  'POST course/point/remove': (p, { user }) => {
+    assertEditable(user, 'point', p);
     // 已排课的任务保留，只是不再关联知识点
     D.tasks.filter((t) => t.point_id === p.id).forEach((t) => (t.point_id = undefined));
     D.coursePoints.splice(D.coursePoints.findIndex((x) => x.id === p.id), 1);
@@ -954,6 +1339,144 @@ const routes: Record<string, Handler> = {
     });
     return null;
   },
+  // 家庭上传的电子课本：文件和信息都存在浏览器本地文件库（演示）；后端应存对象存储 + course_book_file 表
+  'GET course/book/file': async (p, { user }) => (await idbGet<BookFile>(bookFileKey(childOr404(user, p.child_id), p.book_id))) ?? null,
+  'POST course/book/file/upload': async (p, { user }) => {
+    const child = childOr404(user, p.child_id);
+    if (memberOf(user)?.role === 'child') fail('电子课本请爸爸妈妈上传');
+    const file = p.file;
+    if (!(file instanceof File)) return fail('请选择 PDF 文件');
+    if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) fail('只能上传 PDF 文件');
+    const key = bookFileKey(child, p.book_id);
+    const meta: BookFile = { id: Date.now(), book_id: Number(p.book_id), name: file.name, size: file.size, page_count: Number(p.page_count) || 0, offset: 0, marks: {}, url: `idb:${key}:blob`, created_by: user!.id, created_on: now() };
+    await idbSet(`${key}:blob`, file);
+    await idbSet(key, meta);
+    return meta;
+  },
+  'POST course/book/file/setting': async (p, { user }) => {
+    const child = childOr404(user, p.child_id);
+    if (memberOf(user)?.role === 'child') fail('请爸爸妈妈来设置');
+    const key = bookFileKey(child, p.book_id);
+    const meta = (await idbGet<BookFile>(key)) ?? fail('还没有上传电子课本');
+    if (has(p.offset)) meta.offset = Number(p.offset);
+    if (p.marks) Object.assign(meta.marks, p.marks);
+    if (p.key) {
+      if (Number(p.page) > 0) meta.marks[p.key] = Number(p.page);
+      else delete meta.marks[p.key];
+    }
+    await idbSet(key, meta);
+    return meta;
+  },
+  'POST course/book/file/remove': async (p, { user }) => {
+    const key = bookFileKey(childOr404(user, p.child_id), p.book_id);
+    await idbDel(key);
+    await idbDel(`${key}:blob`);
+    return null;
+  },
+  // ======== 我的课本：学习页（知识总结 + 注意事项）、练习页
+  'GET course/lesson/guide': (p, { user }) => {
+    childOr404(user, p.child_id);
+    const { points, lesson, subject, unit } = lessonScope(p);
+    // 整本书的知识点按课本顺序排好，用来找“前面学过 / 后面会学”
+    const units = D.courseUnits.filter((u) => u.book_id === unit.book_id).sort((a, b) => a.sort - b.sort);
+    const order = (x: (typeof D.coursePoints)[number]) => {
+      const ui = units.findIndex((u) => u.id === x.unit_id);
+      const l = x.lesson_id ? D.courseLessons.find((y) => y.id === x.lesson_id) : undefined;
+      return ui * 1e6 + (l ? l.sort + 1 : 0) * 1e3 + x.sort;
+    };
+    const book = D.coursePoints.filter((x) => units.some((u) => u.id === x.unit_id)).sort((a, b) => order(a) - order(b));
+    const whereOf = (x: (typeof D.coursePoints)[number]) => {
+      const u = units.find((y) => y.id === x.unit_id);
+      const l = x.lesson_id ? D.courseLessons.find((y) => y.id === x.lesson_id) : undefined;
+      return l ? [l.no && /^\d+$/.test(l.no) ? `第 ${l.no} 课` : l.no, l.title].filter(Boolean).join(' ') : [u?.no, u?.title].filter(Boolean).join(' ');
+    };
+    return lessonGuide(points, lesson, subject, book, whereOf);
+  },
+  'POST course/lesson/practice': async (p, { user }) => {
+    const child = childOr404(user, p.child_id);
+    const s = lessonScope(p);
+    const enSentences = s.subject === 'english' ? D.enTexts.filter((t) => t.unit_id === Number(p.unit_id) && t.source !== 'family').flatMap((t) => t.sentences) : [];
+    const key = lessonKey(p);
+    // 同一课的题目留着（错题本要按题目找回来），换了电子课本文字就重新出
+    const sig = String(p.text ?? '').length;
+    let qs = lessonQuestionCache.get(key);
+    if (!qs || qs.sig !== sig) {
+      if (p.text) await delay(600);
+      const made = lessonQuestions({ subject: s.subject, points: s.points, unitPoints: s.unitPoints, lesson: s.lesson, enSentences, text: String(p.text ?? '').slice(0, 6000) }).map((x, i) => ({ ...x, id: nextQuestionId(), lesson_id: key, sort: i }));
+      D.questions.push(...made);
+      qs = { sig, list: made };
+      lessonQuestionCache.set(key, qs);
+    }
+    const last = D.lessonPractices.filter((x) => x.child_id === child.id && x.lesson_key === key).sort((a, b) => b.created_on - a.created_on)[0] ?? null;
+    return { questions: qs.list, last };
+  },
+  'POST course/lesson/practice/submit': (p, { user }) => {
+    const child = childOr404(user, p.child_id);
+    const key = lessonKey(p);
+    const qs = lessonQuestionCache.get(key)?.list ?? fail('题目已经过期，请重新打开练习');
+    let correct = 0;
+    let sum = 0;
+    let wrongAdded = 0;
+    for (const q of qs) {
+      const a = (p.answers as any[]).find((x) => x.question_id === q.id);
+      const objective = !!a && isObjective(q, a.answer);
+      const ok = a ? (objective ? judge(q, a.answer) : !!a.correct) : false;
+      sum += a ? (objective ? (ok ? (a.attempts > 1 ? 60 : 100) : 0) : Math.max(0, Math.min(100, Number(a.score) || 0))) : 0;
+      if (ok) correct++;
+      else if (a) {
+        const w = D.wrongs.find((x) => x.child_id === child.id && x.question_id === q.id);
+        if (w) Object.assign(w, { wrong_count: w.wrong_count + 1, status: 0, last_answer: a.answer ?? '', last_wrong_on: now(), mastered_on: 0 });
+        else D.wrongs.push({ id: nextId(D.wrongs), child_id: child.id, question_id: q.id, last_answer: a.answer ?? '', wrong_count: 1, status: 0, last_wrong_on: now(), mastered_on: 0 });
+        wrongAdded++;
+      }
+    }
+    const score = qs.length ? Math.round(sum / qs.length) : 0;
+    const rec = { id: nextId(D.lessonPractices), child_id: child.id, lesson_key: key, score, stars: starsOf(score), correct, total: qs.length, created_on: now() };
+    D.lessonPractices.push(rec);
+    return { ...rec, wrong_added: wrongAdded };
+  },
+
+  // ======== 电子课本整理：按页、只整理一次
+  'GET course/book/doc': async (p, { user }) => {
+    const child = childOr404(user, p.child_id);
+    await loadDocStore();
+    const meta = await idbGet<BookFile>(bookFileKey(child, p.book_id));
+    return meta ? docStateOf(String(meta.id)) : { status: 'none', total: 0, done: 0, failed: 0, pages: {}, model_ready: true };
+  },
+  'POST course/book/organize': async (p, { user }) => {
+    const child = childOr404(user, p.child_id);
+    if (memberOf(user)?.role === 'child') fail('请爸爸妈妈来整理电子课本');
+    await loadDocStore();
+    const meta = (await idbGet<BookFile>(bookFileKey(child, p.book_id))) ?? fail('还没有上传电子课本');
+    const k = String(meta.id);
+    const pages = (docStore[k] ??= {});
+    let queued = 0;
+    for (const x of p.pages as { page: number; raw: DocPage['raw']; hint: StructureHint }[]) {
+      const cur = pages[x.page];
+      if (cur && cur.status !== 'failed') continue; // 整理过的页不再整理
+      pages[x.page] = { status: 'queued', content: null, raw: x.raw, hint: x.hint };
+      docQueue.push([k, x.page]);
+      queued++;
+    }
+    runDocQueue();
+    return { ...docStateOf(k), queued };
+  },
+  'GET course/lesson/content': async (p, { user }) => {
+    const child = childOr404(user, p.child_id);
+    await loadDocStore();
+    const meta = await idbGet<BookFile>(bookFileKey(child, p.book_id));
+    const from = Number(p.from);
+    const to = Number(p.to);
+    if (!meta || !from || to < from) return { status: 'none', content: null };
+    const pages = docStore[String(meta.id)] ?? {};
+    const list = Array.from({ length: to - from + 1 }, (_, i) => pages[from + i]);
+    const done = list.filter((x) => x?.status === 'done');
+    if (done.length === list.length) return { status: 'done', content: mergePages(done.map((x) => x!.content!)), done: done.length, total: list.length };
+    if (list.some((x) => x && (x.status === 'queued' || x.status === 'running'))) return { status: 'working', content: null, done: done.length, total: list.length };
+    if (list.some((x) => x?.status === 'failed')) return { status: 'failed', content: null, done: done.length, total: list.length };
+    return { status: 'none', content: null, done: done.length, total: list.length };
+  },
+
   'GET course/progress': (p, { user }) => {
     const child = childOr404(user, p.child_id);
     return orderedPoints(Number(p.book_id)).map((pt) => pointProgress(child.id, pt.id));
@@ -961,8 +1484,8 @@ const routes: Record<string, Handler> = {
   'GET course/child/books': (p, { user }) => {
     const child = childOr404(user, p.child_id);
     return D.courseBooks
-      .filter((b) => b.status === 1 && b.grade === child.grade)
-      .sort((a, b) => a.term - b.term || a.sort - b.sort)
+      .filter((b) => b.status === 1 && (b.owner_id ? familyOwns(b.owner_id, child.id) : b.grade === child.grade) && !isHidden(childFamilyKey(child.id), b.id))
+      .sort((a, b) => a.grade - b.grade || a.term - b.term || a.sort - b.sort)
       .map((b) => {
         const prog = orderedPoints(b.id).map((pt) => pointProgress(child.id, pt.id).status);
         return { ...bookItem(b), done: prog.filter((s) => s === 2).length, planned: prog.filter((s) => s === 1).length };
@@ -1157,6 +1680,121 @@ const routes: Record<string, Handler> = {
   },
 
   // ======== 故事馆
+  // ======== 内容自动化：故事
+  'GET story/auto': () => ({ setting: A.storyAutoSetting, runs: A.storyAutoRuns, pending: D.stories.filter((x) => x.status === 0).length, next_at: nextMorning() }),
+  'POST story/auto/save': (p) => {
+    Object.assign(A.storyAutoSetting, p);
+    return null;
+  },
+  'POST story/auto/run': async (p) => {
+    const setting = A.storyAutoSetting;
+    const count = Math.max(1, Math.min(10, Number(p.count) || setting.per_week));
+    await delay(1200);
+    const have = new Set(D.stories.map((x) => x.title));
+    // 每个“时代 × 中外”现在有几篇：少的先补
+    const gap = (era: string, region: string) => D.stories.filter((x) => x.era === era && x.region === region).length;
+    const interests = D.children.flatMap((c) => c.interests);
+    const pool = A.STORY_TOPICS.filter((t) => !have.has(t.topic) && (!setting.categories.length || setting.categories.includes(t.category)))
+      .map((t) => ({ t, w: (setting.fill_gaps ? -gap(t.era, t.region) * 10 : 0) + (setting.by_interest && t.tags.some((g) => interests.some((i) => g.includes(i) || i.includes(g))) ? 5 : 0) + Math.random() }))
+      .sort((a, b) => b.w - a.w)
+      .slice(0, count);
+    if (!pool.length) fail('题目池里的故事都写过了，可以在设置里放宽故事类型');
+    const added = pool.map(({ t }) => {
+      const draft = draftStory(t.topic, t.category, 3, t.region, t.era);
+      const story = { ...draft, year: t.year, tags: t.tags, status: setting.publish === 'auto' ? 1 : 0, id: nextId(D.stories), read_count: 0, created_on: now() } as Story;
+      D.stories.push(story);
+      return story;
+    });
+    const byEra = new Map<string, number>();
+    for (const x of added) {
+      const k = `${STORY_ERAS.find((e) => e.key === x.era)?.[x.region]?.name ?? x.era} · ${x.region === 'cn' ? '中国' : '世界'}`;
+      byEra.set(k, (byEra.get(k) ?? 0) + 1);
+    }
+    const run = autoRunOf(A.storyAutoRuns, added.length, `补了 ${added.length} 篇：${[...byEra].map(([k, n]) => `${k} ${n}`).join('、')}${setting.publish === 'review' ? '（在待审核里）' : ''}`);
+    return { added: added.map(storyListItem), run };
+  },
+  'POST story/publish': (p) => {
+    let count = 0;
+    for (const s of D.stories) if ((p.ids as number[]).includes(s.id) && s.status === 0) (s.status = 1), count++;
+    return { count };
+  },
+
+  // ======== 内容自动化：视频
+  'GET video/auto': () => ({
+    setting: A.videoAutoSetting,
+    sources: A.videoSources,
+    runs: A.videoAutoRuns,
+    no_questions: D.videos.filter((v) => !videoQs(v.id).length).length,
+    pending: D.videos.filter((v) => v.status === 0).length,
+    next_at: nextMorning(),
+  }),
+  'POST video/auto/save': (p) => {
+    Object.assign(A.videoAutoSetting, p);
+    return null;
+  },
+  'POST video/source/save': (p) => {
+    const url = String(p.url ?? '').trim();
+    if (!/bilibili\.com|b23\.tv/.test(url)) fail('请粘贴 B 站合集、UP 主空间或收藏夹的链接');
+    const exist = p.id ? A.videoSources.find((x) => x.id === p.id) : undefined;
+    const data = { url, name: String(p.name || '').trim() || 'B 站订阅', subject: p.subject || 'english', grade_min: Number(p.grade_min) || 1, grade_max: Number(p.grade_max) || 6, enabled: p.enabled !== false };
+    if (exist) Object.assign(exist, data);
+    else A.videoSources.push({ ...data, id: nextId(A.videoSources), count: 0, last_at: 0 });
+    return { id: exist?.id ?? A.videoSources[A.videoSources.length - 1].id };
+  },
+  'POST video/source/remove': (p) => {
+    A.videoSources.splice(A.videoSources.findIndex((x) => x.id === p.id), 1);
+    return null;
+  },
+  'POST video/auto/run': async (p) => {
+    const setting = A.videoAutoSetting;
+    const sources = A.videoSources.filter((x) => x.enabled && (!p.source_id || x.id === p.source_id));
+    if (!sources.length) fail('还没有打开的订阅源');
+    await delay(1500);
+    const added: Video[] = [];
+    const notes: string[] = [];
+    for (const src of sources) {
+      const eps = (A.DEMO_EPISODES[src.subject] ?? A.DEMO_EPISODES.english).filter((e) => !D.videos.some((v) => v.title === e.title));
+      const take = eps.slice(0, 1);
+      for (const e of take) {
+        const v: Video = {
+          id: nextId(D.videos), title: e.title, cover: e.cover, cover_url: '', summary: e.summary, subject: src.subject, source: 'bilibili', bvid: '', page: 1, file_url: '', file_name: '', file_size: 0,
+          duration: 180 + Math.floor(Math.random() * 120), series: src.name, episode: src.count + 1, grade_min: src.grade_min, grade_max: src.grade_max, points: 5,
+          words: setting.extract ? e.words : [], sentences: setting.extract ? e.sentences : [], status: setting.publish === 'auto' ? 1 : 0, view_count: 0, created_on: now(),
+        };
+        D.videos.push(v);
+        let qn = 0;
+        if (setting.questions && (v.words.length || v.sentences.length)) {
+          const qs = makeVideoQuestions(v, v.words.length ? ['listen', 'match', 'order'] : ['choice', 'read'], 3).map((q, i) => ({ ...q, id: nextQuestionId(), video_id: v.id, task_id: 0, sort: i }));
+          D.questions.push(...qs);
+          qn = qs.length;
+        }
+        src.count++;
+        added.push(v);
+        notes.push(`${src.name}：新增 1 集${setting.extract ? `，提取 ${v.words.length} 个单词、${v.sentences.length} 个句子` : ''}${qn ? `，出了 ${qn} 道题` : ''}`);
+      }
+      src.last_at = now();
+      if (!take.length) notes.push(`${src.name}：没有新视频`);
+    }
+    const run = autoRunOf(A.videoAutoRuns, added.length, notes.join('；') + (added.length && setting.publish === 'review' ? '（在待审核里）' : ''));
+    return { added: added.map((v) => videoItem(v)), run };
+  },
+  'POST video/questions/fill': async () => {
+    await delay(1200);
+    let count = 0;
+    for (const v of D.videos) {
+      if (videoQs(v.id).length || (!v.words.length && !v.sentences.length)) continue;
+      const qs = makeVideoQuestions(v, v.words.length ? ['listen', 'match', 'order'] : ['choice', 'read'], 3).map((q, i) => ({ ...q, id: nextQuestionId(), video_id: v.id, task_id: 0, sort: i }));
+      D.questions.push(...qs);
+      count++;
+    }
+    return { count };
+  },
+  'POST video/publish': (p) => {
+    let count = 0;
+    for (const v of D.videos) if ((p.ids as number[]).includes(v.id) && v.status === 0) (v.status = 1), count++;
+    return { count };
+  },
+
   'GET story/hall': (p, { user }) => {
     const child = childOr404(user, p.child_id);
     const list = D.stories.filter((s) => s.status === 1).sort(byTimeline).map((s) => storyItem(s, child.id));
@@ -1251,6 +1889,185 @@ const routes: Record<string, Handler> = {
     return page(list, p);
   },
 
+  // ======== 星辰学院：游戏沙盒的进度（编程关卡、自己设计的关卡、训练机器人的最好成绩）
+  'GET lab/game/progress': (p, { user }) => {
+    const child = childOr404(user, p.child_id);
+    // 返回副本：直接给出存着的对象，页面拿到同一个引用就看不出变化
+    return structuredClone(gameOf(child.id));
+  },
+  'POST lab/star/light': (p, { user }) => {
+    const child = childOr404(user, p.child_id);
+    const course = String(p.course);
+    const node = GRAPHS[course as CourseKey]?.find((n) => n.id === p.node) ?? fail('没有这颗星');
+    const g = gameOf(child.id);
+    const lit = g.stars[course] ?? [];
+    if (nodeState(node, lit) === 'locked') fail('先点亮和它相连的星');
+    if (!(g.learned[course] ?? []).includes(node.id)) fail('先完成“学一学”');
+    if (!p.challenge) fail('先完成一个情境挑战');
+    if (!lit.includes(node.id)) g.stars[course] = [...lit, node.id];
+    const first = !lit.includes(node.id) || !g.cleared[`${course}:${node.id}`];
+    g.cleared[`${course}:${node.id}`] = String(p.challenge).slice(0, 60);
+    if (first || p.thought)
+      D.labStarEvents.unshift({ child_id: child.id, course, node: node.id, challenge: String(p.challenge).slice(0, 60), thought: String(p.thought ?? '').slice(0, 800), team: Array.isArray(p.team) ? p.team.slice(0, 6).map(String) : [], at: now() });
+    if (p.thought) g.thoughts[`${course}:${node.id}`] = String(p.thought).slice(0, 800);
+    D.labGames[child.id] = g;
+    return structuredClone(g);
+  },
+  'GET lab/star/lesson': async (p, { user }) => {
+    childOr404(user, p.child_id);
+    const node = GRAPHS[p.course as CourseKey]?.find((n) => n.id === p.node) ?? fail('没有这颗星');
+    await delay(300);
+    // 演示：手写示例；接大模型后按孩子年龄、兴趣现场生成同样格式的微课
+    return lessonOf(String(p.course), node.id) ?? fail('这颗星的微课还在生成');
+  },
+  'POST lab/star/learn': (p, { user }) => {
+    const child = childOr404(user, p.child_id);
+    const course = String(p.course);
+    const node = GRAPHS[course as CourseKey]?.find((n) => n.id === p.node) ?? fail('没有这颗星');
+    const g = gameOf(child.id);
+    if (nodeState(node, g.stars[course] ?? []) === 'locked') fail('先点亮和它相连的星');
+    const learned = g.learned[course] ?? [];
+    if (!learned.includes(node.id)) g.learned[course] = [...learned, node.id];
+    if (p.thought) g.thoughts[`${course}:${node.id}`] = String(p.thought).slice(0, 800);
+    D.labGames[child.id] = g;
+    return structuredClone(g);
+  },
+  'POST lab/ai/scenario': async (p, { user }) => {
+    childOr404(user, p.child_id);
+    const node = GRAPHS[p.course as CourseKey]?.find((n) => n.id === p.node) ?? fail('没有这颗星');
+    await delay(900);
+    // 演示：按知识点套情境模板（每次随机一个场景）；接大模型后按孩子的年龄、兴趣、知识点现场生成
+    const places = ['2049 年的火星基地', '深海研究站“蓝鲸号”', '正在穿越小行星带的飞船', '南极科考站'];
+    const place = places[Math.floor(Math.random() * places.length)];
+    const base = {
+      title: p.title || `${node.name}情境挑战`,
+      scene: `你在${place}。今天遇到了一个和“${node.name}”有关的难题：${node.desc}大家都在等一个办法。`,
+      task: p.team ? '每人认领一个角色，把自己那部分想清楚写下来，最后一起交出团队方案。' : '用你现在知道的，设计一个解决办法。可以画下来、做出来，或者讲给学习助手听。',
+      question: node.question,
+    };
+    if (!p.team) return base;
+    return {
+      ...base,
+      roles: [
+        { key: 'eng', icon: '🔧', name: '工程师', job: '提出具体怎么做' },
+        { key: 'sci', icon: '🔬', name: '科学家', job: '说明为什么这样能行' },
+        { key: 'skeptic', icon: '🤔', name: '质疑者', job: '找出方案可能出错的地方' },
+        { key: 'cap', icon: '🧭', name: '队长', job: '把大家的想法整理成最终方案' },
+      ],
+    };
+  },
+  // 演示模式没有 WebSocket 服务端：前端自己记下进队伍和发出的话（接后端后由服务端记录）
+  'GET lab/plaza': (p, { user }) => {
+    const child = p.child_id ? childOr404(user, p.child_id) : null;
+    const me = child ? child.nickname || child.name : '';
+    const now = Date.now();
+    const rooms = Object.entries(readMockPlaza())
+      .map(([code, r]) => {
+        const members = Object.values(r.members).filter((m) => now - m.seen < 10000);
+        return { code, course: r.course, node: r.node, host: r.host, since: r.since, members: members.map((m) => ({ name: m.name, avatar: m.avatar })), full: members.length >= 4, mine: members.some((m) => m.name === me) };
+      })
+      .filter((r) => r.members.length)
+      .sort((a, b) => b.since - a.since);
+    return { rooms, max: 4 };
+  },
+  'POST lab/room/log': (p, { user }) => {
+    const child = childOr404(user, p.child_id);
+    const code = String(p.code ?? '').toUpperCase().slice(0, 8);
+    let r = D.labRooms.find((x) => x.child_id === child.id && x.code === code);
+    if (!r) D.labRooms.unshift((r = { child_id: child.id, code, at: now(), last_at: now(), messages: [] }));
+    r.last_at = now();
+    if (p.kind === 'chat' && p.text) r.messages.push({ name: child.nickname || child.name, avatar: child.avatar, text: String(p.text).slice(0, 200), flags: Array.isArray(p.flags) ? p.flags.map(String) : [], at: now() });
+    return null;
+  },
+  'GET lab/star/report': (p, { user }) => {
+    const child = childOr404(user, p.child_id);
+    const g = gameOf(child.id);
+    const events = D.labStarEvents
+      .filter((e) => e.child_id === child.id)
+      .map((e) => ({ ...e, name: GRAPHS[e.course as CourseKey]?.find((n) => n.id === e.node)?.name ?? e.node }));
+    const rooms = D.labRooms
+      .filter((r) => r.child_id === child.id)
+      .map((r) => ({ code: r.code, at: r.at, last_at: r.last_at, messages: r.messages, mates: [...new Set(events.filter((e) => e.at >= r.at - 60).flatMap((e) => e.team))] }));
+    return {
+      courses: COURSES.map((c) => ({ key: c.key, name: c.name, icon: c.icon, color: c.color, lit: g.stars[c.key] ?? [], learned: g.learned[c.key] ?? [], total: GRAPHS[c.key].length })),
+      events,
+      rooms,
+    };
+  },
+  'POST lab/game/save': (p, { user }) => {
+    const child = childOr404(user, p.child_id);
+    const cur = gameOf(child.id);
+    if (p.rover) cur.rover = p.rover;
+    if (p.trainbot) cur.trainbot = p.trainbot;
+    if (p.library) cur.library = p.library;
+    D.labGames[child.id] = cur;
+    return null;
+  },
+
+  // ======== 探索工坊（没有日程、不打分：没有任何积分和成绩；每个挑战可以反复尝试）
+  'GET lab/hall': (p, { user }) => {
+    const child = childOr404(user, p.child_id);
+    const mine = D.labAttempts.filter((x) => x.child_id === child.id);
+    const list = D.labChallenges
+      .filter((c) => c.status === 1)
+      .sort((a, b) => a.sort - b.sort)
+      .map((c) => {
+        const own = mine.filter((x) => x.challenge_id === c.id);
+        return { ...c, attempts: own.length, doing: own.some((x) => x.status === 'doing'), last_on: Math.max(0, ...own.map((x) => x.modified_on)), completed: own.some(attemptCompleted) };
+      });
+    return { list, stats: labStats(child.id) };
+  },
+  'GET lab/history': (p, { user }) => {
+    const child = childOr404(user, p.child_id);
+    return D.labAttempts.filter((x) => x.child_id === child.id && x.challenge_id === Number(p.challenge_id)).sort((a, b) => b.no - a.no);
+  },
+  'POST lab/attempt/start': (p, { user }) => {
+    const child = childOr404(user, p.child_id);
+    const c = labChallengeOr404(p.challenge_id);
+    const locked = labLockedReason(child.id, c.id);
+    if (locked) fail(locked);
+    const own = D.labAttempts.filter((x) => x.child_id === child.id && x.challenge_id === c.id);
+    const doing = own.find((x) => x.status === 'doing');
+    if (doing && !p.restart) return doing;
+    // 重新开始：做到一半的那次不算数，直接放下
+    if (doing) D.labAttempts.splice(D.labAttempts.indexOf(doing), 1);
+    const a: LabAttempt = { id: nextId(D.labAttempts), child_id: child.id, challenge_id: c.id, kind: c.kind, no: own.filter((x) => x.status === 'done').length + 1, status: 'doing', created_on: now(), modified_on: now() };
+    D.labAttempts.push(a);
+    return a;
+  },
+  'POST lab/attempt/save': (p, { user }) => {
+    const a = D.labAttempts.find((x) => x.id === Number(p.id)) ?? fail('记录不存在');
+    childOr404(user, a.child_id);
+    if (a.status === 'done') fail('这一次已经记下来了，想再试就开始新的一次');
+    if (a.kind === 'sim') a.sim = p.sim;
+    if (a.kind === 'make') a.make = p.make;
+    if (a.kind === 'ask') a.ask = p.ask;
+    a.status = p.status === 'done' ? 'done' : 'doing';
+    a.modified_on = now();
+    return a;
+  },
+  'POST lab/ask/reply': async (p, { user }) => {
+    childOr404(user, p.child_id);
+    const c = labChallengeOr404(p.challenge_id);
+    if (!c.ask) fail('这个挑战不是大问题');
+    await delay(600);
+    return { reply: labAskReplyText(c, { side: String(p.side ?? ''), step: Number(p.step) || 0, text: String(p.text ?? '') }) };
+  },
+  'POST lab/photo': async (p, { user }) => {
+    childOr404(user, p.child_id);
+    if (!(p.file instanceof File) || !p.file.type.startsWith('image/')) return fail('请选一张照片');
+    // 演示：照片只保存在当前页面，刷新后失效；后端应存到对象存储并返回地址
+    return { url: URL.createObjectURL(p.file) };
+  },
+  'GET lab/attempts': (p, { user }) => {
+    const child = childOr404(user, p.child_id);
+    const list = D.labAttempts
+      .filter((x) => x.child_id === child.id && (!has(p.kind) || x.kind === p.kind))
+      .sort((a, b) => b.modified_on - a.modified_on || b.no - a.no)
+      .map((x) => ({ ...x, challenge: D.labChallenges.find((c) => c.id === x.challenge_id)! }));
+    return { ...page(list, p), stats: labStats(child.id) };
+  },
+
   // ======== 错题本
   'GET wrong/list': (p, { user }) => {
     childOr404(user, p.child_id);
@@ -1261,6 +2078,13 @@ const routes: Record<string, Handler> = {
         if (q?.video_id) {
           const v = D.videos.find((x) => x.id === q.video_id);
           return { ...w, question: q, task_title: v ? `🎬 ${v.title}` : '(已删除的视频)', subject: v?.subject ?? '' };
+        }
+        if (q?.lesson_id) {
+          const lk = q.lesson_id;
+          const l = lk > 0 ? D.courseLessons.find((x) => x.id === lk) : undefined;
+          const u = D.courseUnits.find((x) => x.id === (l ? l.unit_id : -lk));
+          const b = D.courseBooks.find((x) => x.id === u?.book_id);
+          return { ...w, question: q, task_title: `📖 ${l ? [l.no, l.title].filter(Boolean).join(' ') : (u?.title ?? '课本')} · 课本练习`, subject: b?.subject ?? '' };
         }
         const t = q ? D.tasks.find((x) => x.id === q.task_id) : undefined;
         return q ? { ...w, question: q, task_title: t?.title ?? '(已删除)', subject: t?.subject ?? '' } : null;
@@ -1410,6 +2234,13 @@ const routes: Record<string, Handler> = {
   },
   'POST ai/model/remove': (p) => D.providers.splice(D.providers.findIndex((x) => x.id === p.id), 1) && null,
   'POST ai/model/default': (p) => D.providers.forEach((x) => (x.is_default = x.id === p.id ? 1 : 0)),
+  // 演示模式不连厂商：返回推荐列表
+  'POST ai/model/models': async (p) => {
+    await delay(500);
+    const v = D.vendors.find((x) => x.value === p.vendor);
+    if (!v?.models?.length) fail('演示模式读不到这个厂商的模型列表，请手动填写');
+    return v!.models!.map((m) => ({ value: m, label: m }));
+  },
   'POST ai/model/test': async () => {
     await delay(800);
     return { reply: '你好！我是演示模式下的模型，连接正常 ✅', ms: 800 };
@@ -1437,17 +2268,38 @@ const routes: Record<string, Handler> = {
     };
   },
 
-  // ======== AI：导师
-  'GET ai/tutor/config': () => D.tutorConfig,
-  'POST ai/tutor/save': (p) => Object.assign(D.tutorConfig, p) && null,
+  // ======== AI：学习助手
+  'GET ai/tutor/config': (p, { user }) => {
+    if (!Number(p.child_id)) return {};
+    const c = childOr404(user, p.child_id);
+    return D.tutorConfig[c.id] ?? {};
+  },
+  'GET ai/tutor/pet': (p, { user }) => {
+    const c = childOr404(user, p.child_id);
+    return D.tutorPets[c.id] ?? { state: null, updated: 0 };
+  },
+  'POST ai/tutor/pet/save': (p, { user }) => {
+    const c = childOr404(user, p.child_id);
+    const cur = D.tutorPets[c.id];
+    if (cur && cur.updated > Number(p.updated)) return { applied: false, ...cur };
+    D.tutorPets[c.id] = { state: p.state, updated: Number(p.updated) || Date.now() };
+    return { applied: true, updated: D.tutorPets[c.id].updated };
+  },
+  'POST ai/tutor/save': (p, { user }) => {
+    const c = childOr404(user, p.child_id);
+    // 同时用到所有孩子：只改这个账号能看到的孩子
+    const ids = p.all ? visibleChildren(user).map((x) => x.id) : [c.id];
+    for (const id of ids) D.tutorConfig[id] = { ...p.config };
+    return { count: ids.length };
+  },
   'POST ai/tutor/chat': async (p, { user }) => {
     const c = childOr404(user, p.child_id);
     await delay(700 + Math.random() * 600);
     return tutorReply(p.text, c);
   },
-  'POST ai/tutor/preview': async (p) => {
+  'POST ai/tutor/preview': async (p, { user }) => {
     await delay(900);
-    const c = D.children[0];
+    const c = (p.child_id && visibleChildren(user).find((x) => x.id === Number(p.child_id))) || D.children[0];
     const system = String(p.config.system_prompt || '')
       .replace(/\{\{tutor_name\}\}/g, p.config.name)
       .replace(/\{\{child_name\}\}/g, c.nickname)
@@ -1523,6 +2375,7 @@ export const mockAdapter: AxiosAdapter = async (config: InternalAxiosRequestConf
           : (config.data ?? {});
   const respond = (body: unknown, status = 200) => ({ data: body, status, statusText: 'OK', headers: {}, config, request: {} });
 
+  await restoreImported;
   await delay(120 + Math.random() * 180);
   const handler = routes[`${method} ${url}`];
   if (!handler) return respond({ code: 404, msg: `演示模式未实现接口：${method} ${url}` });
@@ -1533,6 +2386,8 @@ export const mockAdapter: AxiosAdapter = async (config: InternalAxiosRequestConf
 
   try {
     const data = await handler(params, { user });
+    // 手动微调导入的教材后，同样存到本地
+    if (method === 'POST' && /^course\/(unit|lesson|point|sort|book\/save)/.test(url)) persistImported();
     return respond({ code: 0, msg: 'ok', data: data ?? null });
   } catch (e) {
     if (e instanceof BizError) return respond({ code: e.code, msg: e.message });

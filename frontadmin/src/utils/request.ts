@@ -36,7 +36,7 @@ service.interceptors.request.use((config) => {
 const cleanMsg = (msg: string) => msg.replace(/^错误码: \d+, 错误信息: /, '');
 
 let redirecting = false;
-const handleError = (body?: ApiResp, status?: number) => {
+const handleError = (body?: ApiResp, status?: number, quiet = false) => {
   const msg = body?.msg ? cleanMsg(body.msg) : '网络异常，请稍后重试';
   if (status === 401 || body?.code === 70001) {
     if (!redirecting) {
@@ -48,24 +48,52 @@ const handleError = (body?: ApiResp, status?: number) => {
       location.hash = '#/login?redirect=' + redirect;
       setTimeout(() => location.reload(), 50);
     }
-  } else {
+  } else if (!quiet) {
     message.error(msg);
   }
   return Promise.reject(new Error(msg));
 };
 
+/**
+ * 后台任务：调大模型这类慢接口，后端 2 秒内没做完会先回 {async: true, job_id}，活在后台接着干。
+ * 这里自动每 2 秒问一次 job/status，做完了把结果交给调用方（调用方感觉不到区别）；
+ * 用户切到别的页面也没关系：后端照样做完、存好，只是这边不再等结果
+ */
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function waitJob(id: string, quiet?: boolean): Promise<any> {
+  const deadline = Date.now() + 20 * 60 * 1000;
+  for (let wait = 1000; Date.now() < deadline; wait = Math.min(3000, wait + 500)) {
+    await sleep(wait);
+    let st: { status: string; data?: any; code?: number; msg?: string };
+    try {
+      st = await service.get('job/status', { params: { id }, quiet: true } as AxiosRequestConfig);
+    } catch (e) {
+      // 网络抖一下：接着问；任务真的找不到了才放弃
+      if (e instanceof Error && e.message.includes('找不到')) return handleError({ code: 1, msg: e.message }, 200, quiet);
+      continue;
+    }
+    if (st.status === 'done') return st.data;
+    if (st.status === 'failed') return handleError({ code: st.code ?? 1, msg: st.msg ?? '' }, 200, quiet);
+  }
+  return handleError({ code: 1, msg: '后台还在处理，请过一会儿刷新页面看看结果' }, 200, quiet);
+}
+
 service.interceptors.response.use(
   (res) => {
     const body = res.data as ApiResp;
     if (body && body.code === 0) {
+      const d = body.data as { async?: boolean; job_id?: string } | undefined;
+      if (d && d.async === true && typeof d.job_id === 'string') return waitJob(d.job_id, (res.config as { quiet?: boolean }).quiet);
       return body.data as any;
     }
-    return handleError(body, res.status);
+    return handleError(body, res.status, (res.config as { quiet?: boolean }).quiet);
   },
-  (err: AxiosError<ApiResp>) => handleError(err.response?.data, err.response?.status),
+  (err: AxiosError<ApiResp>) => handleError(err.response?.data, err.response?.status, (err.config as { quiet?: boolean } | undefined)?.quiet),
 );
 
 export const get = <T = any>(url: string, params?: Record<string, any>) => service.get<any, T>(url, { params });
+/** 后台轮询用：出错不弹提示（登录过期照样回登录页） */
+export const getQuiet = <T = any>(url: string, params?: Record<string, any>) => service.get<any, T>(url, { params, quiet: true } as AxiosRequestConfig);
 /** config 可覆盖超时等（如调用大模型的接口） */
 export const post = <T = any>(url: string, data?: Record<string, any>, config?: AxiosRequestConfig) =>
   service.post<any, T>(url, data, config);

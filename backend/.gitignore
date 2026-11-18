@@ -1,0 +1,10 @@
+studybridge.exe
+logs/
+storage/
+# 真实配置（数据库密码、JWT 密钥）不提交；模板是 config.example.yaml
+manifest/config/config.yaml
+manifest/config/config.local.yaml
+# 生产 Linux 二进制（./deploy.sh build backend 生成）、本地开发二进制、编译中的临时文件
+/studybridge
+studybridge-dev
+*.new

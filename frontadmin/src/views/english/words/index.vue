@@ -26,6 +26,30 @@
                 </div>
             </div>
 
+            <!-- 词库：采集的常用词表，一组一组加进来 -->
+            <div class="card bank">
+                <button type="button" class="bank-head" :aria-expanded="bankOpen" @click="toggleBank">
+                    <b>📚 词库</b>
+                    <span class="muted">英语里最常用的 300 多个词（Dolch 高频词表），一次加几个进来慢慢复习</span>
+                    <span class="spacer" />
+                    <span class="muted">{{ bankOpen ? '收起 ▲' : '展开 ▼' }}</span>
+                </button>
+                <n-spin v-if="bankOpen" :show="bankLoading">
+                    <div v-for="l in bank" :key="l.key" class="bank-list">
+                        <div class="bank-title">
+                            <b>{{ l.title }}</b>
+                            <span class="muted">已加入 {{ l.added }} / {{ l.total }}</span>
+                            <span class="spacer" />
+                            <n-button v-if="l.added < l.total" size="small" round type="primary" secondary :loading="adding === l.key" @click="addWords(l.key)">＋ 加 {{ Math.min(10, l.total - l.added) }} 个</n-button>
+                            <span v-else class="muted">全部加入了 🎉</span>
+                        </div>
+                        <div class="chips">
+                            <button v-for="w in l.words" :key="w.word" type="button" class="chip en" :class="{ in: w.added }" :title="[w.phonetic, w.zh].filter(Boolean).join(' ')" @click="say(w.word)">{{ w.word }}</button>
+                        </div>
+                    </div>
+                </n-spin>
+            </div>
+
             <div class="bar">
                 <div class="filters" role="tablist">
                     <button v-for="f in FILTERS" :key="f.value" type="button" role="tab" class="filter" :class="{ on: filter === f.value }" :aria-selected="filter === f.value" @click="setFilter(f.value)">{{ f.label }}</button>
@@ -124,7 +148,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useDialog, useMessage } from 'naive-ui';
-import { listWords, removeWord, reviewWords, saveWordNote, type WordItem, type WordStats } from '@/api/english';
+import { addFromWordList, listWordLists, listWords, removeWord, reviewWords, saveWordNote, type WordItem, type WordListItem, type WordStats } from '@/api/english';
 import { useCurrentChild } from '@/utils/child';
 import { md, ymd } from '@/utils/study';
 import { REVIEW_ROUNDS, WORD_MARKS } from '@/utils/english';
@@ -163,6 +187,34 @@ const load = async () => {
         stats.value = r.stats;
     } finally {
         loading.value = false;
+    }
+};
+// 词库
+const bank = ref<WordListItem[]>([]);
+const bankOpen = ref(false);
+const bankLoading = ref(false);
+const adding = ref('');
+const loadBank = async () => {
+    if (!family.currentId) return;
+    bankLoading.value = true;
+    try {
+        bank.value = await listWordLists(family.currentId);
+    } finally {
+        bankLoading.value = false;
+    }
+};
+const toggleBank = () => {
+    bankOpen.value = !bankOpen.value;
+    if (bankOpen.value) loadBank();
+};
+const addWords = async (key: string) => {
+    adding.value = key;
+    try {
+        const r = await addFromWordList({ child_id: family.currentId, key, count: 10 });
+        message.success(`加了 ${r.added} 个新单词，今天就可以复习`);
+        await Promise.all([loadBank(), load()]);
+    } finally {
+        adding.value = '';
     }
 };
 const setFilter = (v: string) => {
@@ -592,5 +644,56 @@ onBeforeUnmount(() => {
         border-top: 1px solid var(--sb-border);
         padding-top: 10px;
     }
+}
+.bank {
+    padding: 0;
+    overflow: hidden;
+}
+.bank-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 12px 16px;
+    border: none;
+    background: none;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    text-align: left;
+    flex-wrap: wrap;
+}
+.bank-list {
+    padding: 10px 16px 12px;
+    border-top: 1px solid var(--sb-border);
+}
+.bank-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.chip {
+    border: 1px solid var(--sb-border);
+    background: var(--sb-surface);
+    color: var(--sb-text-2);
+    border-radius: 999px;
+    padding: 2px 10px;
+    font-size: 14px;
+    cursor: pointer;
+}
+.chip:hover {
+    border-color: var(--sb-primary);
+}
+.chip.in {
+    background: var(--sb-primary-soft);
+    border-color: var(--sb-primary-border);
+    color: var(--sb-primary-strong);
 }
 </style>

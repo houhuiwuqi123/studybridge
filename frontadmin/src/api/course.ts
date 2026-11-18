@@ -29,9 +29,13 @@ export interface CourseBook {
   term: CourseTerm;
   title: string;
   cover: string;
+  /** 官方电子课本地址（国家中小学智慧教育平台），孩子在“我的课本”里点开对照阅读 */
+  ebook_url: string;
   status: 0 | 1;
   sort: number;
   created_on: number;
+  /** 0 平台教材（所有家庭可见）；否则是导入它的家长 sys_user.id，只有这个家庭可见、可改 */
+  owner_id: number;
 }
 export interface CourseUnit {
   id: number;
@@ -58,8 +62,11 @@ export interface CourseLesson {
   author: string;
   /** 公版原文（古诗、文言）；现代课文留空 */
   content: string;
+  /** 在课本里的起始页码，不知道为 null */
+  page: number | null;
   sort: number;
 }
+
 export interface CoursePoint {
   id: number;
   unit_id: number;
@@ -92,8 +99,10 @@ export interface CourseUnitTree extends CourseUnit {
 }
 export interface CourseBookDetail extends CourseBook {
   units: CourseUnitTree[];
+  editable: boolean;
 }
-export type CourseBookItem = CourseBook & { unit_count: number; point_count: number };
+/** editable：当前账号能不能改这本教材（管理员，或自己家导入的） */
+export type CourseBookItem = CourseBook & { unit_count: number; point_count: number; editable: boolean };
 
 /** 排课预览里的一条（还没入库） */
 export interface PlanItem {
@@ -128,22 +137,185 @@ export interface PlanParams {
 export const listBooks = (params: Record<string, any> = {}) => get<CourseBookItem[]>('course/book/list', params);
 export const bookDetail = (id: number) => get<CourseBookDetail>('course/book/detail', { id });
 export const saveBook = (data: Partial<CourseBook>) => post<{ id: number }>('course/book/save', data);
+/** 整本删除（连同单元、课、知识点）：只能删自己能改的教材 */
 export const removeBook = (id: number) => post('course/book/remove', { id });
+/** 从自己家移除 / 恢复平台教材：平台教材是所有家庭共用的，家长不能删本体，只是自己家不再显示（listBooks({ hidden: 1 }) 查已移除的） */
+export const hideBook = (id: number, hidden: boolean) => post('course/book/hide', { id, hidden });
 export const saveUnit = (data: Partial<CourseUnit>) => post<{ id: number }>('course/unit/save', data);
 export const removeUnit = (id: number) => post('course/unit/remove', { id });
 export const saveLesson = (data: Partial<CourseLesson>) => post<{ id: number }>('course/lesson/save', data);
 export const removeLesson = (id: number) => post('course/lesson/remove', { id });
 export const savePoint = (data: Partial<CoursePoint>) => post<{ id: number }>('course/point/save', data);
 export const removePoint = (id: number) => post('course/point/remove', { id });
+
+/**
+ * 从文件导入教材：文件（PDF 电子课本的目录 / Excel、CSV 表格）在浏览器里解析成下面的结构，确认后一次提交
+ *   管理员导入的是平台教材；家长导入的只有自己家可见（owner_id），任何年级都可以导入，孩子的“我的课本”和排课里都能选
+ */
+export type ImportPoint = Pick<CoursePoint, 'kind' | 'title' | 'detail' | 'items' | 'minutes' | 'level'>;
+export interface ImportLesson extends Pick<CourseLesson, 'kind' | 'no' | 'title' | 'optional' | 'author' | 'content' | 'page'> {
+  /** 这一课在 PDF 里的第几页（从书签读到时才有），导入后自动成为电子课本的跳页标记 */
+  pdf_page?: number;
+  points: ImportPoint[];
+}
+export interface ImportUnit extends Pick<CourseUnit, 'no' | 'title' | 'goal' | 'weeks'> {
+  pdf_page?: number;
+  /** 目录上印的页码（只在解析时用来算 pdf_page） */
+  page?: number;
+  lessons: ImportLesson[];
+  points: ImportPoint[];
+}
+export interface ImportBookData {
+  /** 填了表示替换这本教材的全部内容（只能替换自己能改的） */
+  id?: number;
+  book: Pick<CourseBook, 'edition' | 'version' | 'subject' | 'grade' | 'term' | 'title' | 'cover'>;
+  units: ImportUnit[];
+}
+/** marks：有 pdf_page 的单元 / 课对应的电子课本跳页标记（键同 BookFile.marks） */
+export const importBook = (data: ImportBookData) => post<{ id: number; units: number; lessons: number; points: number; marks: Record<string, number> }>('course/book/import', data);
 /** 调整顺序：同一父级下按 ids 顺序重排 sort */
 export const sortCourse = (type: 'unit' | 'lesson' | 'point', ids: number[]) => post('course/sort', { type, ids });
 
 // ---------------------------------------------------------------- 进度与排课
+
+/**
+ * 家庭上传的电子课本（PDF）：家长把官方电子课本上传到自己家的空间，孩子在“我的课本”里直接翻整本书
+ * 只有这个孩子的家长和孩子能看到，仅供家庭学习使用；同一家庭同一册只保留一份
+ */
+export interface BookFile {
+  id: number;
+  book_id: number;
+  name: string;
+  size: number;
+  page_count: number;
+  /** 页码对齐：课本上印的第 1 页是 PDF 的第 offset + 1 页（封面、目录占掉的页数） */
+  offset: number;
+  /** 家长标记的“这一课从 PDF 第几页开始”：键为 l<课 id> 或 u<单元 id> */
+  marks: Record<string, number>;
+  /** 文件地址；演示模式为 idb:<key>（存在浏览器本地） */
+  url: string;
+  created_by: number;
+  created_on: number;
+}
+export const bookFile = (book_id: number, child_id: number) => get<BookFile | null>('course/book/file', { book_id, child_id });
+export const uploadBookFile = (data: { book_id: number; child_id: number; page_count: number; file: File }) => {
+  const form = new FormData();
+  Object.entries(data).forEach(([k, v]) => form.append(k, v instanceof File ? v : String(v)));
+  return post<BookFile>('course/book/file/upload', form as any, { timeout: 0 });
+};
+/** 页码对齐（offset）、标记某一课的起始页（key + page，page 为 0 表示取消标记）或一次写入多个标记（marks，导入教材时用） */
+export const saveBookFileSetting = (data: { book_id: number; child_id: number; offset?: number; key?: string; page?: number; marks?: Record<string, number> }) => post<BookFile>('course/book/file/setting', data);
+export const removeBookFile = (book_id: number, child_id: number) => post('course/book/file/remove', { book_id, child_id });
+
 /** 孩子在某本教材上的知识点进度 */
 export const courseProgress = (child_id: number, book_id: number) => get<PointProgress[]>('course/progress', { child_id, book_id });
-/** 孩子适合的教材（同年级、上架）与每本的完成数，孩子端“我的课本”和排课默认值用 */
+/** 孩子适合的教材（同年级的平台教材 + 自己家导入的任何年级的教材，上架）与每本的完成数，孩子端“我的课本”和排课默认值用 */
 export const childBooks = (child_id: number) => get<(CourseBookItem & { done: number; planned: number })[]>('course/child/books', { child_id });
 /** 自动排课预览：按顺序取每科还没学 / 没排的知识点，分到选中的日子里 */
 export const planPreview = (data: PlanParams) => post<{ items: PlanItem[]; left: Record<number, number> }>('course/plan/preview', data);
 /** 确认排课：生成主线任务（source=course，带 point_id），附带自动生成的练习题 */
 export const planApply = (data: { child_id: number; items: PlanItem[] }) => post<{ added: number; questions: number }>('course/plan/apply', data);
+
+// ---------------------------------------------------------------- 学习页 / 练习页
+/** 学习页：这一课（或这个单元）的知识总结和注意事项。接大模型后按课本内容生成 */
+export interface PointLink {
+  point_id: number;
+  unit_id: number;
+  lesson_id: number;
+  title: string;
+  /** 在哪一课 / 哪个单元 */
+  where: string;
+  /** before 前面学过 / after 后面会学 */
+  relation: 'before' | 'after';
+}
+export interface LessonGuide {
+  summary: { kind: PointKind; title: string; text: string; items: string[] }[];
+  /** 整课的提示（略读课文、古诗文），不属于某一个知识点 */
+  tips: string[];
+  /** 每个知识点自己的注意事项和知识关联 */
+  points: { point_id: number; notes: string[]; links: PointLink[] }[];
+}
+export interface LessonTarget {
+  child_id: number;
+  unit_id: number;
+  /** 0 表示单元页 */
+  lesson_id: number;
+}
+export const lessonGuide = (p: LessonTarget) => get<LessonGuide>('course/lesson/guide', p);
+/** 上一次练这一课的成绩 */
+export interface LessonPracticeLast {
+  score: number;
+  stars: number;
+  correct: number;
+  total: number;
+  created_on: number;
+}
+/**
+ * 练习页的题目：按知识点条目、古诗原文、英语课文出题；text 是从电子课本里读出的这一课文字（有的话一起发过去，用来出朗读、造句题）
+ * 用 POST 是因为 text 可能比较长
+ */
+export const lessonPractice = (p: LessonTarget & { text?: string }) => post<{ questions: import('./practice').Question[]; last: LessonPracticeLast | null }>('course/lesson/practice', p, { timeout: 60000 });
+/** 交卷：后端复核判分，答错的进错题本；保留分数和星级（课本学习是传统学科，照常打分） */
+export const submitLessonPractice = (p: LessonTarget & { minutes: number; answers: import('./practice').AnswerRecord[] }) =>
+  post<LessonPracticeLast & { wrong_added: number }>('course/lesson/practice/submit', p);
+
+// ---------------------------------------------------------------- 学习页内容：AI 异步整理
+/**
+ * 一课（或一个单元页）整理好的学习内容。由后端异步生成：
+ *   取出这几页的文字（扫描版先 OCR）→ 大模型按学科整理成结构化内容 → 存起来，以后直接给
+ *   语文：古诗 / 儿歌按行，文章按段；数学：题号、算式、分数、填空框按数学格式；英语：一句一句（同英语精读）
+ * 目录页、封面、只有插图的页不整理（pageType 不是 content），这些页只看课本原页
+ */
+export type ContentBlock =
+  | { t: 'heading'; text: string }
+  | { t: 'poem'; title: string; author: string; lines: string[] }
+  | { t: 'para'; text: string }
+  | { t: 'sentence'; text: string; speaker: string; zh: string }
+  | { t: 'math'; no: string; text: string; sub: boolean };
+export type PageType = 'content' | 'toc' | 'credits' | 'illustration' | 'empty';
+export interface LessonContent {
+  subject: string;
+  pageType: PageType;
+  blocks: ContentBlock[];
+  /** 课本注释：圈码 → 内容 */
+  notes: Record<string, string>;
+  /** 课本里的阅读提示、学习提示、课后练习要求（不放进学习页正文，挂在注意事项里） */
+  tips?: string[];
+  /** ai 大模型整理 / rules 规则整理（演示模式、或模型不可用时） */
+  source: 'ai' | 'rules';
+  built_on: number;
+}
+/**
+ * 电子课本 AI 整理：按文件内容记，一页一页整理、存下来；同一份文件每一页只整理一次（不会重复调用大模型）
+ *   家长点「AI 整理全书」（上传、重新对齐后也会自动开始）：浏览器读出每一页的文字交上去，后端排队整理
+ *   一课的学习页 = 这一课的页拼起来；没整理好之前这一课只能看课本原页，没有学习页和练习页
+ */
+export type DocStatus = 'none' | 'organizing' | 'done' | 'partial';
+export type DocPageStatus = 'queued' | 'running' | 'done' | 'failed';
+export interface DocState {
+  status: DocStatus;
+  /** 交去整理的页数、整理好的、失败的 */
+  total: number;
+  done: number;
+  failed: number;
+  /** PDF 页码 → 状态（没交过的页不在里面） */
+  pages: Record<string, DocPageStatus>;
+  /** 有没有配置好可用的大模型（没有就不能整理） */
+  model_ready: boolean;
+  finished_on?: number;
+  /** 这一次排进去几页（organize 返回） */
+  queued?: number;
+}
+export interface OrganizePage {
+  page: number;
+  raw: { paras: string[]; notes: Record<string, string> };
+  hint: { subject: string; lesson_kind: string; unit_title: string; title: string };
+  /** 按规则整理的结果：目录 / 插图页直接用它，模型多次失败时也用它 */
+  rules: LessonContent;
+}
+export const bookDoc = (p: { child_id: number; book_id: number }) => get<DocState>('course/book/doc', p);
+export const organizeBook = (p: { child_id: number; book_id: number; pages: OrganizePage[] }) => post<DocState>('course/book/organize', p, { timeout: 120000 });
+/** done 这一课的页都整理好了 / working 正在整理 / failed 有页整理失败 / none 还没整理 */
+export type LessonContentStatus = 'none' | 'working' | 'done' | 'failed';
+export const lessonContent = (p: { child_id: number; book_id: number; from: number; to: number }) =>
+  get<{ status: LessonContentStatus; content: LessonContent | null; done?: number; total?: number }>('course/lesson/content', p);

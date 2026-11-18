@@ -64,3 +64,48 @@ export const deptTreeselect = () => get<TreeNode[]>('system/dept/treeselect');
 export const addDept = (data: Record<string, any>) => post('system/dept/add', data);
 export const editDept = (data: Record<string, any>) => post('system/dept/edit', data);
 export const removeDept = (id: number) => post('system/dept/remove', { id });
+
+// ---------------------------------------------------------------- 服务监控
+/** ok 正常 / warn 有问题但能用 / down 不可用 / off 没配置 */
+export type ServiceStatus = 'ok' | 'warn' | 'down' | 'off';
+export interface MonitorService {
+  key: string;
+  name: string;
+  status: ServiceStatus;
+  latency_ms: number;
+  detail: string;
+  info: { label: string; value: string }[];
+}
+export interface MonitorUsage {
+  total: number;
+  used: number;
+  percent: number;
+  path?: string;
+}
+export interface MonitorServer {
+  hostname?: string;
+  os?: string;
+  platform?: string;
+  arch: string;
+  cpus: number;
+  cpu_model?: string;
+  cpu_percent?: number;
+  /** 服务器开机多久（秒） */
+  uptime?: number;
+  mem?: MonitorUsage;
+  disk?: MonitorUsage;
+  go_version: string;
+  pid: number;
+  started_on: number;
+  /** 后端服务运行多久（秒） */
+  app_uptime: number;
+  process?: { rss?: number; goroutines: number; cpu_percent?: number };
+}
+export interface MonitorSnapshot {
+  server: MonitorServer;
+  services: MonitorService[];
+  checked_on: number;
+  /** 演示模式：数据是模拟的 */
+  demo?: boolean;
+}
+export const monitorServer = () => get<MonitorSnapshot>('system/monitor/server');

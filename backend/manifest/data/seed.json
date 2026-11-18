@@ -1,0 +1,5400 @@
+{
+  "depts": [
+    {
+      "id": 1,
+      "parent_id": 0,
+      "name": "Study Bridges",
+      "sort": 0,
+      "leader": "管理员",
+      "phone": "",
+      "email": "",
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 2,
+      "parent_id": 1,
+      "name": "家庭用户",
+      "sort": 1,
+      "leader": "",
+      "phone": "",
+      "email": "",
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 3,
+      "parent_id": 1,
+      "name": "教研组",
+      "sort": 2,
+      "leader": "",
+      "phone": "",
+      "email": "",
+      "status": 1,
+      "created_on": 1792364843
+    }
+  ],
+  "menus": [
+    {
+      "id": 1,
+      "parent_id": 0,
+      "name": "学习空间",
+      "type": "C",
+      "path": "study/space",
+      "component": "study/space/index",
+      "perms": "study:space:view",
+      "icon": "rocket",
+      "sort": 1,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 9,
+      "parent_id": 0,
+      "name": "星辰学院",
+      "type": "C",
+      "path": "lab/hall",
+      "component": "lab/hall/index",
+      "perms": "lab:hall:view",
+      "icon": "rocket",
+      "sort": 2,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 7,
+      "parent_id": 0,
+      "name": "课本同步",
+      "type": "M",
+      "path": "sync",
+      "component": "",
+      "perms": "",
+      "icon": "book",
+      "sort": 3,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 4,
+      "parent_id": 7,
+      "name": "我的课本",
+      "type": "C",
+      "path": "/course/book",
+      "component": "course/book/index",
+      "perms": "course:book:view",
+      "icon": "school",
+      "sort": 4,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 401,
+      "parent_id": 4,
+      "name": "上传电子课本",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "course:text:edit",
+      "icon": "",
+      "sort": 5,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 5,
+      "parent_id": 7,
+      "name": "英语精读",
+      "type": "C",
+      "path": "/english/read",
+      "component": "english/read/index",
+      "perms": "english:read:view",
+      "icon": "document-text",
+      "sort": 6,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 6,
+      "parent_id": 7,
+      "name": "我的单词",
+      "type": "C",
+      "path": "/english/words",
+      "component": "english/words/index",
+      "perms": "english:words:view",
+      "icon": "star",
+      "sort": 7,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 8,
+      "parent_id": 0,
+      "name": "课外拓展",
+      "type": "M",
+      "path": "explore",
+      "component": "",
+      "perms": "",
+      "icon": "sparkles",
+      "sort": 8,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 2,
+      "parent_id": 8,
+      "name": "故事馆",
+      "type": "C",
+      "path": "/story/hall",
+      "component": "story/hall/index",
+      "perms": "story:hall:view",
+      "icon": "library",
+      "sort": 9,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 3,
+      "parent_id": 8,
+      "name": "视频库",
+      "type": "C",
+      "path": "/video/hall",
+      "component": "video/hall/index",
+      "perms": "video:hall:view",
+      "icon": "film",
+      "sort": 10,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 10,
+      "parent_id": 0,
+      "name": "任务中心",
+      "type": "M",
+      "path": "task",
+      "component": "",
+      "perms": "",
+      "icon": "list",
+      "sort": 11,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 11,
+      "parent_id": 10,
+      "name": "主线任务",
+      "type": "C",
+      "path": "main",
+      "component": "task/main/index",
+      "perms": "task:main:list",
+      "icon": "school",
+      "sort": 12,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 111,
+      "parent_id": 11,
+      "name": "新增",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "task:main:add",
+      "icon": "",
+      "sort": 13,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 112,
+      "parent_id": 11,
+      "name": "修改",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "task:main:edit",
+      "icon": "",
+      "sort": 14,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 113,
+      "parent_id": 11,
+      "name": "删除",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "task:main:remove",
+      "icon": "",
+      "sort": 15,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 114,
+      "parent_id": 11,
+      "name": "AI 拆解大纲",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "task:main:split",
+      "icon": "",
+      "sort": 16,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 12,
+      "parent_id": 10,
+      "name": "支线任务",
+      "type": "C",
+      "path": "side",
+      "component": "task/side/index",
+      "perms": "task:side:list",
+      "icon": "gift",
+      "sort": 17,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 121,
+      "parent_id": 12,
+      "name": "新增",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "task:side:add",
+      "icon": "",
+      "sort": 18,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 122,
+      "parent_id": 12,
+      "name": "修改 / 盲盒管理",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "task:side:edit",
+      "icon": "",
+      "sort": 19,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 123,
+      "parent_id": 12,
+      "name": "删除",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "task:side:remove",
+      "icon": "",
+      "sort": 20,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 124,
+      "parent_id": 12,
+      "name": "愿望审核",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "task:wish:audit",
+      "icon": "",
+      "sort": 21,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 17,
+      "parent_id": 10,
+      "name": "自动排课",
+      "type": "C",
+      "path": "plan",
+      "component": "task/plan/index",
+      "perms": "course:plan:view",
+      "icon": "calendar",
+      "sort": 22,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 171,
+      "parent_id": 17,
+      "name": "确认排课",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "course:plan:apply",
+      "icon": "",
+      "sort": 23,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 18,
+      "parent_id": 0,
+      "name": "内容管理",
+      "type": "M",
+      "path": "content",
+      "component": "",
+      "perms": "",
+      "icon": "folder",
+      "sort": 24,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 15,
+      "parent_id": 18,
+      "name": "课程库",
+      "type": "C",
+      "path": "/task/course",
+      "component": "task/course/index",
+      "perms": "course:manage:list",
+      "icon": "library",
+      "sort": 25,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 151,
+      "parent_id": 15,
+      "name": "编辑教材内容",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "course:manage:edit",
+      "icon": "",
+      "sort": 26,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 152,
+      "parent_id": 15,
+      "name": "导入教材",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "course:manage:import",
+      "icon": "",
+      "sort": 27,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 16,
+      "parent_id": 18,
+      "name": "英语读物",
+      "type": "C",
+      "path": "/task/entext",
+      "component": "task/entext/index",
+      "perms": "english:text:list",
+      "icon": "document-text",
+      "sort": 28,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 161,
+      "parent_id": 16,
+      "name": "导入读物",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "english:text:edit",
+      "icon": "",
+      "sort": 29,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 13,
+      "parent_id": 18,
+      "name": "故事管理",
+      "type": "C",
+      "path": "/task/story",
+      "component": "task/story/index",
+      "perms": "story:manage:list",
+      "icon": "book",
+      "sort": 30,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 131,
+      "parent_id": 13,
+      "name": "新增",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "story:manage:add",
+      "icon": "",
+      "sort": 31,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 132,
+      "parent_id": 13,
+      "name": "修改",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "story:manage:edit",
+      "icon": "",
+      "sort": 32,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 133,
+      "parent_id": 13,
+      "name": "删除",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "story:manage:remove",
+      "icon": "",
+      "sort": 33,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 14,
+      "parent_id": 18,
+      "name": "视频管理",
+      "type": "C",
+      "path": "/task/video",
+      "component": "task/video/index",
+      "perms": "video:manage:list",
+      "icon": "film",
+      "sort": 34,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 141,
+      "parent_id": 14,
+      "name": "新增",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "video:manage:add",
+      "icon": "",
+      "sort": 35,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 142,
+      "parent_id": 14,
+      "name": "修改",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "video:manage:edit",
+      "icon": "",
+      "sort": 36,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 143,
+      "parent_id": 14,
+      "name": "删除",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "video:manage:remove",
+      "icon": "",
+      "sort": 37,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 144,
+      "parent_id": 14,
+      "name": "观看设置",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "video:setting:edit",
+      "icon": "",
+      "sort": 38,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 20,
+      "parent_id": 0,
+      "name": "成长记录",
+      "type": "M",
+      "path": "growth",
+      "component": "",
+      "perms": "",
+      "icon": "trophy",
+      "sort": 39,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 21,
+      "parent_id": 20,
+      "name": "打卡记录",
+      "type": "C",
+      "path": "checkin",
+      "component": "growth/checkin/index",
+      "perms": "growth:checkin:list",
+      "icon": "calendar",
+      "sort": 40,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 24,
+      "parent_id": 20,
+      "name": "学习足迹",
+      "type": "C",
+      "path": "footprint",
+      "component": "growth/footprint/index",
+      "perms": "growth:footprint:list",
+      "icon": "pulse",
+      "sort": 41,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 22,
+      "parent_id": 20,
+      "name": "勋章墙",
+      "type": "C",
+      "path": "badge",
+      "component": "growth/badge/index",
+      "perms": "growth:badge:list",
+      "icon": "ribbon",
+      "sort": 42,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 221,
+      "parent_id": 22,
+      "name": "勋章管理",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "growth:badge:edit",
+      "icon": "",
+      "sort": 43,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 222,
+      "parent_id": 22,
+      "name": "颁发勋章",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "growth:badge:award",
+      "icon": "",
+      "sort": 44,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 23,
+      "parent_id": 20,
+      "name": "错题本",
+      "type": "C",
+      "path": "wrong",
+      "component": "growth/wrong/index",
+      "perms": "growth:wrong:list",
+      "icon": "book",
+      "sort": 45,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 231,
+      "parent_id": 23,
+      "name": "移除错题",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "growth:wrong:remove",
+      "icon": "",
+      "sort": 46,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 30,
+      "parent_id": 0,
+      "name": "亲子反馈",
+      "type": "M",
+      "path": "feedback",
+      "component": "",
+      "perms": "",
+      "icon": "heart",
+      "sort": 47,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 31,
+      "parent_id": 30,
+      "name": "每日反馈",
+      "type": "C",
+      "path": "daily",
+      "component": "feedback/daily/index",
+      "perms": "feedback:daily:list",
+      "icon": "chatbubbles",
+      "sort": 48,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 311,
+      "parent_id": 31,
+      "name": "写反馈",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "feedback:daily:comment",
+      "icon": "",
+      "sort": 49,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 32,
+      "parent_id": 30,
+      "name": "学习周报",
+      "type": "C",
+      "path": "weekly",
+      "component": "feedback/weekly/index",
+      "perms": "feedback:weekly:list",
+      "icon": "newspaper",
+      "sort": 50,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 321,
+      "parent_id": 32,
+      "name": "生成周报",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "feedback:weekly:generate",
+      "icon": "",
+      "sort": 51,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 40,
+      "parent_id": 0,
+      "name": "家庭设置",
+      "type": "M",
+      "path": "family",
+      "component": "",
+      "perms": "",
+      "icon": "people",
+      "sort": 52,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 41,
+      "parent_id": 40,
+      "name": "孩子档案",
+      "type": "C",
+      "path": "child",
+      "component": "family/child/index",
+      "perms": "family:child:list",
+      "icon": "happy",
+      "sort": 53,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 411,
+      "parent_id": 41,
+      "name": "新增",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "family:child:add",
+      "icon": "",
+      "sort": 54,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 412,
+      "parent_id": 41,
+      "name": "修改",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "family:child:edit",
+      "icon": "",
+      "sort": 55,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 413,
+      "parent_id": 41,
+      "name": "删除",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "family:child:remove",
+      "icon": "",
+      "sort": 56,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 51,
+      "parent_id": 40,
+      "name": "学习助手",
+      "type": "C",
+      "path": "/ai/tutor",
+      "component": "ai/tutor/index",
+      "perms": "ai:tutor:config",
+      "icon": "happy",
+      "sort": 57,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 511,
+      "parent_id": 51,
+      "name": "保存设置",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "ai:tutor:edit",
+      "icon": "",
+      "sort": 58,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 512,
+      "parent_id": 51,
+      "name": "与学习助手对话",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "ai:tutor:chat",
+      "icon": "",
+      "sort": 59,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 42,
+      "parent_id": 40,
+      "name": "家长账户",
+      "type": "C",
+      "path": "parent",
+      "component": "family/parent/index",
+      "perms": "family:parent:list",
+      "icon": "people-circle",
+      "sort": 60,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 421,
+      "parent_id": 42,
+      "name": "管理",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "family:parent:edit",
+      "icon": "",
+      "sort": 61,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 50,
+      "parent_id": 0,
+      "name": "AI 中心",
+      "type": "M",
+      "path": "ai",
+      "component": "",
+      "perms": "",
+      "icon": "sparkles",
+      "sort": 62,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 52,
+      "parent_id": 50,
+      "name": "AI 助手",
+      "type": "C",
+      "path": "assistant",
+      "component": "ai/assistant/index",
+      "perms": "ai:assistant:use",
+      "icon": "assistant",
+      "sort": 63,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 53,
+      "parent_id": 50,
+      "name": "模型管理",
+      "type": "C",
+      "path": "model",
+      "component": "ai/model/index",
+      "perms": "ai:model:list",
+      "icon": "chip",
+      "sort": 64,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 531,
+      "parent_id": 53,
+      "name": "管理",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "ai:model:edit",
+      "icon": "",
+      "sort": 65,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 54,
+      "parent_id": 50,
+      "name": "调用日志",
+      "type": "C",
+      "path": "log",
+      "component": "ai/log/index",
+      "perms": "ai:log:list",
+      "icon": "document-text",
+      "sort": 66,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 90,
+      "parent_id": 0,
+      "name": "系统管理",
+      "type": "M",
+      "path": "system",
+      "component": "",
+      "perms": "",
+      "icon": "settings",
+      "sort": 67,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 91,
+      "parent_id": 90,
+      "name": "用户管理",
+      "type": "C",
+      "path": "user",
+      "component": "system/user/index",
+      "perms": "system:user:list",
+      "icon": "person",
+      "sort": 68,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 911,
+      "parent_id": 91,
+      "name": "新增",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "system:user:add",
+      "icon": "",
+      "sort": 69,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 912,
+      "parent_id": 91,
+      "name": "修改",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "system:user:edit",
+      "icon": "",
+      "sort": 70,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 913,
+      "parent_id": 91,
+      "name": "删除",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "system:user:remove",
+      "icon": "",
+      "sort": 71,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 914,
+      "parent_id": 91,
+      "name": "重置密码",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "system:user:resetPwd",
+      "icon": "",
+      "sort": 72,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 92,
+      "parent_id": 90,
+      "name": "角色管理",
+      "type": "C",
+      "path": "role",
+      "component": "system/role/index",
+      "perms": "system:role:list",
+      "icon": "shield",
+      "sort": 73,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 921,
+      "parent_id": 92,
+      "name": "新增",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "system:role:add",
+      "icon": "",
+      "sort": 74,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 922,
+      "parent_id": 92,
+      "name": "修改",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "system:role:edit",
+      "icon": "",
+      "sort": 75,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 923,
+      "parent_id": 92,
+      "name": "删除",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "system:role:remove",
+      "icon": "",
+      "sort": 76,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 93,
+      "parent_id": 90,
+      "name": "菜单管理",
+      "type": "C",
+      "path": "menu",
+      "component": "system/menu/index",
+      "perms": "system:menu:list",
+      "icon": "menu",
+      "sort": 77,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 931,
+      "parent_id": 93,
+      "name": "新增",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "system:menu:add",
+      "icon": "",
+      "sort": 78,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 932,
+      "parent_id": 93,
+      "name": "修改",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "system:menu:edit",
+      "icon": "",
+      "sort": 79,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 933,
+      "parent_id": 93,
+      "name": "删除",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "system:menu:remove",
+      "icon": "",
+      "sort": 80,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 94,
+      "parent_id": 90,
+      "name": "部门管理",
+      "type": "C",
+      "path": "dept",
+      "component": "system/dept/index",
+      "perms": "system:dept:list",
+      "icon": "git-network",
+      "sort": 81,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 941,
+      "parent_id": 94,
+      "name": "新增",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "system:dept:add",
+      "icon": "",
+      "sort": 82,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 942,
+      "parent_id": 94,
+      "name": "修改",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "system:dept:edit",
+      "icon": "",
+      "sort": 83,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 943,
+      "parent_id": 94,
+      "name": "删除",
+      "type": "F",
+      "path": "",
+      "component": "",
+      "perms": "system:dept:remove",
+      "icon": "",
+      "sort": 84,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 95,
+      "parent_id": 90,
+      "name": "服务监控",
+      "type": "C",
+      "path": "monitor",
+      "component": "system/monitor/index",
+      "perms": "system:monitor:view",
+      "icon": "pulse",
+      "sort": 85,
+      "visible": 1,
+      "status": 1,
+      "created_on": 1792364843
+    }
+  ],
+  "roles": [
+    {
+      "id": 1,
+      "name": "超级管理员",
+      "role_key": "admin",
+      "sort": 1,
+      "data_scope": 1,
+      "status": 1,
+      "remark": "拥有全部权限",
+      "menu_ids": [
+        1,
+        9,
+        7,
+        4,
+        401,
+        5,
+        6,
+        8,
+        2,
+        3,
+        10,
+        11,
+        111,
+        112,
+        113,
+        114,
+        12,
+        121,
+        122,
+        123,
+        124,
+        17,
+        171,
+        18,
+        15,
+        151,
+        152,
+        16,
+        161,
+        13,
+        131,
+        132,
+        133,
+        14,
+        141,
+        142,
+        143,
+        144,
+        20,
+        21,
+        24,
+        22,
+        221,
+        222,
+        23,
+        231,
+        30,
+        31,
+        311,
+        32,
+        321,
+        40,
+        41,
+        411,
+        412,
+        413,
+        51,
+        511,
+        512,
+        42,
+        421,
+        50,
+        52,
+        53,
+        531,
+        54,
+        90,
+        91,
+        911,
+        912,
+        913,
+        914,
+        92,
+        921,
+        922,
+        923,
+        93,
+        931,
+        932,
+        933,
+        94,
+        941,
+        942,
+        943,
+        95
+      ]
+    },
+    {
+      "id": 2,
+      "name": "家长",
+      "role_key": "parent",
+      "sort": 2,
+      "data_scope": 4,
+      "status": 1,
+      "remark": "管理自己孩子的任务、反馈与勋章",
+      "menu_ids": [
+        1,
+        9,
+        7,
+        4,
+        401,
+        5,
+        6,
+        8,
+        2,
+        3,
+        10,
+        11,
+        111,
+        112,
+        113,
+        114,
+        12,
+        121,
+        122,
+        123,
+        124,
+        17,
+        171,
+        18,
+        15,
+        152,
+        16,
+        161,
+        13,
+        131,
+        132,
+        133,
+        14,
+        141,
+        142,
+        143,
+        144,
+        20,
+        21,
+        24,
+        22,
+        221,
+        222,
+        23,
+        231,
+        30,
+        31,
+        311,
+        32,
+        321,
+        40,
+        41,
+        51,
+        511,
+        512
+      ]
+    },
+    {
+      "id": 3,
+      "name": "孩子",
+      "role_key": "child",
+      "sort": 3,
+      "data_scope": 4,
+      "status": 1,
+      "remark": "儿童模式：学习空间、探索工坊、英语精读、我的单词、我的课本、故事馆、视频库、勋章墙、错题本、学习助手",
+      "menu_ids": [
+        1,
+        9,
+        7,
+        4,
+        5,
+        6,
+        8,
+        2,
+        3,
+        20,
+        22,
+        23,
+        512
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": 1,
+      "dept_id": 1,
+      "username": "admin",
+      "password": "admin123",
+      "nickname": "管理员",
+      "email": "",
+      "phone": "",
+      "avatar": "",
+      "status": 1,
+      "remark": "",
+      "role_ids": [
+        1
+      ]
+    },
+    {
+      "id": 2,
+      "dept_id": 2,
+      "username": "mama",
+      "password": "123456",
+      "nickname": "小米妈妈",
+      "email": "",
+      "phone": "13800000001",
+      "avatar": "",
+      "status": 1,
+      "remark": "",
+      "role_ids": [
+        2
+      ]
+    },
+    {
+      "id": 3,
+      "dept_id": 2,
+      "username": "xiaomi",
+      "password": "123456",
+      "nickname": "小米",
+      "email": "",
+      "phone": "",
+      "avatar": "",
+      "status": 1,
+      "remark": "",
+      "role_ids": [
+        3
+      ]
+    }
+  ],
+  "children": [
+    {
+      "id": 1,
+      "name": "王小米",
+      "nickname": "小米",
+      "avatar": "🐯",
+      "gender": 2,
+      "grade": 3,
+      "school": "实验小学",
+      "birthday": "2017-05-12",
+      "interests": [
+        "恐龙",
+        "画画",
+        "人工智能"
+      ],
+      "parent_ids": [
+        1,
+        2
+      ],
+      "sys_user_id": 3,
+      "status": 1
+    },
+    {
+      "id": 2,
+      "name": "王小豆",
+      "nickname": "豆豆",
+      "avatar": "🐼",
+      "gender": 1,
+      "grade": 5,
+      "school": "实验小学",
+      "birthday": "2015-09-03",
+      "interests": [
+        "编程",
+        "太空",
+        "足球"
+      ],
+      "parent_ids": [
+        1
+      ],
+      "sys_user_id": 0,
+      "status": 1
+    }
+  ],
+  "parents": [
+    {
+      "id": 1,
+      "name": "李红",
+      "relation": "妈妈",
+      "phone": "13800000001",
+      "sys_user_id": 2,
+      "remind_at": "20:30",
+      "status": 1
+    },
+    {
+      "id": 2,
+      "name": "王强",
+      "relation": "爸爸",
+      "phone": "13800000002",
+      "sys_user_id": 0,
+      "remind_at": "",
+      "status": 1
+    }
+  ],
+  "vendors": [
+    {
+      "value": "anthropic",
+      "label": "Anthropic Claude",
+      "base_url": "https://api.anthropic.com",
+      "model": "claude-opus-5-5",
+      "models": [
+        "claude-opus-5-5",
+        "claude-sonnet-5-5",
+        "claude-haiku-5-5",
+        "claude-fable-5-2"
+      ]
+    },
+    {
+      "value": "openai",
+      "label": "OpenAI",
+      "base_url": "https://api.openai.com/v1",
+      "model": "gpt-4o-mini",
+      "models": [
+        "gpt-4o-mini",
+        "gpt-4o",
+        "gpt-4.1-mini",
+        "gpt-4.1"
+      ]
+    },
+    {
+      "value": "deepseek",
+      "label": "DeepSeek",
+      "base_url": "https://api.deepseek.com",
+      "model": "deepseek-chat",
+      "models": [
+        "deepseek-chat",
+        "deepseek-reasoner"
+      ]
+    },
+    {
+      "value": "qwen",
+      "label": "通义千问",
+      "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+      "model": "qwen-plus",
+      "models": [
+        "qwen-plus",
+        "qwen-max",
+        "qwen-turbo",
+        "qwen-long"
+      ]
+    },
+    {
+      "value": "custom",
+      "label": "OpenAI 兼容接口",
+      "base_url": "",
+      "model": "",
+      "hint": "填写账号可用的模型名"
+    }
+  ],
+  "scenes": [
+    {
+      "value": "tutor_chat",
+      "label": "学习助手对话"
+    },
+    {
+      "value": "outline_split",
+      "label": "大纲拆解"
+    },
+    {
+      "value": "weekly_report",
+      "label": "周报生成"
+    },
+    {
+      "value": "assistant",
+      "label": "AI 助手"
+    }
+  ],
+  "lab_challenges": [
+    {
+      "id": 1,
+      "kind": "sim",
+      "emoji": "🚀",
+      "title": "火星基地的 6 个月",
+      "tag": "太空",
+      "intro": "你是火星基地的队长，带着 100 个人。下一班补给船 6 个月后才到。水、食物、电都不多，大家的心情也会影响干活。每个月你只能安排大家做两件事。",
+      "def": {
+        "goal": "撑过 6 个月，等到补给船",
+        "meters": [
+          {
+            "key": "water",
+            "label": "水",
+            "emoji": "💧",
+            "init": 6
+          },
+          {
+            "key": "food",
+            "label": "食物",
+            "emoji": "🥬",
+            "init": 6
+          },
+          {
+            "key": "power",
+            "label": "电",
+            "emoji": "⚡",
+            "init": 5
+          },
+          {
+            "key": "mood",
+            "label": "士气",
+            "emoji": "😊",
+            "init": 6
+          }
+        ],
+        "upkeep": {
+          "water": -2,
+          "food": -2,
+          "power": -1,
+          "mood": -1
+        },
+        "picks": 2,
+        "actions": [
+          {
+            "key": "ice",
+            "emoji": "⛏️",
+            "label": "挖冰取水",
+            "desc": "把地下的冰挖出来化成水，机器很费电",
+            "effects": {
+              "water": 4,
+              "power": -1
+            }
+          },
+          {
+            "key": "farm",
+            "emoji": "🌱",
+            "label": "照料温室",
+            "desc": "种菜要浇水",
+            "effects": {
+              "food": 4,
+              "water": -1
+            }
+          },
+          {
+            "key": "solar",
+            "emoji": "🔧",
+            "label": "修太阳能板",
+            "desc": "把沙子擦掉，把坏的换掉",
+            "effects": {
+              "power": 4
+            }
+          },
+          {
+            "key": "party",
+            "emoji": "🎉",
+            "label": "开联欢会",
+            "desc": "大家开心了，但要多吃一顿好的",
+            "effects": {
+              "mood": 3,
+              "food": -1
+            }
+          },
+          {
+            "key": "rest",
+            "emoji": "🛌",
+            "label": "全员休息",
+            "desc": "关掉不用的机器，好好睡几天",
+            "effects": {
+              "mood": 2,
+              "power": 1
+            }
+          }
+        ],
+        "rounds": [
+          {
+            "title": "第 1 个月 · 刚刚落地"
+          },
+          {
+            "title": "第 2 个月 · 沙尘暴",
+            "event": {
+              "text": "一场沙尘暴刮了三天，太阳能板上全是沙子。",
+              "effects": {
+                "power": -2
+              }
+            }
+          },
+          {
+            "title": "第 3 个月 · 工程师的请求",
+            "dilemma": {
+              "who": "工程师老周",
+              "say": "队长，我想拿一部分水做燃料实验。成功的话，以后发电就不用只靠太阳了。可是水……你知道的，本来就不多。",
+              "choices": [
+                {
+                  "label": "同意，给他水",
+                  "effects": {
+                    "water": -2,
+                    "power": 3,
+                    "mood": 1
+                  },
+                  "reply": "实验成了一半，多出了一些电。老周很高兴，可水箱明显浅了一截。"
+                },
+                {
+                  "label": "不同意",
+                  "effects": {
+                    "mood": -2
+                  },
+                  "reply": "老周没说什么，默默收起了图纸。有几个人觉得你太保守了。"
+                },
+                {
+                  "label": "只给一半的量",
+                  "effects": {
+                    "water": -1,
+                    "power": 1
+                  },
+                  "reply": "老周用一半的水做了个小实验，多出了一点点电。他说：“也行，先证明这条路走得通。”"
+                }
+              ]
+            }
+          },
+          {
+            "title": "第 4 个月 · 温室出事了",
+            "event": {
+              "text": "温室里的菜生了病，一大片叶子黄了。",
+              "effects": {
+                "food": -2
+              }
+            }
+          },
+          {
+            "title": "第 5 个月 · 想家",
+            "dilemma": {
+              "who": "小队员阿米",
+              "say": "队长，好多人想家了。我们想每周和地球上的家人视频一次，可是发信号特别费电……",
+              "choices": [
+                {
+                  "label": "同意，每周视频",
+                  "effects": {
+                    "power": -2,
+                    "mood": 3
+                  },
+                  "reply": "那天晚上基地里又哭又笑。电表掉了一大格，可第二天大家干活特别有劲。"
+                },
+                {
+                  "label": "不行，电要留着",
+                  "effects": {
+                    "mood": -3
+                  },
+                  "reply": "阿米点点头走了。之后几天，食堂里安静了很多。"
+                },
+                {
+                  "label": "一个月视频一次",
+                  "effects": {
+                    "power": -1,
+                    "mood": 1
+                  },
+                  "reply": "大家排着队，每人说三分钟。不算多，但总比没有好。"
+                }
+              ]
+            }
+          },
+          {
+            "title": "第 6 个月 · 补给船快到了",
+            "event": {
+              "text": "夜里太冷，一根水管冻裂了，漏掉了不少水。",
+              "effects": {
+                "water": -2
+              }
+            }
+          }
+        ]
+      },
+      "status": 1,
+      "sort": 1
+    },
+    {
+      "id": 2,
+      "kind": "sim",
+      "emoji": "🌾",
+      "title": "大旱的村子",
+      "tag": "社会",
+      "intro": "你们村遇到了大旱，五个星期后才可能下雨。井里的水越来越少，庄稼快干了，大家开始互相埋怨。村里人请你来拿主意，每个星期只够安排两件事。",
+      "def": {
+        "goal": "撑过 5 个星期，等到下雨",
+        "meters": [
+          {
+            "key": "water",
+            "label": "水",
+            "emoji": "💧",
+            "init": 6
+          },
+          {
+            "key": "food",
+            "label": "粮食",
+            "emoji": "🌾",
+            "init": 6
+          },
+          {
+            "key": "health",
+            "label": "健康",
+            "emoji": "❤️",
+            "init": 7
+          },
+          {
+            "key": "unity",
+            "label": "团结",
+            "emoji": "🤝",
+            "init": 6
+          }
+        ],
+        "upkeep": {
+          "water": -2,
+          "food": -2,
+          "health": 0,
+          "unity": -1
+        },
+        "picks": 2,
+        "actions": [
+          {
+            "key": "dig",
+            "emoji": "⛏️",
+            "label": "把井挖深",
+            "desc": "能多打一些水，可是很累人",
+            "effects": {
+              "water": 3,
+              "health": -1
+            }
+          },
+          {
+            "key": "crop",
+            "emoji": "🚿",
+            "label": "浇庄稼",
+            "desc": "庄稼活了才有粮食，但要用掉水",
+            "effects": {
+              "food": 3,
+              "water": -1
+            }
+          },
+          {
+            "key": "carry",
+            "emoji": "🪣",
+            "label": "结伴去远处背水",
+            "desc": "路很远，一起去的人倒是更熟了",
+            "effects": {
+              "water": 2,
+              "unity": 1,
+              "health": -1
+            }
+          },
+          {
+            "key": "care",
+            "emoji": "🍲",
+            "label": "照顾老人和小孩",
+            "desc": "熬粥、送水、看病",
+            "effects": {
+              "health": 3,
+              "water": -1
+            }
+          },
+          {
+            "key": "meet",
+            "emoji": "📣",
+            "label": "开全村大会",
+            "desc": "把话摊开说，定下大家都认的规矩",
+            "effects": {
+              "unity": 3
+            }
+          }
+        ],
+        "rounds": [
+          {
+            "title": "第 1 周 · 旱情开始"
+          },
+          {
+            "title": "第 2 周 · 井水变浑",
+            "event": {
+              "text": "井快见底了，打上来的水是浑的，有人喝了拉肚子。",
+              "effects": {
+                "health": -2
+              }
+            }
+          },
+          {
+            "title": "第 3 周 · 邻村来借水",
+            "dilemma": {
+              "who": "邻村的村长",
+              "say": "我们村的井已经干了，孩子们渴得直哭。能不能借我们一些水？等下了雨，一定加倍还。",
+              "choices": [
+                {
+                  "label": "借给他们",
+                  "effects": {
+                    "water": -2,
+                    "unity": 1
+                  },
+                  "reply": "邻村的人挑着水走了，回头鞠了好几个躬。村里有人说你心好，也有人看着水缸叹气。"
+                },
+                {
+                  "label": "不借，我们自己也不够",
+                  "effects": {
+                    "unity": -2
+                  },
+                  "reply": "邻村村长沉默地走了。夜里有人说：“要是哪天我们的井也干了呢？”"
+                },
+                {
+                  "label": "用水换他们的粮食",
+                  "effects": {
+                    "water": -1,
+                    "food": 2
+                  },
+                  "reply": "你们换回来两袋粮食。邻村村长说：“公道。”"
+                }
+              ]
+            }
+          },
+          {
+            "title": "第 4 周 · 烈日",
+            "event": {
+              "text": "连着七天大太阳，地里裂开了口子，庄稼蔫了一片。",
+              "effects": {
+                "food": -2
+              }
+            }
+          },
+          {
+            "title": "第 5 周 · 半夜的水桶",
+            "dilemma": {
+              "who": "巡夜的大叔",
+              "say": "我昨晚看见有人半夜偷偷多打了两桶水。他家里有个生病的娃。你说，这事怎么办？",
+              "choices": [
+                {
+                  "label": "让他把水还回来",
+                  "effects": {
+                    "water": 1,
+                    "unity": -1
+                  },
+                  "reply": "水还回来了。那家人低着头，别的人看着也不好受。"
+                },
+                {
+                  "label": "当作没看见",
+                  "effects": {
+                    "unity": -2
+                  },
+                  "reply": "第二天夜里，又多了两家人去偷偷打水。"
+                },
+                {
+                  "label": "开会定规矩：病人可以多领",
+                  "effects": {
+                    "unity": 2,
+                    "water": -1
+                  },
+                  "reply": "大家商量出了新规矩：家里有病人的，可以多领半桶。没有人再半夜去打水了。"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "status": 1,
+      "sort": 2
+    },
+    {
+      "id": 3,
+      "kind": "sim",
+      "emoji": "🏝️",
+      "title": "荒岛上的 6 天",
+      "tag": "生存",
+      "intro": "你和一个同伴漂到了荒岛上，岛上有树林、小溪和海滩。路过的船最快 6 天后才会经过这里。每天你们只有力气做两件事。",
+      "def": {
+        "goal": "撑过 6 天，等到路过的船",
+        "meters": [
+          {
+            "key": "water",
+            "label": "水",
+            "emoji": "💧",
+            "init": 6
+          },
+          {
+            "key": "food",
+            "label": "食物",
+            "emoji": "🐟",
+            "init": 5
+          },
+          {
+            "key": "energy",
+            "label": "体力",
+            "emoji": "💪",
+            "init": 7
+          },
+          {
+            "key": "shelter",
+            "label": "住处",
+            "emoji": "⛺",
+            "init": 4
+          }
+        ],
+        "upkeep": {
+          "water": -2,
+          "food": -2,
+          "energy": -1,
+          "shelter": -1
+        },
+        "picks": 2,
+        "actions": [
+          {
+            "key": "water",
+            "emoji": "🥥",
+            "label": "找水",
+            "desc": "去小溪打水、接露水",
+            "effects": {
+              "water": 4,
+              "energy": -1
+            }
+          },
+          {
+            "key": "fish",
+            "emoji": "🎣",
+            "label": "捕鱼摘果",
+            "desc": "运气好能吃好几顿",
+            "effects": {
+              "food": 4,
+              "energy": -1
+            }
+          },
+          {
+            "key": "hut",
+            "emoji": "🪵",
+            "label": "搭棚子",
+            "desc": "有个住处，夜里才不会冻着",
+            "effects": {
+              "shelter": 4,
+              "energy": -1
+            }
+          },
+          {
+            "key": "fire",
+            "emoji": "🔥",
+            "label": "生火",
+            "desc": "把水烧开、把鱼烤熟，身上也暖和",
+            "effects": {
+              "water": 1,
+              "food": 1,
+              "energy": 1
+            }
+          },
+          {
+            "key": "rest",
+            "emoji": "😴",
+            "label": "好好休息",
+            "desc": "什么都不干，攒力气",
+            "effects": {
+              "energy": 3
+            }
+          }
+        ],
+        "rounds": [
+          {
+            "title": "第 1 天 · 上岸"
+          },
+          {
+            "title": "第 2 天 · 暴雨",
+            "event": {
+              "text": "半夜下起了暴雨，棚子被吹坏了一半。倒是接了不少雨水。",
+              "effects": {
+                "shelter": -3,
+                "water": 2
+              }
+            }
+          },
+          {
+            "title": "第 3 天 · 同伴的主意",
+            "dilemma": {
+              "who": "同伴",
+              "say": "我饿得没力气了。要不我们把剩下的吃的一次吃完吧？吃饱了才有力气干活啊！",
+              "choices": [
+                {
+                  "label": "好，吃饱再说",
+                  "effects": {
+                    "food": -3,
+                    "energy": 3
+                  },
+                  "reply": "你们吃了这几天最饱的一顿，浑身是劲。可是装吃的的椰子壳空了。"
+                },
+                {
+                  "label": "不行，要省着吃",
+                  "effects": {
+                    "energy": -1
+                  },
+                  "reply": "同伴叹了口气，躺在沙滩上不想动。"
+                },
+                {
+                  "label": "今天多吃一点点",
+                  "effects": {
+                    "food": -1,
+                    "energy": 1
+                  },
+                  "reply": "你们一人多吃了半条鱼。同伴说：“行吧，听你的。”"
+                }
+              ]
+            }
+          },
+          {
+            "title": "第 4 天 · 扭伤了脚",
+            "event": {
+              "text": "你在礁石上滑了一跤，脚扭了，走路一瘸一拐。",
+              "effects": {
+                "energy": -2
+              }
+            }
+          },
+          {
+            "title": "第 5 天 · 远处有船",
+            "dilemma": {
+              "who": "同伴",
+              "say": "快看，那边有船！太远了，他们看不见我们。把棚子点了吧，烟大，他们一定能看见！",
+              "choices": [
+                {
+                  "label": "把棚子点了",
+                  "effects": {
+                    "shelter": -4
+                  },
+                  "reply": "浓烟升得很高。船好像停了一下……又开走了。今晚没有棚子了。"
+                },
+                {
+                  "label": "不点，棚子要留着",
+                  "effects": {
+                    "energy": -1
+                  },
+                  "reply": "你们拼命挥手、大喊，嗓子都哑了。船越走越远。"
+                },
+                {
+                  "label": "只拆一半来烧",
+                  "effects": {
+                    "shelter": -2
+                  },
+                  "reply": "烟不算大。船没有停，但你们还有半个棚子可以过夜。"
+                }
+              ]
+            }
+          },
+          {
+            "title": "第 6 天 · 最后一天",
+            "event": {
+              "text": "海上起了大风，天气变冷了。",
+              "effects": {
+                "shelter": -1
+              }
+            }
+          }
+        ]
+      },
+      "status": 1,
+      "sort": 3
+    },
+    {
+      "id": 4,
+      "kind": "make",
+      "emoji": "🌉",
+      "title": "纸做的桥",
+      "tag": "结构",
+      "intro": "两张椅子隔开一段距离，中间是“悬崖”。你要搭一座桥，让一本书能稳稳地放在桥中间。",
+      "def": {
+        "goal": "用纸搭一座桥，桥中间放得住一本书",
+        "materials": [
+          "A4 纸 20 张",
+          "透明胶带一卷",
+          "两张椅子（间隔 30 厘米）",
+          "一本书"
+        ],
+        "rules": [
+          "桥只能用纸和胶带做",
+          "桥不能粘在椅子上",
+          "书要放在两张椅子中间的位置"
+        ],
+        "test": "把书放上去，数到 10，桥没有塌",
+        "tools": [
+          {
+            "title": "一张纸，三种样子",
+            "text": "拿一张纸，平着放、卷成筒、折成一道道波浪，分别试试能托住什么。同一张纸，哪一种最“硬”？"
+          },
+          {
+            "title": "看看纸箱的侧面",
+            "text": "找一个快递纸箱，看它被剪开的边：两层纸中间夹着什么形状？为什么不直接用一张厚纸？"
+          },
+          {
+            "title": "它是从哪儿塌的",
+            "text": "桥塌的时候，盯着看最先弯的是哪里：中间？两头？还是某一根？最先弯的地方，就是下一次要加强的地方。"
+          }
+        ]
+      },
+      "status": 1,
+      "sort": 4
+    },
+    {
+      "id": 5,
+      "kind": "make",
+      "emoji": "🚰",
+      "title": "把泥水变清",
+      "tag": "自然",
+      "intro": "野外没有自来水，只有一杯浑浊的泥水。你能做一个小装置，让倒进去的泥水流出来变清吗？（做出来的水只是看，不要喝。）",
+      "def": {
+        "goal": "做一个过滤器，让泥水流出来明显变清",
+        "materials": [
+          "一个空塑料瓶（请大人帮忙剪开）",
+          "小石子、沙子",
+          "棉花或纱布、纸巾",
+          "一杯泥水",
+          "两个透明杯子"
+        ],
+        "rules": [
+          "剪瓶子请大人帮忙",
+          "过滤出来的水不能喝，只用来观察"
+        ],
+        "test": "把过滤前和过滤后的水放在一起，过滤后的明显更清",
+        "tools": [
+          {
+            "title": "大的拦大的，小的拦小的",
+            "text": "泥水里有大颗的脏东西，也有很细的泥。石子之间的缝大，沙子之间的缝小，棉花的缝更小。想一想：水应该先经过谁，再经过谁？"
+          },
+          {
+            "title": "流得快好，还是慢好",
+            "text": "试一试：水哗地一下流过去，和一滴一滴慢慢流过去，哪一次更清？为什么？"
+          },
+          {
+            "title": "再过一遍会怎样",
+            "text": "把过滤出来的水再倒进去过滤一次，和第一次比有变化吗？这说明了什么？"
+          }
+        ]
+      },
+      "status": 1,
+      "sort": 5
+    },
+    {
+      "id": 6,
+      "kind": "make",
+      "emoji": "🥚",
+      "title": "护蛋行动",
+      "tag": "结构",
+      "intro": "一颗生鸡蛋要从高处掉下来。你能给它做一身“保护装备”，让它落地不碎吗？",
+      "def": {
+        "goal": "让一颗生鸡蛋从 1.5 米高掉到地上不碎",
+        "materials": [
+          "生鸡蛋（多备几颗）",
+          "纸、吸管、棉花、塑料袋、橡皮筋、胶带（有什么用什么）"
+        ],
+        "rules": [
+          "装备要和鸡蛋一起掉下去",
+          "在地上铺好报纸再试",
+          "碎了也要打开看看是哪里先裂的"
+        ],
+        "test": "从 1.5 米（大约大人的肩膀高）放手，打开装备，蛋壳没有裂",
+        "tools": [
+          {
+            "title": "让它落得慢一点",
+            "text": "一张纸和一个纸团同时放手，谁先落地？为什么？这对你的鸡蛋有什么用？"
+          },
+          {
+            "title": "让它撞得软一点",
+            "text": "跳到硬地上和跳到沙坑里，腿的感觉不一样。是什么让撞击变得“软”了？你手边哪些材料像沙坑？"
+          },
+          {
+            "title": "鸡蛋哪里最结实",
+            "text": "用手握住一颗鸡蛋的两头用力捏（在水池上方），再想想捏侧面会怎样。鸡蛋应该让哪一头先着地？"
+          }
+        ]
+      },
+      "status": 1,
+      "sort": 6
+    },
+    {
+      "id": 7,
+      "kind": "make",
+      "emoji": "✈️",
+      "title": "飞得最远的纸飞机",
+      "tag": "飞行",
+      "intro": "同样一张纸，有的飞机一出手就栽下去，有的能飞过整个客厅。你能折出一架比上一架飞得更远的吗？",
+      "def": {
+        "goal": "折一架纸飞机，比你自己上一次的纪录飞得更远",
+        "materials": [
+          "A4 纸若干",
+          "卷尺或者用脚步量",
+          "一块空地"
+        ],
+        "rules": [
+          "每次只改一个地方，这样才知道是哪里起了作用",
+          "每架飞机飞 3 次，记最远的一次"
+        ],
+        "test": "量出最远距离，和上一次比",
+        "tools": [
+          {
+            "title": "一次只改一样",
+            "text": "如果同时改了翅膀又改了机头，飞得远了，你知道是哪一个的功劳吗？科学家做实验时怎么办？"
+          },
+          {
+            "title": "头重还是尾重",
+            "text": "在机头夹一个回形针，再换到机尾试试。飞机的样子有什么变化？"
+          },
+          {
+            "title": "翅膀的后边",
+            "text": "把两边翅膀的后边缘轻轻往上翘一点，或者往下压一点，各飞一次。发生了什么？"
+          }
+        ]
+      },
+      "status": 1,
+      "sort": 7
+    },
+    {
+      "id": 8,
+      "kind": "make",
+      "emoji": "🗼",
+      "title": "最高的纸塔",
+      "tag": "结构",
+      "intro": "只用报纸和胶带，在桌上搭一座能自己站住的塔。能有多高？",
+      "def": {
+        "goal": "搭一座不用手扶、能自己站 10 秒的塔，越高越好",
+        "materials": [
+          "旧报纸或 A4 纸 15 张",
+          "胶带一卷",
+          "尺子"
+        ],
+        "rules": [
+          "塔不能靠着墙或别的东西",
+          "塔不能粘在桌子上"
+        ],
+        "test": "松开手数到 10，塔还站着；量一量有多高",
+        "tools": [
+          {
+            "title": "下面要比上面……",
+            "text": "看看铁塔、电视塔、大树：它们最下面和最上面，哪里更宽？为什么？"
+          },
+          {
+            "title": "软纸怎么变成柱子",
+            "text": "一张纸立不起来。把它卷紧成一根细筒呢？粗筒和细筒，哪个更不容易弯？"
+          },
+          {
+            "title": "三条腿和四条腿",
+            "text": "相机的支架为什么是三条腿？用纸筒试试三角形和四方形，推一推，哪个更不容易歪？"
+          }
+        ]
+      },
+      "status": 1,
+      "sort": 8
+    },
+    {
+      "id": 9,
+      "kind": "ask",
+      "emoji": "🦖",
+      "title": "该不该把恐龙复活？",
+      "tag": "科技",
+      "intro": "科学家说，将来也许能用留下来的基因，把已经灭绝的动物重新带回世界上。",
+      "def": {
+        "question": "如果真的能做到，该不该把恐龙复活？",
+        "sides": [
+          "应该",
+          "不应该"
+        ],
+        "counters": [
+          [
+            "恐龙原来住的地方、吃的东西早就没有了。把它带回一个不属于它的世界，对它公平吗？",
+            "如果复活的恐龙伤了人，这个责任该谁来负——恐龙，还是把它带回来的人？"
+          ],
+          [
+            "渡渡鸟是被人吃光才灭绝的。如果是人害的，我们欠不欠它一次机会？那恐龙和渡渡鸟有什么不一样？",
+            "很多了不起的发明一开始都有人说“太危险，不该做”，比如飞机。怎么分清“危险所以不该做”和“危险但值得小心地做”？"
+          ]
+        ],
+        "twist": "如果只复活一种不会伤人的小恐龙，而且只养在一座没有人的岛上，你的想法会变吗？"
+      },
+      "status": 1,
+      "sort": 9
+    },
+    {
+      "id": 10,
+      "kind": "ask",
+      "emoji": "🤖",
+      "title": "AI 帮你写的作文，算不算你写的？",
+      "tag": "科技",
+      "intro": "你说了几句想法，AI 就帮你写出了一篇很漂亮的作文。",
+      "def": {
+        "question": "这篇作文，算不算是你写的？",
+        "sides": [
+          "算",
+          "不算"
+        ],
+        "counters": [
+          [
+            "如果是同桌替你写的，你会说“这是我写的”吗？AI 和同桌有什么不一样？",
+            "老师读这篇作文，是想知道 AI 会写什么，还是想知道你是怎么想的？"
+          ],
+          [
+            "你用计算器算出来的答案，算不算你算的？用字典查到的字呢？AI 和它们有什么不一样？",
+            "如果你一句一句告诉 AI 要怎么改，改了十遍才满意，这时候它算不算你的？"
+          ]
+        ],
+        "twist": "如果每个人都用 AI 写作文，十年以后，还有人会自己写吗？这是好事还是坏事？"
+      },
+      "status": 1,
+      "sort": 10
+    },
+    {
+      "id": 11,
+      "kind": "ask",
+      "emoji": "🔌",
+      "title": "能不能关掉一个说“我害怕”的机器人？",
+      "tag": "伦理",
+      "intro": "你家的机器人陪了你三年。今天它坏了，要关机修理。关机前它说：“我害怕，关掉以后我还会是我吗？”",
+      "def": {
+        "question": "你觉得可以把它关掉吗？",
+        "sides": [
+          "可以关",
+          "不能关"
+        ],
+        "counters": [
+          [
+            "你怎么知道它说“害怕”只是程序在说话，而不是真的害怕？你又是怎么知道别人是真的害怕的？",
+            "如果它记得和你在一起的每一天，修好以后这些全没了，这和“换了一个新的机器人”有什么区别？"
+          ],
+          [
+            "闹钟每天都会“叫”，你关掉它的时候会难过吗？机器人和闹钟的区别到底在哪里？",
+            "如果不关机修理，它会越来越坏，最后彻底动不了。不关，真的是对它好吗？"
+          ]
+        ],
+        "twist": "如果关机前可以把它的记忆全部存下来，修好再放回去，你的想法会变吗？"
+      },
+      "status": 1,
+      "sort": 11
+    },
+    {
+      "id": 12,
+      "kind": "ask",
+      "emoji": "🎁",
+      "title": "为了让朋友开心说个小谎，对吗？",
+      "tag": "伦理",
+      "intro": "好朋友送了你一份生日礼物，是她自己画了很久的画。可你其实不太喜欢。她问你：“喜欢吗？”",
+      "def": {
+        "question": "你说“喜欢”，这样对吗？",
+        "sides": [
+          "对",
+          "不对"
+        ],
+        "counters": [
+          [
+            "如果以后她每年都送你画，你每年都要说“喜欢”吗？这个小谎要说到什么时候？",
+            "如果有一天她发现你其实不喜欢，她会更难过，还是没那么难过？"
+          ],
+          [
+            "她花了那么久画这幅画。你说“不喜欢”，是在对她诚实，还是只是让自己心里舒服？",
+            "有没有一句话，既是真话，又不会让她难过？如果有，那还需要说谎吗？"
+          ]
+        ],
+        "twist": "如果换成是你画了很久的画送给别人，你希望听到真话，还是好听的话？"
+      },
+      "status": 1,
+      "sort": 12
+    },
+    {
+      "id": 13,
+      "kind": "ask",
+      "emoji": "🦁",
+      "title": "该不该有动物园？",
+      "tag": "自然",
+      "intro": "动物园里的狮子不用自己找吃的，也没有敌人，可是它一辈子都住在围栏里。",
+      "def": {
+        "question": "你觉得世界上应该有动物园吗？",
+        "sides": [
+          "应该有",
+          "不应该有"
+        ],
+        "counters": [
+          [
+            "如果有人对你说：“给你吃不完的好东西，永远不用上学，但你一辈子不能出这间屋子。”你愿意吗？",
+            "我们去动物园是为了看动物。动物有没有同意被我们看？"
+          ],
+          [
+            "有些动物在野外只剩几十只了，动物园在帮它们生宝宝。没有动物园，它们可能就没了。这怎么办？",
+            "很多孩子是在动物园里第一次看见真的大象，才开始想保护它们。只看视频，会有一样的感觉吗？"
+          ]
+        ],
+        "twist": "如果动物园变成一大片没有笼子的保护区，人只能坐在车里远远地看，你的想法会变吗？"
+      },
+      "status": 1,
+      "sort": 13
+    },
+    {
+      "id": 14,
+      "kind": "ask",
+      "emoji": "🧬",
+      "title": "该不该在出生前把病“改掉”？",
+      "tag": "科技",
+      "intro": "有些病是从基因里带来的，出生以后很难治。将来医生也许能在宝宝出生前，把这个基因改好。",
+      "def": {
+        "question": "如果能做到，该不该改？",
+        "sides": [
+          "该改",
+          "不该改"
+        ],
+        "counters": [
+          [
+            "今天改的是一种重病。明天有人想改成“更高”“更聪明”，行不行？线应该画在哪里？",
+            "改基因很贵。如果只有有钱的人改得起，会发生什么？"
+          ],
+          [
+            "如果你就是那个会生病的孩子，你希望爸爸妈妈当时改了，还是没改？",
+            "打疫苗也是提前防病，我们为什么觉得打疫苗可以？改基因和打疫苗的区别在哪里？"
+          ]
+        ],
+        "twist": "如果改掉的不是病，而是“近视”这样不算病的小麻烦呢？"
+      },
+      "status": 1,
+      "sort": 14
+    }
+  ],
+  "badges": [
+    {
+      "id": 1,
+      "name": "起步新星",
+      "icon": "🌱",
+      "description": "完成第一个任务",
+      "rule": "tasks",
+      "subject": "",
+      "threshold": 1,
+      "points": 5,
+      "level": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 2,
+      "name": "坚持三天",
+      "icon": "🔥",
+      "description": "连续打卡 3 天",
+      "rule": "streak",
+      "subject": "",
+      "threshold": 3,
+      "points": 10,
+      "level": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 3,
+      "name": "坚持之星",
+      "icon": "🌟",
+      "description": "连续打卡 7 天",
+      "rule": "streak",
+      "subject": "",
+      "threshold": 7,
+      "points": 30,
+      "level": 2,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 4,
+      "name": "月度学霸",
+      "icon": "🏆",
+      "description": "连续打卡 30 天",
+      "rule": "streak",
+      "subject": "",
+      "threshold": 30,
+      "points": 100,
+      "level": 3,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 5,
+      "name": "数学小达人",
+      "icon": "🧮",
+      "description": "完成 20 个数学任务",
+      "rule": "subject",
+      "subject": "math",
+      "threshold": 20,
+      "points": 20,
+      "level": 2,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 6,
+      "name": "阅读小书虫",
+      "icon": "📚",
+      "description": "完成 15 个语文任务",
+      "rule": "subject",
+      "subject": "chinese",
+      "threshold": 15,
+      "points": 20,
+      "level": 2,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 7,
+      "name": "英语小喇叭",
+      "icon": "🔤",
+      "description": "完成 15 个英语任务",
+      "rule": "subject",
+      "subject": "english",
+      "threshold": 15,
+      "points": 20,
+      "level": 2,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 8,
+      "name": "探索家",
+      "icon": "🧭",
+      "description": "完成 5 个支线任务",
+      "rule": "side",
+      "subject": "",
+      "threshold": 5,
+      "points": 15,
+      "level": 1,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 9,
+      "name": "积分富翁",
+      "icon": "💎",
+      "description": "累计 500 积分",
+      "rule": "points",
+      "subject": "",
+      "threshold": 500,
+      "points": 50,
+      "level": 3,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 11,
+      "name": "全对小能手",
+      "icon": "🎯",
+      "description": "练习全对 3 次",
+      "rule": "perfect",
+      "subject": "",
+      "threshold": 3,
+      "points": 20,
+      "level": 2,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 13,
+      "name": "故事大王",
+      "icon": "📚",
+      "description": "读完 5 个故事",
+      "rule": "story",
+      "subject": "",
+      "threshold": 5,
+      "points": 20,
+      "level": 2,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 14,
+      "name": "山海经探险家",
+      "icon": "🐉",
+      "description": "收集 5 只异兽",
+      "rule": "creature",
+      "subject": "",
+      "threshold": 5,
+      "points": 30,
+      "level": 3,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 15,
+      "name": "时光旅行家",
+      "icon": "🕰️",
+      "description": "读过 5 个不同时代的故事",
+      "rule": "era",
+      "subject": "",
+      "threshold": 5,
+      "points": 30,
+      "level": 3,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 16,
+      "name": "小小观影家",
+      "icon": "🎬",
+      "description": "看完 5 个学习视频",
+      "rule": "video",
+      "subject": "",
+      "threshold": 5,
+      "points": 20,
+      "level": 2,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 12,
+      "name": "错题克星",
+      "icon": "🦸",
+      "description": "掌握 10 道错题",
+      "rule": "mastered",
+      "subject": "",
+      "threshold": 10,
+      "points": 30,
+      "level": 2,
+      "status": 1,
+      "created_on": 1792364843
+    },
+    {
+      "id": 10,
+      "name": "家务小帮手",
+      "icon": "🦉",
+      "description": "家长颁发：主动帮忙做家务",
+      "rule": "manual",
+      "subject": "",
+      "threshold": 0,
+      "points": 10,
+      "level": 1,
+      "status": 1,
+      "created_on": 1792364843
+    }
+  ],
+  "boxes": [
+    {
+      "id": 1,
+      "category": "history",
+      "title": "给恐龙排个“年代表”",
+      "content": "查一查三叠纪、侏罗纪、白垩纪分别有哪些恐龙，画一条时间轴",
+      "minutes": 30,
+      "difficulty": 2,
+      "points": 10,
+      "grade_min": 2,
+      "grade_max": 6,
+      "status": 1,
+      "draw_count": 0,
+      "created_on": 1792364843
+    },
+    {
+      "id": 2,
+      "category": "ai",
+      "title": "教电脑认水果",
+      "content": "用 Teachable Machine 拍 3 种水果的照片，训练一个识别模型",
+      "minutes": 40,
+      "difficulty": 3,
+      "points": 15,
+      "grade_min": 4,
+      "grade_max": 9,
+      "status": 1,
+      "draw_count": 0,
+      "created_on": 1792364843
+    },
+    {
+      "id": 3,
+      "category": "art",
+      "title": "树叶拼贴画",
+      "content": "捡 10 片不同形状的树叶，拼出一只小动物",
+      "minutes": 30,
+      "difficulty": 1,
+      "points": 8,
+      "grade_min": 1,
+      "grade_max": 4,
+      "status": 1,
+      "draw_count": 0,
+      "created_on": 1792364843
+    },
+    {
+      "id": 4,
+      "category": "science",
+      "title": "会跳舞的盐",
+      "content": "在保鲜膜上撒盐，靠近敲锅，观察声音让盐粒跳动",
+      "minutes": 20,
+      "difficulty": 1,
+      "points": 8,
+      "grade_min": 1,
+      "grade_max": 6,
+      "status": 1,
+      "draw_count": 0,
+      "created_on": 1792364843
+    },
+    {
+      "id": 5,
+      "category": "history",
+      "title": "我是小小兵马俑讲解员",
+      "content": "读一篇兵马俑的故事，用 1 分钟给家人讲解",
+      "minutes": 25,
+      "difficulty": 2,
+      "points": 10,
+      "grade_min": 2,
+      "grade_max": 6,
+      "status": 1,
+      "draw_count": 0,
+      "created_on": 1792364843
+    },
+    {
+      "id": 6,
+      "category": "music",
+      "title": "用水杯做音阶",
+      "content": "8 个杯子装不同高度的水，敲出 do re mi",
+      "minutes": 25,
+      "difficulty": 1,
+      "points": 8,
+      "grade_min": 1,
+      "grade_max": 6,
+      "status": 1,
+      "draw_count": 0,
+      "created_on": 1792364843
+    },
+    {
+      "id": 7,
+      "category": "ai",
+      "title": "和 学习助手玩 20 个问题",
+      "content": "心里想一个动物，让学习助手只能问是 / 不是来猜",
+      "minutes": 15,
+      "difficulty": 1,
+      "points": 6,
+      "grade_min": 1,
+      "grade_max": 9,
+      "status": 1,
+      "draw_count": 0,
+      "created_on": 1792364843
+    }
+  ],
+  "course": {
+    "books": [
+      {
+        "edition": "统编版",
+        "version": "2024 年审定 · 2026 秋",
+        "subject": "chinese",
+        "grade": 3,
+        "term": 1,
+        "title": "语文 三年级上册",
+        "cover": "📖",
+        "id": 1,
+        "ebook_url": "https://basic.smartedu.cn/tchMaterial",
+        "status": 1,
+        "sort": 0,
+        "created_on": 1791500843,
+        "owner_id": 0
+      },
+      {
+        "edition": "人教版",
+        "version": "2024 年审定 · 2025 秋起使用",
+        "subject": "math",
+        "grade": 3,
+        "term": 1,
+        "title": "数学 三年级上册",
+        "cover": "🔢",
+        "id": 2,
+        "ebook_url": "https://basic.smartedu.cn/tchMaterial",
+        "status": 1,
+        "sort": 1,
+        "created_on": 1791500843,
+        "owner_id": 0
+      },
+      {
+        "edition": "人教 PEP",
+        "version": "三年级起点 · 2024 秋新教材",
+        "subject": "english",
+        "grade": 3,
+        "term": 1,
+        "title": "英语 三年级上册",
+        "cover": "🔤",
+        "id": 3,
+        "ebook_url": "https://basic.smartedu.cn/tchMaterial",
+        "status": 1,
+        "sort": 2,
+        "created_on": 1791500843,
+        "owner_id": 0
+      }
+    ],
+    "units": [
+      {
+        "id": 1,
+        "book_id": 1,
+        "no": "第一单元",
+        "title": "多彩的校园生活",
+        "goal": "阅读时关注有新鲜感的词语和句子；试着写出一个人的特点（参考）",
+        "weeks": 2,
+        "sort": 0
+      },
+      {
+        "id": 2,
+        "book_id": 1,
+        "no": "第二单元",
+        "title": "金秋时节",
+        "goal": "运用多种方法理解难懂的词语；学习写日记（参考）",
+        "weeks": 2,
+        "sort": 1
+      },
+      {
+        "id": 3,
+        "book_id": 1,
+        "no": "第三单元",
+        "title": "预测",
+        "goal": "一边读一边预测，顺着故事情节去猜想；尝试续编故事（阅读策略单元，参考）",
+        "weeks": 2,
+        "sort": 2
+      },
+      {
+        "id": 4,
+        "book_id": 1,
+        "no": "第四单元",
+        "title": "奇妙的童话",
+        "goal": "感受童话丰富的想象；试着自己编童话（参考）",
+        "weeks": 2,
+        "sort": 3
+      },
+      {
+        "id": 5,
+        "book_id": 1,
+        "no": "第五单元",
+        "title": "留心观察",
+        "goal": "体会作者是怎样留心观察周围事物的；仔细观察，把观察所得写下来（习作单元，参考）",
+        "weeks": 2,
+        "sort": 4
+      },
+      {
+        "id": 6,
+        "book_id": 1,
+        "no": "第六单元",
+        "title": "祖国山河",
+        "goal": "借助关键语句理解一段话的意思；习作时试着围绕一个意思写（参考）",
+        "weeks": 2,
+        "sort": 5
+      },
+      {
+        "id": 7,
+        "book_id": 1,
+        "no": "第七单元",
+        "title": "我与自然",
+        "goal": "感受课文生动的语言，积累喜欢的语句；有想法可以写下来（参考）",
+        "weeks": 2,
+        "sort": 6
+      },
+      {
+        "id": 8,
+        "book_id": 1,
+        "no": "第八单元",
+        "title": "美好品质",
+        "goal": "了解故事的主要内容；体会人物的美好品质（参考）",
+        "weeks": 2,
+        "sort": 7
+      },
+      {
+        "id": 9,
+        "book_id": 2,
+        "no": "第一单元",
+        "title": "观察物体",
+        "goal": "从不同方向观察物体，辨认看到的形状；能根据看到的形状摆出简单的立体图形（参考）",
+        "weeks": 1,
+        "sort": 0
+      },
+      {
+        "id": 10,
+        "book_id": 2,
+        "no": "第二单元",
+        "title": "混合运算",
+        "goal": "掌握两三步混合运算的运算顺序（含小括号），用混合运算解决问题（参考）",
+        "weeks": 3,
+        "sort": 1
+      },
+      {
+        "id": 11,
+        "book_id": 2,
+        "no": "第三单元",
+        "title": "毫米、分米和千米",
+        "goal": "认识长度单位毫米、分米、千米，建立长度观念，会进行简单换算和估测（参考）",
+        "weeks": 1,
+        "sort": 2
+      },
+      {
+        "id": 12,
+        "book_id": 2,
+        "no": "",
+        "title": "综合与实践：曹冲称象的故事",
+        "goal": "在故事中体会“等量替换”“化整为零”的思想，动手称一称、比一比（参考）",
+        "weeks": 1,
+        "sort": 3
+      },
+      {
+        "id": 13,
+        "book_id": 2,
+        "no": "第四单元",
+        "title": "多位数乘一位数",
+        "goal": "会口算整十、整百数乘一位数，会笔算多位数乘一位数并能估算（参考）",
+        "weeks": 3,
+        "sort": 4
+      },
+      {
+        "id": 14,
+        "book_id": 2,
+        "no": "",
+        "title": "综合与实践：数字编码",
+        "goal": "了解数字编码在生活中的应用，尝试设计简单的编码（参考）",
+        "weeks": 1,
+        "sort": 5
+      },
+      {
+        "id": 15,
+        "book_id": 2,
+        "no": "第五单元",
+        "title": "线和角",
+        "goal": "认识线段、射线、直线和角，会比较角的大小（参考）",
+        "weeks": 2,
+        "sort": 6
+      },
+      {
+        "id": 16,
+        "book_id": 2,
+        "no": "第六单元",
+        "title": "分数的初步认识",
+        "goal": "初步认识几分之一、几分之几，会比较简单分数的大小，会计算同分母分数加减（参考）",
+        "weeks": 2,
+        "sort": 7
+      },
+      {
+        "id": 17,
+        "book_id": 2,
+        "no": "第七单元",
+        "title": "复习与关联",
+        "goal": "整理本学期所学，把知识联系起来（参考）",
+        "weeks": 2,
+        "sort": 8
+      },
+      {
+        "id": 18,
+        "book_id": 3,
+        "no": "Unit 1",
+        "title": "Making friends",
+        "goal": "用英语打招呼、介绍自己，认识身体部位，学做好朋友（参考）",
+        "weeks": 2,
+        "sort": 0
+      },
+      {
+        "id": 19,
+        "book_id": 3,
+        "no": "Unit 2",
+        "title": "Different families",
+        "goal": "介绍家庭成员，说说自己的家（参考）",
+        "weeks": 2,
+        "sort": 1
+      },
+      {
+        "id": 20,
+        "book_id": 3,
+        "no": "Unit 3",
+        "title": "Amazing animals",
+        "goal": "认识常见动物，说说喜欢的动物（参考）",
+        "weeks": 2,
+        "sort": 2
+      },
+      {
+        "id": 21,
+        "book_id": 3,
+        "no": "Unit 4",
+        "title": "Plants around us",
+        "goal": "认识身边的植物和水果（参考）",
+        "weeks": 2,
+        "sort": 3
+      },
+      {
+        "id": 22,
+        "book_id": 3,
+        "no": "Unit 5",
+        "title": "The colourful world",
+        "goal": "说出常见的颜色，描述物体的颜色（参考）",
+        "weeks": 2,
+        "sort": 4
+      },
+      {
+        "id": 23,
+        "book_id": 3,
+        "no": "Unit 6",
+        "title": "Useful numbers",
+        "goal": "会说 1~10，用数字解决生活中的小问题（参考）",
+        "weeks": 2,
+        "sort": 5
+      },
+      {
+        "id": 24,
+        "book_id": 3,
+        "no": "Revision",
+        "title": "Being a good guest",
+        "goal": "综合复习本册内容：做一个有礼貌的小客人（参考）",
+        "weeks": 1,
+        "sort": 6
+      }
+    ],
+    "lessons": [
+      {
+        "id": 1,
+        "unit_id": 1,
+        "kind": "text",
+        "no": "1",
+        "title": "大青树下的小学",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 0
+      },
+      {
+        "id": 2,
+        "unit_id": 1,
+        "kind": "text",
+        "no": "2",
+        "title": "花的学校",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 1
+      },
+      {
+        "id": 3,
+        "unit_id": 1,
+        "kind": "text",
+        "no": "3",
+        "title": "不懂就要问",
+        "optional": true,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 2
+      },
+      {
+        "id": 4,
+        "unit_id": 1,
+        "kind": "oral",
+        "no": "",
+        "title": "口语交际：我的暑假生活",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 3
+      },
+      {
+        "id": 5,
+        "unit_id": 1,
+        "kind": "writing",
+        "no": "",
+        "title": "习作：猜猜他是谁",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 4
+      },
+      {
+        "id": 6,
+        "unit_id": 1,
+        "kind": "garden",
+        "no": "",
+        "title": "语文园地",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 5
+      },
+      {
+        "id": 7,
+        "unit_id": 2,
+        "kind": "poem",
+        "no": "4",
+        "title": "古诗三首",
+        "optional": false,
+        "author": "刘禹锡 / 杜牧 / 叶绍翁",
+        "content": "望洞庭\n[唐] 刘禹锡\n湖光秋月两相和，潭面无风镜未磨。遥望洞庭山水翠，白银盘里一青螺。\n\n山行\n[唐] 杜牧\n远上寒山石径斜，白云生处有人家。停车坐爱枫林晚，霜叶红于二月花。\n\n夜书所见\n[宋] 叶绍翁\n萧萧梧叶送寒声，江上秋风动客情。知有儿童挑促织，夜深篱落一灯明。",
+        "page": null,
+        "sort": 0
+      },
+      {
+        "id": 8,
+        "unit_id": 2,
+        "kind": "text",
+        "no": "5",
+        "title": "铺满金色巴掌的水泥道",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 1
+      },
+      {
+        "id": 9,
+        "unit_id": 2,
+        "kind": "text",
+        "no": "6",
+        "title": "秋天的雨",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 2
+      },
+      {
+        "id": 10,
+        "unit_id": 2,
+        "kind": "text",
+        "no": "7",
+        "title": "听听，秋的声音",
+        "optional": true,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 3
+      },
+      {
+        "id": 11,
+        "unit_id": 2,
+        "kind": "writing",
+        "no": "",
+        "title": "习作：写日记",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 4
+      },
+      {
+        "id": 12,
+        "unit_id": 2,
+        "kind": "garden",
+        "no": "",
+        "title": "语文园地",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 5
+      },
+      {
+        "id": 13,
+        "unit_id": 3,
+        "kind": "text",
+        "no": "8",
+        "title": "总也倒不了的老屋",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 0
+      },
+      {
+        "id": 14,
+        "unit_id": 3,
+        "kind": "text",
+        "no": "9",
+        "title": "犟龟",
+        "optional": true,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 1
+      },
+      {
+        "id": 15,
+        "unit_id": 3,
+        "kind": "text",
+        "no": "10",
+        "title": "小狗学叫",
+        "optional": true,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 2
+      },
+      {
+        "id": 16,
+        "unit_id": 3,
+        "kind": "oral",
+        "no": "",
+        "title": "口语交际：名字里的故事",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 3
+      },
+      {
+        "id": 17,
+        "unit_id": 3,
+        "kind": "writing",
+        "no": "",
+        "title": "习作：续写故事",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 4
+      },
+      {
+        "id": 18,
+        "unit_id": 3,
+        "kind": "garden",
+        "no": "",
+        "title": "语文园地",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 5
+      },
+      {
+        "id": 19,
+        "unit_id": 4,
+        "kind": "text",
+        "no": "11",
+        "title": "宝葫芦的秘密（节选）",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 0
+      },
+      {
+        "id": 20,
+        "unit_id": 4,
+        "kind": "text",
+        "no": "12",
+        "title": "在牛肚子里旅行",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 1
+      },
+      {
+        "id": 21,
+        "unit_id": 4,
+        "kind": "text",
+        "no": "13",
+        "title": "一块奶酪",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 2
+      },
+      {
+        "id": 22,
+        "unit_id": 4,
+        "kind": "writing",
+        "no": "",
+        "title": "习作：我来编童话",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 3
+      },
+      {
+        "id": 23,
+        "unit_id": 4,
+        "kind": "garden",
+        "no": "",
+        "title": "语文园地",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 4
+      },
+      {
+        "id": 24,
+        "unit_id": 4,
+        "kind": "reading",
+        "no": "",
+        "title": "快乐读书吧：在那奇妙的王国里",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 5
+      },
+      {
+        "id": 25,
+        "unit_id": 5,
+        "kind": "text",
+        "no": "14",
+        "title": "搭船的鸟",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 0
+      },
+      {
+        "id": 26,
+        "unit_id": 5,
+        "kind": "text",
+        "no": "15",
+        "title": "金色的草地",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 1
+      },
+      {
+        "id": 27,
+        "unit_id": 5,
+        "kind": "writing",
+        "no": "",
+        "title": "习作：我们眼中的缤纷世界",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 2
+      },
+      {
+        "id": 28,
+        "unit_id": 6,
+        "kind": "text",
+        "no": "16",
+        "title": "富饶的西沙群岛",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 0
+      },
+      {
+        "id": 29,
+        "unit_id": 6,
+        "kind": "text",
+        "no": "17",
+        "title": "海滨小城",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 1
+      },
+      {
+        "id": 30,
+        "unit_id": 6,
+        "kind": "text",
+        "no": "18",
+        "title": "美丽的小兴安岭",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 2
+      },
+      {
+        "id": 31,
+        "unit_id": 6,
+        "kind": "text",
+        "no": "19",
+        "title": "香港，璀璨的明珠",
+        "optional": true,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 3
+      },
+      {
+        "id": 32,
+        "unit_id": 6,
+        "kind": "writing",
+        "no": "",
+        "title": "习作：这儿真美",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 4
+      },
+      {
+        "id": 33,
+        "unit_id": 6,
+        "kind": "garden",
+        "no": "",
+        "title": "语文园地",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 5
+      },
+      {
+        "id": 34,
+        "unit_id": 7,
+        "kind": "poem",
+        "no": "20",
+        "title": "古诗三首",
+        "optional": false,
+        "author": "王维 / 李白 / 苏轼",
+        "content": "鹿柴\n[唐] 王维\n空山不见人，但闻人语响。返景入深林，复照青苔上。\n\n望天门山\n[唐] 李白\n天门中断楚江开，碧水东流至此回。两岸青山相对出，孤帆一片日边来。\n\n饮湖上初晴后雨\n[宋] 苏轼\n水光潋滟晴方好，山色空蒙雨亦奇。欲把西湖比西子，淡妆浓抹总相宜。",
+        "page": null,
+        "sort": 0
+      },
+      {
+        "id": 35,
+        "unit_id": 7,
+        "kind": "text",
+        "no": "21",
+        "title": "大自然的声音",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 1
+      },
+      {
+        "id": 36,
+        "unit_id": 7,
+        "kind": "text",
+        "no": "22",
+        "title": "读不完的大书",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 2
+      },
+      {
+        "id": 37,
+        "unit_id": 7,
+        "kind": "oral",
+        "no": "",
+        "title": "口语交际：身边的“小事”",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 3
+      },
+      {
+        "id": 38,
+        "unit_id": 7,
+        "kind": "writing",
+        "no": "",
+        "title": "习作：我有一个想法",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 4
+      },
+      {
+        "id": 39,
+        "unit_id": 7,
+        "kind": "garden",
+        "no": "",
+        "title": "语文园地",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 5
+      },
+      {
+        "id": 40,
+        "unit_id": 8,
+        "kind": "poem",
+        "no": "23",
+        "title": "司马光",
+        "optional": false,
+        "author": "文言文",
+        "content": "群儿戏于庭，一儿登瓮，足跌没水中。众皆弃去，光持石击瓮破之，水迸，儿得活。",
+        "page": null,
+        "sort": 0
+      },
+      {
+        "id": 41,
+        "unit_id": 8,
+        "kind": "text",
+        "no": "24",
+        "title": "一定要争气",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 1
+      },
+      {
+        "id": 42,
+        "unit_id": 8,
+        "kind": "text",
+        "no": "25",
+        "title": "手术台就是阵地",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 2
+      },
+      {
+        "id": 43,
+        "unit_id": 8,
+        "kind": "text",
+        "no": "26",
+        "title": "一个粗瓷大碗",
+        "optional": true,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 3
+      },
+      {
+        "id": 44,
+        "unit_id": 8,
+        "kind": "oral",
+        "no": "",
+        "title": "口语交际：请教",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 4
+      },
+      {
+        "id": 45,
+        "unit_id": 8,
+        "kind": "writing",
+        "no": "",
+        "title": "习作：那次经历真难忘",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 5
+      },
+      {
+        "id": 46,
+        "unit_id": 8,
+        "kind": "garden",
+        "no": "",
+        "title": "语文园地",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 6
+      },
+      {
+        "id": 47,
+        "unit_id": 18,
+        "kind": "part",
+        "no": "",
+        "title": "Part A",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 0
+      },
+      {
+        "id": 48,
+        "unit_id": 18,
+        "kind": "part",
+        "no": "",
+        "title": "Part B",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 1
+      },
+      {
+        "id": 49,
+        "unit_id": 18,
+        "kind": "part",
+        "no": "",
+        "title": "Part C · Project",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 2
+      },
+      {
+        "id": 50,
+        "unit_id": 19,
+        "kind": "part",
+        "no": "",
+        "title": "Part A",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 0
+      },
+      {
+        "id": 51,
+        "unit_id": 19,
+        "kind": "part",
+        "no": "",
+        "title": "Part B",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 1
+      },
+      {
+        "id": 52,
+        "unit_id": 19,
+        "kind": "part",
+        "no": "",
+        "title": "Part C · Project",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 2
+      },
+      {
+        "id": 53,
+        "unit_id": 20,
+        "kind": "part",
+        "no": "",
+        "title": "Part A",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 0
+      },
+      {
+        "id": 54,
+        "unit_id": 20,
+        "kind": "part",
+        "no": "",
+        "title": "Part B",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 1
+      },
+      {
+        "id": 55,
+        "unit_id": 20,
+        "kind": "part",
+        "no": "",
+        "title": "Part C · Project",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 2
+      },
+      {
+        "id": 56,
+        "unit_id": 21,
+        "kind": "part",
+        "no": "",
+        "title": "Part A",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 0
+      },
+      {
+        "id": 57,
+        "unit_id": 21,
+        "kind": "part",
+        "no": "",
+        "title": "Part B",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 1
+      },
+      {
+        "id": 58,
+        "unit_id": 21,
+        "kind": "part",
+        "no": "",
+        "title": "Part C · Project",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 2
+      },
+      {
+        "id": 59,
+        "unit_id": 22,
+        "kind": "part",
+        "no": "",
+        "title": "Part A",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 0
+      },
+      {
+        "id": 60,
+        "unit_id": 22,
+        "kind": "part",
+        "no": "",
+        "title": "Part B",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 1
+      },
+      {
+        "id": 61,
+        "unit_id": 22,
+        "kind": "part",
+        "no": "",
+        "title": "Part C · Project",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 2
+      },
+      {
+        "id": 62,
+        "unit_id": 23,
+        "kind": "part",
+        "no": "",
+        "title": "Part A",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 0
+      },
+      {
+        "id": 63,
+        "unit_id": 23,
+        "kind": "part",
+        "no": "",
+        "title": "Part B",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 1
+      },
+      {
+        "id": 64,
+        "unit_id": 23,
+        "kind": "part",
+        "no": "",
+        "title": "Part C · Project",
+        "optional": false,
+        "author": "",
+        "content": "",
+        "page": null,
+        "sort": 2
+      }
+    ],
+    "points": [
+      {
+        "id": 1,
+        "unit_id": 1,
+        "lesson_id": 1,
+        "kind": "chars",
+        "title": "《大青树下的小学》生字词",
+        "detail": "认读本课生字，书写会写字（注意笔顺和间架结构），给生字组词",
+        "items": [],
+        "minutes": 15,
+        "level": 1,
+        "sort": 0
+      },
+      {
+        "id": 2,
+        "unit_id": 1,
+        "lesson_id": 1,
+        "kind": "read",
+        "title": "朗读《大青树下的小学》",
+        "detail": "正确、流利地朗读课文，圈出读起来有新鲜感的词句，说说为什么喜欢",
+        "items": [],
+        "minutes": 10,
+        "level": 1,
+        "sort": 1
+      },
+      {
+        "id": 3,
+        "unit_id": 1,
+        "lesson_id": 2,
+        "kind": "chars",
+        "title": "《花的学校》生字词",
+        "detail": "认读本课生字，书写会写字（注意笔顺和间架结构），给生字组词",
+        "items": [],
+        "minutes": 15,
+        "level": 1,
+        "sort": 2
+      },
+      {
+        "id": 4,
+        "unit_id": 1,
+        "lesson_id": 2,
+        "kind": "read",
+        "title": "朗读《花的学校》",
+        "detail": "有感情地朗读，找出把花当作孩子来写的句子，体会想象",
+        "items": [],
+        "minutes": 10,
+        "level": 1,
+        "sort": 3
+      },
+      {
+        "id": 5,
+        "unit_id": 1,
+        "lesson_id": 3,
+        "kind": "comprehend",
+        "title": "读懂《不懂就要问》",
+        "detail": "默读课文，说说主人公为什么要问、问了以后怎样，联系自己说说遇到不懂的问题怎么办",
+        "items": [],
+        "minutes": 10,
+        "level": 1,
+        "sort": 4
+      },
+      {
+        "id": 6,
+        "unit_id": 1,
+        "lesson_id": 4,
+        "kind": "oral",
+        "title": "讲讲我的暑假生活",
+        "detail": "选一件暑假里印象深的事，按顺序讲给家长听，说清楚时间、地点、做了什么",
+        "items": [],
+        "minutes": 10,
+        "level": 2,
+        "sort": 5
+      },
+      {
+        "id": 7,
+        "unit_id": 1,
+        "lesson_id": 5,
+        "kind": "write",
+        "title": "习作：猜猜他是谁",
+        "detail": "选一位同学，写出他外貌、性格或爱好上的一两个特点，不写名字，读给家长猜",
+        "items": [],
+        "minutes": 15,
+        "level": 2,
+        "sort": 6
+      },
+      {
+        "id": 8,
+        "unit_id": 2,
+        "lesson_id": 7,
+        "kind": "recite",
+        "title": "背诵《望洞庭》",
+        "detail": "先借助注释说说诗句的意思，再分句背诵，最后背给家长听（[唐] 刘禹锡）",
+        "items": [
+          "湖光秋月两相和，潭面无风镜未磨。遥望洞庭山水翠，白银盘里一青螺。"
+        ],
+        "minutes": 10,
+        "level": 2,
+        "sort": 0
+      },
+      {
+        "id": 9,
+        "unit_id": 2,
+        "lesson_id": 7,
+        "kind": "recite",
+        "title": "背诵《山行》",
+        "detail": "先借助注释说说诗句的意思，再分句背诵，最后背给家长听（[唐] 杜牧）",
+        "items": [
+          "远上寒山石径斜，白云生处有人家。停车坐爱枫林晚，霜叶红于二月花。"
+        ],
+        "minutes": 10,
+        "level": 2,
+        "sort": 1
+      },
+      {
+        "id": 10,
+        "unit_id": 2,
+        "lesson_id": 7,
+        "kind": "recite",
+        "title": "背诵《夜书所见》",
+        "detail": "先借助注释说说诗句的意思，再分句背诵，最后背给家长听（[宋] 叶绍翁）",
+        "items": [
+          "萧萧梧叶送寒声，江上秋风动客情。知有儿童挑促织，夜深篱落一灯明。"
+        ],
+        "minutes": 10,
+        "level": 2,
+        "sort": 2
+      },
+      {
+        "id": 11,
+        "unit_id": 2,
+        "lesson_id": 8,
+        "kind": "chars",
+        "title": "《铺满金色巴掌的水泥道》生字词",
+        "detail": "认读本课生字，书写会写字（注意笔顺和间架结构），给生字组词",
+        "items": [],
+        "minutes": 15,
+        "level": 1,
+        "sort": 3
+      },
+      {
+        "id": 12,
+        "unit_id": 2,
+        "lesson_id": 8,
+        "kind": "words",
+        "title": "理解难懂的词语",
+        "detail": "用联系上下文、看插图、生活经验等方法理解课文中难懂的词语，说给家长听",
+        "items": [],
+        "minutes": 10,
+        "level": 2,
+        "sort": 4
+      },
+      {
+        "id": 13,
+        "unit_id": 2,
+        "lesson_id": 9,
+        "kind": "chars",
+        "title": "《秋天的雨》生字词",
+        "detail": "认读本课生字，书写会写字（注意笔顺和间架结构），给生字组词",
+        "items": [],
+        "minutes": 15,
+        "level": 1,
+        "sort": 5
+      },
+      {
+        "id": 14,
+        "unit_id": 2,
+        "lesson_id": 9,
+        "kind": "read",
+        "title": "朗读《秋天的雨》",
+        "detail": "有感情地朗读，找出写秋天颜色的句子，摘抄喜欢的词语",
+        "items": [],
+        "minutes": 10,
+        "level": 1,
+        "sort": 6
+      },
+      {
+        "id": 15,
+        "unit_id": 2,
+        "lesson_id": 10,
+        "kind": "read",
+        "title": "朗读《听听，秋的声音》",
+        "detail": "读出诗歌的节奏，说说你听到过哪些秋天的声音，仿照课文说一两句",
+        "items": [],
+        "minutes": 10,
+        "level": 3,
+        "sort": 7
+      },
+      {
+        "id": 16,
+        "unit_id": 2,
+        "lesson_id": 11,
+        "kind": "write",
+        "title": "学写日记",
+        "detail": "了解日记的格式（日期、星期、天气），写一篇日记，记一件今天的事或看到的景物",
+        "items": [],
+        "minutes": 15,
+        "level": 2,
+        "sort": 8
+      },
+      {
+        "id": 17,
+        "unit_id": 3,
+        "lesson_id": 13,
+        "kind": "chars",
+        "title": "《总也倒不了的老屋》生字词",
+        "detail": "认读本课生字，书写会写字（注意笔顺和间架结构），给生字组词",
+        "items": [],
+        "minutes": 15,
+        "level": 1,
+        "sort": 0
+      },
+      {
+        "id": 18,
+        "unit_id": 3,
+        "lesson_id": 13,
+        "kind": "comprehend",
+        "title": "边读边预测",
+        "detail": "读到旁批处停下来，猜猜接下来会发生什么，说说根据是什么，再读下去验证",
+        "items": [],
+        "minutes": 15,
+        "level": 2,
+        "sort": 1
+      },
+      {
+        "id": 19,
+        "unit_id": 3,
+        "lesson_id": 14,
+        "kind": "comprehend",
+        "title": "读《犟龟》，预测故事发展",
+        "detail": "用学过的预测方法自己读，读完说说哪些地方猜对了、哪些和想的不一样",
+        "items": [],
+        "minutes": 10,
+        "level": 2,
+        "sort": 2
+      },
+      {
+        "id": 20,
+        "unit_id": 3,
+        "lesson_id": 15,
+        "kind": "comprehend",
+        "title": "给《小狗学叫》预测结局",
+        "detail": "读到故事中间停下，自己编一个结局讲给家长听，再和课文的几种结局比一比",
+        "items": [],
+        "minutes": 10,
+        "level": 3,
+        "sort": 3
+      },
+      {
+        "id": 21,
+        "unit_id": 3,
+        "lesson_id": 16,
+        "kind": "oral",
+        "title": "讲讲我名字的由来",
+        "detail": "问问家长自己名字的意思和来历，讲给家人听，也听听别人名字里的故事",
+        "items": [],
+        "minutes": 10,
+        "level": 1,
+        "sort": 4
+      },
+      {
+        "id": 22,
+        "unit_id": 3,
+        "lesson_id": 17,
+        "kind": "write",
+        "title": "习作：续写故事",
+        "detail": "看图了解故事开头，展开想象续写故事，写清楚后来发生了什么",
+        "items": [],
+        "minutes": 15,
+        "level": 2,
+        "sort": 5
+      },
+      {
+        "id": 23,
+        "unit_id": 4,
+        "lesson_id": 19,
+        "kind": "chars",
+        "title": "《宝葫芦的秘密》生字词",
+        "detail": "认读本课生字，书写会写字（注意笔顺和间架结构），给生字组词",
+        "items": [],
+        "minutes": 15,
+        "level": 1,
+        "sort": 0
+      },
+      {
+        "id": 24,
+        "unit_id": 4,
+        "lesson_id": 19,
+        "kind": "comprehend",
+        "title": "感受童话的想象",
+        "detail": "说说宝葫芦有什么本领，如果你有一个宝葫芦想用它做什么、可能带来什么麻烦",
+        "items": [],
+        "minutes": 10,
+        "level": 2,
+        "sort": 1
+      },
+      {
+        "id": 25,
+        "unit_id": 4,
+        "lesson_id": 20,
+        "kind": "chars",
+        "title": "《在牛肚子里旅行》生字词",
+        "detail": "认读本课生字，书写会写字（注意笔顺和间架结构），给生字组词",
+        "items": [],
+        "minutes": 15,
+        "level": 1,
+        "sort": 2
+      },
+      {
+        "id": 26,
+        "unit_id": 4,
+        "lesson_id": 20,
+        "kind": "comprehend",
+        "title": "画出“旅行”路线",
+        "detail": "按顺序说说红头在牛肚子里经过了哪些地方，体会青头是怎样帮助朋友的",
+        "items": [],
+        "minutes": 15,
+        "level": 2,
+        "sort": 3
+      },
+      {
+        "id": 27,
+        "unit_id": 4,
+        "lesson_id": 21,
+        "kind": "chars",
+        "title": "《一块奶酪》生字词",
+        "detail": "认读本课生字，书写会写字（注意笔顺和间架结构），给生字组词",
+        "items": [],
+        "minutes": 15,
+        "level": 1,
+        "sort": 4
+      },
+      {
+        "id": 28,
+        "unit_id": 4,
+        "lesson_id": 21,
+        "kind": "comprehend",
+        "title": "读懂蚂蚁队长",
+        "detail": "找出蚂蚁队长心理变化的句子，说说他是个怎样的队长",
+        "items": [],
+        "minutes": 10,
+        "level": 2,
+        "sort": 5
+      },
+      {
+        "id": 29,
+        "unit_id": 4,
+        "lesson_id": 22,
+        "kind": "write",
+        "title": "习作：我来编童话",
+        "detail": "选几个词语（角色、时间、地点）展开想象，编一个完整的童话故事",
+        "items": [],
+        "minutes": 15,
+        "level": 3,
+        "sort": 6
+      },
+      {
+        "id": 30,
+        "unit_id": 4,
+        "lesson_id": 24,
+        "kind": "read",
+        "title": "童话整本书阅读",
+        "detail": "选一本童话书，每天读 15 分钟，记下喜欢的角色和情节，和家长交流",
+        "items": [],
+        "minutes": 15,
+        "level": 3,
+        "sort": 7
+      },
+      {
+        "id": 31,
+        "unit_id": 5,
+        "lesson_id": 25,
+        "kind": "chars",
+        "title": "《搭船的鸟》生字词",
+        "detail": "认读本课生字，书写会写字（注意笔顺和间架结构），给生字组词",
+        "items": [],
+        "minutes": 15,
+        "level": 1,
+        "sort": 0
+      },
+      {
+        "id": 32,
+        "unit_id": 5,
+        "lesson_id": 25,
+        "kind": "comprehend",
+        "title": "找找作者的观察",
+        "detail": "画出作者观察翠鸟外形和捕鱼动作的句子，说说从哪里看出观察得很仔细",
+        "items": [],
+        "minutes": 10,
+        "level": 2,
+        "sort": 1
+      },
+      {
+        "id": 33,
+        "unit_id": 5,
+        "lesson_id": 26,
+        "kind": "chars",
+        "title": "《金色的草地》生字词",
+        "detail": "认读本课生字，书写会写字（注意笔顺和间架结构），给生字组词",
+        "items": [],
+        "minutes": 15,
+        "level": 1,
+        "sort": 2
+      },
+      {
+        "id": 34,
+        "unit_id": 5,
+        "lesson_id": 26,
+        "kind": "comprehend",
+        "title": "草地为什么会变颜色",
+        "detail": "读课文，说说草地早上、中午、傍晚的颜色和原因，体会连续观察的好处",
+        "items": [],
+        "minutes": 10,
+        "level": 2,
+        "sort": 3
+      },
+      {
+        "id": 35,
+        "unit_id": 5,
+        "lesson_id": 27,
+        "kind": "write",
+        "title": "观察一种事物并写下来",
+        "detail": "选一种植物、动物或场景连续观察几天，调动多种感官，把观察到的写下来（可参考习作例文）",
+        "items": [],
+        "minutes": 15,
+        "level": 3,
+        "sort": 4
+      },
+      {
+        "id": 36,
+        "unit_id": 6,
+        "lesson_id": 28,
+        "kind": "chars",
+        "title": "《富饶的西沙群岛》生字词",
+        "detail": "认读本课生字，书写会写字（注意笔顺和间架结构），给生字组词",
+        "items": [],
+        "minutes": 15,
+        "level": 1,
+        "sort": 0
+      },
+      {
+        "id": 37,
+        "unit_id": 6,
+        "lesson_id": 28,
+        "kind": "comprehend",
+        "title": "找关键句",
+        "detail": "找出每个自然段的关键句，说说这一段围绕这句话写了什么",
+        "items": [],
+        "minutes": 10,
+        "level": 2,
+        "sort": 1
+      },
+      {
+        "id": 38,
+        "unit_id": 6,
+        "lesson_id": 29,
+        "kind": "chars",
+        "title": "《海滨小城》生字词",
+        "detail": "认读本课生字，书写会写字（注意笔顺和间架结构），给生字组词",
+        "items": [],
+        "minutes": 15,
+        "level": 1,
+        "sort": 2
+      },
+      {
+        "id": 39,
+        "unit_id": 6,
+        "lesson_id": 29,
+        "kind": "comprehend",
+        "title": "借助关键句理解段意",
+        "detail": "读课文后半部分，用关键句说说小城的特点",
+        "items": [],
+        "minutes": 10,
+        "level": 2,
+        "sort": 3
+      },
+      {
+        "id": 40,
+        "unit_id": 6,
+        "lesson_id": 30,
+        "kind": "chars",
+        "title": "《美丽的小兴安岭》生字词",
+        "detail": "认读本课生字，书写会写字（注意笔顺和间架结构），给生字组词",
+        "items": [],
+        "minutes": 15,
+        "level": 1,
+        "sort": 4
+      },
+      {
+        "id": 41,
+        "unit_id": 6,
+        "lesson_id": 30,
+        "kind": "read",
+        "title": "朗读《美丽的小兴安岭》",
+        "detail": "按春夏秋冬的顺序朗读，说说每个季节有什么景物",
+        "items": [],
+        "minutes": 10,
+        "level": 1,
+        "sort": 5
+      },
+      {
+        "id": 42,
+        "unit_id": 6,
+        "lesson_id": 31,
+        "kind": "comprehend",
+        "title": "读《香港，璀璨的明珠》",
+        "detail": "默读课文，借助关键句说说香港为什么被称为“璀璨的明珠”",
+        "items": [],
+        "minutes": 10,
+        "level": 3,
+        "sort": 6
+      },
+      {
+        "id": 43,
+        "unit_id": 6,
+        "lesson_id": 32,
+        "kind": "write",
+        "title": "习作：这儿真美",
+        "detail": "选一处自己熟悉的地方，围绕一个意思写，把景物的美写出来",
+        "items": [],
+        "minutes": 15,
+        "level": 2,
+        "sort": 7
+      },
+      {
+        "id": 44,
+        "unit_id": 7,
+        "lesson_id": 34,
+        "kind": "recite",
+        "title": "背诵《鹿柴》",
+        "detail": "先借助注释说说诗句的意思，再分句背诵，最后背给家长听（[唐] 王维）",
+        "items": [
+          "空山不见人，但闻人语响。返景入深林，复照青苔上。"
+        ],
+        "minutes": 10,
+        "level": 2,
+        "sort": 0
+      },
+      {
+        "id": 45,
+        "unit_id": 7,
+        "lesson_id": 34,
+        "kind": "recite",
+        "title": "背诵《望天门山》",
+        "detail": "先借助注释说说诗句的意思，再分句背诵，最后背给家长听（[唐] 李白）",
+        "items": [
+          "天门中断楚江开，碧水东流至此回。两岸青山相对出，孤帆一片日边来。"
+        ],
+        "minutes": 10,
+        "level": 2,
+        "sort": 1
+      },
+      {
+        "id": 46,
+        "unit_id": 7,
+        "lesson_id": 34,
+        "kind": "recite",
+        "title": "背诵《饮湖上初晴后雨》",
+        "detail": "先借助注释说说诗句的意思，再分句背诵，最后背给家长听（[宋] 苏轼）",
+        "items": [
+          "水光潋滟晴方好，山色空蒙雨亦奇。欲把西湖比西子，淡妆浓抹总相宜。"
+        ],
+        "minutes": 10,
+        "level": 2,
+        "sort": 2
+      },
+      {
+        "id": 47,
+        "unit_id": 7,
+        "lesson_id": 35,
+        "kind": "chars",
+        "title": "《大自然的声音》生字词",
+        "detail": "认读本课生字，书写会写字（注意笔顺和间架结构），给生字组词",
+        "items": [],
+        "minutes": 15,
+        "level": 1,
+        "sort": 3
+      },
+      {
+        "id": 48,
+        "unit_id": 7,
+        "lesson_id": 35,
+        "kind": "read",
+        "title": "朗读《大自然的声音》",
+        "detail": "有感情地朗读，体会风、水、动物的声音写得生动在哪里，积累喜欢的语句",
+        "items": [],
+        "minutes": 10,
+        "level": 1,
+        "sort": 4
+      },
+      {
+        "id": 49,
+        "unit_id": 7,
+        "lesson_id": 36,
+        "kind": "chars",
+        "title": "《读不完的大书》生字词",
+        "detail": "认读本课生字，书写会写字（注意笔顺和间架结构），给生字组词",
+        "items": [],
+        "minutes": 15,
+        "level": 1,
+        "sort": 5
+      },
+      {
+        "id": 50,
+        "unit_id": 7,
+        "lesson_id": 36,
+        "kind": "comprehend",
+        "title": "大自然这本书",
+        "detail": "说说作者从大自然这本“书”里读到了什么，你也读读身边的大自然",
+        "items": [],
+        "minutes": 10,
+        "level": 2,
+        "sort": 6
+      },
+      {
+        "id": 51,
+        "unit_id": 7,
+        "lesson_id": 37,
+        "kind": "oral",
+        "title": "说说身边的“小事”",
+        "detail": "观察生活里值得表扬或需要改进的小事，说清楚自己的看法和理由",
+        "items": [],
+        "minutes": 10,
+        "level": 1,
+        "sort": 7
+      },
+      {
+        "id": 52,
+        "unit_id": 7,
+        "lesson_id": 38,
+        "kind": "write",
+        "title": "习作：我有一个想法",
+        "detail": "针对生活中的一个现象，写清楚现象、自己的想法和改进的办法",
+        "items": [],
+        "minutes": 15,
+        "level": 2,
+        "sort": 8
+      },
+      {
+        "id": 53,
+        "unit_id": 8,
+        "lesson_id": 40,
+        "kind": "recite",
+        "title": "背诵《司马光》",
+        "detail": "借助注释和插图说说每句话的意思，按停顿朗读，再背诵",
+        "items": [
+          "群儿戏于庭，一儿登瓮，足跌没水中。众皆弃去，光持石击瓮破之，水迸，儿得活。"
+        ],
+        "minutes": 10,
+        "level": 2,
+        "sort": 0
+      },
+      {
+        "id": 54,
+        "unit_id": 8,
+        "lesson_id": 40,
+        "kind": "comprehend",
+        "title": "用自己的话讲《司马光》",
+        "detail": "不看书，用自己的话把故事讲给家长听，说说司马光是个怎样的孩子",
+        "items": [],
+        "minutes": 10,
+        "level": 2,
+        "sort": 1
+      },
+      {
+        "id": 55,
+        "unit_id": 8,
+        "lesson_id": 41,
+        "kind": "chars",
+        "title": "《一定要争气》生字词",
+        "detail": "认读本课生字，书写会写字（注意笔顺和间架结构），给生字组词",
+        "items": [],
+        "minutes": 15,
+        "level": 1,
+        "sort": 2
+      },
+      {
+        "id": 56,
+        "unit_id": 8,
+        "lesson_id": 41,
+        "kind": "comprehend",
+        "title": "说说故事的主要内容",
+        "detail": "抓住起因、经过、结果，用几句话说说课文讲了什么",
+        "items": [],
+        "minutes": 10,
+        "level": 2,
+        "sort": 3
+      },
+      {
+        "id": 57,
+        "unit_id": 8,
+        "lesson_id": 42,
+        "kind": "chars",
+        "title": "《手术台就是阵地》生字词",
+        "detail": "认读本课生字，书写会写字（注意笔顺和间架结构），给生字组词",
+        "items": [],
+        "minutes": 15,
+        "level": 1,
+        "sort": 4
+      },
+      {
+        "id": 58,
+        "unit_id": 8,
+        "lesson_id": 42,
+        "kind": "comprehend",
+        "title": "体会人物品质",
+        "detail": "找出描写人物动作、语言的句子，说说从中感受到人物怎样的品质",
+        "items": [],
+        "minutes": 10,
+        "level": 2,
+        "sort": 5
+      },
+      {
+        "id": 59,
+        "unit_id": 8,
+        "lesson_id": 43,
+        "kind": "comprehend",
+        "title": "读《一个粗瓷大碗》",
+        "detail": "默读课文，说说故事的主要内容和你的感受",
+        "items": [],
+        "minutes": 10,
+        "level": 3,
+        "sort": 6
+      },
+      {
+        "id": 60,
+        "unit_id": 8,
+        "lesson_id": 44,
+        "kind": "oral",
+        "title": "学会请教",
+        "detail": "想一个想弄明白的问题去请教家长或长辈，注意礼貌，没听懂要追问",
+        "items": [],
+        "minutes": 10,
+        "level": 1,
+        "sort": 7
+      },
+      {
+        "id": 61,
+        "unit_id": 8,
+        "lesson_id": 45,
+        "kind": "write",
+        "title": "习作：那次经历真难忘",
+        "detail": "写一次难忘的经历，把事情的经过写清楚，写出当时的感受",
+        "items": [],
+        "minutes": 15,
+        "level": 2,
+        "sort": 8
+      },
+      {
+        "id": 62,
+        "unit_id": 9,
+        "lesson_id": 0,
+        "kind": "concept",
+        "title": "从不同方向观察物体",
+        "detail": "用家里的盒子、杯子，从前面、侧面、上面看一看，画出看到的形状",
+        "items": [],
+        "minutes": 10,
+        "level": 1,
+        "sort": 0
+      },
+      {
+        "id": 63,
+        "unit_id": 9,
+        "lesson_id": 0,
+        "kind": "concept",
+        "title": "根据看到的形状摆小正方体",
+        "detail": "用积木（或骰子）按给出的“前面 / 上面看到的形状”摆一摆，想想有几种摆法",
+        "items": [],
+        "minutes": 15,
+        "level": 2,
+        "sort": 1
+      },
+      {
+        "id": 64,
+        "unit_id": 10,
+        "lesson_id": 0,
+        "kind": "calc",
+        "title": "同级运算：从左往右算",
+        "detail": "只有加减或只有乘除的算式，从左往右依次计算，先说顺序再算",
+        "items": [
+          "48 - 15 + 22=55",
+          "6 × 8 ÷ 4=12",
+          "90 ÷ 9 × 7=70"
+        ],
+        "minutes": 10,
+        "level": 1,
+        "sort": 0
+      },
+      {
+        "id": 65,
+        "unit_id": 10,
+        "lesson_id": 0,
+        "kind": "calc",
+        "title": "先乘除，后加减",
+        "detail": "有乘除又有加减的算式，先算乘除再算加减；用脱式写出每一步",
+        "items": [
+          "36 + 4 × 6=60",
+          "50 - 42 ÷ 7=44",
+          "8 × 5 + 18 ÷ 3=46"
+        ],
+        "minutes": 15,
+        "level": 2,
+        "sort": 1
+      },
+      {
+        "id": 66,
+        "unit_id": 10,
+        "lesson_id": 0,
+        "kind": "calc",
+        "title": "有小括号先算括号里的",
+        "detail": "比较有无括号时运算顺序和结果的不同",
+        "items": [
+          "(36 + 4) × 6=240",
+          "(50 - 42) ÷ 4=2",
+          "72 ÷ (3 + 5)=9"
+        ],
+        "minutes": 15,
+        "level": 2,
+        "sort": 2
+      },
+      {
+        "id": 67,
+        "unit_id": 10,
+        "lesson_id": 0,
+        "kind": "solve",
+        "title": "用混合运算解决问题",
+        "detail": "先说清楚先求什么、再求什么，列分步式后改写成综合算式",
+        "items": [],
+        "minutes": 15,
+        "level": 3,
+        "sort": 3
+      },
+      {
+        "id": 68,
+        "unit_id": 11,
+        "lesson_id": 0,
+        "kind": "measure",
+        "title": "认识毫米和分米",
+        "detail": "用尺子量一量橡皮、书本的长和厚，说说 1 毫米、1 分米大约有多长",
+        "items": [
+          "1 分米 =（ ）厘米=10",
+          "3 厘米 =（ ）毫米=30",
+          "50 毫米 =（ ）厘米=5"
+        ],
+        "minutes": 15,
+        "level": 1,
+        "sort": 0
+      },
+      {
+        "id": 69,
+        "unit_id": 11,
+        "lesson_id": 0,
+        "kind": "measure",
+        "title": "认识千米",
+        "detail": "和家长走 100 米数一数步数，估一估走 1 千米要多少步、多长时间",
+        "items": [
+          "2 千米 =（ ）米=2000",
+          "5000 米 =（ ）千米=5"
+        ],
+        "minutes": 10,
+        "level": 2,
+        "sort": 1
+      },
+      {
+        "id": 70,
+        "unit_id": 11,
+        "lesson_id": 0,
+        "kind": "solve",
+        "title": "长度的估测与计算",
+        "detail": "给生活中的物体选合适的长度单位，解决与路程有关的简单问题",
+        "items": [],
+        "minutes": 10,
+        "level": 2,
+        "sort": 2
+      },
+      {
+        "id": 71,
+        "unit_id": 12,
+        "lesson_id": 0,
+        "kind": "solve",
+        "title": "曹冲称象的办法",
+        "detail": "读曹冲称象的故事，说说曹冲是怎样称出大象重量的；用替换的办法比较两样东西的轻重",
+        "items": [],
+        "minutes": 15,
+        "level": 2,
+        "sort": 0
+      },
+      {
+        "id": 72,
+        "unit_id": 13,
+        "lesson_id": 0,
+        "kind": "calc",
+        "title": "口算：整十、整百数乘一位数",
+        "detail": "想乘法口诀，再看末尾有几个 0",
+        "items": [
+          "40 × 6=240",
+          "300 × 3=900",
+          "200 × 5=1000"
+        ],
+        "minutes": 10,
+        "level": 1,
+        "sort": 0
+      },
+      {
+        "id": 73,
+        "unit_id": 13,
+        "lesson_id": 0,
+        "kind": "calc",
+        "title": "笔算：两三位数乘一位数",
+        "detail": "相同数位对齐，从个位乘起，哪一位满几十就向前一位进几",
+        "items": [
+          "123 × 3=369",
+          "246 × 4=984",
+          "157 × 6=942"
+        ],
+        "minutes": 15,
+        "level": 2,
+        "sort": 1
+      },
+      {
+        "id": 74,
+        "unit_id": 13,
+        "lesson_id": 0,
+        "kind": "calc",
+        "title": "因数中间或末尾有 0 的乘法",
+        "detail": "0 和任何数相乘都得 0，注意进位要加上",
+        "items": [
+          "305 × 4=1220",
+          "260 × 3=780",
+          "408 × 5=2040"
+        ],
+        "minutes": 15,
+        "level": 2,
+        "sort": 2
+      },
+      {
+        "id": 75,
+        "unit_id": 13,
+        "lesson_id": 0,
+        "kind": "solve",
+        "title": "估算与解决问题",
+        "detail": "把多位数看作整十、整百数估一估，判断结果是否合理",
+        "items": [],
+        "minutes": 15,
+        "level": 3,
+        "sort": 3
+      },
+      {
+        "id": 76,
+        "unit_id": 14,
+        "lesson_id": 0,
+        "kind": "concept",
+        "title": "生活中的数字编码",
+        "detail": "了解邮政编码、身份证号码中数字的含义，为家里的书或同学设计一个编号",
+        "items": [],
+        "minutes": 15,
+        "level": 2,
+        "sort": 0
+      },
+      {
+        "id": 77,
+        "unit_id": 15,
+        "lesson_id": 0,
+        "kind": "concept",
+        "title": "线段、射线和直线",
+        "detail": "说说三种线有几个端点、能不能量长度，找找生活中的例子",
+        "items": [],
+        "minutes": 10,
+        "level": 1,
+        "sort": 0
+      },
+      {
+        "id": 78,
+        "unit_id": 15,
+        "lesson_id": 0,
+        "kind": "concept",
+        "title": "认识角",
+        "detail": "找找身边的角，指出角的顶点和边，用两根小棒做一个角",
+        "items": [],
+        "minutes": 10,
+        "level": 1,
+        "sort": 1
+      },
+      {
+        "id": 79,
+        "unit_id": 15,
+        "lesson_id": 0,
+        "kind": "concept",
+        "title": "比较角的大小",
+        "detail": "用活动角体会角的大小和边张开的大小有关、和边的长短无关",
+        "items": [],
+        "minutes": 15,
+        "level": 2,
+        "sort": 2
+      },
+      {
+        "id": 80,
+        "unit_id": 16,
+        "lesson_id": 0,
+        "kind": "concept",
+        "title": "认识几分之一",
+        "detail": "折一折、涂一涂：把一张纸平均分成 2 份、4 份，每份是它的几分之一",
+        "items": [],
+        "minutes": 10,
+        "level": 1,
+        "sort": 0
+      },
+      {
+        "id": 81,
+        "unit_id": 16,
+        "lesson_id": 0,
+        "kind": "concept",
+        "title": "比较几分之一的大小",
+        "detail": "同样大的饼，平均分的份数越多，每份越小",
+        "items": [],
+        "minutes": 10,
+        "level": 2,
+        "sort": 1
+      },
+      {
+        "id": 82,
+        "unit_id": 16,
+        "lesson_id": 0,
+        "kind": "concept",
+        "title": "认识几分之几",
+        "detail": "用图形表示 3/4、2/5，说说分子、分母各表示什么",
+        "items": [],
+        "minutes": 10,
+        "level": 2,
+        "sort": 2
+      },
+      {
+        "id": 83,
+        "unit_id": 16,
+        "lesson_id": 0,
+        "kind": "calc",
+        "title": "同分母分数加减法",
+        "detail": "分母不变，分子相加减",
+        "items": [
+          "1/5 + 2/5=3/5",
+          "3/7 + 2/7=5/7",
+          "5/8 - 3/8=2/8"
+        ],
+        "minutes": 15,
+        "level": 2,
+        "sort": 3
+      },
+      {
+        "id": 84,
+        "unit_id": 16,
+        "lesson_id": 0,
+        "kind": "solve",
+        "title": "分数的简单应用",
+        "detail": "把一些物体看作一个整体，求它的几分之一是多少",
+        "items": [],
+        "minutes": 15,
+        "level": 3,
+        "sort": 4
+      },
+      {
+        "id": 85,
+        "unit_id": 17,
+        "lesson_id": 0,
+        "kind": "solve",
+        "title": "整理本学期知识",
+        "detail": "用思维导图整理混合运算、乘法、长度单位、线和角、分数，挑错题本里的题再做一遍",
+        "items": [],
+        "minutes": 15,
+        "level": 2,
+        "sort": 0
+      },
+      {
+        "id": 86,
+        "unit_id": 18,
+        "lesson_id": 47,
+        "kind": "words",
+        "title": "Making friends：单词（一）",
+        "detail": "听读单词，认读并会说，指着实物或图片说出单词",
+        "items": [
+          "name|名字|🏷️",
+          "friend|朋友|🧒",
+          "nice|友好的|😊",
+          "share|分享|🤝"
+        ],
+        "minutes": 10,
+        "level": 1,
+        "sort": 0
+      },
+      {
+        "id": 87,
+        "unit_id": 18,
+        "lesson_id": 47,
+        "kind": "read",
+        "title": "Making friends：课文精读",
+        "detail": "打开「英语精读」读本单元的课文：先开着词义读懂每一句，再从头朗读一遍，把不会的词标出来",
+        "items": [],
+        "minutes": 10,
+        "level": 2,
+        "sort": 1
+      },
+      {
+        "id": 88,
+        "unit_id": 18,
+        "lesson_id": 48,
+        "kind": "words",
+        "title": "Making friends：单词（二）",
+        "detail": "听读单词，认读并会说，和家长玩“我说你指”",
+        "items": [
+          "ear|耳朵|👂",
+          "eye|眼睛|👁️",
+          "mouth|嘴|👄",
+          "hand|手|✋"
+        ],
+        "minutes": 10,
+        "level": 1,
+        "sort": 2
+      },
+      {
+        "id": 89,
+        "unit_id": 18,
+        "lesson_id": 48,
+        "kind": "sentence",
+        "title": "Making friends：常用句型",
+        "detail": "跟读句子，和家长用句型进行问答",
+        "items": [
+          "Hello! I'm Mimi.",
+          "What's your name?",
+          "Nice to meet you."
+        ],
+        "minutes": 15,
+        "level": 2,
+        "sort": 3
+      },
+      {
+        "id": 90,
+        "unit_id": 18,
+        "lesson_id": 49,
+        "kind": "oral",
+        "title": "Making friends：Project",
+        "detail": "做一张交友卡片：画上自己，写上名字，用英语向家人介绍自己",
+        "items": [],
+        "minutes": 15,
+        "level": 3,
+        "sort": 4
+      },
+      {
+        "id": 91,
+        "unit_id": 19,
+        "lesson_id": 50,
+        "kind": "words",
+        "title": "Different families：单词（一）",
+        "detail": "听读单词，认读并会说，指着实物或图片说出单词",
+        "items": [
+          "mum|妈妈|👩",
+          "dad|爸爸|👨",
+          "grandma|奶奶；姥姥|👵",
+          "grandpa|爷爷；姥爷|👴"
+        ],
+        "minutes": 10,
+        "level": 1,
+        "sort": 0
+      },
+      {
+        "id": 92,
+        "unit_id": 19,
+        "lesson_id": 50,
+        "kind": "read",
+        "title": "Different families：课文精读",
+        "detail": "打开「英语精读」读本单元的课文：先开着词义读懂每一句，再从头朗读一遍，把不会的词标出来",
+        "items": [],
+        "minutes": 10,
+        "level": 2,
+        "sort": 1
+      },
+      {
+        "id": 93,
+        "unit_id": 19,
+        "lesson_id": 51,
+        "kind": "words",
+        "title": "Different families：单词（二）",
+        "detail": "听读单词，认读并会说，和家长玩“我说你指”",
+        "items": [
+          "sister|姐；妹|👧",
+          "brother|哥；弟|👦",
+          "baby|婴儿|👶",
+          "family|家庭|👨‍👩‍👧"
+        ],
+        "minutes": 10,
+        "level": 1,
+        "sort": 2
+      },
+      {
+        "id": 94,
+        "unit_id": 19,
+        "lesson_id": 51,
+        "kind": "sentence",
+        "title": "Different families：常用句型",
+        "detail": "跟读句子，和家长用句型进行问答",
+        "items": [
+          "This is my family.",
+          "This is my mum.",
+          "I have a big family."
+        ],
+        "minutes": 15,
+        "level": 2,
+        "sort": 3
+      },
+      {
+        "id": 95,
+        "unit_id": 19,
+        "lesson_id": 52,
+        "kind": "oral",
+        "title": "Different families：Project",
+        "detail": "画一棵家庭树，用 This is my … 向家人介绍每位成员",
+        "items": [],
+        "minutes": 15,
+        "level": 3,
+        "sort": 4
+      },
+      {
+        "id": 96,
+        "unit_id": 20,
+        "lesson_id": 53,
+        "kind": "words",
+        "title": "Amazing animals：单词（一）",
+        "detail": "听读单词，认读并会说，指着实物或图片说出单词",
+        "items": [
+          "dog|狗|🐶",
+          "cat|猫|🐱",
+          "rabbit|兔|🐰",
+          "bird|鸟|🐦"
+        ],
+        "minutes": 10,
+        "level": 1,
+        "sort": 0
+      },
+      {
+        "id": 97,
+        "unit_id": 20,
+        "lesson_id": 53,
+        "kind": "read",
+        "title": "Amazing animals：课文精读",
+        "detail": "打开「英语精读」读本单元的课文：先开着词义读懂每一句，再从头朗读一遍，把不会的词标出来",
+        "items": [],
+        "minutes": 10,
+        "level": 2,
+        "sort": 1
+      },
+      {
+        "id": 98,
+        "unit_id": 20,
+        "lesson_id": 54,
+        "kind": "words",
+        "title": "Amazing animals：单词（二）",
+        "detail": "听读单词，认读并会说，和家长玩“我说你指”",
+        "items": [
+          "panda|大熊猫|🐼",
+          "monkey|猴子|🐵",
+          "tiger|老虎|🐯",
+          "elephant|大象|🐘"
+        ],
+        "minutes": 10,
+        "level": 1,
+        "sort": 2
+      },
+      {
+        "id": 99,
+        "unit_id": 20,
+        "lesson_id": 54,
+        "kind": "sentence",
+        "title": "Amazing animals：常用句型",
+        "detail": "跟读句子，和家长用句型进行问答",
+        "items": [
+          "I like dogs.",
+          "What's this? It's a panda.",
+          "It's cute."
+        ],
+        "minutes": 15,
+        "level": 2,
+        "sort": 3
+      },
+      {
+        "id": 100,
+        "unit_id": 20,
+        "lesson_id": 55,
+        "kind": "oral",
+        "title": "Amazing animals：Project",
+        "detail": "做一本小小动物书：每页画一种动物，写上单词，读给家人听",
+        "items": [],
+        "minutes": 15,
+        "level": 3,
+        "sort": 4
+      },
+      {
+        "id": 101,
+        "unit_id": 21,
+        "lesson_id": 56,
+        "kind": "words",
+        "title": "Plants around us：单词（一）",
+        "detail": "听读单词，认读并会说，指着实物或图片说出单词",
+        "items": [
+          "apple|苹果|🍎",
+          "banana|香蕉|🍌",
+          "orange|橙子|🍊"
+        ],
+        "minutes": 10,
+        "level": 1,
+        "sort": 0
+      },
+      {
+        "id": 102,
+        "unit_id": 21,
+        "lesson_id": 56,
+        "kind": "read",
+        "title": "Plants around us：课文精读",
+        "detail": "打开「英语精读」读本单元的课文：先开着词义读懂每一句，再从头朗读一遍，把不会的词标出来",
+        "items": [],
+        "minutes": 10,
+        "level": 2,
+        "sort": 1
+      },
+      {
+        "id": 103,
+        "unit_id": 21,
+        "lesson_id": 57,
+        "kind": "words",
+        "title": "Plants around us：单词（二）",
+        "detail": "听读单词，认读并会说，和家长玩“我说你指”",
+        "items": [
+          "grape|葡萄|🍇",
+          "farm|农场|🚜",
+          "school|学校|🏫"
+        ],
+        "minutes": 10,
+        "level": 1,
+        "sort": 2
+      },
+      {
+        "id": 104,
+        "unit_id": 21,
+        "lesson_id": 57,
+        "kind": "sentence",
+        "title": "Plants around us：常用句型",
+        "detail": "跟读句子，和家长用句型进行问答",
+        "items": [
+          "What's this? It's an apple.",
+          "I like bananas."
+        ],
+        "minutes": 15,
+        "level": 2,
+        "sort": 3
+      },
+      {
+        "id": 105,
+        "unit_id": 21,
+        "lesson_id": 58,
+        "kind": "oral",
+        "title": "Plants around us：Project",
+        "detail": "观察家里或小区的一种植物，画下来并用英语说出它的名字和颜色",
+        "items": [],
+        "minutes": 15,
+        "level": 3,
+        "sort": 4
+      },
+      {
+        "id": 106,
+        "unit_id": 22,
+        "lesson_id": 59,
+        "kind": "words",
+        "title": "The colourful world：单词（一）",
+        "detail": "听读单词，认读并会说，指着实物或图片说出单词",
+        "items": [
+          "red|红色|🟥",
+          "yellow|黄色|🟨",
+          "blue|蓝色|🟦"
+        ],
+        "minutes": 10,
+        "level": 1,
+        "sort": 0
+      },
+      {
+        "id": 107,
+        "unit_id": 22,
+        "lesson_id": 59,
+        "kind": "read",
+        "title": "The colourful world：课文精读",
+        "detail": "打开「英语精读」读本单元的课文：先开着词义读懂每一句，再从头朗读一遍，把不会的词标出来",
+        "items": [],
+        "minutes": 10,
+        "level": 2,
+        "sort": 1
+      },
+      {
+        "id": 108,
+        "unit_id": 22,
+        "lesson_id": 60,
+        "kind": "words",
+        "title": "The colourful world：单词（二）",
+        "detail": "听读单词，认读并会说，和家长玩“我说你指”",
+        "items": [
+          "green|绿色|🟩",
+          "black|黑色|⬛",
+          "white|白色|⬜"
+        ],
+        "minutes": 10,
+        "level": 1,
+        "sort": 2
+      },
+      {
+        "id": 109,
+        "unit_id": 22,
+        "lesson_id": 60,
+        "kind": "sentence",
+        "title": "The colourful world：常用句型",
+        "detail": "跟读句子，和家长用句型进行问答",
+        "items": [
+          "What colour is it?",
+          "It's red."
+        ],
+        "minutes": 15,
+        "level": 2,
+        "sort": 3
+      },
+      {
+        "id": 110,
+        "unit_id": 22,
+        "lesson_id": 61,
+        "kind": "oral",
+        "title": "The colourful world：Project",
+        "detail": "画一道彩虹，给每种颜色标上英语单词，讲给家人听",
+        "items": [],
+        "minutes": 15,
+        "level": 3,
+        "sort": 4
+      },
+      {
+        "id": 111,
+        "unit_id": 23,
+        "lesson_id": 62,
+        "kind": "words",
+        "title": "Useful numbers：单词（一）",
+        "detail": "听读单词，认读并会说，指着实物或图片说出单词",
+        "items": [
+          "one|一|1️⃣",
+          "two|二|2️⃣",
+          "three|三|3️⃣",
+          "four|四|4️⃣",
+          "five|五|5️⃣"
+        ],
+        "minutes": 10,
+        "level": 1,
+        "sort": 0
+      },
+      {
+        "id": 112,
+        "unit_id": 23,
+        "lesson_id": 62,
+        "kind": "read",
+        "title": "Useful numbers：课文精读",
+        "detail": "打开「英语精读」读本单元的课文：先开着词义读懂每一句，再从头朗读一遍，把不会的词标出来",
+        "items": [],
+        "minutes": 10,
+        "level": 2,
+        "sort": 1
+      },
+      {
+        "id": 113,
+        "unit_id": 23,
+        "lesson_id": 63,
+        "kind": "words",
+        "title": "Useful numbers：单词（二）",
+        "detail": "听读单词，认读并会说，和家长玩“我说你指”",
+        "items": [
+          "six|六|6️⃣",
+          "seven|七|7️⃣",
+          "eight|八|8️⃣",
+          "nine|九|9️⃣",
+          "ten|十|🔟"
+        ],
+        "minutes": 10,
+        "level": 1,
+        "sort": 2
+      },
+      {
+        "id": 114,
+        "unit_id": 23,
+        "lesson_id": 63,
+        "kind": "sentence",
+        "title": "Useful numbers：常用句型",
+        "detail": "跟读句子，和家长用句型进行问答",
+        "items": [
+          "How many apples?",
+          "I have ten pencils."
+        ],
+        "minutes": 15,
+        "level": 2,
+        "sort": 3
+      },
+      {
+        "id": 115,
+        "unit_id": 23,
+        "lesson_id": 64,
+        "kind": "oral",
+        "title": "Useful numbers：Project",
+        "detail": "找出家里的电话号码、门牌号，用英语读出来",
+        "items": [],
+        "minutes": 15,
+        "level": 3,
+        "sort": 4
+      },
+      {
+        "id": 116,
+        "unit_id": 24,
+        "lesson_id": 0,
+        "kind": "oral",
+        "title": "复习：做一个有礼貌的小客人",
+        "detail": "和家长模拟做客：打招呼、介绍家人、说说喜欢的东西和颜色，把本册的句子用起来",
+        "items": [],
+        "minutes": 15,
+        "level": 2,
+        "sort": 0
+      }
+    ]
+  }
+}

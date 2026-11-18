@@ -6,6 +6,8 @@ declare module '*.vue' {
   export default component;
 }
 
+declare module 'pdfjs-dist/build/pdf';
+
 interface ImportMetaEnv {
   readonly VITE_API_BASE: string;
   readonly VITE_APP_TITLE: string;

@@ -2,7 +2,7 @@
     <n-card :bordered="false">
         <div class="toolbar">
             <n-button v-permission="'ai:model:edit'" type="primary" @click="openForm()">新增模型</n-button>
-            <span class="muted" style="align-self: center">AI 导师、大纲拆解、周报生成等默认使用「默认」模型，也可以在「导师设置」中单独指定；调用记录见「调用日志」</span>
+            <span class="muted" style="align-self: center">学习助手、大纲拆解、周报生成等默认使用「默认」模型，也可以在「家庭设置 → 学习助手」中单独指定；调用记录见「调用日志」</span>
         </div>
         <n-data-table :columns="columns" :data="list" :loading="loading" :row-key="(r: AiProvider) => r.id" :scroll-x="1180" />
     </n-card>
@@ -19,14 +19,25 @@
                 <n-input v-model:value="form.name" :maxlength="64" placeholder="如 Claude 主力 / DeepSeek 备用" />
             </n-form-item>
             <n-form-item label="接口地址" path="base_url">
-                <n-input v-model:value="form.base_url" :maxlength="255" :placeholder="vendor?.base_url ? `留空使用 ${vendor.base_url}` : '如 https://dashscope.aliyuncs.com/compatible-mode/v1'" />
+                <n-input v-model:value="form.base_url" :maxlength="255" :input-props="{ autocomplete: 'off', name: 'llm-base-url' }" :placeholder="vendor?.base_url ? `留空使用 ${vendor.base_url}` : '如 https://dashscope.aliyuncs.com/compatible-mode/v1'" />
             </n-form-item>
             <n-form-item label="API Key" path="api_key">
-                <n-input v-model:value="form.api_key" type="password" show-password-on="click" :maxlength="500"
+                <n-input v-model:value="form.api_key" type="password" show-password-on="click" :maxlength="500" :input-props="{ autocomplete: 'new-password', name: 'llm-api-key' }"
                     :placeholder="form.id ? `留空不修改（当前 ${editingMask || '未设置'}）` : ''" />
             </n-form-item>
             <n-form-item label="模型" path="model">
-                <n-input v-model:value="form.model" :maxlength="100" :placeholder="vendor?.model ? `留空使用 ${vendor.model}` : vendor?.hint || '填写账号可用的模型名'" />
+                <div class="model-pick">
+                    <!-- 下拉选模型；列表里没有的也可以直接输入 -->
+                    <n-select
+                        v-model:value="form.model"
+                        :options="modelOptions"
+                        filterable
+                        tag
+                        clearable
+                        :placeholder="vendor?.model ? `留空使用 ${vendor.model}` : vendor?.hint || '选择或输入模型名'"
+                    />
+                    <n-button :loading="loadingModels" title="用填写的 API Key 向厂商读取这个账号能用的模型" @click="loadModels">读取可用模型</n-button>
+                </div>
             </n-form-item>
             <n-form-item label="最大输出">
                 <n-input-number v-model:value="form.max_tokens" :min="256" :max="64000" :step="512" style="width: 100%">
@@ -52,7 +63,7 @@
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref } from 'vue';
 import { NButton, NEllipsis, NSpace, NTag, useDialog, useMessage, type DataTableColumns, type FormInst, type FormRules } from 'naive-ui';
-import { addAi, defaultAi, editAi, listAi, removeAi, testAi, type AiProvider, type AiVendor } from '@/api/ai';
+import { addAi, defaultAi, editAi, listAi, listAiModels, removeAi, testAi, type AiProvider, type AiVendor } from '@/api/ai';
 import { useUserStore } from '@/store/user';
 import { formatTime } from '@/utils/format';
 
@@ -144,7 +155,11 @@ const rules = computed<FormRules>(() => ({
     vendor: { required: true, message: '请选择厂商', trigger: 'change' },
     name: { required: true, message: '请输入名称', trigger: 'blur' },
     api_key: { required: !form.id, message: '请输入 API Key', trigger: 'blur' },
-    base_url: { required: !vendor.value?.base_url, message: '请输入接口地址', trigger: 'blur' },
+    base_url: [
+        { required: !vendor.value?.base_url, message: '请输入接口地址', trigger: 'blur' },
+        // 浏览器常把登录账号（如 admin）自动填进这一栏：不是完整地址就拦下来
+        { validator: (_r: unknown, v: string) => !v || /^https?:\/\//i.test(v.trim()), message: '接口地址要以 http:// 或 https:// 开头，不确定就留空', trigger: ['blur', 'input'] },
+    ],
     model: { required: !vendor.value?.model, message: '请输入模型', trigger: 'blur' },
 }));
 
@@ -152,10 +167,43 @@ const onVendor = () => {
     if (!form.name || vendors.value.some((v) => v.label === form.name)) {
         form.name = vendor.value?.label ?? '';
     }
+    // 换了厂商：之前读到的模型列表和选的模型不再适用
+    liveModels.value = [];
+    if (form.model && !(vendor.value?.models ?? []).includes(form.model)) form.model = '';
+};
+
+// ---------------------------------------------------------------- 模型下拉：推荐列表 + 从厂商接口读到的
+const liveModels = ref<{ value: string; label: string }[]>([]);
+const loadingModels = ref(false);
+const modelOptions = computed(() => {
+    const seen = new Set<string>();
+    const out: { label: string; value: string }[] = [];
+    const add = (value: string, label = value) => {
+        if (value && !seen.has(value)) {
+            seen.add(value);
+            out.push({ value, label: value === vendor.value?.model ? `${label}（推荐）` : label });
+        }
+    };
+    liveModels.value.forEach((m) => add(m.value, m.label));
+    (vendor.value?.models ?? []).forEach((m) => add(m));
+    if (form.model) add(form.model);
+    return out;
+});
+const loadModels = async () => {
+    if (!form.api_key && !form.id) return message.warning('先填写 API Key，再读取这个账号能用的模型');
+    if (form.base_url && !/^https?:\/\//i.test(form.base_url.trim())) return message.warning('接口地址要以 http:// 或 https:// 开头');
+    loadingModels.value = true;
+    try {
+        liveModels.value = await listAiModels({ id: form.id || undefined, vendor: form.vendor, base_url: form.base_url, api_key: form.api_key });
+        message.success(liveModels.value.length ? `读到 ${liveModels.value.length} 个可用的模型` : '这个账号没有可用的模型');
+    } finally {
+        loadingModels.value = false;
+    }
 };
 
 const openForm = (row?: AiProvider) => {
     Object.assign(form, emptyForm(), row ? { ...row, api_key: '' } : {});
+    liveModels.value = [];
     editingMask.value = row?.api_key ?? '';
     if (!row) onVendor();
     formShow.value = true;
@@ -196,3 +244,15 @@ const remove = (row: AiProvider) =>
 
 onMounted(load);
 </script>
+
+<style scoped>
+.model-pick {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+}
+.model-pick :deep(.n-select) {
+    flex: 1;
+    min-width: 0;
+}
+</style>

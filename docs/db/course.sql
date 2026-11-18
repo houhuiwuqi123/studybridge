@@ -18,6 +18,7 @@ CREATE TABLE `course_book` (
   `term`       TINYINT UNSIGNED NOT NULL             COMMENT '1 上册 2 下册',
   `title`      VARCHAR(64)      NOT NULL             COMMENT '名称，如 语文 三年级上册',
   `cover`      VARCHAR(16)      NOT NULL DEFAULT ''  COMMENT '封面 emoji',
+  `ebook_url`  VARCHAR(500)     NOT NULL DEFAULT 'https://basic.smartedu.cn/tchMaterial' COMMENT '官方电子课本地址（国家中小学智慧教育平台）',
   `status`     TINYINT          NOT NULL DEFAULT 1   COMMENT '1 启用 0 停用',
   `sort`       INT              NOT NULL DEFAULT 0,
   `created_on` INT UNSIGNED     NOT NULL DEFAULT 0,
@@ -48,7 +49,10 @@ CREATE TABLE `course_lesson` (
   `title`      VARCHAR(64)      NOT NULL,
   `optional`   TINYINT          NOT NULL DEFAULT 0   COMMENT '1 略读 / 选学',
   `author`     VARCHAR(64)      NOT NULL DEFAULT ''  COMMENT '作者 / 出处',
-  `content`    TEXT             NULL                 COMMENT '公版原文（古诗、文言），现代课文为空',
+  `content`    TEXT             NULL                 COMMENT '公版原文（古诗、文言），现代课文为空；多首诗用空行分开，每首“题目
+作者
+正文”',
+  `page`       SMALLINT UNSIGNED NULL                COMMENT '在课本里的起始页码',
   `sort`       INT              NOT NULL DEFAULT 0,
   `created_on` INT UNSIGNED     NOT NULL DEFAULT 0,
   `modified_on` INT UNSIGNED    NOT NULL DEFAULT 0,
@@ -72,6 +76,23 @@ CREATE TABLE `course_point` (
   PRIMARY KEY (`id`),
   KEY `idx_unit` (`unit_id`, `lesson_id`, `sort`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='课程库：知识点';
+
+-- 家庭上传的电子课本（PDF）：只对这个孩子的家长和孩子可见，仅供家庭学习使用；同一家庭同一册一份
+CREATE TABLE `course_book_file` (
+  `id`          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `book_id`     BIGINT UNSIGNED NOT NULL,
+  `name`        VARCHAR(200)    NOT NULL DEFAULT ''  COMMENT '原文件名',
+  `size`        BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `page_count`  SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  `offset`      SMALLINT        NOT NULL DEFAULT 0   COMMENT '页码对齐：课本印的第 1 页是 PDF 的第 offset + 1 页',
+  `marks`       JSON            NULL                 COMMENT '家长标记的起始页：{"l<课 id>": PDF 页, "u<单元 id>": PDF 页}',
+  `url`         VARCHAR(500)    NOT NULL             COMMENT '对象存储地址（私有，下载时校验家庭）',
+  `created_by`  BIGINT UNSIGNED NOT NULL             COMMENT 'sys_user.id（家长）；可见范围 = 上传人所在家庭',
+  `created_on`  INT UNSIGNED    NOT NULL DEFAULT 0,
+  `modified_on` INT UNSIGNED    NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_book` (`book_id`, `created_by`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='课程库：家庭上传的电子课本';
 
 -- 主线任务关联知识点（task 表的其余字段见 frontadmin/src/api/study.ts 的 Task）
 ALTER TABLE `task`
@@ -100,3 +121,21 @@ ALTER TABLE `question`
 --      并按 items 生成练习题：英语单词 → 单词卡 + 听音选图 + 连连看；句型 → 跟读 + 拼句子；
 --      背诵 → 背诵检查；“题目=答案” → 填空题（规则见 frontadmin/src/mock/course.ts 的 pointQuestions）
 -- ---------------------------------------------------------------------
+
+-- ---------------------------------------------------------------------
+-- 2026-11：教材可以由家长从文件导入（PDF 电子课本目录 / Excel / CSV）
+--   owner_id = 0 是平台教材（管理员导入，所有家庭可见）；否则是导入它的家长，只有这个家庭可见、可改
+--   孩子能看到的课本 = 同年级的平台教材 + 自己家导入的全部教材（不限年级，可以提前学）
+--   文件解析在前端完成，接口 course/book/import 收到的是整理好的 单元 → 课 → 知识点，后端在一个事务里写入
+-- ---------------------------------------------------------------------
+ALTER TABLE `course_book`
+  ADD COLUMN `owner_id` BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0 平台教材；否则为导入的家长 sys_user.id（家庭可见）' AFTER `status`,
+  ADD KEY `idx_owner` (`owner_id`);
+
+-- 家长从自己家移除的平台教材（平台教材共用，不能删本体；移除后这个家庭不再显示，可恢复）
+CREATE TABLE `course_book_hidden` (
+  `family_id`  BIGINT UNSIGNED NOT NULL COMMENT '家庭（实现时用家庭表主键；演示版用家长账号 id）',
+  `book_id`    BIGINT UNSIGNED NOT NULL,
+  `created_on` INT UNSIGNED    NOT NULL DEFAULT 0,
+  PRIMARY KEY (`family_id`, `book_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='课程库：家庭移除的平台教材';

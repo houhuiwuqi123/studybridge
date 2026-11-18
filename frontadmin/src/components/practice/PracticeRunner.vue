@@ -21,6 +21,10 @@
                 {{ q.stem }}
                 <button v-if="canSpeak" type="button" class="speak" title="读题" @click="speak(q.stem, { lang: q.lang })">🔊</button>
             </div>
+            <div v-else-if="q.type === 'make'" class="stem">
+                ✍️ 用“<b class="make-word">{{ q.stem }}</b>”造一个句子
+                <button v-if="canSpeak" type="button" class="speak" title="读一读这个词" @click="speak(q.stem, { lang: q.lang })">🔊</button>
+            </div>
             <div v-else-if="q.type === 'read'" class="stem small">{{ q.lang === 'en-US' ? '🎙️ 跟我读：' : '🎙️ 大声朗读：' }}</div>
             <div v-else-if="q.type === 'dictation'" class="stem small">🎧 听写：仔细听，把听到的{{ q.lang === 'en-US' ? '单词' : '字词' }}写下来</div>
             <div v-else-if="q.type === 'recite'" class="stem small">📜 背诵检查：不看书，背给{{ tutor.config.name }}听</div>
@@ -49,14 +53,14 @@
             </div>
 
             <!-- 填空 -->
-            <div v-else-if="q.type === 'fill'" class="fill">
+            <div v-else-if="q.type === 'fill' || q.type === 'make'" class="fill">
                 <n-input
                     ref="fillRef"
                     v-model:value="fillValue"
                     size="large"
                     round
                     :disabled="phase !== 'answering'"
-                    placeholder="在这里写答案"
+                    :placeholder="q.type === 'make' ? `写一句用上“${q.stem}”的完整的话` : '在这里写答案'"
                     :status="phase === 'wrong' || phase === 'revealed' ? 'error' : phase === 'correct' ? 'success' : undefined"
                     class="fill-input"
                     @keydown.enter.prevent="fillValue.trim() && answerWith(fillValue)"
@@ -171,7 +175,7 @@ const props = withDefaults(
         /** 任务练习需要选心情打卡；错题复习不需要 */
         askMood?: boolean;
         submitting?: boolean;
-        /** 已有提示接口的题目才能请导师提示（错题复习也可以） */
+        /** 已有提示接口的题目才能请学习助手提示（错题复习也可以） */
         hintable?: boolean;
         /** 成绩页按钮文字 */
         submitText?: string;
@@ -252,7 +256,7 @@ const answerWith = (answer: string) => {
 const retry = () => {
     phase.value = 'answering';
     selected.value = '';
-    if (q.value.type === 'fill') {
+    if (q.value.type === 'fill' || q.value.type === 'make') {
         fillValue.value = '';
         nextTick(() => fillRef.value?.focus());
     }
@@ -333,7 +337,7 @@ const next = () => {
     }
     index.value++;
     phase.value = 'answering';
-    if (q.value.type === 'fill') nextTick(() => fillRef.value?.focus());
+    if (q.value.type === 'fill' || q.value.type === 'make') nextTick(() => fillRef.value?.focus());
 };
 
 // ---------------------------------------------------------------- 成绩
@@ -355,7 +359,7 @@ const note = ref('');
 const submit = () => emit('submit', { answers: records.value, minutes: minutes.value, mood: mood.value, note: note.value.trim() });
 
 onMounted(() => {
-    if (q.value?.type === 'fill') nextTick(() => fillRef.value?.focus());
+    if (q.value?.type === 'fill' || q.value?.type === 'make') nextTick(() => fillRef.value?.focus());
 });
 </script>
 
@@ -608,6 +612,10 @@ onMounted(() => {
     font-size: 16px;
     color: var(--sb-primary-strong);
     font-weight: 600;
+}
+.make-word {
+    color: var(--sb-primary-strong);
+    font-size: 1.15em;
 }
 .result-score small {
     font-size: 18px;

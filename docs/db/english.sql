@@ -70,4 +70,6 @@ CREATE TABLE `en_read_log` (
 --   读完（english/read/finish）：记 en_read_log；同一单元、今天或之前、未完成的课程库“课文精读”任务
 --         （course_point.kind = 'read'）自动打卡
 --   任务练习里英语单词卡答“还不认识”的词同时写入 en_word_book（mark = meaning）
+--   精读记录（GET english/read/logs，成长记录 → 学习足迹）：按 created_on 倒序分页；
+--         nth = 这篇课文到这条为止读完的遍数；stats = 读过的课文数、总遍数、累计秒数
 -- ---------------------------------------------------------------------

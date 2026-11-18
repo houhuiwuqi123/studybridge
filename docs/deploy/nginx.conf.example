@@ -1,0 +1,47 @@
+# Study Bridges · Nginx 站点示例（宝塔：网站 → 设置 → 配置文件，把 server 块里的内容换成下面的）
+# 网页：frontadmin/dist（./deploy.sh build web 生成）；接口、组队 WebSocket、上传的视频和照片：转给后端 127.0.0.1:8005
+server {
+    listen 80;
+    server_name example.com;                      # 换成你的域名
+    root /www/wwwroot/studybridge/frontadmin/dist;
+    index index.html;
+
+    client_max_body_size 600m;                    # 电子课本 PDF、视频上传
+
+    # 网页是 hash 路由（#/xxx），刷新不会 404；带 hash 的静态资源长期缓存
+    location /assets/ {
+        expires 30d;
+        add_header Cache-Control "public, immutable";
+    }
+    location / {
+        try_files $uri $uri/ /index.html;
+        add_header Cache-Control "no-cache";
+    }
+
+    # 接口（含组队房间的 WebSocket）
+    location /admin/ {
+        proxy_pass http://127.0.0.1:8005;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 300s;                  # AI 生成、整理课本可能比较慢
+        proxy_send_timeout 300s;
+    }
+
+    # 上传的视频、作品照片（随机文件名）
+    location /media/ {
+        proxy_pass http://127.0.0.1:8005;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+# WebSocket 需要的变量（放在 http 块里，宝塔一般已有；没有就加到 nginx.conf 的 http { } 里）
+# map $http_upgrade $connection_upgrade {
+#     default upgrade;
+#     ''      close;
+# }

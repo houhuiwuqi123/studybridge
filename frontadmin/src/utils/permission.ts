@@ -26,3 +26,6 @@ export function hasPermi(granted: string[], required: string | string[]): boolea
   const list = Array.isArray(required) ? required : [required];
   return list.some((req) => granted.some((g) => matchPerm(g, req)));
 }
+
+/** 菜单路由路径：各级 path 拼接；以 / 开头的为绝对路径（分组菜单下的页面保留原地址） */
+export const menuPath = (base: string, path: string) => (path.startsWith('/') ? path : `${base}/${path}`).replace(/\/+/g, '/');

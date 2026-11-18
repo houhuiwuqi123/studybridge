@@ -1,4 +1,4 @@
-import { get, post, type PageData } from '@/utils/request';
+import { get, getQuiet, post, type PageData } from '@/utils/request';
 
 export interface Option {
   value: string;
@@ -32,12 +32,16 @@ export interface AiVendor extends Option {
   model: string;
   /** 模型名示例（厂商没有默认模型时） */
   hint?: string;
+  /** 推荐的模型（下拉框的默认选项；“读取可用模型”会从厂商接口读真实列表） */
+  models?: string[];
 }
 export const listAi = () => get<{ list: AiProvider[]; vendors: AiVendor[] }>('ai/model/list');
 export const addAi = (data: Record<string, any>) => post('ai/model/add', data);
 export const editAi = (data: Record<string, any>) => post('ai/model/edit', data);
 export const removeAi = (id: number) => post('ai/model/remove', { id });
 export const defaultAi = (id: number) => post('ai/model/default', { id });
+/** 读这个 API Key 能用的模型（编辑时 api_key 留空用已存的） */
+export const listAiModels = (data: { id?: number; vendor: string; base_url: string; api_key: string }) => post<{ value: string; label: string }[]>('ai/model/models', data, LLM);
 export const testAi = (id: number) => post<{ reply: string; ms: number }>('ai/model/test', { id }, LLM);
 
 // ---------------------------------------------------------------- 调用日志
@@ -76,8 +80,8 @@ export const logStats = (params: Record<string, any>) =>
     by_model: (LogSum & { provider_id: number; model: string; provider_name: string })[];
   }>('ai/log/stats', params);
 
-// ---------------------------------------------------------------- AI 导师
-/** 导师形象：preset 为内置卡通形象 key（owl / robot / panda / fox），custom 时使用 avatar_url */
+// ---------------------------------------------------------------- 学习助手
+/** 学习助手形象：preset 为内置卡通形象 key（owl / robot / panda / fox / cat / rabbit / dino），custom 时使用 avatar_url */
 export interface TutorConfig {
   name: string;
   avatar: string;
@@ -95,15 +99,32 @@ export interface TutorConfig {
   tts_voice: string;
   tts_rate: number;
   tts_pitch: number;
+  /** 动作音效（戳一戳、喂食、落地等的小声音） */
+  sfx_enabled: boolean;
+  /** 音效音量 0~1 */
+  sfx_volume: number;
+  /** 互动时把气泡里的话说出来（需要打开语音朗读） */
+  speak_bubbles: boolean;
   /** 回答完成后附带一个引导探索的问题 */
   follow_up: boolean;
   /** 禁止话题，每行一个 */
   blocked_topics: string;
   /** 页面右下角常驻（关闭后只在学习空间显示） */
   floating: boolean;
+  /** 主动做动作、冒气泡（调皮可爱 / 严师督促，随学习进度自动切换） */
+  antics: boolean;
+  /** 督促的严格程度：0 温和 / 1 适中 / 2 严格，影响多晚、多久不动开始督促以及督促的频率 */
+  strictness: 0 | 1 | 2;
 }
-export const getTutorConfig = () => get<TutorConfig>('ai/tutor/config');
-export const saveTutorConfig = (data: TutorConfig) => post('ai/tutor/save', data);
+/** 每个孩子有自己的学习助手（形象、名字、声音、督促程度都可以不一样）；没设置过的孩子用默认设置 */
+export const getTutorConfig = (child_id: number) => get<TutorConfig>('ai/tutor/config', { child_id });
+/** all 为 true 时同时用到这个家里的所有孩子 */
+export const saveTutorConfig = (child_id: number, config: TutorConfig, all = false) => post('ai/tutor/save', { child_id, config, all });
+
+/** 学习助手的养成状态（饱食 / 心情 / 成长 / 零食 / 装扮）：浏览器本地为主，后台同步一份；updated 是最后一次改动的毫秒时间，两边谁新用谁 */
+export const getTutorPet = (child_id: number) => getQuiet<{ state: import('@/utils/pet').PetState | null; updated: number }>('ai/tutor/pet', { child_id });
+export const saveTutorPet = (child_id: number, state: import('@/utils/pet').PetState, updated: number) =>
+  post<{ applied: boolean; state?: import('@/utils/pet').PetState; updated: number }>('ai/tutor/pet/save', { child_id, state, updated }, { quiet: true } as any);
 
 export interface TutorReply {
   reply: string;
@@ -117,6 +138,6 @@ export interface TutorReply {
 export const tutorChat = (data: { child_id: number; text: string; history: { role: 'user' | 'assistant'; text: string }[] }) =>
   post<TutorReply>('ai/tutor/chat', data, LLM);
 /** 用当前配置（含未保存的提示词）试聊 */
-export const tutorPreview = (data: { config: TutorConfig; text: string }) => post<TutorReply & { system: string; ms: number }>('ai/tutor/preview', data, LLM);
+export const tutorPreview = (data: { config: TutorConfig; text: string; child_id?: number }) => post<TutorReply & { system: string; ms: number }>('ai/tutor/preview', data, LLM);
 
 export type { PageData };

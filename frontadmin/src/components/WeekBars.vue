@@ -38,11 +38,14 @@
             <span v-for="d in days" :key="d.date" :class="{ today: d.date === today }">{{ d.date === today ? '今天' : weekday(d.date) }}</span>
         </div>
         <!-- 屏幕阅读器使用的表格视图 -->
-        <table class="sr-only">
-            <caption>近 7 天完成任务数</caption>
-            <tr><th>日期</th><th>主线</th><th>支线</th><th>安排</th></tr>
-            <tr v-for="d in days" :key="d.date"><td>{{ d.date }}</td><td>{{ d.main_done }}</td><td>{{ d.side_done }}</td><td>{{ d.total }}</td></tr>
-        </table>
+        <!-- 表格不认 height / overflow，会按内容撑开，所以用 div 包住来隐藏 -->
+        <div class="sr-only">
+            <table>
+                <caption>近 7 天完成任务数</caption>
+                <tr><th>日期</th><th>主线</th><th>支线</th><th>安排</th></tr>
+                <tr v-for="d in days" :key="d.date"><td>{{ d.date }}</td><td>{{ d.main_done }}</td><td>{{ d.side_done }}</td><td>{{ d.total }}</td></tr>
+            </table>
+        </div>
     </div>
 </template>
 
@@ -186,12 +189,5 @@ const ticks = computed(() => [0, top.value / 2, top.value]);
 .x-axis .today {
     color: var(--sb-text);
     font-weight: 600;
-}
-.sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
 }
 </style>

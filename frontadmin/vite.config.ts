@@ -48,6 +48,12 @@ export default defineConfig(async ({ command }) => ({
     host: '0.0.0.0',
     port: command === 'serve' ? await findFreePort(5174) : 5174,
     strictPort: true,
+    // 开发时网页用同一个地址请求接口，由这里转给后端：用 localhost、局域网 IP、公网 IP 打开都能用，也不用跨域
+    // （.env.development.local 里 VITE_API_BASE 留空；后端不在本机时用环境变量 API_PROXY 指定）
+    proxy: {
+      '/admin': { target: process.env.API_PROXY || 'http://127.0.0.1:8005', ws: true },
+      '/media': { target: process.env.API_PROXY || 'http://127.0.0.1:8005' },
+    },
   },
   plugins: [
     vue(),

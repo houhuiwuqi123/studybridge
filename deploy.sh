@@ -1,0 +1,379 @@
+#!/usr/bin/env bash
+# =============================================================================
+# Study Bridges · 生产环境部署脚本（Go + GoFrame 后端 / Vue 网页 / systemd / Nginx）
+#
+#   ./deploy.sh build [all|backend|web|frontadmin]   编译（默认 all；web 和 frontadmin 是同一个：网页 frontadmin）
+#   ./deploy.sh install [--build]                    安装：二进制、网页、systemd 服务；服务在运行就重启
+#   ./deploy.sh start | stop | restart               控制 systemd 服务
+#   ./deploy.sh status                               服务状态 + 监听端口
+#   ./deploy.sh logs [行数]                          跟踪日志（默认最近 100 行）
+#   ./deploy.sh check                                自检：本机 API、bootstrap 列表、端口、GeoIP 文件
+#
+# 推荐流程：在本地编译（./deploy.sh build，Linux 二进制会交叉编译出来），连同 frontadmin/dist 一起传到服务器，
+#          服务器上只跑 ./deploy.sh install。服务器上缺二进制或网页时 install 会自己编译（低优先级、限并发、限内存），
+#          加 --build 表示强制在服务器上重新编译。
+#
+# 可以用环境变量覆盖：RUN_USER（运行用户，默认 studybridge）、GOARCH（默认 amd64）、BUILD_JOBS（编译并发，默认 CPU 一半、最多 2）、
+#                    BUILD_MEM（Go 编译内存上限，默认 768MiB）、WEB_MEM（网页构建 Node 内存上限 MB，默认 1024）、TYPECHECK=1（网页构建前做类型检查）
+# =============================================================================
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+APP_TITLE="Study Bridges"
+SERVICE="studybridge-api"
+RUN_USER="${RUN_USER:-studybridge}"
+BACKEND="$ROOT/backend"
+WEB="$ROOT/frontadmin"
+DIST="$WEB/dist"
+NEW_DIST="node_modules/.dist-new"                # 网页构建的临时目录（相对 frontadmin）
+OLD_DIST="node_modules/.dist-old"
+BIN="$BACKEND/studybridge"                       # Linux 二进制（本地交叉编译或服务器上编译）
+CONF_DIR="$BACKEND/manifest/config"
+CONF="$CONF_DIR/config.yaml"                     # 生产配置（不进 git）；没有时从 config.example.yaml 复制一份
+UNIT="/etc/systemd/system/$SERVICE.service"
+LOG_DIR="$BACKEND/logs"
+STORAGE="$BACKEND/storage"
+LINE="----------------------------------------------------------------------------------------"
+
+# ---------------------------------------------------------------- 输出
+if [ -t 1 ]; then C_OK=$'\e[32m'; C_WARN=$'\e[33m'; C_ERR=$'\e[31m'; C_DIM=$'\e[2m'; C_B=$'\e[1m'; C_0=$'\e[0m'; else C_OK=; C_WARN=; C_ERR=; C_DIM=; C_B=; C_0=; fi
+info() { echo "${C_B}==>${C_0} $*"; }
+ok()   { echo "  ${C_OK}✔${C_0} $*"; }
+warn() { echo "  ${C_WARN}!${C_0} $*"; }
+bad()  { echo "  ${C_ERR}✘${C_0} $*"; }
+die()  { echo "${C_ERR}错误：${C_0}$*" >&2; exit 1; }
+
+is_linux() { [ "$(uname -s)" = "Linux" ]; }
+need_root() { [ "$(id -u)" -eq 0 ] || die "这一步要 root 权限：sudo ./deploy.sh $*"; }
+need_systemd() { is_linux && command -v systemctl >/dev/null 2>&1 || die "这台机器没有 systemd（本地开发请用 ./local.sh）"; }
+
+# 低优先级执行：CPU 最低（nice 19），Linux 上磁盘 IO 也放到空闲时（ionice -c3）
+low() {
+  if command -v ionice >/dev/null 2>&1; then nice -n 19 ionice -c3 "$@"; else nice -n 19 "$@"; fi
+}
+build_jobs() {
+  local n=1
+  if command -v nproc >/dev/null 2>&1; then n=$(nproc); elif [ -n "${NUMBER_OF_PROCESSORS:-}" ]; then n=$NUMBER_OF_PROCESSORS; fi
+  n=$(( n / 2 )); [ "$n" -lt 1 ] && n=1; [ "$n" -gt 2 ] && n=2
+  echo "${BUILD_JOBS:-$n}"
+}
+
+# 配置里的端口（server.address，如 ":8005"）
+conf_file() { if [ -f "$CONF" ]; then echo "$CONF"; else echo "$CONF_DIR/config.example.yaml"; fi; }
+api_port() {
+  local p
+  p=$(sed -n '/^server:/,/^[^[:space:]#]/p' "$(conf_file)" | grep -m1 -E '^[[:space:]]+address:' | sed -E 's/.*:([0-9]+)["'\'']?[[:space:]]*$/\1/')
+  echo "${p:-8005}"
+}
+
+# ---------------------------------------------------------------- 编译
+build_backend() {
+  command -v go >/dev/null 2>&1 || die "没有找到 go（本地编译需要 Go 1.25+；服务器上不想装 Go 就在本地编译好再传上来）"
+  local jobs; jobs=$(build_jobs)
+  local arch="${GOARCH:-amd64}"
+  info "编译后端（Linux/$arch，并发 $jobs，内存上限 ${BUILD_MEM:-768MiB}，低优先级）"
+  ( cd "$BACKEND" && \
+    CGO_ENABLED=0 GOOS=linux GOARCH="$arch" GOMAXPROCS="$jobs" GOMEMLIMIT="${BUILD_MEM:-768MiB}" GOGC=50 \
+    low go build -p "$jobs" -trimpath -ldflags "-s -w" -o "$BIN.new" . )
+  mv -f "$BIN.new" "$BIN"          # 先编到临时文件再替换：正在跑的服务不受影响，重启后用新的
+  chmod 755 "$BIN" 2>/dev/null || true
+  ok "后端：$BIN（$(du -h "$BIN" | cut -f1)）"
+}
+
+build_web() {
+  command -v node >/dev/null 2>&1 || die "没有找到 node（网页构建需要 Node 18+）"
+  local mem="${WEB_MEM:-1024}"
+  info "构建网页（Node 内存上限 ${mem} MB，低优先级）"
+  cd "$WEB"
+  if [ ! -d node_modules ]; then
+    if [ -f package-lock.json ]; then low npm ci --no-audit --no-fund; else low npm install --no-audit --no-fund; fi
+  fi
+  export NODE_OPTIONS="--max-old-space-size=$mem"
+  if [ "${TYPECHECK:-0}" = "1" ]; then low node node_modules/vue-tsc/bin/vue-tsc.js --noEmit; fi
+  # 先构建到临时目录，成功了再换掉 dist：构建过程中网站照常访问。
+  # 临时目录放在 node_modules 下：开发服务器不监视那里（被监视的目录在 Windows 上改不了名）
+  rm -rf "$NEW_DIST"
+  low node node_modules/vite/bin/vite.js build --mode production --outDir "$NEW_DIST" --emptyOutDir
+  swap_dist
+  cd "$ROOT"
+  ok "网页：$DIST（$(du -sh "$DIST" | cut -f1)）"
+}
+
+# 用新构建的 .dist-new 换掉 dist：mv 失败（Windows 上刚写完的目录常被杀毒 / 索引短暂占用）就重试，再不行改成复制；
+# 无论哪一步失败都把原来的 dist 放回去
+swap_dist() {
+  rm -rf "$OLD_DIST"
+  if [ -d dist ] && ! mv dist "$OLD_DIST" 2>/dev/null; then
+    rm -rf dist/* 2>/dev/null; cp -r "$NEW_DIST"/. dist/ && rm -rf "$NEW_DIST" && return 0
+    die "替换 dist 失败（目录被占用）"
+  fi
+  local i
+  for i in 1 2 3 4 5; do
+    if mv "$NEW_DIST" dist 2>/dev/null; then rm -rf "$OLD_DIST"; return 0; fi
+    sleep 1
+  done
+  if mkdir -p dist && cp -r "$NEW_DIST"/. dist/; then rm -rf "$NEW_DIST" "$OLD_DIST"; return 0; fi
+  rm -rf dist; [ -d "$OLD_DIST" ] && mv "$OLD_DIST" dist
+  die "替换 dist 失败，已恢复原来的 dist"
+}
+
+cmd_build() {
+  case "${1:-all}" in
+    all) build_backend; build_web ;;
+    backend) build_backend ;;
+    web|frontadmin) build_web ;;
+    *) die "build 只认 all | backend | web | frontadmin" ;;
+  esac
+}
+
+# ---------------------------------------------------------------- 安装
+is_linux_binary() { [ -f "$BIN" ] && head -c 4 "$BIN" | grep -q 'ELF'; }
+
+write_unit() {
+  cat > "$UNIT" <<EOF
+[Unit]
+Description=$APP_TITLE API（Go + GoFrame）
+After=network-online.target mysqld.service mysql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=$RUN_USER
+Group=$RUN_USER
+WorkingDirectory=$BACKEND
+ExecStart=$BIN
+Restart=on-failure
+RestartSec=3
+LimitNOFILE=65535
+# 安全：不能提权、系统目录只读、只有存储和日志目录能写
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=$STORAGE $LOG_DIR
+# 不让后端吃光服务器：限制 Go 的并发线程（大模型调用、整理课本都是 IO 等待为主）
+Environment=GOMAXPROCS=2
+
+[Install]
+WantedBy=multi-user.target
+EOF
+}
+
+wait_healthy() {
+  local port; port=$(api_port)
+  for _ in $(seq 1 30); do
+    if curl -fsS -m 2 "http://127.0.0.1:$port/admin/health" >/dev/null 2>&1; then ok "接口已就绪：http://127.0.0.1:$port"; return 0; fi
+    sleep 1
+  done
+  bad "30 秒内接口没有就绪，看看日志：./deploy.sh logs"
+  return 1
+}
+
+cmd_install() {
+  need_systemd; need_root install
+  local force=0; [ "${1:-}" = "--build" ] && force=1
+
+  info "检查配置"
+  # 老版本用的是 config.local.yaml：改名接着用
+  if [ ! -f "$CONF" ] && [ -f "$CONF_DIR/config.local.yaml" ]; then
+    mv "$CONF_DIR/config.local.yaml" "$CONF" && ok "已把 config.local.yaml 改名为 config.yaml"
+  fi
+  if [ ! -f "$CONF" ]; then
+    cp "$CONF_DIR/config.example.yaml" "$CONF"
+    die "已从模板生成 $CONF：请填好数据库账号密码（database.default / database.admin）、app.jwtSecret 后再运行 install"
+  fi
+  if grep -q 'CHANGE_ME' "$CONF"; then die "$CONF 里还有 CHANGE_ME，请先改成真实的数据库密码和 JWT 密钥"; fi
+  ok "配置：$CONF"
+
+  if [ "$force" = 1 ] || ! is_linux_binary; then
+    [ "$force" = 1 ] || warn "没有找到 Linux 二进制（建议在本地 ./deploy.sh build backend 后上传），在服务器上编译"
+    build_backend
+  else
+    ok "后端二进制：$BIN（$(date -r "$BIN" '+%F %T') 编译）"
+  fi
+  if [ "$force" = 1 ] || [ ! -f "$DIST/index.html" ]; then
+    [ "$force" = 1 ] || warn "没有找到 frontadmin/dist（建议在本地 ./deploy.sh build web 后上传），在服务器上构建"
+    build_web
+  else
+    ok "网页：$DIST（$(date -r "$DIST/index.html" '+%F %T') 构建）"
+  fi
+
+  info "运行用户与目录权限"
+  if ! id "$RUN_USER" >/dev/null 2>&1; then
+    useradd --system --no-create-home --home-dir "$BACKEND" --shell /usr/sbin/nologin "$RUN_USER"
+    ok "创建了系统用户 $RUN_USER"
+  fi
+  mkdir -p "$STORAGE" "$LOG_DIR"
+  chown -R "$RUN_USER:$RUN_USER" "$STORAGE" "$LOG_DIR"
+  chown root:"$RUN_USER" "$CONF" && chmod 640 "$CONF"     # 配置里有数据库密码：只有 root 和运行用户能读
+  chown root:root "$BIN" && chmod 755 "$BIN"
+  ok "$RUN_USER 可写：storage、logs；配置只读"
+
+  info "systemd 服务"
+  write_unit
+  systemctl daemon-reload
+  systemctl enable "$SERVICE" >/dev/null 2>&1
+  if systemctl is-active --quiet "$SERVICE"; then
+    systemctl restart "$SERVICE"; ok "已重启 $SERVICE（用上了最新的二进制）"
+  else
+    systemctl start "$SERVICE"; ok "已启动 $SERVICE"
+  fi
+  wait_healthy || true
+
+  if ! nginx_hosted; then
+    warn "Nginx 里还没有指向 $DIST 的站点：示例见 docs/deploy/nginx.conf.example（改好后 nginx -t && nginx -s reload）"
+  fi
+  echo; cmd_status
+}
+
+# ---------------------------------------------------------------- 控制与状态
+cmd_ctl() {
+  need_systemd; need_root "$1"
+  systemctl "$1" "$SERVICE"
+  ok "$1 $SERVICE"
+  if [ "$1" != "stop" ]; then wait_healthy || true; fi
+}
+
+nginx_hosted() {
+  grep -rlsF "$DIST" /etc/nginx /www/server/panel/vhost/nginx /www/server/nginx/conf 2>/dev/null | grep -q .
+}
+
+svc_line() {   # 服务名 → 一行状态
+  local name="$1" state sub pid since mem
+  state=$(systemctl show -p ActiveState --value "$name" 2>/dev/null || echo unknown)
+  sub=$(systemctl show -p SubState --value "$name" 2>/dev/null || echo "")
+  pid=$(systemctl show -p MainPID --value "$name" 2>/dev/null || echo 0)
+  if [ "$state" = "active" ] && [ "${pid:-0}" != "0" ]; then
+    local rss; rss=$(ps -o rss= -p "$pid" 2>/dev/null | tr -d ' ' || true)
+    mem=$(( ${rss:-0} / 1024 ))
+    since=$(date -d "$(systemctl show -p ActiveEnterTimestamp --value "$name")" '+%F %T' 2>/dev/null || echo '-')
+    printf "  %-24s ${C_OK}运行中${C_0}  PID %-7s 内存 %-7s 启动于 %s\n" "$name" "$pid" "${mem} MB" "$since"
+  elif [ "$state" = "failed" ]; then
+    printf "  %-24s ${C_ERR}已失败${C_0}  %s（./deploy.sh logs 看原因）\n" "$name" "$sub"
+  elif [ "$state" = "activating" ]; then
+    printf "  %-24s ${C_WARN}启动中${C_0}  %s\n" "$name" "$sub"
+  else
+    printf "  %-24s ${C_DIM}未运行${C_0}  %s\n" "$name" "${sub:-未安装}"
+  fi
+}
+
+cmd_status() {
+  need_systemd
+  local port; port=$(api_port)
+  echo
+  echo "${C_B}$APP_TITLE · 服务状态（systemd）${C_0}   API 端口 $port"
+  echo "        目录 $ROOT   配置 $CONF_DIR   运行用户 $RUN_USER"
+  echo "$LINE"
+  svc_line "$SERVICE"
+  echo "$LINE"
+  local listen
+  listen=$(ss -ltnpH "sport = :$port" 2>/dev/null | awk '{print $4}' | sort -u | paste -sd' ' -)
+  if [ -n "$listen" ]; then echo "        监听：$listen"; else echo "        监听：${C_WARN}端口 $port 没有在监听${C_0}"; fi
+  if [ -f "$DIST/index.html" ]; then
+    local built; built=$(date -r "$DIST/index.html" '+%F %T')
+    if nginx_hosted; then echo "        前端：$DIST（构建于 $built），由 Nginx 托管"
+    else echo "        前端：$DIST（构建于 $built），${C_WARN}Nginx 还没配置${C_0}（docs/deploy/nginx.conf.example）"; fi
+  else
+    echo "        前端：${C_WARN}还没有构建${C_0}（./deploy.sh build web）"
+  fi
+  echo "        日志：./deploy.sh logs [行数]，框架日志 $LOG_DIR"
+  echo
+}
+
+cmd_logs() {
+  need_systemd
+  local n="${1:-100}"
+  [[ "$n" =~ ^[0-9]+$ ]] || die "行数要是数字：./deploy.sh logs 200"
+  echo "${C_DIM}跟踪 $SERVICE 日志（最近 $n 行，Ctrl+C 退出）；框架日志文件在 $LOG_DIR${C_0}"
+  journalctl -u "$SERVICE" -n "$n" -f -o short-iso --no-hostname
+}
+
+# ---------------------------------------------------------------- 自检
+find_py() { local p; for p in python3 python; do if "$p" -c 'import json' >/dev/null 2>&1; then echo "$p"; return 0; fi; done; return 1; }
+json_py() {   # 用 python 解析 health 接口的结果，按行输出
+  "$(find_py)" - "$1" <<'PY'
+import json, sys
+d = json.loads(sys.argv[1]).get("data") or {}
+print("STATUS", d.get("status", "?"))
+for k, v in (d.get("db") or {}).items():
+    print("DB", k, v)
+t = d.get("tables") or {}
+print("TABLES", t.get("actual", 0), t.get("expected", 0))
+for b in d.get("bootstrap") or []:
+    print("BOOT", "1" if b.get("ok") else "0", b.get("count", 0), b.get("table", ""), b.get("name", ""))
+PY
+}
+
+cmd_check() {
+  local port fails=0; port=$(api_port)
+  echo; echo "${C_B}$APP_TITLE · 自检${C_0}"; echo "$LINE"
+
+  echo "配置"
+  if [ -f "$CONF" ]; then
+    if grep -q 'CHANGE_ME' "$CONF"; then bad "$CONF 里还有 CHANGE_ME"; fails=$((fails+1)); else ok "$CONF"; fi
+  else bad "没有 $CONF（./deploy.sh install 会从模板生成）"; fails=$((fails+1)); fi
+
+  echo "服务与端口"
+  if is_linux && command -v systemctl >/dev/null 2>&1; then
+    if systemctl is-active --quiet "$SERVICE"; then ok "$SERVICE 运行中"; else bad "$SERVICE 没有运行"; fails=$((fails+1)); fi
+  fi
+  if command -v ss >/dev/null 2>&1 && ss -ltnH "sport = :$port" 2>/dev/null | grep -q .; then ok "端口 $port 在监听"
+  elif command -v ss >/dev/null 2>&1; then bad "端口 $port 没有在监听"; fails=$((fails+1)); fi
+
+  echo "本机 API（http://127.0.0.1:$port/admin/health）"
+  local body
+  if body=$(curl -fsS -m 5 "http://127.0.0.1:$port/admin/health" 2>/dev/null); then
+    if find_py >/dev/null; then
+      local boots=()
+      while read -r kind a b c d; do
+        case "$kind" in
+          STATUS) if [ "$a" = "ok" ]; then ok "接口正常"; else bad "接口返回 $a"; fails=$((fails+1)); fi ;;
+          DB) if [ "$b" = "ok" ]; then ok "数据库（$a）连得上"; else bad "数据库（$a）连不上"; fails=$((fails+1)); fi ;;
+          TABLES) if [ "$a" -ge "$b" ]; then ok "数据表 $a 张（应有 $b）"; else bad "数据表只有 $a 张，应有 $b 张"; fails=$((fails+1)); fi ;;
+          BOOT) boots+=("$a|$b|$c|$d") ;;
+        esac
+      done < <(json_py "$body" | tr -d '\r')
+      echo "bootstrap 列表（启动时写入的初始数据）"
+      for x in "${boots[@]}"; do
+        IFS='|' read -r good cnt tbl name <<<"$x"
+        if [ "$good" = "1" ]; then ok "$(printf '%-10s %6s 条   %s' "$name" "$cnt" "$tbl")"; else bad "$(printf '%-10s %6s 条   %s（空的）' "$name" "$cnt" "$tbl")"; fails=$((fails+1)); fi
+      done
+    else
+      warn "没有 python，原样输出：$body"
+    fi
+  else
+    bad "连不上本机接口"; fails=$((fails+1))
+  fi
+
+  echo "GeoIP 文件"
+  ok "本项目不使用 GeoIP（不按 IP 定位），跳过"
+
+  echo "文件与磁盘"
+  if [ -d "$STORAGE" ]; then
+    if is_linux && id "$RUN_USER" >/dev/null 2>&1 && command -v runuser >/dev/null 2>&1; then
+      if runuser -u "$RUN_USER" -- test -w "$STORAGE"; then ok "存储目录 $RUN_USER 可写：$STORAGE"; else bad "存储目录 $RUN_USER 写不了：$STORAGE"; fails=$((fails+1)); fi
+    else ok "存储目录：$STORAGE"; fi
+  else warn "存储目录还没有（第一次上传文件时自动创建）：$STORAGE"; fi
+  if [ -f "$DIST/index.html" ]; then ok "网页已构建：$DIST"; else bad "网页还没有构建（./deploy.sh build web）"; fails=$((fails+1)); fi
+  local use; use=$(df -P "$ROOT" 2>/dev/null | awk 'NR==2 {gsub("%","",$5); print $5}')
+  if [ -n "$use" ]; then
+    if [ "$use" -ge 90 ]; then bad "磁盘已用 ${use}%（上传和数据库都会受影响，请清理）"; fails=$((fails+1)); else ok "磁盘已用 ${use}%"; fi
+  fi
+
+  echo "$LINE"
+  if [ "$fails" -eq 0 ]; then echo "${C_OK}全部正常${C_0}"; else echo "${C_ERR}$fails 项有问题${C_0}"; fi
+  echo
+  [ "$fails" -eq 0 ]
+}
+
+usage() { sed -n '3,10p' "$0" | sed 's/^# \{0,1\}//'; }
+
+case "${1:-}" in
+  build)   shift; cmd_build "${1:-all}" ;;
+  install) shift; cmd_install "${1:-}" ;;
+  start|stop|restart) cmd_ctl "$1" ;;
+  status)  cmd_status ;;
+  logs)    shift; cmd_logs "${1:-100}" ;;
+  check)   cmd_check ;;
+  -h|--help|help|"") usage ;;
+  *) echo "不认识的命令：$1"; echo; usage; exit 1 ;;
+esac

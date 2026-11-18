@@ -1,14 +1,14 @@
 <template>
     <div class="read-page">
         <div v-if="!family.currentId" class="card empty">请先在顶部选择一个孩子</div>
-        <div v-else-if="!loading && !shelf?.units.length" class="card empty">课程库里还没有{{ family.current ? gradeLabel(family.current.grade) : '' }}的英语教材</div>
+        <div v-else-if="!loading && !allTexts.length" class="card empty">还没有可以读的英语读物，请爸爸妈妈在「内容管理 → 英语读物」里看看</div>
 
         <template v-else>
             <!-- 顶部：选课文 + 模式 -->
             <div class="card head">
                 <div class="head-left">
-                    <span class="eyebrow">LET'S READ · {{ shelf?.book_title }}</span>
-                    <n-select v-model:value="textId" :options="textOptions" size="small" class="text-select" placeholder="选择课文" @update:value="openText" />
+                    <span class="eyebrow">LET'S READ · {{ currentItem?.unit_title || shelf?.book_title }}</span>
+                    <n-select v-model:value="textId" :options="textOptions" size="small" class="text-select" placeholder="选一篇来读" @update:value="openText" />
                 </div>
                 <div class="modes" role="tablist">
                     <button v-for="(m, k) in MODES" :key="k" type="button" role="tab" class="mode" :class="{ on: mode === k }" :aria-selected="mode === k" @click="switchMode(k)">
@@ -33,9 +33,12 @@
                         <h1 class="title en">{{ detail.text.title }}</h1>
                         <div class="muted intro">
                             {{ detail.text.intro }} · {{ detail.text.sentences.length }} 句
-                            <n-tag v-if="detail.text.source === 'family'" size="tiny" :bordered="false" type="success">爸爸妈妈录入</n-tag>
+                            <n-tag v-if="detail.text.source === 'family'" size="tiny" :bordered="false" type="success">我家导入</n-tag>
+                            <n-tag v-else-if="detail.text.source === 'library'" size="tiny" :bordered="false" type="info" :title="detail.text.origin">读物库 · 难度 {{ '★'.repeat(detail.text.level) }}</n-tag>
                             <n-tag v-else size="tiny" :bordered="false">原创演示短文</n-tag>
                         </div>
+
+                        <div v-if="!hasZh" class="no-zh">这一篇还没有整句翻译：点单词看意思，试着自己说说这句话在讲什么。</div>
 
                         <!-- 逐词精读 -->
                         <template v-if="mode === 'words'">
@@ -56,7 +59,7 @@
                                         <span v-else class="sp"> </span>
                                     </template>
                                 </p>
-                                <div v-if="showZh" class="s-zh">{{ s.zh }}</div>
+                                <div v-if="showZh && s.zh" class="s-zh">{{ s.zh }}</div>
                             </section>
                         </template>
 
@@ -76,7 +79,7 @@
                                     </template>
                                     <template v-else>{{ s.en }}</template>
                                 </p>
-                                <div class="s-zh">{{ s.zh }}</div>
+                                <div v-if="s.zh" class="s-zh">{{ s.zh }}</div>
                                 <div class="follow-btns">
                                     <n-button size="small" round @click="sayOne(i)">🔊 听一听</n-button>
                                     <n-button size="small" round :type="listeningIdx === i ? 'error' : 'primary'" :disabled="!canRecognize || (listeningIdx >= 0 && listeningIdx !== i)" @click="toggleListen(i)">
@@ -102,7 +105,7 @@
                                 @keydown.enter.prevent="toggleReveal(i)"
                             >
                                 <p class="plain en"><b v-if="s.speaker" class="speaker">{{ s.speaker }}: </b>{{ s.en }}</p>
-                                <div v-if="revealed.has(i)" class="s-zh">{{ s.zh }}</div>
+                                <div v-if="revealed.has(i)" class="s-zh">{{ s.zh || '这一句还没有翻译，切到“逐词精读”点单词看意思' }}</div>
                             </section>
                             <div class="muted">看了 {{ revealed.size }} / {{ detail.text.sentences.length }} 句翻译</div>
                         </template>
@@ -117,7 +120,7 @@
                 <aside v-if="!isMobile" class="aside">
                     <WordPanel :word="picked?.base ?? ''" :entry="pickedEntry" :sentence="pickedSentence" :mark="pickedMark" :item="pickedItem" :is-key="pickedIsKey" :saving="marking" @mark="mark" />
                     <div class="card helper">
-                        <div class="helper-head">✨ 学习小助手</div>
+                        <div class="helper-head">✨ 小提示</div>
                         <div class="muted">{{ helperTip }}</div>
                         <router-link to="/english/words" class="helper-link">📒 我的单词：{{ wordStats.total }} 个 · 今天待复习 {{ wordStats.due }} 个 →</router-link>
                     </div>
@@ -173,16 +176,22 @@ const detailLoading = ref(false);
 const items = ref<Map<string, WordItem>>(new Map());
 const wordStats = ref<WordStats>({ total: 0, due: 0, mastered: 0 });
 
-const textOptions = computed(() =>
-    (shelf.value?.units ?? [])
-        .filter((u) => u.texts.length)
-        .map((u) => ({
-            type: 'group' as const,
-            label: [u.no, u.title].filter(Boolean).join(' · '),
-            key: `u${u.id}`,
-            children: u.texts.map((t) => ({ label: `${t.read_count ? '✅ ' : ''}${t.title}`, value: t.id })),
-        })),
-);
+const opt = (t: { id: number; title: string; read_count?: number }) => ({ label: `${t.read_count ? '✅ ' : ''}${t.title}`, value: t.id });
+/** 课本单元的课文在前，然后是自己家导入的，最后是读物库（按系列，由易到难） */
+const textOptions = computed(() => {
+    const sh = shelf.value;
+    if (!sh) return [];
+    return [
+        ...sh.units.filter((u) => u.texts.length).map((u) => ({ type: 'group' as const, label: `课本 · ${[u.no, u.title].filter(Boolean).join(' · ')}`, key: `u${u.id}`, children: u.texts.map(opt) })),
+        ...(sh.family.length ? [{ type: 'group' as const, label: '我家的读物', key: 'family', children: sh.family.map(opt) }] : []),
+        ...sh.series.filter((x) => x.texts.length).map((x) => ({ type: 'group' as const, label: `读物库 · ${x.title}（${x.texts.filter((t) => t.read_count).length}/${x.texts.length}）`, key: `s${x.key}`, children: x.texts.map(opt) })),
+    ];
+});
+const allTexts = computed(() => {
+    const sh = shelf.value;
+    return sh ? [...sh.units.flatMap((u) => u.texts.map((t) => ({ ...t, unit: u.id }))), ...sh.family.map((t) => ({ ...t, unit: 0 })), ...sh.series.flatMap((x) => x.texts.map((t) => ({ ...t, unit: 0 })))] : [];
+});
+const hasZh = computed(() => !detail.value || detail.value.text.sentences.some((x) => x.zh));
 
 const loadWords = async (childId: number) => {
     const r = await listWords({ child_id: childId });
@@ -195,7 +204,7 @@ const { family } = useCurrentChild(async (childId) => {
     try {
         shelf.value = await listTexts(childId);
         loadWords(childId);
-        const all = shelf.value.units.flatMap((u) => u.texts.map((t) => ({ ...t, unit: u.id })));
+        const all = allTexts.value;
         // 打开顺序：地址里指定的课文 → 指定单元的第一篇 → 第一篇没读过的 → 第一篇
         const q = route.query;
         const pickText = all.find((t) => t.id === Number(q.text)) ?? all.find((t) => t.unit === Number(q.unit)) ?? all.find((t) => !t.read_count) ?? all[0];
@@ -362,7 +371,7 @@ const switchMode = (m: Mode) => {
 // ---------------------------------------------------------------- 读完
 let startedAt = Date.now();
 const finishing = ref(false);
-const currentItem = computed(() => shelf.value?.units.flatMap((u) => u.texts).find((t) => t.id === textId.value));
+const currentItem = computed(() => allTexts.value.find((t) => t.id === textId.value));
 const finishTip = computed(() => (currentItem.value?.read_count ? `已经读过 ${currentItem.value.read_count} 遍，再读一遍会更熟练` : '第一次读完 +5 ⭐'));
 const finish = async () => {
     if (!detail.value) return;
@@ -687,5 +696,13 @@ onBeforeUnmount(() => {
     .sentence {
         transition: none;
     }
+}
+.no-zh {
+    margin: 4px 0 10px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--sb-fill-2);
+    color: var(--sb-text-2);
+    font-size: 13px;
 }
 </style>

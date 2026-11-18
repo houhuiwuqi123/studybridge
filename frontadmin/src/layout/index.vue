@@ -23,19 +23,6 @@
                 :default-expanded-keys="expandedKeys"
                 @update:value="onSelect"
             />
-            <!-- 正在学习：当前孩子的英语课本（没有英语就取第一本） -->
-            <router-link v-if="studying && !collapsed" :to="studyLink" class="studying">
-                <span class="book-spine" :style="{ background: subjectMeta(studying.subject).color }">
-                    <small>{{ studying.subject.toUpperCase().slice(0, 7) }}</small>
-                    <b>{{ studying.grade }}</b>
-                </span>
-                <span class="studying-text">
-                    <span class="muted">正在学习</span>
-                    <b>{{ gradeLabel(studying.grade) }} · {{ TERMS[studying.term] }}</b>
-                    <span class="muted">{{ studying.edition }}</span>
-                </span>
-                <span class="chev">›</span>
-            </router-link>
         </n-layout-sider>
 
         <n-layout>
@@ -90,7 +77,7 @@
                 </div>
             </n-layout-header>
 
-            <n-layout-content class="content" :native-scrollbar="false" content-style="padding: 16px; background: var(--sb-bg); min-height: 100%;">
+            <n-layout-content class="content" :native-scrollbar="false" content-style="padding: 16px; background: var(--sb-bg); min-height: 100%; box-sizing: border-box;">
                 <router-view v-slot="{ Component }">
                     <component :is="Component" />
                 </router-view>
@@ -98,6 +85,7 @@
         </n-layout>
     </n-layout>
     <TutorWidget v-if="showTutor" />
+    <TeamNotifier v-if="store.isChild() && store.can('lab:hall:view')" />
 </template>
 
 <script setup lang="ts">
@@ -110,12 +98,12 @@ import { useUserStore } from '@/store/user';
 import { useFamilyStore } from '@/store/family';
 import { useTutorStore } from '@/store/tutor';
 import TutorWidget from '@/components/tutor/TutorWidget.vue';
-import { gradeLabel, subjectMeta } from '@/utils/study';
+import TeamNotifier from '@/components/lab/TeamNotifier.vue';
+import { gradeLabel } from '@/utils/study';
 import { THEMES, useThemeStore } from '@/store/theme';
-import { TERMS } from '@/utils/course';
-import { childBooks, type CourseBookItem } from '@/api/course';
 import type { SelectOption } from 'naive-ui';
 import { renderIcon } from '@/utils/icons';
+import { menuPath } from '@/utils/permission';
 import type { MenuNode } from '@/api/auth';
 
 const title = import.meta.env.VITE_APP_TITLE || 'Study Bridges';
@@ -128,35 +116,12 @@ const dialog = useDialog();
 const theme = useThemeStore();
 const collapsed = ref(window.innerWidth < 768);
 
-// ---------------------------------------------------------------- 正在学习
-const studying = ref<CourseBookItem | null>(null);
-const studyLink = computed(() => (store.menus.some(function has(m): boolean { return m.path === 'english/read' || (m.children ?? []).some(has); }) && studying.value?.subject === 'english' ? '/english/read' : '/course/book'));
-const canSeeBooks = () => {
-    const walk = (ms: MenuNode[]): boolean => ms.some((m) => m.perms === 'course:book:view' || m.perms === 'course:manage:list' || walk(m.children ?? []));
-    return store.isSuper || walk(store.menus);
-};
-const loadStudying = async () => {
-    if (!family.currentId || !canSeeBooks()) {
-        studying.value = null;
-        return;
-    }
-    try {
-        const list = await childBooks(family.currentId);
-        const term = new Date().getMonth() >= 7 || new Date().getMonth() === 0 ? 1 : 2;
-        const pick = (subject?: string) => list.find((b) => (!subject || b.subject === subject) && b.term === term) ?? list.find((b) => !subject || b.subject === subject);
-        studying.value = pick('english') ?? pick() ?? null;
-    } catch {
-        studying.value = null;
-    }
-};
-watch(() => family.currentId, loadStudying);
-
 /** 菜单树 → n-menu options（隐藏 visible=0 的菜单），key 为完整路由路径 */
 function toOptions(menus: MenuNode[], base = ''): MenuOption[] {
     return menus
         .filter((m) => m.visible === 1 && m.type !== 'F')
         .map((m) => {
-            const path = `${base}/${m.path}`.replace(/\/+/g, '/');
+            const path = menuPath(base, m.path);
             if (m.type === 'M') {
                 return { key: path, label: m.name, icon: renderIcon(m.icon), children: toOptions(m.children || [], path) };
             }
@@ -203,7 +168,7 @@ const breadcrumbs = computed(() => {
     const names: string[] = [];
     const find = (opts: MenuNode[], base: string): boolean => {
         for (const m of opts) {
-            const path = `${base}/${m.path}`.replace(/\/+/g, '/');
+            const path = menuPath(base, m.path);
             names.push(m.name);
             if (path === route.path || (m.children && find(m.children, path))) {
                 return true;
@@ -221,13 +186,18 @@ const breadcrumbs = computed(() => {
 const childSelect = computed<SelectOption[]>(() => family.children.map((c) => ({ label: c.nickname || c.name, value: c.id, avatar: c.avatar, grade: c.grade })));
 const renderChild = (o: SelectOption) => h('span', null, `${o.avatar || '🙂'} ${o.label} · ${gradeLabel(o.grade as number)}`);
 
-// 卡通导师：配置为常驻时全站显示；学习空间页自带导师面板，不重复显示
-const showTutor = computed(() => tutor.loaded && tutor.config.floating && route.name !== 'study-space' && route.path !== '/study/space');
+// 卡通学习助手：配置为常驻时全站显示；关掉常驻后只在学习空间出现
+const showTutor = computed(() => tutor.loaded && (tutor.config.floating || route.path === '/study/space'));
 
-onMounted(() => {
-    family.load().then(loadStudying).catch(() => undefined);
-    tutor.load().catch(() => undefined);
+onMounted(async () => {
+    await family.load().catch(() => undefined);
+    tutor.load(family.currentId).catch(() => undefined);
 });
+// 每个孩子有自己的学习助手：切换孩子时换成那个孩子的
+watch(
+    () => family.currentId,
+    (id) => tutor.load(id).catch(() => undefined),
+);
 
 const userOptions = [
     { label: '个人中心', key: 'profile' },
@@ -323,58 +293,10 @@ const onUserSelect = (key: string) => {
 }
 
 .content {
-    height: calc(100vh - 56px);
+    /* 顶栏 56px + 它下面的 1px 分隔线 */
+    height: calc(100vh - 57px);
 }
 
-.studying {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin: 16px 12px;
-    padding: 10px;
-    border-radius: 12px;
-    border: 1px solid var(--sb-border);
-    background: var(--sb-paper);
-    color: inherit;
-    text-decoration: none;
-}
-.studying:hover {
-    border-color: var(--sb-primary-border);
-}
-.book-spine {
-    width: 36px;
-    height: 46px;
-    border-radius: 4px 6px 6px 4px;
-    color: #fff;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    line-height: 1.1;
-    box-shadow: inset 4px 0 0 rgba(0, 0, 0, 0.12);
-    flex-shrink: 0;
-}
-.book-spine small {
-    font-size: 7px;
-    letter-spacing: 0.5px;
-}
-.book-spine b {
-    font-size: 18px;
-}
-.studying-text {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    line-height: 1.4;
-}
-.studying-text b {
-    font-size: 14px;
-}
-.chev {
-    color: var(--sb-text-4);
-    font-size: 18px;
-}
 .themes {
     display: grid;
     gap: 8px;

@@ -17,13 +17,6 @@
                 <n-data-table remote :columns="columns" :data="list" :loading="loading" :pagination="pagination" :row-key="(r: VideoItem) => r.id" :scroll-x="1080" />
             </n-tab-pane>
 
-            <n-tab-pane name="watches" tab="📊 观看记录">
-                <div class="toolbar">
-                    <span class="muted">按天汇总：孩子看了哪些视频、看了多久、答题成绩（顶部切换孩子）</span>
-                </div>
-                <n-data-table remote :columns="watchColumns" :data="watches" :loading="watchesLoading" :pagination="watchPagination" :row-key="(r: VideoWatch) => r.id" :scroll-x="760" />
-            </n-tab-pane>
-
             <n-tab-pane name="setting" tab="⏳ 观看设置">
                 <div v-if="!family.current" class="muted">请先在顶部选择一个孩子</div>
                 <n-spin v-else :show="settingLoading">
@@ -56,6 +49,10 @@
                         </n-form-item>
                     </n-form>
                 </n-spin>
+            </n-tab-pane>
+
+            <n-tab-pane name="auto" tab="🤖 自动化">
+                <VideoAuto @change="search" />
             </n-tab-pane>
         </n-tabs>
     </n-card>
@@ -192,11 +189,11 @@
 import { h, reactive, ref, watch } from 'vue';
 import { NButton, NSpace, NSwitch, NTag, useDialog, useMessage, type DataTableColumns } from 'naive-ui';
 import QuestionEditor from '@/components/practice/QuestionEditor.vue';
+import VideoAuto from '@/components/auto/VideoAuto.vue';
 import {
     addVideo,
     editVideo,
     getVideoSetting,
-    listVideoWatches,
     listVideos,
     removeVideo,
     saveVideoSetting,
@@ -206,12 +203,10 @@ import {
     type Video,
     type VideoItem,
     type VideoSetting,
-    type VideoWatch,
 } from '@/api/video';
 import { useUserStore } from '@/store/user';
 import { useFamilyStore } from '@/store/family';
 import { usePagedTable } from '@/utils/table';
-import { formatTime } from '@/utils/format';
 import { GRADES, subjectMeta } from '@/utils/study';
 import { speak } from '@/utils/speech';
 import {
@@ -223,7 +218,6 @@ import {
     clock,
     fileSize,
     isShortLink,
-    minutesText,
     parseBilibili,
     parseClock,
     readDuration,
@@ -442,24 +436,6 @@ const onQuestionsSaved = () => {
     load();
 };
 
-// ---------------------------------------------------------------- 观看记录
-const watchColumns: DataTableColumns<VideoWatch> = [
-    { title: '日期', key: 'date', width: 110 },
-    { title: '孩子', key: 'child_name', width: 80 },
-    { title: '视频', key: 'video_title', width: 220, render: (r) => h('span', null, [h('span', { style: { color: subjectMeta(r.subject).color } }, `${subjectMeta(r.subject).emoji} `), r.video_title]) },
-    { title: '观看', key: 'seconds', width: 100, render: (r) => minutesText(r.seconds) },
-    { title: '完成', key: 'completed', width: 80, render: (r) => h(NTag, { size: 'small', bordered: false, type: r.completed ? 'success' : 'default' }, () => (r.completed ? '看完' : '没看完')) },
-    { title: '答题', key: 'score', width: 110, render: (r) => (r.score === null ? '—' : `${r.score} 分（${r.correct}/${r.total}）`) },
-    { title: '积分', key: 'points', width: 70, render: (r) => (r.points ? `+${r.points}` : '—') },
-    { title: '最后观看', key: 'modified_on', width: 160, render: (r) => formatTime(r.modified_on) },
-];
-const {
-    list: watches,
-    loading: watchesLoading,
-    pagination: watchPagination,
-    search: searchWatches,
-} = usePagedTable<VideoWatch>((p) => listVideoWatches({ ...p, child_id: family.currentId || undefined }));
-
 // ---------------------------------------------------------------- 观看设置
 const setting = ref<VideoSetting>({ child_id: 0, daily_minutes: 30, rest_minutes: 15, rest_seconds: 20, sources: ['bilibili', 'upload'] });
 const settingLoading = ref(false);
@@ -486,7 +462,6 @@ const saveSetting = async () => {
 
 const onTab = async (v: string) => {
     await family.load().catch(() => undefined);
-    if (v === 'watches') searchWatches();
     if (v === 'setting') loadSetting();
 };
 watch(

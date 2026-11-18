@@ -5,12 +5,13 @@ import { addDays, parseYmd, weekStart, ymd } from '@/utils/study';
 import type { Question } from '@/api/practice';
 import { makeQuestions, nextQuestionId } from './questions';
 export { stories, storyReads } from './stories';
+export { labChallenges, labAttempts } from './lab';
 export { historyEvents } from './history';
 export { videos, videoSettings, videoWatches } from './videos';
 import { videoQuestionSeeds } from './videos';
 export { courseBooks, courseUnits, courseLessons, coursePoints } from './course';
-export { dictionary } from './english';
-import { buildTexts, seedWords } from './english';
+export { dictionary, enSeries, wordBase, wordLists } from './english';
+import { buildTexts, libraryTexts, seedWords } from './english';
 import { courseUnits as CU } from './course';
 import { courseBooks, courseLessons, coursePoints, orderedPoints, pointQuestions } from './course';
 const pointQuestionsOf = (pointId: number, subject: string) => {
@@ -55,11 +56,17 @@ const m = (id: number, parent_id: number, type: MockMenu['type'], name: string, 
 
 export const menus: MockMenu[] = [
   m(1, 0, 'C', '学习空间', 'study/space', 'study/space/index', 'study:space:view', 'rocket'),
-  m(5, 0, 'C', '英语精读', 'english/read', 'english/read/index', 'english:read:view', 'book'),
-  m(6, 0, 'C', '我的单词', 'english/words', 'english/words/index', 'english:words:view', 'star'),
-  m(4, 0, 'C', '我的课本', 'course/book', 'course/book/index', 'course:book:view', 'school'),
-  m(2, 0, 'C', '故事馆', 'story/hall', 'story/hall/index', 'story:hall:view', 'library'),
-  m(3, 0, 'C', '视频库', 'video/hall', 'video/hall/index', 'video:hall:view', 'film'),
+  // 星辰学院（AD ASTRA）：四门核心课程（人工智能与编程 / 应用科学与工程 / 机器人与设计 / 伦理与哲学），游戏沙盒、实时协同；没有年级、不打分
+  m(9, 0, 'C', '星辰学院', 'lab/hall', 'lab/hall/index', 'lab:hall:view', 'rocket'),
+  // 分组菜单：子页面用绝对路径，保留原来的地址
+  m(7, 0, 'M', '课本同步', 'sync', '', '', 'book'),
+  m(4, 7, 'C', '我的课本', '/course/book', 'course/book/index', 'course:book:view', 'school'),
+  m(401, 4, 'F', '上传电子课本', '', '', 'course:text:edit'),
+  m(5, 7, 'C', '英语精读', '/english/read', 'english/read/index', 'english:read:view', 'document-text'),
+  m(6, 7, 'C', '我的单词', '/english/words', 'english/words/index', 'english:words:view', 'star'),
+  m(8, 0, 'M', '课外拓展', 'explore', '', '', 'sparkles'),
+  m(2, 8, 'C', '故事馆', '/story/hall', 'story/hall/index', 'story:hall:view', 'library'),
+  m(3, 8, 'C', '视频库', '/video/hall', 'video/hall/index', 'video:hall:view', 'film'),
   m(10, 0, 'M', '任务中心', 'task', '', '', 'list'),
   m(11, 10, 'C', '主线任务', 'main', 'task/main/index', 'task:main:list', 'school'),
   m(111, 11, 'F', '新增', '', '', 'task:main:add'),
@@ -71,22 +78,27 @@ export const menus: MockMenu[] = [
   m(122, 12, 'F', '修改 / 盲盒管理', '', '', 'task:side:edit'),
   m(123, 12, 'F', '删除', '', '', 'task:side:remove'),
   m(124, 12, 'F', '愿望审核', '', '', 'task:wish:audit'),
-  m(13, 10, 'C', '故事管理', 'story', 'task/story/index', 'story:manage:list', 'book'),
+  m(17, 10, 'C', '自动排课', 'plan', 'task/plan/index', 'course:plan:view', 'calendar'),
+  m(171, 17, 'F', '确认排课', '', '', 'course:plan:apply'),
+  // 内容管理：孩子端各栏目的内容维护（子菜单用绝对路径，保留原来的地址）
+  m(18, 0, 'M', '内容管理', 'content', '', '', 'folder'),
+  m(15, 18, 'C', '课程库', '/task/course', 'task/course/index', 'course:manage:list', 'library'),
+  m(151, 15, 'F', '编辑教材内容', '', '', 'course:manage:edit'),
+  m(152, 15, 'F', '导入教材', '', '', 'course:manage:import'),
+  m(16, 18, 'C', '英语读物', '/task/entext', 'task/entext/index', 'english:text:list', 'document-text'),
+  m(161, 16, 'F', '导入读物', '', '', 'english:text:edit'),
+  m(13, 18, 'C', '故事管理', '/task/story', 'task/story/index', 'story:manage:list', 'book'),
   m(131, 13, 'F', '新增', '', '', 'story:manage:add'),
   m(132, 13, 'F', '修改', '', '', 'story:manage:edit'),
   m(133, 13, 'F', '删除', '', '', 'story:manage:remove'),
-  m(14, 10, 'C', '视频管理', 'video', 'task/video/index', 'video:manage:list', 'film'),
+  m(14, 18, 'C', '视频管理', '/task/video', 'task/video/index', 'video:manage:list', 'film'),
   m(141, 14, 'F', '新增', '', '', 'video:manage:add'),
   m(142, 14, 'F', '修改', '', '', 'video:manage:edit'),
   m(143, 14, 'F', '删除', '', '', 'video:manage:remove'),
   m(144, 14, 'F', '观看设置', '', '', 'video:setting:edit'),
-  m(15, 10, 'C', '课程库', 'course', 'task/course/index', 'course:manage:list', 'library'),
-  m(151, 15, 'F', '编辑教材内容', '', '', 'course:manage:edit'),
-  m(152, 15, 'F', '自动排课', '', '', 'course:plan:apply'),
-  m(16, 10, 'C', '英语课文', 'entext', 'task/entext/index', 'english:text:list', 'document-text'),
-  m(161, 16, 'F', '录入课文', '', '', 'english:text:edit'),
   m(20, 0, 'M', '成长记录', 'growth', '', '', 'trophy'),
   m(21, 20, 'C', '打卡记录', 'checkin', 'growth/checkin/index', 'growth:checkin:list', 'calendar'),
+  m(24, 20, 'C', '学习足迹', 'footprint', 'growth/footprint/index', 'growth:footprint:list', 'pulse'),
   m(22, 20, 'C', '勋章墙', 'badge', 'growth/badge/index', 'growth:badge:list', 'ribbon'),
   m(221, 22, 'F', '勋章管理', '', '', 'growth:badge:edit'),
   m(222, 22, 'F', '颁发勋章', '', '', 'growth:badge:award'),
@@ -97,17 +109,18 @@ export const menus: MockMenu[] = [
   m(311, 31, 'F', '写反馈', '', '', 'feedback:daily:comment'),
   m(32, 30, 'C', '学习周报', 'weekly', 'feedback/weekly/index', 'feedback:weekly:list', 'newspaper'),
   m(321, 32, 'F', '生成周报', '', '', 'feedback:weekly:generate'),
-  m(40, 0, 'M', '家庭成员', 'family', '', '', 'people'),
+  m(40, 0, 'M', '家庭设置', 'family', '', '', 'people'),
   m(41, 40, 'C', '孩子档案', 'child', 'family/child/index', 'family:child:list', 'happy'),
   m(411, 41, 'F', '新增', '', '', 'family:child:add'),
   m(412, 41, 'F', '修改', '', '', 'family:child:edit'),
   m(413, 41, 'F', '删除', '', '', 'family:child:remove'),
+  // 学习助手设置：地址仍是 /ai/tutor
+  m(51, 40, 'C', '学习助手', '/ai/tutor', 'ai/tutor/index', 'ai:tutor:config', 'happy'),
+  m(511, 51, 'F', '保存设置', '', '', 'ai:tutor:edit'),
+  m(512, 51, 'F', '与学习助手对话', '', '', 'ai:tutor:chat'),
   m(42, 40, 'C', '家长账户', 'parent', 'family/parent/index', 'family:parent:list', 'people-circle'),
   m(421, 42, 'F', '管理', '', '', 'family:parent:edit'),
   m(50, 0, 'M', 'AI 中心', 'ai', '', '', 'sparkles'),
-  m(51, 50, 'C', 'AI 导师设置', 'tutor', 'ai/tutor/index', 'ai:tutor:config', 'happy'),
-  m(511, 51, 'F', '保存设置', '', '', 'ai:tutor:edit'),
-  m(512, 51, 'F', '与导师对话', '', '', 'ai:tutor:chat'),
   m(52, 50, 'C', 'AI 助手', 'assistant', 'ai/assistant/index', 'ai:assistant:use', 'assistant'),
   m(53, 50, 'C', '模型管理', 'model', 'ai/model/index', 'ai:model:list', 'chip'),
   m(531, 53, 'F', '管理', '', '', 'ai:model:edit'),
@@ -130,6 +143,7 @@ export const menus: MockMenu[] = [
   m(941, 94, 'F', '新增', '', '', 'system:dept:add'),
   m(942, 94, 'F', '修改', '', '', 'system:dept:edit'),
   m(943, 94, 'F', '删除', '', '', 'system:dept:remove'),
+  m(95, 90, 'C', '服务监控', 'monitor', 'system/monitor/index', 'system:monitor:view', 'pulse'),
 ];
 
 const ids = (from: number[], ...extra: number[]) => menus.filter((x) => from.some((f) => x.id === f || x.parent_id === f || menus.find((p) => p.id === x.parent_id)?.parent_id === f)).map((x) => x.id).concat(extra);
@@ -145,9 +159,9 @@ export const roles = [
     status: 1,
     remark: '管理自己孩子的任务、反馈与勋章',
     created_on: T0,
-    menu_ids: ids([1, 2, 3, 4, 5, 6, 10, 20, 30], 40, 41, 50, 51, 512).filter((id) => id !== 151),
+    menu_ids: ids([1, 9, 7, 8, 10, 18, 20, 30], 40, 41, 51, 511, 512).filter((id) => id !== 151),
   },
-  { id: 3, name: '孩子', role_key: 'child', sort: 3, data_scope: 4, status: 1, remark: '儿童模式：学习空间、英语精读、我的单词、我的课本、故事馆、视频库、勋章墙、错题本、AI 导师', created_on: T0, menu_ids: [1, 5, 6, 4, 2, 3, 20, 22, 23, 512] },
+  { id: 3, name: '孩子', role_key: 'child', sort: 3, data_scope: 4, status: 1, remark: '儿童模式：学习空间、探索工坊、英语精读、我的单词、我的课本、故事馆、视频库、勋章墙、错题本、学习助手', created_on: T0, menu_ids: [1, 9, 7, 4, 5, 6, 8, 2, 3, 20, 22, 23, 512] },
 ];
 
 export const depts = [
@@ -340,7 +354,7 @@ export const boxes = [
   { id: 4, category: 'science', title: '会跳舞的盐', content: '在保鲜膜上撒盐，靠近敲锅，观察声音让盐粒跳动', minutes: 20, difficulty: 1, points: 8, grade_min: 1, grade_max: 6, status: 1, draw_count: 3, created_on: T0 },
   { id: 5, category: 'history', title: '我是小小兵马俑讲解员', content: '读一篇兵马俑的故事，用 1 分钟给家人讲解', minutes: 25, difficulty: 2, points: 10, grade_min: 2, grade_max: 6, status: 1, draw_count: 1, created_on: T0 },
   { id: 6, category: 'music', title: '用水杯做音阶', content: '8 个杯子装不同高度的水，敲出 do re mi', minutes: 25, difficulty: 1, points: 8, grade_min: 1, grade_max: 6, status: 1, draw_count: 2, created_on: T0 },
-  { id: 7, category: 'ai', title: '和 AI 导师玩 20 个问题', content: '心里想一个动物，让导师只能问是 / 不是来猜', minutes: 15, difficulty: 1, points: 6, grade_min: 1, grade_max: 9, status: 1, draw_count: 5, created_on: T0 },
+  { id: 7, category: 'ai', title: '和 学习助手玩 20 个问题', content: '心里想一个动物，让学习助手只能问是 / 不是来猜', minutes: 15, difficulty: 1, points: 6, grade_min: 1, grade_max: 9, status: 1, draw_count: 5, created_on: T0 },
 ];
 
 export const wishes = [
@@ -383,14 +397,45 @@ export const comments: Record<string, { comment: string; liked: boolean; parent_
 };
 
 export const weeklies: any[] = [];
+/** 星辰学院：点亮记录（家长端成长报告用；演示预置两条） */
+export const labStarEvents: { child_id: number; course: string; node: string; challenge: string; thought: string; team: string[]; at: number }[] = [
+  { child_id: 1, course: 'ai', node: 'command', challenge: '火星车：第一次出发', thought: '', team: [], at: Math.floor(Date.now() / 1000) - 86400 },
+  { child_id: 1, course: 'ai', node: 'data', challenge: '数据：团队任务', thought: '【数据：团队任务】我看的视频、走的步数，都会被记下来', team: ['🐼 豆豆'], at: Math.floor(Date.now() / 1000) - 2 * 86400 },
+];
+/** 星辰学院：组过的队伍和聊天（演示预置一支；接后端后由 WebSocket 服务端记录全队的消息） */
+export const labRooms: { child_id: number; code: string; at: number; last_at: number; messages: { name: string; avatar: string; text: string; flags: string[]; at: number }[] }[] = [
+  {
+    child_id: 1,
+    code: 'K7XM',
+    at: Math.floor(Date.now() / 1000) - 2 * 86400 - 600,
+    last_at: Math.floor(Date.now() / 1000) - 2 * 86400,
+    messages: [
+      { name: '豆豆', avatar: '🐼', text: '我来当工程师！', flags: [], at: Math.floor(Date.now() / 1000) - 2 * 86400 - 500 },
+      { name: '小米', avatar: '🐯', text: '好主意 👍 我当科学家', flags: [], at: Math.floor(Date.now() / 1000) - 2 * 86400 - 480 },
+      { name: '豆豆', avatar: '🐼', text: '加我微信***', flags: ['contact'], at: Math.floor(Date.now() / 1000) - 2 * 86400 - 300 },
+      { name: '小米', avatar: '🐯', text: '我们成功啦 🎉', flags: [], at: Math.floor(Date.now() / 1000) - 2 * 86400 - 20 },
+    ],
+  },
+];
+/** 星辰学院游戏沙盒的进度（按孩子） */
+// 演示：孩子 1 已经点亮了几颗知识星，进去就能看到点亮 / 可以探索 / 暗着三种状态
+export const labGames: Record<number, import('@/api/lab').GameProgress> = {
+  1: { rover: { levels: [1], designs: [] }, trainbot: { best: 0, examples: 0 }, stars: { ai: ['data', 'command'], science: ['observe', 'structure'] }, learned: { ai: ['data', 'command'], science: ['observe', 'structure'] }, cleared: {}, thoughts: { 'ai:data': '我看的视频、走的步数，都会被记下来' } },
+};
+/** “我的课本”练习页的成绩（课本学习照常打分） */
+export const lessonPractices: { id: number; child_id: number; lesson_key: number; score: number; stars: number; correct: number; total: number; created_on: number }[] = [];
 
 // ---------------------------------------------------------------- 英语精读与我的单词
 /** 演示短文挂到三年级上册英语的 Unit 1 ~ Unit 6 */
-export const enTexts = buildTexts((n) => {
-  const book = courseBooks.find((b) => b.subject === 'english' && b.grade === 3 && b.term === 1);
-  const unit = book && CU.find((u) => u.book_id === book.id && u.no === `Unit ${n}`);
-  return book && unit ? { book_id: book.id, unit_id: unit.id } : null;
-});
+export const enTexts = [
+  ...buildTexts((n) => {
+    const book = courseBooks.find((b) => b.subject === 'english' && b.grade === 3 && b.term === 1);
+    const unit = book && CU.find((u) => u.book_id === book.id && u.no === `Unit ${n}`);
+    return book && unit ? { book_id: book.id, unit_id: unit.id } : null;
+  }),
+  // 读物库：采集的公版分级读物
+  ...libraryTexts,
+];
 export const wordBook = seedWords(1);
 /** 精读记录（学习足迹） */
 export const readLogs: { id: number; child_id: number; text_id: number; seconds: number; points: number; created_on: number }[] = [
@@ -404,14 +449,14 @@ export const providers = [
   { id: 2, name: 'DeepSeek', vendor: 'deepseek', base_url: '', api_key: 'sk-****9a1', model: 'deepseek-chat', max_tokens: 4096, is_default: 0, status: 1, remark: '备用', call_count: 12, fail_count: 0, last_used_on: now() - 86400, last_error: '', created_on: T0 },
 ];
 export const vendors = [
-  { value: 'anthropic', label: 'Anthropic Claude', base_url: 'https://api.anthropic.com', model: 'claude-sonnet-5-5' },
-  { value: 'openai', label: 'OpenAI', base_url: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
-  { value: 'deepseek', label: 'DeepSeek', base_url: 'https://api.deepseek.com', model: 'deepseek-chat' },
-  { value: 'qwen', label: '通义千问', base_url: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus' },
+  { value: 'anthropic', label: 'Anthropic Claude', base_url: 'https://api.anthropic.com', model: 'claude-opus-5-5', models: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'] },
+  { value: 'openai', label: 'OpenAI', base_url: 'https://api.openai.com/v1', model: 'gpt-4o-mini', models: ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini', 'gpt-4.1'] },
+  { value: 'deepseek', label: 'DeepSeek', base_url: 'https://api.deepseek.com', model: 'deepseek-chat', models: ['deepseek-chat', 'deepseek-reasoner'] },
+  { value: 'qwen', label: '通义千问', base_url: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus', models: ['qwen-plus', 'qwen-max', 'qwen-turbo', 'qwen-long'] },
   { value: 'custom', label: 'OpenAI 兼容接口', base_url: '', model: '', hint: '填写账号可用的模型名' },
 ];
 export const SCENES = [
-  { value: 'tutor_chat', label: 'AI 导师对话' },
+  { value: 'tutor_chat', label: '学习助手对话' },
   { value: 'outline_split', label: '大纲拆解' },
   { value: 'weekly_report', label: '周报生成' },
   { value: 'assistant', label: 'AI 助手' },
@@ -435,4 +480,9 @@ export const logs = Array.from({ length: 46 }, (_, i) => {
   };
 });
 
-export const tutorConfig: Record<string, any> = {};
+/** 每个孩子的学习助手设置（没有的用默认）；演示：豆豆用的是机器人 */
+/** 学习助手养成状态的同步副本（真实环境存在后端 tutor_pet 表） */
+export const tutorPets: Record<number, { state: any; updated: number }> = {};
+export const tutorConfig: Record<number, Record<string, any>> = {
+  2: { name: '小 Bit', avatar: 'robot', greeting: '嘿，豆豆！今天想一起搞定什么？', tts_voice: 'style:sunny', tts_rate: 1.02, tts_pitch: 1, strictness: 2 },
+};

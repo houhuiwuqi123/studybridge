@@ -1,0 +1,116 @@
+# Study Bridges 后端（Go + GoFrame）
+
+为 `frontadmin` 提供 `/admin/*` 接口，监听 `:8005`。统一响应 `{ code, msg, data }`，`code=0` 成功，`70001` + HTTP 401 登录失效（与前端 `src/utils/request.ts` 约定一致）。
+
+## 运行
+
+1. MySQL 8 里建两个库：
+   - `studybridges`：业务库（家庭、大模型、星辰学院……）
+   - `studybridges_admin`：后台 RBAC 库，放 `sys_` 开头的表（部门、菜单、角色、账号）
+
+   ```sql
+   CREATE DATABASE studybridges DEFAULT CHARSET utf8mb4;
+   CREATE DATABASE studybridges_admin DEFAULT CHARSET utf8mb4;
+   ```
+
+   两个库之间不做联表查询；配置里删掉 `database.admin` 则全部放进业务库。
+2. 把 `manifest/config/config.example.yaml`（模板）复制成同目录的 `config.yaml` 再改。`config.yaml` 已加入 `.gitignore`，不会提交，后端启动只读它。要改的有：
+   - `database.default.link`、`database.admin.link` 里的账号密码；
+   - `app.jwtSecret` 换成足够长的随机串；
+   - `app.corsOrigins` 改成前端地址；
+   - `redis` 为多实例部署预留，目前未使用。
+3. 启动：
+
+   ```bash
+   go run .                                      # 开发
+   go build -o studybridge.exe . && ./studybridge.exe   # 部署：一个二进制 + config.yaml
+   ```
+
+   首次启动会自动：
+   - 建表：`manifest/sql/*.sql`，全是 `CREATE TABLE IF NOT EXISTS`；
+   - 空库时写入菜单、角色、演示账号和家庭：admin / admin123、mama / 123456、xiaomi / 123456（`app.seedDemo: false` 时只建 admin）；
+   - 每次启动都按前端定义同步菜单。
+4. 前端：删掉 `frontadmin/.env.development.local`（或改成 `VITE_MOCK=false`），`VITE_API_BASE=http://127.0.0.1:8005`。
+
+## 部署与本地开发脚本（仓库根目录）
+
+- `./local.sh start | stop | restart | status`（开发）：后端代码改过会先重新编译（低优先级、最多 2 个并发），后端 :8005 和网页开发服务器 :5174 都在后台低优先级运行，日志在 `.run/`。
+- `./deploy.sh`（生产，Linux + systemd）：
+  - `build [all|backend|web|frontadmin]`：在本地编译。后端交叉编译成 Linux 二进制 `backend/studybridge`，网页构建到 `frontadmin/dist`（生产构建的接口地址是同域名，见 `frontadmin/.env.production`）。
+  - `install [--build]`：在服务器上运行（root）。默认直接用上传上来的二进制和 dist，缺了才在服务器上编译，`--build` 强制编译（低优先级、限并发、限内存）。会创建运行用户 `studybridge`、写 systemd 服务 `studybridge-api`，服务在运行就重启。第一次运行时会从模板生成 `config.yaml`（服务器上已有老的 `config.local.yaml` 会自动改名），填好数据库密码和 JWT 密钥后再运行。
+  - `start | stop | restart`、`status`（服务状态 + 监听端口）、`logs [行数]`（跟踪日志）、`check`（自检：本机 API、bootstrap 列表、端口、文件和磁盘）。
+  - Nginx 站点示例：`docs/deploy/nginx.conf.example`（网页 + `/admin` 接口 + 组队 WebSocket + `/media`）。
+- 健康检查 `GET /admin/health`（不用登录）：数据库、数据表是否建全、初始数据（bootstrap 列表）是否都在。
+
+## 目录
+
+| 路径 | 内容 |
+| --- | --- |
+| `main.go` | 入口 |
+| `internal/cmd` | 启动：建表、初始数据、路由表 |
+| `internal/controller` | 接口：`auth` 账号、`family` 家庭、`ai` 大模型管理与日志、`lab` 星辰学院 |
+| `internal/library/store` | 两个库的分工：`store.Sys("sys_xxx")` 走后台库，其余用 `g.Model` 走业务库 |
+| `internal/middleware` | 跨域（只放行配置的前端地址）、登录校验（`Authorization: Bearer`，WebSocket 用 `?token=`） |
+| `internal/service/account` | 会话、角色、权限、数据范围（家长只能看自己的孩子，孩子只能看自己） |
+| `internal/service/llm` | 大模型网关（见下） |
+| `internal/service/academy` | 星辰学院的知识星图与规则（读 `manifest/data/academy.json`） |
+| `internal/service/room` | 组队房间：WebSocket 转发、聊天过滤与存档 |
+| `manifest/sql` | 建表 SQL（打进二进制） |
+| `manifest/data` | `seed.json`（菜单、角色、演示数据、工坊挑战）、`academy.json`（四门课、知识星图、微课），由 `frontadmin/scripts/export_seed.mjs` 从前端源码导出：前端改了菜单或知识星图后重新导出 |
+
+## 大模型（DeepSeek / Claude / ChatGPT）
+
+在后台「AI 模型管理」里添加模型、填 API Key、设默认，「测试连接」会真的调一次。
+
+- **Claude**：用 Anthropic 官方 Go SDK（`anthropic-sdk-go/v2`）调 Messages API。
+  - 推荐模型 `claude-opus-5-5`；
+  - 思考深度固定为 medium；
+  - Claude Opus 5.5 / Sonnet 5.5 / Fable 5.x 打开了服务端拒答回退（`fallbacks: "default"`）：安全分类器拒答时，同一次调用里自动换一个模型重答；被最终拒答时返回“模型拒绝回答”。
+- **DeepSeek、ChatGPT（OpenAI）、通义千问、其他 OpenAI 兼容接口**：走 `/chat/completions`，DeepSeek 和 OpenAI 打开 JSON 模式。
+- **调用日志**：每次调用记到 `ai_log`（场景、孩子、用时、token、成败、请求和回复），模型管理页显示调用次数和最近错误。API Key 只在服务端使用，接口只返回掩码。
+- **星辰学院用到的地方**：
+  - `lab/star/lesson`：没有缓存和示例时，让模型现场生成这颗星的微课并缓存到 `lab_lesson`；
+  - `lab/star/lesson/generate`：家长或管理员让模型重新生成；
+  - `lab/ai/scenario`：情境挑战 / 团队任务，按孩子的年级和兴趣生成；没配置模型或调用失败时退回模板。
+
+## 后台任务（调大模型等慢活不占请求）
+
+- 写故事、补一批、生成微课 / 练习题 / 视频题、英语翻译、拆大纲、周报、测试模型连接这些接口用 `resp.Async` 包着（见 `internal/cmd/cmd.go`）：2 秒内做完照常返回；做不完先回 `{async: true, job_id}`，活在后台接着干（脱离请求的 context，用户切页面、关页面都不影响）。
+- 前端请求层（`src/utils/request.ts`）看到 `job_id` 自动轮询 `GET job/status?id=`，调用的地方不用改；任务只有发起人能查，结果保留 30 分钟。
+- 电子课本整理另有队列（`internal/service/course/content.go`），重启后接着整理。
+- 和孩子一问一答的对话（AI 助手、提示、故事讨论、大问题）仍是直接返回，几秒内出结果。
+
+## 组队房间（实时协同 + 自由聊天）
+
+`GET /admin/lab/room/ws?code=ABCD&token=…`，消息格式和演示模式的 BroadcastChannel 完全一样（`hello / presence / bye / state / chat`），前端 `src/utils/collab.ts` 自动切换。
+
+- **门槛**：队伍号，知道号码、已登录的人就能进。
+- **防冒充**：服务端只转发给同房间的其他人，并用登录账号的真实昵称和头像覆盖 `from`。
+- **聊天过滤与存档**：服务端再过滤一遍（`room/safe.go`，规则同前端 `chatSafe.ts`），打码手机号、微信 / QQ 号、住址和不文明用语，一秒最多一条，存进 `lab_room_message`，家长在「学习足迹 → 星辰学院」里能看到。
+- **多实例部署**：目前房间在单机内存里；以后多实例部署时，把广播换成 Redis Pub/Sub。
+
+## 接口（全部已实现）
+
+前端演示模式（`frontadmin/src/mock/index.ts`）里的 199 个接口后端都已实现，另有 3 个只在后端（电子课本下载、组队 WebSocket、AI 重新生成微课）。开发时前端走真后端（`frontadmin/.env.development.local` 里 `VITE_MOCK=false`，改成 `true` 可临时回到演示数据）。
+
+| 模块 | 接口 | 要点 |
+| --- | --- | --- |
+| 账号、家庭 | `auth/*`、`family/*` | 家长只能看自己的孩子；新增孩子 / 家长时可以开通登录账号（孩子 / 家长角色），删除后账号停用 |
+| 系统管理 | `system/user|role|menu|dept/*`、`system/monitor/server` | 超级管理员和超级管理员角色不能删改；菜单启动时只补新加的（管理员在「菜单管理」里改过的不覆盖） |
+| 学习主流程 | `task/*`、`progress/*`、`practice/*`、`question/*`、`wrong/*`、`badge/*`、`feedback/*`、`side/*` | 打卡、练习后端复核判分（不信前端的对错）、错题本、积分、连续打卡、按规则自动颁发勋章 |
+| 学习助手 / AI 助手 | `ai/tutor/*`、`ai/assistant/*` | 学习助手按孩子的设置和今天的任务回答；AI 助手用工具查数据、排任务、发勋章（改数据的工具要在对话里打开“允许修改数据”） |
+| 课本 | `course/*` | 规则与前端逐条对照测试。电子课本 AI 整理（`course/book/doc | organize`、`course/lesson/content`）：按文件内容的 SHA-256 一页一页整理、存库，同一份文件每页只整理一次（换一本书、别的家庭上传都直接复用）；只有家长 / 管理员能发起，没配模型不让发起；服务重启后接着整理；有电子课本的书，某一课的页整理好之前只能看课本原页 |
+| 英语 | `english/*` | 读物库（公版）+ 平台短文 + 家庭导入；词典查原形和不规则变化；五轮间隔复习；读完自动给“课文精读”任务打卡 |
+| 故事馆 | `story/*` | 时间轴、异兽图鉴、开放讨论；自动化按“哪个时代、哪边故事少”挑题让大模型写，每天 6 点后检查一次 |
+| 视频库 | `video/*` | B 站外链 / 上传文件（`storage/media`，随机文件名）；每天观看时长后端截断；自动化订阅 B 站合集 / 系列 / 收藏夹（UP 主主页要登录，暂不支持；字幕要登录，重点从标题和简介提取） |
+| 星辰学院、探索工坊 | `lab/*` | 点亮规则后端校验；组队房间 WebSocket；工坊的尝试记录就是作品集 |
+
+用到大模型的地方都有退路：出题、写故事、自动收录这类“没有模型就做不了”的，如实提示去「AI 模型管理」配置；提示、讨论回应、周报、拆大纲、翻译草稿、视频出题这类有规则可依的，退回规则。每次调用都记在 `ai_log`。
+
+## 测试
+
+```bash
+go test ./...      # 聊天过滤与前端一致、建表 SQL 能正确切分、知识星图规则与前端一致、课本规则与前端一致
+```
+
+课本规则（知识点出题、一课的练习、学习页、判分）从前端移植而来。`node scripts/export_seed.mjs`（在 frontadmin 下）会用前端的规则把演示教材跑一遍，写出 `internal/service/course/testdata/rules.json`，`go test` 用同一份教材数据跑后端的规则逐条比对。改了前端规则就重新导出再跑测试。

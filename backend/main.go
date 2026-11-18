@@ -1,0 +1,31 @@
+// Study Bridges 后端（Go + GoFrame）：为 frontadmin 提供 /admin/* 接口，监听 :8005
+//
+//	go run .            # 开发
+//	go build -o studybridge.exe . && studybridge.exe
+//
+// 配置在 manifest/config/config.yaml（真实配置，不提交）；第一次用先从 config.example.yaml 复制一份再改
+package main
+
+import (
+	"fmt"
+	"os"
+
+	_ "github.com/gogf/gf/contrib/drivers/mysql/v2"
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gcfg"
+	"github.com/gogf/gf/v2/os/gctx"
+
+	"studybridge/internal/cmd"
+)
+
+func main() {
+	ctx := gctx.GetInitCtx()
+	// 只读 config.yaml；没有就说清楚怎么建，不要带着空配置启动
+	if a, ok := g.Cfg().GetAdapter().(*gcfg.AdapterFile); ok && !a.Available(ctx, "config.yaml") {
+		fmt.Fprintln(os.Stderr, "没有找到配置文件 manifest/config/config.yaml：请把同目录的 config.example.yaml 复制成 config.yaml，填好数据库账号密码和 app.jwtSecret")
+		os.Exit(1)
+	}
+	if err := cmd.Run(ctx); err != nil {
+		g.Log().Fatal(ctx, err)
+	}
+}

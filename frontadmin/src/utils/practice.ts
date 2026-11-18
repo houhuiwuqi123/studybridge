@@ -43,7 +43,7 @@ export const isPaper = (answer: string) => answer.startsWith('paper:');
  * 单词卡自评、听写本子自评、跟读与背诵（浏览器识别）采用前端结果
  */
 export const isObjective = (q: Question, answer: string) =>
-  ['choice', 'judge', 'fill', 'listen', 'order'].includes(q.type) || (q.type === 'dictation' && !isPaper(answer));
+  ['choice', 'judge', 'fill', 'listen', 'order', 'make'].includes(q.type) || (q.type === 'dictation' && !isPaper(answer));
 
 // ---------------------------------------------------------------- 连连看 / 拼句子 / 情景对话的数据格式
 /** 连连看配对：options 每项 “左|右” */
@@ -88,7 +88,19 @@ export function dialogHit(reply: string, keywords: string[]): boolean {
   });
 }
 
-/** 选择 / 判断 / 听音选图 / 填空 / 听写 / 拼句子是否答对 */
+/**
+ * 造句：句子里用上了要求的词，并且比这个词多出至少 4 个字（英文多出 3 个单词），就算造好了。
+ * 意思通不通顺留给学习助手和家长看（接大模型后可以让模型点评）
+ */
+export function makeOk(q: Question, answer: string): boolean {
+  const a = answer.trim();
+  const w = (q.answer[0] || q.stem).trim();
+  if (!a || !w) return false;
+  if (q.lang === 'en-US') return a.toLowerCase().includes(w.toLowerCase()) && a.split(/\s+/).length >= w.split(/\s+/).length + 3;
+  return a.includes(w) && a.replace(/[\s，。！？、,.!?]/g, '').length >= w.length + 4;
+}
+
+/** 选择 / 判断 / 听音选图 / 填空 / 听写 / 拼句子 / 造句是否答对 */
 export function judge(q: Question, answer: string): boolean {
   if (q.type === 'choice' || q.type === 'judge' || q.type === 'listen') return answer === q.answer[0];
   if (q.type === 'order') return !!answer && normalize(answer) === normalize(q.answer[0] ?? '');
@@ -96,6 +108,7 @@ export function judge(q: Question, answer: string): boolean {
     const a = normalize(answer);
     return !!a && q.answer.some((x) => normalize(x) === a || sameNumber(normalize(x), a));
   }
+  if (q.type === 'make') return makeOk(q, answer);
   if (q.type === 'dictation') {
     if (isPaper(answer)) return answer === PAPER_RIGHT;
     const a = normalize(answer);
@@ -233,6 +246,7 @@ export function answerText(q: Question): string {
   if (q.type === 'listen') return `${q.options[Number(q.answer[0])] ?? ''} ${q.stem}${q.meaning ? `（${q.meaning}）` : ''}`;
   if (q.type === 'match') return parsePairs(q).map((p) => `${p.left} — ${p.right}`).join('；');
   if (q.type === 'order') return q.answer[0] ?? '';
+  if (q.type === 'make') return q.example || `用上“${q.stem}”说一句完整的话`;
   if (q.type === 'dialog') return parseTurns(q).map((t) => t.sample).filter(Boolean).join(' / ');
   if (q.type === 'recite') return q.meaning ? `${q.meaning}（${q.stem.length > 24 ? q.stem.slice(0, 24) + '…' : q.stem}）` : q.stem;
   return q.answer.join(' 或 ');

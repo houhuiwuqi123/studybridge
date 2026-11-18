@@ -1,176 +1,113 @@
 <template>
     <n-card :bordered="false">
-        <n-tabs v-model:value="tab" type="line" animated @update:value="onTab">
-            <!-- ================================================================ 教材内容 -->
-            <n-tab-pane name="content" tab="📚 教材内容">
-                <div class="toolbar">
-                    <n-select v-model:value="bookId" :options="bookOptions" placeholder="选择教材" style="width: 260px" @update:value="loadBook" />
-                    <template v-if="canEdit">
-                        <n-button v-if="book" @click="openBook(book)">修改教材</n-button>
-                        <n-button @click="openBook()">新增教材</n-button>
-                    </template>
-                    <span class="spacer" />
-                    <span v-if="book" class="muted">{{ book.edition }} · {{ book.version }} · {{ book.units.length }} 个单元 · {{ pointTotal }} 个知识点</span>
-                </div>
-                <n-alert type="default" :show-icon="false" class="tip">
-                    现代课文只放篇名；古诗、文言等公版作品可以放原文，排课时自动生成背诵检查。单元要点和知识点是教研参考，可按孩子的实际情况调整。
-                    <template v-if="!canEdit">教材内容由管理员维护，家长可以用「自动排课」把知识点排进孩子的主线任务。</template>
-                </n-alert>
+        <div class="toolbar">
+            <n-select v-model:value="gradeFilter" :options="gradeOptions" style="width: 120px" aria-label="年级" @update:value="onFilter" />
+            <n-select v-model:value="subjectFilter" :options="subjectFilterOptions" style="width: 120px" aria-label="学科" @update:value="onFilter" />
+            <n-select v-model:value="bookId" :options="bookOptions" placeholder="选择教材" style="width: 260px" @update:value="loadBook" />
+            <n-button v-if="canImport" type="primary" @click="openImport()">📥 导入教材</n-button>
+            <n-button v-if="book" @click="exportBook">导出表格</n-button>
+            <n-button v-if="book && (book.editable || canImport)" type="error" ghost @click="removeBookAsk">🗑 删除教材</n-button>
+            <n-button v-if="hiddenList.length" text type="primary" @click="hiddenShow = true">已移除 {{ hiddenList.length }} 本 · 恢复</n-button>
+            <span class="spacer" />
+            <span v-if="book" class="muted">{{ [book.edition, book.version].filter(Boolean).join(' · ') }} · {{ book.units.length }} 个单元 · {{ pointTotal }} 个知识点</span>
+        </div>
+        <n-alert type="default" :show-icon="false" class="tip">
+            教材从文件导入：<b>PDF 电子课本</b>（自动读目录）或 <b>Excel / CSV 表格</b>（连知识点一起），任何年级都可以。
+            <template v-if="!canManage">平台教材由管理员维护；自己家导入的教材只有自己家能看到，可以随时替换、删除。</template>
+            现代课文只放篇名，古诗、文言等公版作品可以放原文。导入后到「任务中心 → 自动排课」排进主线任务。
+        </n-alert>
+        <div v-if="book?.editable" class="own-bar">
+            <n-tag v-if="book.owner_id" size="small" type="success" :bordered="false">我家导入</n-tag>
+            <n-tag v-else size="small" :bordered="false">平台教材</n-tag>
+            <n-button size="small" quaternary @click="openImport(book.id)">重新导入（替换内容）</n-button>
+            <n-button size="small" quaternary @click="openBook(book)">教材信息</n-button>
+            <span class="spacer" />
+            <n-switch v-model:value="tweak" size="small" />
+            <span class="muted small">手动微调</span>
+        </div>
 
-                <n-spin :show="bookLoading">
-                    <div v-if="book" class="units">
-                        <div v-for="(u, ui) in book.units" :key="u.id" class="unit">
-                            <div class="unit-head">
-                                <b>{{ u.no ? `${u.no} · ` : '' }}{{ u.title }}</b>
-                                <span class="muted small">建议 {{ u.weeks }} 周 · {{ u.points.length }} 个知识点</span>
-                                <span class="spacer" />
-                                <template v-if="canEdit">
-                                    <n-button size="tiny" quaternary :disabled="ui === 0" @click="moveUnit(ui, -1)">↑</n-button>
-                                    <n-button size="tiny" quaternary :disabled="ui === book.units.length - 1" @click="moveUnit(ui, 1)">↓</n-button>
-                                    <n-button size="tiny" quaternary @click="openLesson(u)">+ 课</n-button>
-                                    <n-button size="tiny" quaternary @click="openPoint(u)">+ 知识点</n-button>
-                                    <n-button size="tiny" quaternary type="primary" @click="openUnit(u)">修改</n-button>
-                                    <n-button size="tiny" quaternary type="error" @click="removeRow('unit', u.id, `${u.no} ${u.title}`)">删除</n-button>
-                                </template>
-                            </div>
-                            <div v-if="u.goal" class="goal">🎯 {{ u.goal }}</div>
-
-                            <!-- 单元级知识点 -->
-                            <div v-if="unitPoints(u).length" class="points">
-                                <div v-for="p in unitPoints(u)" :key="p.id" class="point">
-                                    <span class="kind" :style="{ color: POINT_KINDS[p.kind].color, background: `${POINT_KINDS[p.kind].color}14` }">{{ POINT_KINDS[p.kind].label }}</span>
-                                    <span class="p-title" :title="p.detail">{{ p.title }}</span>
-                                    <span class="muted small">{{ p.minutes }} 分钟 · {{ POINT_LEVELS[p.level] }}<template v-if="p.items.length"> · {{ p.items.length }} 条</template></span>
-                                    <template v-if="canEdit">
-                                        <n-button size="tiny" text type="primary" @click="openPoint(u, p)">修改</n-button>
-                                        <n-button size="tiny" text type="error" @click="removeRow('point', p.id, p.title)">删除</n-button>
-                                    </template>
-                                </div>
-                            </div>
-
-                            <div v-for="l in u.lessons" :key="l.id" class="lesson">
-                                <div class="lesson-head">
-                                    <span class="l-kind">{{ LESSON_KINDS[l.kind].emoji }}</span>
-                                    <b>{{ l.no ? `${l.no} ` : '' }}{{ l.title }}</b>
-                                    <n-tag v-if="l.optional" size="tiny" :bordered="false">略读</n-tag>
-                                    <span v-if="l.author" class="muted small">{{ l.author }}</span>
-                                    <n-button v-if="l.content" size="tiny" text @click="toggleContent(l.id)">{{ shownContent.has(l.id) ? '收起原文' : '原文' }}</n-button>
-                                    <span class="spacer" />
-                                    <template v-if="canEdit">
-                                        <n-button size="tiny" text @click="openPoint(u, undefined, l.id)">+ 知识点</n-button>
-                                        <n-button size="tiny" text type="primary" @click="openLesson(u, l)">修改</n-button>
-                                        <n-button size="tiny" text type="error" @click="removeRow('lesson', l.id, l.title)">删除</n-button>
-                                    </template>
-                                </div>
-                                <pre v-if="shownContent.has(l.id)" class="content">{{ l.content }}</pre>
-                                <div v-for="p in lessonPoints(u, l.id)" :key="p.id" class="point">
-                                    <span class="kind" :style="{ color: POINT_KINDS[p.kind].color, background: `${POINT_KINDS[p.kind].color}14` }">{{ POINT_KINDS[p.kind].label }}</span>
-                                    <span class="p-title" :title="p.detail">{{ p.title }}</span>
-                                    <span class="muted small">{{ p.minutes }} 分钟 · {{ POINT_LEVELS[p.level] }}<template v-if="p.items.length"> · {{ p.items.length }} 条</template></span>
-                                    <template v-if="canEdit">
-                                        <n-button size="tiny" text type="primary" @click="openPoint(u, p)">修改</n-button>
-                                        <n-button size="tiny" text type="error" @click="removeRow('point', p.id, p.title)">删除</n-button>
-                                    </template>
-                                </div>
-                            </div>
-                        </div>
-                        <n-button v-if="canEdit" dashed block @click="openUnit()">+ 添加单元</n-button>
-                        <n-empty v-if="!book.units.length && !canEdit" description="这本教材还没有内容" />
-                    </div>
-                    <n-empty v-else-if="!bookLoading" description="还没有教材" style="padding: 40px 0" />
-                </n-spin>
-            </n-tab-pane>
-
-            <!-- ================================================================ 自动排课 -->
-            <n-tab-pane name="plan" tab="📅 自动排课">
-                <div v-if="!family.current" class="muted">请先在顶部选择一个孩子</div>
-                <template v-else>
-                    <div class="plan-form">
-                        <div class="plan-who">
-                            {{ family.current.avatar }} 给 <b>{{ family.current.nickname || family.current.name }}</b>（{{ gradeLabel(family.current.grade) }}）排课
-                            <span class="muted">按课本顺序取还没学、还没排的知识点，每个知识点生成一个 10~15 分钟的主线任务</span>
-                        </div>
-                        <div v-if="!childBookList.length" class="muted">课程库里还没有{{ gradeLabel(family.current.grade) }}的教材</div>
-                        <template v-else>
-                            <n-form label-placement="left" label-width="84">
-                                <n-form-item label="从哪周开始">
-                                    <n-select v-model:value="plan.week_start" :options="weeks" style="width: 220px" />
-                                    <span class="field-gap">排</span>
-                                    <n-input-number v-model:value="plan.weeks" :min="1" :max="8" style="width: 100px" />
-                                    <span class="field-gap">周</span>
-                                    <span class="muted hint">今天以前的日子不排</span>
-                                </n-form-item>
-                                <n-form-item label="每周学习日">
-                                    <n-checkbox-group v-model:value="plan.weekdays">
-                                        <n-space>
-                                            <n-checkbox v-for="(d, i) in WEEKDAYS" :key="i" :value="i + 1" :label="d" />
-                                        </n-space>
-                                    </n-checkbox-group>
-                                </n-form-item>
-                            </n-form>
-                            <div class="subjects">
-                                <div v-for="row in plan.rows" :key="row.subject" class="subject-row">
-                                    <span class="sub-name" :style="{ color: subjectMeta(row.subject).color }">{{ subjectMeta(row.subject).emoji }} {{ subjectMeta(row.subject).label }}</span>
-                                    <n-select v-model:value="row.book_id" :options="booksOf(row.subject)" style="width: 200px" @update:value="row.start_unit = null" />
-                                    <n-select v-model:value="row.start_unit" :options="unitOptions(row.book_id)" clearable placeholder="从没学完的地方接着排" style="width: 240px" />
-                                    <span>每天</span>
-                                    <n-input-number v-model:value="row.per_day" :min="0" :max="3" style="width: 90px" />
-                                    <span>个知识点</span>
-                                    <span class="muted small">已学 {{ bookStat(row.book_id).done }} / {{ bookStat(row.book_id).point_count }}<template v-if="bookStat(row.book_id).planned"> · 已排 {{ bookStat(row.book_id).planned }}</template></span>
-                                </div>
-                            </div>
-                            <n-space>
-                                <n-button type="primary" :loading="previewing" @click="preview">生成预览</n-button>
-                                <span class="muted hint">每天个数为 0 的科目不排</span>
-                            </n-space>
+        <n-spin :show="bookLoading">
+            <div v-if="book" class="units">
+                <div v-for="(u, ui) in book.units" :key="u.id" class="unit">
+                    <div class="unit-head">
+                        <b>{{ u.no ? `${u.no} · ` : '' }}{{ u.title }}</b>
+                        <span class="muted small">建议 {{ u.weeks }} 周 · {{ u.points.length }} 个知识点</span>
+                        <span class="spacer" />
+                        <template v-if="canEdit">
+                            <n-button size="tiny" quaternary :disabled="ui === 0" @click="moveUnit(ui, -1)">↑</n-button>
+                            <n-button size="tiny" quaternary :disabled="ui === book.units.length - 1" @click="moveUnit(ui, 1)">↓</n-button>
+                            <n-button size="tiny" quaternary @click="openLesson(u)">+ 课</n-button>
+                            <n-button size="tiny" quaternary @click="openPoint(u)">+ 知识点</n-button>
+                            <n-button size="tiny" quaternary type="primary" @click="openUnit(u)">修改</n-button>
+                            <n-button size="tiny" quaternary type="error" @click="removeRow('unit', u.id, `${u.no} ${u.title}`)">删除</n-button>
                         </template>
                     </div>
+                    <div v-if="u.goal" class="goal">🎯 {{ u.goal }}</div>
 
-                    <div v-if="previewed" class="preview">
-                        <div class="preview-head">
-                            <b>预览：{{ items.length }} 个任务</b>
-                            <span class="muted">{{ leftText }}</span>
+                    <!-- 单元级知识点 -->
+                    <div v-if="unitPoints(u).length" class="points">
+                        <div v-for="p in unitPoints(u)" :key="p.id" class="point">
+                            <span class="kind" :style="{ color: POINT_KINDS[p.kind].color, background: `${POINT_KINDS[p.kind].color}14` }">{{ POINT_KINDS[p.kind].label }}</span>
+                            <span class="p-title" :title="p.detail">{{ p.title }}</span>
+                            <span class="muted small">{{ p.minutes }} 分钟 · {{ POINT_LEVELS[p.level] }}<template v-if="p.items.length"> · {{ p.items.length }} 条</template></span>
+                            <template v-if="canEdit">
+                                <n-button size="tiny" text type="primary" @click="openPoint(u, p)">修改</n-button>
+                                <n-button size="tiny" text type="error" @click="removeRow('point', p.id, p.title)">删除</n-button>
+                            </template>
+                        </div>
+                    </div>
+
+                    <div v-for="l in u.lessons" :key="l.id" class="lesson">
+                        <div class="lesson-head">
+                            <span class="l-kind">{{ LESSON_KINDS[l.kind].emoji }}</span>
+                            <b>{{ l.no ? `${l.no} ` : '' }}{{ l.title }}</b>
+                            <n-tag v-if="l.optional" size="tiny" :bordered="false">略读</n-tag>
+                            <span v-if="l.author" class="muted small">{{ l.author }}</span>
+                            <span v-if="l.page" class="muted small">第 {{ l.page }} 页</span>
+                            <n-button v-if="l.content" size="tiny" text @click="toggleContent(l.id)">{{ shownContent.has(l.id) ? '收起原文' : '原文' }}</n-button>
                             <span class="spacer" />
-                            <n-button v-permission="'course:plan:apply'" type="primary" :disabled="!items.length" :loading="applying" @click="apply">确认排课</n-button>
+                            <template v-if="canEdit">
+                                <n-button size="tiny" text @click="openPoint(u, undefined, l.id)">+ 知识点</n-button>
+                                <n-button size="tiny" text type="primary" @click="openLesson(u, l)">修改</n-button>
+                                <n-button size="tiny" text type="error" @click="removeRow('lesson', l.id, l.title)">删除</n-button>
+                            </template>
                         </div>
-                        <div v-for="d in previewDays" :key="d.date" class="day">
-                            <div class="day-head">
-                                <b>{{ md(d.date) }} {{ weekday(d.date) }}</b>
-                                <span class="muted small">{{ d.items.length }} 个 · 约 {{ d.items.reduce((s, x) => s + x.minutes, 0) }} 分钟</span>
-                            </div>
-                            <div v-for="it in d.items" :key="it.point_id" class="plan-item">
-                                <span class="dot" :style="{ background: subjectMeta(it.subject).color }" />
-                                <div class="pi-body">
-                                    <b>{{ it.title }}</b>
-                                    <span class="muted small">{{ it.unit_title }}<template v-if="it.lesson_title"> · {{ it.lesson_title }}</template> · {{ it.minutes }} 分钟<template v-if="it.question_count"> · 自动出 {{ it.question_count }} 题</template></span>
-                                </div>
-                                <n-button size="tiny" quaternary title="不排这个" @click="items.splice(items.indexOf(it), 1)">✕</n-button>
-                            </div>
+                        <pre v-if="shownContent.has(l.id)" class="content">{{ l.content }}</pre>
+                        <div v-for="p in lessonPoints(u, l.id)" :key="p.id" class="point">
+                            <span class="kind" :style="{ color: POINT_KINDS[p.kind].color, background: `${POINT_KINDS[p.kind].color}14` }">{{ POINT_KINDS[p.kind].label }}</span>
+                            <span class="p-title" :title="p.detail">{{ p.title }}</span>
+                            <span class="muted small">{{ p.minutes }} 分钟 · {{ POINT_LEVELS[p.level] }}<template v-if="p.items.length"> · {{ p.items.length }} 条</template></span>
+                            <template v-if="canEdit">
+                                <n-button size="tiny" text type="primary" @click="openPoint(u, p)">修改</n-button>
+                                <n-button size="tiny" text type="error" @click="removeRow('point', p.id, p.title)">删除</n-button>
+                            </template>
                         </div>
-                        <n-empty v-if="!items.length" description="没有可以排的知识点（可能都已学完或已排课，或选的日子都已过去）" />
                     </div>
+                </div>
+                <n-button v-if="canEdit" dashed block @click="openUnit()">+ 添加单元</n-button>
+                <n-empty v-if="!book.units.length && !canEdit" description="这本教材还没有内容" />
+            </div>
+            <n-empty v-else-if="!bookLoading" :description="emptyText" style="padding: 40px 0">
+                <template v-if="canImport" #extra>
+                    <n-button type="primary" @click="openImport()">📥 导入教材</n-button>
                 </template>
-            </n-tab-pane>
-
-            <!-- ================================================================ 学习进度 -->
-            <n-tab-pane name="progress" tab="📈 学习进度">
-                <div v-if="!family.current" class="muted">请先在顶部选择一个孩子</div>
-                <div v-else-if="!childBookList.length" class="muted">课程库里还没有{{ gradeLabel(family.current.grade) }}的教材</div>
-                <template v-else>
-                    <div class="toolbar">
-                        <n-radio-group v-model:value="progressBook">
-                            <n-radio-button v-for="b in childBookList" :key="b.id" :value="b.id" :label="`${b.cover} ${b.title}`" />
-                        </n-radio-group>
-                        <span class="muted">✅ 已学（星级为练习成绩） · 📅 已排课 · ⚪ 未学</span>
-                    </div>
-                    <CourseProgress v-if="progressBook" :child-id="family.currentId" :book-id="progressBook" />
-                </template>
-            </n-tab-pane>
-        </n-tabs>
+            </n-empty>
+        </n-spin>
     </n-card>
 
+    <CourseImport v-model:show="importShow" :books="books" :grade="gradeFilter || family.current?.grade" :replace-id="importReplace" :child-id="family.currentId || undefined" :child-name="family.current?.nickname || family.current?.name" @done="onImported" />
+
+    <!-- 从自己家移除的平台教材 -->
+    <n-modal v-model:show="hiddenShow" preset="card" title="已移除的平台教材" style="width: 480px; max-width: calc(100vw - 24px)">
+        <div v-for="b in hiddenList" :key="b.id" class="hidden-row">
+            <span>{{ b.cover }} {{ b.title }}（{{ b.edition }}）</span>
+            <n-button size="small" type="primary" secondary @click="restoreBook(b.id)">恢复</n-button>
+        </div>
+        <p class="muted small">恢复后，孩子的“我的课本”和自动排课里会重新出现；原来的学习进度都还在。</p>
+    </n-modal>
+
     <!-- 教材 -->
-    <n-modal v-model:show="bookShow" preset="card" :title="bookForm.id ? '修改教材' : '新增教材'" style="width: 520px; max-width: calc(100vw - 24px)">
+    <n-modal v-model:show="bookShow" preset="card" title="教材信息" style="width: 520px; max-width: calc(100vw - 24px)">
         <n-form label-placement="left" label-width="70">
             <n-form-item label="学科">
                 <n-select v-model:value="bookForm.subject" :options="subjectOptions" />
@@ -189,13 +126,18 @@
             <n-form-item label="封面">
                 <n-input v-model:value="bookForm.cover" :maxlength="4" style="width: 80px" />
             </n-form-item>
+            <n-form-item label="电子课本">
+                <div class="items-field">
+                    <n-input v-model:value="bookForm.ebook_url" placeholder="官方电子课本地址" />
+                    <span class="muted small">国家中小学智慧教育平台“教材”里找到这一册，复制地址栏链接；默认是教材专区首页</span>
+                </div>
+            </n-form-item>
             <n-form-item label="状态">
                 <n-switch v-model:value="bookForm.status" :checked-value="1" :unchecked-value="0"><template #checked>启用</template><template #unchecked>停用</template></n-switch>
             </n-form-item>
         </n-form>
         <template #footer>
             <n-space justify="end">
-                <n-button v-if="bookForm.id" type="error" quaternary @click="removeRow('book', bookForm.id, bookForm.title)">删除教材</n-button>
                 <n-button @click="bookShow = false">取消</n-button>
                 <n-button type="primary" :loading="saving" @click="submitBook">保存</n-button>
             </n-space>
@@ -239,6 +181,7 @@
             </n-form-item>
             <n-form-item label="作者 / 出处">
                 <n-input v-model:value="lessonForm.author" placeholder="古诗文填写，如 [唐] 杜牧" />
+                <n-input-number v-model:value="lessonForm.page" clearable :min="1" :max="300" :show-button="false" placeholder="页码" style="width: 110px; margin-left: 8px"><template #prefix>第</template><template #suffix>页</template></n-input-number>
             </n-form-item>
             <n-form-item label="原文">
                 <n-input v-model:value="lessonForm.content" type="textarea" :autosize="{ minRows: 3, maxRows: 10 }" placeholder="只填公版作品（古诗、文言等）；现代课文请留空" />
@@ -286,15 +229,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { useDialog, useMessage } from 'naive-ui';
-import CourseProgress from '@/components/course/CourseProgress.vue';
 import {
     bookDetail,
-    childBooks,
+    hideBook,
     listBooks,
-    planApply,
-    planPreview,
     removeBook,
     removeLesson,
     removePoint,
@@ -311,19 +251,24 @@ import {
     type CoursePoint,
     type CourseUnit,
     type CourseUnitTree,
-    type PlanItem,
 } from '@/api/course';
 import { useUserStore } from '@/store/user';
 import { useFamilyStore } from '@/store/family';
-import { GRADES, SUBJECTS, addDays, gradeLabel, md, subjectMeta, subjectOptions, weekOptions, weekStart, weekday, ymd } from '@/utils/study';
+import { GRADES, gradeLabel, subjectMeta, subjectOptions } from '@/utils/study';
+import CourseImport from '@/components/course/CourseImport.vue';
+import { bookToCsv, downloadText } from '@/utils/courseImport';
 import { ITEM_TIPS, LESSON_KINDS, POINT_KINDS, POINT_LEVELS, TERMS, lessonKindOptions, pointKindOptions, pointLevelOptions, termOptions } from '@/utils/course';
 
 const store = useUserStore();
 const family = useFamilyStore();
 const message = useMessage();
 const dialog = useDialog();
-const canEdit = computed(() => store.can('course:manage:edit'));
-const tab = ref('content');
+/** 管理员：能改平台教材；家长：能导入自己家的教材 */
+const canManage = computed(() => store.can('course:manage:edit'));
+const canImport = computed(() => canManage.value || store.can('course:manage:import'));
+/** 手动微调：默认关着，教材内容以导入的文件为准；打开后才显示逐条修改的按钮 */
+const tweak = ref(false);
+const canEdit = computed(() => !!book.value?.editable && tweak.value);
 const saving = ref(false);
 
 // ---------------------------------------------------------------- 教材内容
@@ -331,7 +276,37 @@ const books = ref<CourseBookItem[]>([]);
 const bookId = ref<number | null>(null);
 const book = ref<CourseBookDetail | null>(null);
 const bookLoading = ref(false);
-const bookOptions = computed(() => books.value.map((b) => ({ label: `${b.cover} ${b.title}（${b.edition}）${b.status ? '' : ' · 停用'}`, value: b.id })));
+const gradeFilter = ref(0);
+const subjectFilter = ref('');
+const gradeOptions = computed(() => [{ label: '全部年级', value: 0 }, ...GRADES.map((g) => ({ label: `${g.label}${books.value.some((b) => b.grade === g.value) ? '' : '（暂无）'}`, value: g.value }))]);
+const subjectFilterOptions = [{ label: '全部学科', value: '' }, ...subjectOptions];
+const shownBooks = computed(() => books.value.filter((b) => (!gradeFilter.value || b.grade === gradeFilter.value) && (!subjectFilter.value || b.subject === subjectFilter.value)));
+const bookOptions = computed(() => shownBooks.value.map((b) => ({ label: `${b.cover} ${b.title}（${b.edition}）${b.owner_id ? ' · 我家导入' : ''}${b.status ? '' : ' · 停用'}`, value: b.id })));
+const emptyText = computed(() => `${gradeFilter.value ? gradeLabel(gradeFilter.value) : ''}${subjectFilter.value ? subjectMeta(subjectFilter.value).label : ''}还没有教材${canImport.value ? '，导入一本吧' : ''}`);
+const onFilter = () => {
+    if (!shownBooks.value.some((b) => b.id === bookId.value)) {
+        bookId.value = shownBooks.value[0]?.id ?? null;
+        loadBook();
+    }
+};
+
+// 导入 / 导出
+const importShow = ref(false);
+const importReplace = ref(0);
+const openImport = (replaceId = 0) => {
+    importReplace.value = replaceId;
+    importShow.value = true;
+};
+const onImported = async (id: number) => {
+    books.value = await listBooks();
+    const b = books.value.find((x) => x.id === id);
+    // 导入的可能是别的年级：筛选条件跟着换过去
+    if (b && gradeFilter.value) gradeFilter.value = b.grade;
+    if (b && subjectFilter.value) subjectFilter.value = b.subject;
+    bookId.value = id;
+    await loadBook();
+};
+const exportBook = () => book.value && downloadText(`${book.value.title}（${book.value.edition}）.csv`, bookToCsv(book.value));
 const pointTotal = computed(() => book.value?.units.reduce((s, u) => s + u.points.length, 0) ?? 0);
 const unitPoints = (u: CourseUnitTree) => u.points.filter((p) => !p.lesson_id);
 const lessonPoints = (u: CourseUnitTree, lessonId: number) => u.points.filter((p) => p.lesson_id === lessonId);
@@ -343,12 +318,44 @@ const toggleContent = (id: number) => {
     shownContent.value = s;
 };
 
+// 删除：自己能改的教材整本删掉；平台教材（家长）只是从自己家移除，可以恢复
+const hiddenList = ref<CourseBookItem[]>([]);
+const hiddenShow = ref(false);
+const loadHidden = async () => {
+    hiddenList.value = canImport.value ? await listBooks({ hidden: 1 }).catch(() => []) : [];
+    if (!hiddenList.value.length) hiddenShow.value = false;
+};
+const removeBookAsk = () => {
+    const b = book.value;
+    if (!b) return;
+    if (b.editable) return removeRow('book', b.id, b.title);
+    dialog.warning({
+        title: '从我家移除',
+        content: `「${b.title}」是平台教材，所有家庭共用。移除后自己家的课程库、“我的课本”和自动排课里不再显示它，已经排好的任务和学习进度都保留，随时可以恢复。`,
+        positiveText: '移除',
+        negativeText: '取消',
+        onPositiveClick: async () => {
+            await hideBook(b.id, true);
+            message.success('已从我家移除');
+            bookId.value = null;
+            await loadBooks();
+        },
+    });
+};
+const restoreBook = async (id: number) => {
+    await hideBook(id, false);
+    message.success('已恢复');
+    bookId.value = id;
+    await loadBooks();
+};
+
 const loadBooks = async () => {
     books.value = await listBooks();
-    if (!books.value.some((b) => b.id === bookId.value)) {
+    loadHidden();
+    if (!shownBooks.value.some((b) => b.id === bookId.value)) {
         // 默认显示当前孩子年级的第一本
         const grade = family.current?.grade;
-        bookId.value = (books.value.find((b) => b.grade === grade) ?? books.value[0])?.id ?? null;
+        bookId.value = (shownBooks.value.find((b) => b.grade === grade) ?? shownBooks.value[0])?.id ?? null;
     }
     await loadBook();
 };
@@ -383,7 +390,7 @@ const ROW_NAMES: Record<RowType, string> = { book: '教材', unit: '单元', les
 const removeRow = (type: RowType, id: number, name: string) =>
     dialog.warning({
         title: `删除${ROW_NAMES[type]}`,
-        content: type === 'point' ? `确定删除「${name}」吗？已经排好的任务会保留，但不再算进课本进度。` : `确定删除「${name.trim()}」吗？`,
+        content: type === 'point' ? `确定删除「${name}」吗？已经排好的任务会保留，但不再算进课本进度。` : type === 'book' ? `确定删除整本「${name.trim()}」吗？里面的单元、课和知识点会一起删掉；已经排好的任务会保留，但不再算进课本进度。` : `确定删除「${name.trim()}」吗？`,
         positiveText: '删除',
         negativeText: '取消',
         onPositiveClick: async () => {
@@ -399,11 +406,10 @@ const removeRow = (type: RowType, id: number, name: string) =>
 
 // 教材
 const bookShow = ref(false);
-const bookForm = ref<Omit<CourseBook, 'created_on' | 'sort'>>({ id: 0, edition: '人教版', version: '', subject: 'chinese', grade: 3, term: 1, title: '', cover: '📖', status: 1 });
-const openBook = (b?: CourseBook) => {
-    bookForm.value = b
-        ? { id: b.id, edition: b.edition, version: b.version, subject: b.subject, grade: b.grade, term: b.term, title: b.title, cover: b.cover, status: b.status }
-        : { id: 0, edition: '人教版', version: '', subject: 'chinese', grade: family.current?.grade ?? 3, term: 1, title: '', cover: '📖', status: 1 };
+const EBOOK_HOME = 'https://basic.smartedu.cn/tchMaterial';
+const bookForm = ref<Omit<CourseBook, 'created_on' | 'sort' | 'owner_id'>>({ id: 0, edition: '人教版', version: '', subject: 'chinese', grade: 3, term: 1, title: '', cover: '📖', ebook_url: EBOOK_HOME, status: 1 });
+const openBook = (b: CourseBook) => {
+    bookForm.value = { id: b.id, edition: b.edition, version: b.version, subject: b.subject, grade: b.grade, term: b.term, title: b.title, cover: b.cover, ebook_url: b.ebook_url, status: b.status };
     bookShow.value = true;
 };
 const submitBook = async () => {
@@ -443,9 +449,9 @@ const submitUnit = async () => {
 
 // 课
 const lessonShow = ref(false);
-const lessonForm = ref<Omit<CourseLesson, 'sort'>>({ id: 0, unit_id: 0, kind: 'text', no: '', title: '', optional: false, author: '', content: '' });
+const lessonForm = ref<Omit<CourseLesson, 'sort'>>({ id: 0, unit_id: 0, kind: 'text', no: '', title: '', optional: false, author: '', content: '', page: null });
 const openLesson = (u: CourseUnitTree, l?: CourseLesson) => {
-    lessonForm.value = l ? { ...l } : { id: 0, unit_id: u.id, kind: 'text', no: '', title: '', optional: false, author: '', content: '' };
+    lessonForm.value = l ? { ...l } : { id: 0, unit_id: u.id, kind: 'text', no: '', title: '', optional: false, author: '', content: '', page: null };
     lessonShow.value = true;
 };
 const submitLesson = async () => {
@@ -495,107 +501,11 @@ const submitPoint = async () => {
     }
 };
 
-// ---------------------------------------------------------------- 自动排课
-const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
-type ChildBook = CourseBookItem & { done: number; planned: number };
-const childBookList = ref<ChildBook[]>([]);
-const bookUnits = ref<Record<number, CourseUnitTree[]>>({});
-// 本周到 6 周后，按时间先后
-const weeks = weekOptions(1, 6).reverse();
-const plan = reactive({
-    week_start: addDays(weekStart(), 7),
-    weeks: 1,
-    weekdays: [1, 2, 3, 4, 5],
-    rows: SUBJECTS.map((s) => ({ subject: s.value, book_id: null as number | null, per_day: 1, start_unit: null as number | null })),
-});
-const booksOf = (subject: string) => childBookList.value.filter((b) => b.subject === subject).map((b) => ({ label: `${b.cover} ${b.title}`, value: b.id }));
-const unitOptions = (id: number | null) => (id ? (bookUnits.value[id] ?? []).map((u) => ({ label: `从 ${[u.no, u.title].filter(Boolean).join(' ')} 开始`, value: u.id })) : []);
-const bookStat = (id: number | null) => childBookList.value.find((b) => b.id === id) ?? { done: 0, planned: 0, point_count: 0 };
-
-const loadChildBooks = async () => {
-    if (!family.currentId) return;
-    childBookList.value = await childBooks(family.currentId);
-    // 默认：每科选这个年级的第一本（上学期 9~1 月选上册）
-    const term = new Date().getMonth() >= 7 || new Date().getMonth() === 0 ? 1 : 2;
-    for (const row of plan.rows) {
-        const list = childBookList.value.filter((b) => b.subject === row.subject);
-        if (!list.some((b) => b.id === row.book_id)) row.book_id = (list.find((b) => b.term === term) ?? list[0])?.id ?? null;
-        if (!row.book_id) row.per_day = 0;
-    }
-    for (const b of childBookList.value) if (!bookUnits.value[b.id]) bookDetail(b.id).then((d) => (bookUnits.value = { ...bookUnits.value, [b.id]: d.units }));
-    if (!childBookList.value.some((b) => b.id === progressBook.value)) progressBook.value = childBookList.value[0]?.id ?? 0;
-};
-
-const previewing = ref(false);
-const previewed = ref(false);
-const applying = ref(false);
-const items = ref<PlanItem[]>([]);
-const left = ref<Record<number, number>>({});
-const previewDays = computed(() => {
-    const map = new Map<string, PlanItem[]>();
-    for (const it of items.value) map.set(it.plan_date, [...(map.get(it.plan_date) ?? []), it]);
-    return [...map.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, list]) => ({ date, items: list }));
-});
-const leftText = computed(() =>
-    Object.entries(left.value)
-        .map(([id, n]) => {
-            const b = childBookList.value.find((x) => x.id === Number(id));
-            return b ? `${subjectMeta(b.subject).label}还剩 ${n} 个未排` : '';
-        })
-        .filter(Boolean)
-        .join(' · '),
-);
-const preview = async () => {
-    const subjects = plan.rows.filter((r) => r.book_id && r.per_day > 0).map((r) => ({ book_id: r.book_id!, per_day: r.per_day }));
-    if (!subjects.length) return message.warning('至少选一个科目，每天个数大于 0');
-    if (!plan.weekdays.length) return message.warning('请至少选择一个学习日');
-    previewing.value = true;
-    try {
-        const start_unit_ids: Record<number, number> = {};
-        plan.rows.forEach((r) => r.book_id && r.start_unit && (start_unit_ids[r.book_id] = r.start_unit));
-        const r = await planPreview({ child_id: family.currentId, week_start: plan.week_start, weeks: plan.weeks, weekdays: plan.weekdays, subjects, start_unit_ids });
-        items.value = r.items;
-        left.value = r.left;
-        previewed.value = true;
-    } finally {
-        previewing.value = false;
-    }
-};
-const apply = async () => {
-    applying.value = true;
-    try {
-        const r = await planApply({ child_id: family.currentId, items: items.value });
-        message.success(`已生成 ${r.added} 个主线任务${r.questions ? `，自动出了 ${r.questions} 道练习题` : ''}，可以在「主线任务」里调整`);
-        items.value = [];
-        previewed.value = false;
-        await loadChildBooks();
-    } finally {
-        applying.value = false;
-    }
-};
-
-// ---------------------------------------------------------------- 学习进度
-const progressBook = ref(0);
-
-// ---------------------------------------------------------------- 页签与孩子切换
-const onTab = async (v: string) => {
-    await family.load().catch(() => undefined);
-    if (v === 'plan' || v === 'progress') await loadChildBooks();
-};
-watch(
-    () => family.currentId,
-    () => {
-        previewed.value = false;
-        items.value = [];
-        if (tab.value !== 'content') loadChildBooks();
-    },
-);
+// 换孩子时默认显示这个孩子年级的教材由 loadBooks 处理
 (async () => {
     await family.load().catch(() => undefined);
     await loadBooks();
 })();
-// 今天以后才能排；如果默认的下周不在选项里就用本周
-if (!weeks.some((w) => w.value === plan.week_start)) plan.week_start = weeks[0]?.value ?? weekStart(ymd());
 </script>
 
 <style scoped>
@@ -609,15 +519,26 @@ if (!weeks.some((w) => w.value === plan.week_start)) plan.week_start = weeks[0]?
 .spacer {
     flex: 1;
 }
+.hidden-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--sb-border);
+}
+.own-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
 .tip {
     margin-bottom: 12px;
     font-size: 13px;
 }
 .small {
-    font-size: 12px;
-}
-.hint {
-    margin-left: 10px;
     font-size: 12px;
 }
 .units {
@@ -689,89 +610,9 @@ if (!weeks.some((w) => w.value === plan.week_start)) plan.week_start = weeks[0]?
     flex: 1;
     min-width: 160px;
 }
-.plan-form {
-    display: grid;
-    gap: 12px;
-    max-width: 920px;
-}
-.plan-who {
-    font-size: 15px;
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    align-items: baseline;
-}
-.plan-who .muted {
-    font-size: 12px;
-}
-.field-gap {
-    margin: 0 8px;
-}
-.subjects {
-    display: grid;
-    gap: 8px;
-    margin: -8px 0 4px;
-}
-.subject-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-.sub-name {
-    width: 76px;
-    font-weight: 600;
-}
-.preview {
-    margin-top: 18px;
-    border-top: 1px dashed var(--sb-border);
-    padding-top: 14px;
-    display: grid;
-    gap: 12px;
-}
-.preview-head {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-}
-.day {
-    border: 1px solid var(--sb-border);
-    border-radius: 12px;
-    padding: 10px 12px;
-    display: grid;
-    gap: 6px;
-}
-.day-head {
-    display: flex;
-    gap: 10px;
-    align-items: baseline;
-}
-.plan-item {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-.dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    flex-shrink: 0;
-}
-.pi-body {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-}
 .items-field {
     width: 100%;
     display: grid;
     gap: 4px;
-}
-@media (max-width: 640px) {
-    .sub-name {
-        width: 100%;
-    }
 }
 </style>

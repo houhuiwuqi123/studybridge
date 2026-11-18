@@ -60,7 +60,7 @@
                 </n-gi>
             </n-grid>
 
-            <h4>🤖 AI 导师总结</h4>
+            <h4>🤖 学习助手总结</h4>
             <div class="summary md" v-html="renderMarkdown(current.summary)" />
 
             <h4>👨‍👩‍👧 家长指导</h4>

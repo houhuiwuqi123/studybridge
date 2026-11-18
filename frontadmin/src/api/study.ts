@@ -21,7 +21,7 @@ export interface Child {
   grade: number;
   school: string;
   birthday: string;
-  /** 兴趣标签，AI 导师与兴趣盲盒会参考 */
+  /** 兴趣标签，学习助手与兴趣盲盒会参考 */
   interests: string[];
   parents: { id: number; name: string; relation: string }[];
   /** 绑定的登录账号（后台 sys_user，角色为孩子），0 为未开通 */

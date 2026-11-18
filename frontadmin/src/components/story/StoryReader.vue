@@ -213,7 +213,7 @@ const discuss = async () => {
     if (!answer) return;
     discussing.value = true;
     try {
-        s.reply = props.preview || !props.childId ? '（预览：孩子提交后，AI 导师会先肯定想法，再按“回应要点”补充并追问）' : (await storyDiscuss({ story_id: props.story.id, child_id: props.childId, prompt: qn.value!.prompt, answer })).reply;
+        s.reply = props.preview || !props.childId ? '（预览：孩子提交后，学习助手会先肯定想法，再按“回应要点”补充并追问）' : (await storyDiscuss({ story_id: props.story.id, child_id: props.childId, prompt: qn.value!.prompt, answer })).reply;
         s.answer = answer;
         s.done = true;
         thought.value = '';

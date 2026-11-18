@@ -73,7 +73,7 @@
                         </button>
                         <span class="muted">{{ liked ? '已为今天点赞' : '为今天的表现点个赞' }}</span>
                     </div>
-                    <n-input v-model:value="comment" type="textarea" :autosize="{ minRows: 4, maxRows: 8 }" :maxlength="300" show-count :disabled="!canComment" placeholder="写几句鼓励或建议，孩子会在学习空间看到（导师也会读给 TA 听）" />
+                    <n-input v-model:value="comment" type="textarea" :autosize="{ minRows: 4, maxRows: 8 }" :maxlength="300" show-count :disabled="!canComment" placeholder="写几句鼓励或建议，孩子会在学习空间看到（学习助手也会读给 TA 听）" />
                     <div class="phrases">
                         <n-button v-for="p in PHRASES" :key="p" size="tiny" round secondary :disabled="!canComment" @click="comment = comment ? `${comment}${p}` : p">{{ p }}</n-button>
                     </div>

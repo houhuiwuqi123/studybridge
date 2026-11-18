@@ -7,6 +7,8 @@ const CONFETTI = ['🎉', '🎊', '⭐', '🏅', '✨', '🌈'];
 
 export function celebrate(type: 'star' | 'confetti' | 'badge' = 'star', icon?: string) {
   if (typeof document === 'undefined') return;
+  // 通知学习助手：刚完成了任务 / 拿到奖励，切换到开心
+  window.dispatchEvent(new CustomEvent('sb-celebrate', { detail: { type } }));
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const layer = document.createElement('div');
   layer.setAttribute('aria-hidden', 'true');

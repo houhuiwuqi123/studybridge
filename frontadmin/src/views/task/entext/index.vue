@@ -1,296 +1,343 @@
 <template>
     <n-card :bordered="false">
         <div class="toolbar">
-            <n-select v-model:value="bookId" :options="bookOptions" placeholder="英语教材" style="width: 220px" @update:value="loadUnits" />
-            <n-select v-model:value="unitId" :options="unitOptions" placeholder="单元" style="width: 260px" @update:value="loadTexts" />
+            <div class="sum">
+                <b>{{ total }}</b> 篇读物库 · <b>{{ withZh }}</b> 篇有整句翻译 · 词典 <b>{{ lib?.dict_words ?? 0 }}</b> 词 · 我家导入 <b>{{ lib?.mine.length ?? 0 }}</b> 篇
+            </div>
             <span class="spacer" />
-            <n-button v-permission="'english:text:edit'" type="primary" :disabled="!unitId" @click="openForm()">录入课文</n-button>
+            <label v-if="canEdit" class="import-btn" :class="{ busy: importing }">
+                <input ref="inputRef" type="file" accept=".txt,.pdf,text/plain,application/pdf" class="file-input" :disabled="importing" @change="onPick" />
+                {{ importing ? '正在导入…' : '📥 导入读物（.txt / .pdf）' }}
+            </label>
         </div>
         <n-alert type="default" :show-icon="false" class="tip">
-            对照孩子的课本录入课文，<b>只在自己家里使用</b>（同一个孩子的家长都能看到）。粘贴整段课文后会自动拆成句子并补上中文翻译草稿，请逐句核对。平台自带的是按单元主题编写的原创演示短文，不是教材原文。
+            “英语精读”读的就是这里的内容。<b>读物库</b>是从公版、开源素材采集来的分级读物（由易到难），所有家庭可见，不需要录入；每个单词的释义和音标来自开源词典，自动匹配。 想读别的内容（比如孩子课本上的课文），把它存成
+            <b>.txt 文件</b>导入：第一行是标题，后面一行一句；一行里用 <code>|</code> 隔开可以带上中文（<code>Hello! | 你好！</code>），<code>Tom: Hello!</code> 会识别成对话。也可以直接导入 <b>PDF</b>（英文绘本、分级读物的电子版）：自动读出里面的英文并拆成句子，太长的按每 40 句分成几篇；扫描成图片的 PDF 读不出文字。导入的只有自己家能看到。
         </n-alert>
 
         <n-spin :show="loading">
-            <div class="texts">
-                <div v-for="t in texts" :key="t.id" class="text">
-                    <div class="text-head">
-                        <b class="en">{{ t.title }}</b>
-                        <n-tag size="small" :bordered="false" :type="t.source === 'family' ? 'success' : 'default'">{{ t.source === 'family' ? '家庭录入' : '原创演示' }}</n-tag>
-                        <span class="muted">{{ t.sentences.length }} 句 · {{ t.intro }}</span>
+            <!-- 我家导入的 -->
+            <div v-if="lib?.mine.length" class="series">
+                <div class="s-head">
+                    <b>🏠 我家的读物</b>
+                    <span class="muted">只有自己家能看到</span>
+                </div>
+                <div class="rows">
+                    <div v-for="t in lib.mine" :key="t.id" class="row">
+                        <span class="r-title en">{{ t.title }}</span>
+                        <span class="muted">{{ t.sentence_count }} 句{{ t.has_zh ? ' · 有翻译' : '' }}</span>
                         <span class="spacer" />
-                        <template v-if="canEditText(t)">
-                            <n-button size="small" text type="primary" @click="openForm(t)">修改</n-button>
-                            <n-button size="small" text type="error" @click="remove(t)">删除</n-button>
-                        </template>
-                    </div>
-                    <div class="lines">
-                        <div v-for="(s, i) in t.sentences.slice(0, expanded.has(t.id) ? undefined : 3)" :key="i" class="line">
-                            <span class="en"><b v-if="s.speaker">{{ s.speaker }}: </b>{{ s.en }}</span>
-                            <span class="muted">{{ s.zh }}</span>
-                        </div>
-                        <n-button v-if="t.sentences.length > 3" text size="small" @click="toggle(t.id)">{{ expanded.has(t.id) ? '收起' : `展开全部 ${t.sentences.length} 句` }}</n-button>
+                        <n-button size="tiny" text type="primary" @click="preview(t.id)">预览</n-button>
+                        <n-button v-if="canEdit" size="tiny" text type="error" @click="remove(t.id, t.title)">删除</n-button>
                     </div>
                 </div>
-                <n-empty v-if="!texts.length && !loading" description="这个单元还没有课文" />
             </div>
+
+            <!-- 读物库 -->
+            <div v-for="s in lib?.series ?? []" :key="s.key" class="series">
+                <button type="button" class="s-head as-btn" :aria-expanded="open.has(s.key)" @click="toggle(s.key)">
+                    <b>{{ s.title }}</b>
+                    <span class="en muted">{{ s.en }}</span>
+                    <n-tag size="tiny" :bordered="false" type="info">难度 {{ '★'.repeat(levelOf(s)) }}</n-tag>
+                    <span class="muted">{{ s.texts.length }} 篇 · {{ s.texts.filter((t) => t.has_zh).length }} 篇有整句翻译</span>
+                    <span class="spacer" />
+                    <span class="muted">{{ open.has(s.key) ? '收起 ▲' : '看篇目 ▼' }}</span>
+                </button>
+                <div class="s-desc">{{ s.desc }} <span class="muted">来源：{{ s.license }}</span></div>
+                <div v-if="open.has(s.key)" class="rows">
+                    <div v-for="t in s.texts" :key="t.id" class="row">
+                        <span class="r-title en">{{ t.title }}</span>
+                        <span class="muted">{{ t.sentence_count }} 句</span>
+                        <n-tag v-if="t.has_zh" size="tiny" :bordered="false" type="success">有翻译</n-tag>
+                        <span class="spacer" />
+                        <n-button size="tiny" text type="primary" @click="preview(t.id)">预览</n-button>
+                    </div>
+                </div>
+            </div>
+            <n-empty v-if="!loading && !lib?.series.length" description="读物库是空的，运行 scripts/en_collect.py 采集" />
         </n-spin>
     </n-card>
 
-    <n-modal v-model:show="formShow" preset="card" :title="form.id ? '修改课文' : '录入课文'" style="width: 860px; max-width: calc(100vw - 24px)" :mask-closable="false">
-        <n-form label-placement="left" label-width="70">
-            <n-form-item label="标题" required>
-                <n-input v-model:value="form.title" placeholder="如：Part A Let's talk" />
-            </n-form-item>
-            <n-form-item label="导读">
-                <n-input v-model:value="form.intro" :maxlength="60" placeholder="一句话说说课文讲了什么（中文）" />
-            </n-form-item>
-            <n-form-item label="粘贴课文">
-                <div class="raw">
-                    <n-input v-model:value="raw" type="textarea" :autosize="{ minRows: 3, maxRows: 8 }" placeholder="每行一句或一段；对话可以写成“Tom: Hello! What's your name?”，会自动识别说话人" />
-                    <n-button :loading="annotating" :disabled="!raw.trim()" @click="annotate">✨ 拆句并补翻译</n-button>
-                </div>
-            </n-form-item>
-        </n-form>
-        <div class="sec-head">
-            <b>逐句核对（{{ form.sentences.length }} 句）</b>
-            <span class="muted">翻译是自动生成的草稿，请改成通顺的中文</span>
-        </div>
-        <div class="rows">
-            <div v-for="(s, i) in form.sentences" :key="i" class="row">
-                <span class="no">{{ i + 1 }}</span>
-                <n-input v-model:value="s.speaker" placeholder="说话人" style="width: 90px" />
-                <div class="row-main">
-                    <n-input v-model:value="s.en" placeholder="英文句子" class="en" />
-                    <n-input v-model:value="s.zh" placeholder="中文翻译" />
-                </div>
-                <div class="ops">
-                    <n-button size="tiny" quaternary @click="say(s.en)">🔊</n-button>
-                    <n-button size="tiny" quaternary :disabled="i === 0" @click="move(i, -1)">↑</n-button>
-                    <n-button size="tiny" quaternary type="error" @click="form.sentences.splice(i, 1)">✕</n-button>
-                </div>
+    <n-modal v-model:show="previewShow" preset="card" :title="current?.title" style="width: 640px; max-width: calc(100vw - 24px)">
+        <div v-if="current" class="pv">
+            <div class="muted">{{ current.origin || current.intro }}</div>
+            <div v-for="(x, i) in current.sentences" :key="i" class="pv-s">
+                <p class="en"><b v-if="x.speaker">{{ x.speaker }}: </b>{{ x.en }}</p>
+                <p v-if="x.zh" class="muted">{{ x.zh }}</p>
             </div>
-            <n-button dashed size="small" @click="form.sentences.push({ speaker: '', en: '', zh: '' })">+ 加一句</n-button>
         </div>
-        <div class="sec-head">
-            <b>词义补充</b>
-            <span class="muted">词典里没有或意思不对的词，每行写“单词=中文”，如 crayon=蜡笔</span>
-        </div>
-        <n-input v-model:value="glossText" type="textarea" :autosize="{ minRows: 2, maxRows: 5 }" placeholder="可选" />
-        <template #footer>
-            <n-space justify="end">
-                <n-button @click="formShow = false">取消</n-button>
-                <n-button type="primary" :loading="saving" @click="save">保存</n-button>
-            </n-space>
-        </template>
     </n-modal>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useDialog, useMessage } from 'naive-ui';
-import { annotateText, removeText, saveText, textsForEdit, type EnSentence, type EnText } from '@/api/english';
-import { bookDetail, listBooks, type CourseBookItem, type CourseUnitTree } from '@/api/course';
+import { listLibrary, previewText, removeText, saveText, type EnSentence, type EnText } from '@/api/english';
 import { useUserStore } from '@/store/user';
-import { useFamilyStore } from '@/store/family';
-import { speak } from '@/utils/speech';
+import { pdfTextPages } from '@/utils/pdf';
 
+/**
+ * 英语读物：“英语精读”的内容来源
+ *   读物库由 scripts/en_collect.py 从公版 / 开源素材采集，这里只读；家长自己的读物用 .txt / .pdf 文件导入，不手动录入
+ */
 const store = useUserStore();
-const family = useFamilyStore();
 const message = useMessage();
 const dialog = useDialog();
-const say = (t: string) => t.trim() && speak(t, { lang: 'en-US', rate: 0.85 });
+const canEdit = computed(() => store.can('english:text:edit'));
 
-const books = ref<CourseBookItem[]>([]);
-const bookId = ref<number | null>(null);
-const units = ref<CourseUnitTree[]>([]);
-const unitId = ref<number | null>(null);
-const texts = ref<EnText[]>([]);
+type Lib = Awaited<ReturnType<typeof listLibrary>>;
+const lib = ref<Lib | null>(null);
 const loading = ref(false);
-const expanded = ref(new Set<number>());
-const bookOptions = computed(() => books.value.map((b) => ({ label: `${b.cover} ${b.title}`, value: b.id })));
-const unitOptions = computed(() => units.value.map((u) => ({ label: [u.no, u.title].filter(Boolean).join(' · '), value: u.id })));
-const toggle = (id: number) => {
-    const s = new Set(expanded.value);
-    if (s.has(id)) s.delete(id);
-    else s.add(id);
-    expanded.value = s;
+const total = computed(() => lib.value?.series.reduce((n, s) => n + s.texts.length, 0) ?? 0);
+const withZh = computed(() => lib.value?.series.reduce((n, s) => n + s.texts.filter((t) => t.has_zh).length, 0) ?? 0);
+const levelOf = (s: Lib['series'][number]) => s.texts[0]?.level || 1;
+const open = ref(new Set<string>());
+const toggle = (key: string) => {
+    const s = new Set(open.value);
+    if (s.has(key)) s.delete(key);
+    else s.add(key);
+    open.value = s;
 };
-const canEditText = (t: EnText) => store.can('english:text:edit') && (t.source === 'family' ? t.created_by === store.user?.id : store.isSuper);
-
-const loadUnits = async () => {
-    units.value = bookId.value ? (await bookDetail(bookId.value)).units : [];
-    unitId.value = units.value[0]?.id ?? null;
-    await loadTexts();
-};
-const loadTexts = async () => {
-    if (!unitId.value) {
-        texts.value = [];
-        return;
-    }
+const load = async () => {
     loading.value = true;
     try {
-        texts.value = await textsForEdit(unitId.value);
+        lib.value = await listLibrary();
     } finally {
         loading.value = false;
     }
 };
-(async () => {
-    await family.load().catch(() => undefined);
-    books.value = await listBooks({ subject: 'english' });
-    bookId.value = (books.value.find((b) => b.grade === family.current?.grade) ?? books.value[0])?.id ?? null;
-    await loadUnits();
-})();
 
-// ---------------------------------------------------------------- 编辑
-const formShow = ref(false);
-const saving = ref(false);
-const annotating = ref(false);
-const form = ref<{ id: number; title: string; intro: string; sentences: EnSentence[] }>({ id: 0, title: '', intro: '', sentences: [] });
-const raw = ref('');
-const glossText = ref('');
-const openForm = (t?: EnText) => {
-    form.value = t ? { id: t.id, title: t.title, intro: t.intro, sentences: t.sentences.map((s) => ({ ...s })) } : { id: 0, title: '', intro: '', sentences: [] };
-    glossText.value = t ? Object.entries(t.glossary).map(([k, v]) => `${k}=${v}`).join('\n') : '';
-    raw.value = '';
-    formShow.value = true;
+const previewShow = ref(false);
+const current = ref<EnText | null>(null);
+const preview = async (id: number) => {
+    current.value = await previewText(id);
+    previewShow.value = true;
 };
-const annotate = async () => {
-    annotating.value = true;
-    try {
-        const r = await annotateText(raw.value);
-        form.value.sentences.push(...r.sentences);
-        raw.value = '';
-        message.success(`拆出 ${r.sentences.length} 句，请核对翻译`);
-    } finally {
-        annotating.value = false;
-    }
-};
-const move = (i: number, d: number) => {
-    const [x] = form.value.sentences.splice(i, 1);
-    form.value.sentences.splice(i + d, 0, x);
-};
-const save = async () => {
-    const f = form.value;
-    const sentences = f.sentences.map((s) => ({ speaker: s.speaker.trim(), en: s.en.trim(), zh: s.zh.trim() })).filter((s) => s.en);
-    if (!f.title.trim()) return message.warning('请填写标题');
-    if (!sentences.length) return message.warning('课文至少要有一句');
-    if (sentences.some((s) => !s.zh)) return message.warning('还有句子没有中文翻译');
-    const glossary: Record<string, string> = {};
-    for (const line of glossText.value.split('\n')) {
-        const [k, ...v] = line.split('=');
-        if (k?.trim() && v.join('=').trim()) glossary[k.trim().toLowerCase()] = v.join('=').trim();
-    }
-    saving.value = true;
-    try {
-        await saveText({ id: f.id || undefined, unit_id: unitId.value!, title: f.title.trim(), intro: f.intro.trim(), sentences, glossary });
-        message.success('已保存');
-        formShow.value = false;
-        loadTexts();
-    } finally {
-        saving.value = false;
-    }
-};
-const remove = (t: EnText) =>
+const remove = (id: number, title: string) =>
     dialog.warning({
-        title: '删除课文',
-        content: `确定删除「${t.title}」吗？`,
+        title: '删除读物',
+        content: `确定删除「${title}」吗？`,
         positiveText: '删除',
         negativeText: '取消',
         onPositiveClick: async () => {
-            await removeText(t.id);
+            await removeText(id);
             message.success('已删除');
-            loadTexts();
+            load();
         },
     });
+
+// ---------------------------------------------------------------- 从 .txt / .pdf 导入
+const inputRef = ref<HTMLInputElement | null>(null);
+const importing = ref(false);
+/** 文本 → 标题 + 句子：一行一句；一行有好几句的自动断开；“英文 | 中文”带翻译；“Tom: Hello!”识别说话人 */
+const parseTxt = (raw: string, fileName: string) => {
+    const lines = raw
+        .replace(/^﻿/, '')
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+    let title = fileName.replace(/\.[^.]+$/, '');
+    // 第一行不像一句话（没有句末标点、不带翻译）就当标题
+    if (lines.length > 1 && !/[.!?。！？"”]$/.test(lines[0]) && !/[|\t]/.test(lines[0])) title = lines.shift()!;
+    const sentences: EnSentence[] = [];
+    for (const line of lines) {
+        const [enPart, zhPart = ''] = line.split(/\s*[|\t]\s*/);
+        if (!/[A-Za-z]/.test(enPart)) continue;
+        const m = enPart.match(/^([A-Z][A-Za-z .']{0,18}):\s+(.+)$/);
+        const speaker = m ? m[1] : '';
+        const en = m ? m[2] : enPart;
+        // 不带翻译的长行：按句末标点断成几句
+        const parts = zhPart ? [en] : (en.match(/[^.!?]+[.!?]+["”']?|[^.!?]+$/g) ?? [en]).map((x) => x.trim()).filter(Boolean);
+        parts.forEach((x, i) => sentences.push({ speaker: i ? '' : speaker, en: x, zh: zhPart }));
+    }
+    return { title, sentences };
+};
+/** 一篇最多多少句；PDF 太长时按这个数分成几篇 */
+const PART_SIZE = 40;
+const MAX_PARTS = 12;
+/** PDF 每页的文字 → 英文句子：去掉页码和没有英文的行，把断开的行接起来，再按句末标点断句 */
+const parsePdf = (pages: string[][]) => {
+    const text = pages
+        .flat()
+        .filter((l) => /[A-Za-z]{2}/.test(l) && !/^(page\s*)?\d+$/i.test(l))
+        .join('\n')
+        // 行尾连字符断开的单词接回去，其余换行当空格
+        .replace(/([A-Za-z])-\n([a-z])/g, '$1$2')
+        .replace(/\n/g, ' ')
+        .replace(/\s+/g, ' ');
+    return (text.match(/[^.!?]+[.!?]+["”’']?|[^.!?]+$/g) ?? [])
+        .map((x) => x.trim())
+        // 太短的碎片（页眉、编号）和不含英文单词的不要
+        .filter((x) => /[A-Za-z]{2}/.test(x) && x.length >= 4 && x.length <= 300)
+        .map((en): EnSentence => ({ speaker: '', en, zh: '' }));
+};
+const importPdf = async (file: File) => {
+    const pages = await pdfTextPages(file).catch(() => {
+        throw new Error('这个文件打不开，请确认是 PDF');
+    });
+    const sentences = parsePdf(pages);
+    if (!sentences.length) throw new Error('没有读到英文句子。扫描成图片的 PDF 读不出文字，请换成文字版');
+    const name = file.name.replace(/\.[^.]+$/, '');
+    const parts: EnSentence[][] = [];
+    for (let i = 0; i < sentences.length && parts.length < MAX_PARTS; i += PART_SIZE) parts.push(sentences.slice(i, i + PART_SIZE));
+    let firstId = 0;
+    for (const [i, part] of parts.entries()) {
+        const r = await saveText({ title: parts.length > 1 ? `${name}（${i + 1}/${parts.length}）` : name, intro: '', sentences: part, glossary: {}, unit_id: 0, origin: file.name });
+        firstId ||= r.id;
+    }
+    const cut = sentences.length > PART_SIZE * MAX_PARTS;
+    message.success(`导入了「${name}」：${parts.length} 篇，共 ${parts.reduce((n, x) => n + x.length, 0)} 句${cut ? `（文件太长，只导入了前 ${PART_SIZE * MAX_PARTS} 句）` : ''}`);
+    await load();
+    preview(firstId);
+};
+const onPick = async (e: Event) => {
+    const file = (e.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    importing.value = true;
+    try {
+        if (/\.pdf$/i.test(file.name)) {
+            await importPdf(file);
+            return;
+        }
+        if (!/\.txt$/i.test(file.name)) throw new Error('请选择 .txt 或 .pdf 文件（Word 里可以“另存为 → 纯文本”或“导出为 PDF”）');
+        const buf = await file.arrayBuffer();
+        let raw: string;
+        try {
+            raw = new TextDecoder('utf-8', { fatal: true }).decode(buf);
+        } catch {
+            raw = new TextDecoder('gbk').decode(buf);
+        }
+        const { title, sentences } = parseTxt(raw, file.name);
+        if (!sentences.length) throw new Error('文件里没有读到英文句子');
+        if (sentences.length > 80) throw new Error('一篇最多 80 句，太长的请分成几个文件');
+        const r = await saveText({ title, intro: '', sentences, glossary: {}, unit_id: 0, origin: file.name });
+        message.success(`导入了「${title}」，共 ${sentences.length} 句`);
+        await load();
+        preview(r.id);
+    } catch (err) {
+        message.error((err as Error).message || '导入失败');
+    } finally {
+        importing.value = false;
+        if (inputRef.value) inputRef.value.value = '';
+    }
+};
+
+load();
 </script>
 
 <style scoped>
 .toolbar {
     display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
     align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
     margin-bottom: 12px;
+}
+.sum b {
+    color: var(--sb-primary-strong);
+    font-size: 16px;
 }
 .spacer {
     flex: 1;
 }
+.import-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    padding: 7px 16px;
+    border-radius: 8px;
+    background: var(--sb-primary);
+    color: #fff;
+    cursor: pointer;
+    font-size: 14px;
+}
+.import-btn:hover,
+.import-btn:focus-within {
+    background: var(--sb-primary-strong);
+}
+.import-btn.busy {
+    opacity: 0.6;
+    cursor: progress;
+}
+.file-input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: inherit;
+}
 .tip {
-    margin-bottom: 12px;
+    margin-bottom: 14px;
     font-size: 13px;
+    line-height: 1.8;
 }
-.en {
-    font-family: var(--sb-font-en);
+.tip code {
+    background: var(--sb-fill);
+    border-radius: 4px;
+    padding: 0 4px;
 }
-.texts {
-    display: grid;
-    gap: 12px;
-}
-.text {
+.series {
     border: 1px solid var(--sb-border);
     border-radius: 12px;
-    padding: 12px 14px;
-    display: grid;
-    gap: 8px;
+    margin-bottom: 12px;
+    overflow: hidden;
 }
-.text-head {
+.s-head {
     display: flex;
     align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-.text-head b {
-    font-size: 16px;
-}
-.lines {
-    display: grid;
-    gap: 4px;
-}
-.line {
-    display: flex;
-    flex-direction: column;
-    background: var(--sb-fill-2);
-    border-radius: 8px;
-    padding: 6px 10px;
-}
-.raw {
-    width: 100%;
-    display: grid;
-    gap: 8px;
-    justify-items: start;
-}
-.sec-head {
-    display: flex;
     gap: 10px;
-    align-items: baseline;
     flex-wrap: wrap;
-    margin: 4px 0 8px;
+    padding: 12px 14px 4px;
+    width: 100%;
+}
+.s-head b {
+    font-size: 15px;
+}
+.as-btn {
+    border: none;
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.s-desc {
+    padding: 0 14px 12px;
+    font-size: 13px;
+    color: var(--sb-text-2);
 }
 .rows {
-    display: grid;
-    gap: 8px;
-    max-height: 40vh;
-    overflow-y: auto;
-    margin-bottom: 14px;
+    border-top: 1px solid var(--sb-border);
+    max-height: 360px;
+    overflow: auto;
 }
 .row {
     display: flex;
-    gap: 8px;
-    align-items: flex-start;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 14px;
+    font-size: 13px;
 }
-.no {
-    width: 22px;
-    margin-top: 6px;
-    color: var(--sb-text-3);
-    font-size: 12px;
-    text-align: right;
+.row:nth-child(even) {
+    background: var(--sb-fill-2);
 }
-.row-main {
-    flex: 1;
+.r-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+}
+.pv {
     display: grid;
-    gap: 4px;
+    gap: 10px;
+    max-height: 60vh;
+    overflow: auto;
 }
-.ops {
-    display: flex;
+.pv-s p {
+    margin: 0;
+    line-height: 1.7;
+}
+.pv-s .en {
+    font-size: 16px;
 }
 </style>

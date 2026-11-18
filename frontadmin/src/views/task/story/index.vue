@@ -36,33 +36,8 @@
                 <EventManager ref="eventsRef" />
             </n-tab-pane>
 
-            <n-tab-pane name="reads" tab="💬 阅读记录">
-                <div class="toolbar">
-                    <span class="muted">孩子读了哪些故事、思考题答得怎样，以及在“说一说”里的想法和导师的回应</span>
-                </div>
-                <n-spin :show="readsLoading">
-                    <div class="reads">
-                        <div v-for="r in reads" :key="r.id" class="read">
-                            <div class="read-head">
-                                <n-tag size="small" :bordered="false" :color="{ color: '#f8f9fa', textColor: STORY_CATEGORIES[r.category].color }">{{ STORY_CATEGORIES[r.category].label }}</n-tag>
-                                <b>《{{ r.story_title }}》</b>
-                                <span class="muted">{{ r.child_name }} · {{ formatTime(r.created_on) }} · {{ r.minutes }} 分钟</span>
-                                <span class="spacer" />
-                                <span v-if="r.total" class="pill">🧠 {{ r.correct }}/{{ r.total }}</span>
-                                <span v-if="r.predicted" class="pill">🔮 猜中 {{ r.predicted }}</span>
-                                <span v-if="r.points" class="pill orange">+{{ r.points }} ⭐</span>
-                            </div>
-                            <div v-for="(t, i) in r.thoughts" :key="i" class="thought">
-                                <div class="t-q">💬 {{ t.prompt }}</div>
-                                <div class="t-a">🙋 {{ t.answer }}</div>
-                                <div class="t-r">🦉 {{ t.reply }}</div>
-                            </div>
-                            <div v-if="!r.thoughts.length" class="muted small">这次没有在“说一说”里留下想法</div>
-                        </div>
-                        <n-empty v-if="!reads.length && !readsLoading" description="还没有阅读记录" />
-                    </div>
-                    <n-pagination v-if="readsTotal > readsQuery.page_size" v-model:page="readsQuery.page" :page-size="readsQuery.page_size" :item-count="readsTotal" style="margin-top: 12px; justify-content: flex-end" @update:page="loadReads" />
-                </n-spin>
+            <n-tab-pane name="auto" tab="🤖 自动化">
+                <StoryAuto @change="search" />
             </n-tab-pane>
         </n-tabs>
     </n-card>
@@ -161,7 +136,7 @@
                                 </n-space>
                                 <n-input v-model:value="sg.question.explain" size="small" placeholder="讲解（答完后展示）" />
                             </template>
-                            <n-input v-else v-model:value="sg.question.ai_hint" size="small" placeholder="给 AI 导师的回应要点（孩子看不到），如：强调不要自己下水救人" />
+                            <n-input v-else v-model:value="sg.question.ai_hint" size="small" placeholder="给 学习助手的回应要点（孩子看不到），如：强调不要自己下水救人" />
                         </div>
                     </div>
                     <n-button dashed block @click="form.segments.push(blankSeg())">+ 添加一段</n-button>
@@ -190,13 +165,13 @@ import { computed, h, nextTick, reactive, ref, watch } from 'vue';
 import { NButton, NSpace, NSwitch, NTag, useDialog, useMessage, type DataTableColumns } from 'naive-ui';
 import StoryReader from '@/components/story/StoryReader.vue';
 import EventManager from '@/components/story/EventManager.vue';
+import StoryAuto from '@/components/auto/StoryAuto.vue';
 import GeoFields from '@/components/story/GeoFields.vue';
 import {
     addStory,
     editStory,
     generateStory,
     listStories,
-    listStoryReads,
     removeStory,
     storyDetail,
     type Story,
@@ -204,19 +179,15 @@ import {
     type StoryItem,
     type StoryQuestion,
     type StoryQuestionKind,
-    type StoryRead,
     type StoryRegion,
     type StorySegment,
 } from '@/api/story';
 import { useUserStore } from '@/store/user';
-import { useFamilyStore } from '@/store/family';
 import { usePagedTable } from '@/utils/table';
-import { formatTime } from '@/utils/format';
 import { GRADES } from '@/utils/study';
 import { STORY_CATEGORIES, STORY_ERAS, STORY_QUESTION_KINDS, STORY_REGIONS, eraName, storyCategoryOptions, storyKindOptions, storyRegionOptions, yearText } from '@/utils/story';
 
 const store = useUserStore();
-const family = useFamilyStore();
 const message = useMessage();
 const dialog = useDialog();
 const tab = ref('list');
@@ -437,25 +408,8 @@ const preview = (s: Story) => {
     previewShow.value = true;
 };
 
-// ---------------------------------------------------------------- 阅读记录
-const reads = ref<StoryRead[]>([]);
-const readsLoading = ref(false);
-const readsTotal = ref(0);
-const readsQuery = reactive({ page: 1, page_size: 10 });
-const loadReads = async () => {
-    readsLoading.value = true;
-    try {
-        await family.load().catch(() => undefined);
-        const r = await listStoryReads({ ...readsQuery, child_id: family.currentId || undefined });
-        reads.value = r.list;
-        readsTotal.value = r.pager.total_rows;
-    } finally {
-        readsLoading.value = false;
-    }
-};
 const eventsRef = ref<InstanceType<typeof EventManager> | null>(null);
 const onTab = (v: string) => {
-    if (v === 'reads') loadReads();
     if (v === 'events') nextTick(() => eventsRef.value?.load());
 };
 </script>
@@ -582,50 +536,6 @@ const onTab = (v: string) => {
     display: flex;
     gap: 6px;
     align-items: center;
-}
-.reads {
-    display: grid;
-    gap: 12px;
-}
-.read {
-    border: 1px solid var(--sb-border);
-    border-radius: 12px;
-    padding: 12px 14px;
-    display: grid;
-    gap: 8px;
-}
-.read-head {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-.pill {
-    font-size: 12px;
-    background: var(--sb-fill);
-    border-radius: 10px;
-    padding: 2px 8px;
-}
-.pill.orange {
-    background: var(--sb-primary-soft);
-    color: var(--sb-primary-strong);
-}
-.thought {
-    background: #fafafa;
-    border-radius: 10px;
-    padding: 8px 12px;
-    display: grid;
-    gap: 4px;
-    line-height: 1.6;
-}
-.t-q {
-    font-weight: 600;
-}
-.t-a {
-    color: #1864ab;
-}
-.t-r {
-    color: var(--sb-text-2);
 }
 .small {
     font-size: 13px;

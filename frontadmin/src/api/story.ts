@@ -11,7 +11,7 @@ import { LLM } from './ai';
  *   predict 预测：读到一半猜后面会怎样，下一段揭晓（answer 为真实结果的下标）
  *   why     因果：为什么会这样
  *   logic   推理：用道理想一想、换个情况还成立吗
- *   open    开放讨论：没有标准答案，孩子说出想法后由 AI 导师回应（ai_hint 告诉 AI 回应时要强调什么）
+ *   open    开放讨论：没有标准答案，孩子说出想法后由 学习助手回应（ai_hint 告诉 AI 回应时要强调什么）
  */
 export type StoryCategory = 'shanhai' | 'myth' | 'history' | 'idiom' | 'fable';
 export type StoryRegion = 'cn' | 'world';
@@ -99,7 +99,7 @@ export interface StoryRead {
   total: number;
   /** 预测题猜中数 */
   predicted: number;
-  /** 开放讨论：题目、孩子的想法、导师的回应 */
+  /** 开放讨论：题目、孩子的想法、学习助手的回应 */
   thoughts: { prompt: string; answer: string; reply: string }[];
   minutes: number;
   points: number;
@@ -151,7 +151,7 @@ export interface StoryFinishResult {
 export const storyHall = (child_id: number) => get<StoryHall>('story/hall', { child_id });
 export const storyDetail = (id: number) => get<Story>('story/detail', { id });
 export const storyCreatures = (child_id: number) => get<CreatureCard[]>('story/creatures', { child_id });
-/** 开放讨论：把孩子的想法发给 AI 导师，返回鼓励式回应与追问 */
+/** 开放讨论：把孩子的想法发给 学习助手，返回鼓励式回应与追问 */
 export const storyDiscuss = (data: { story_id: number; child_id: number; prompt: string; answer: string }) => post<{ reply: string }>('story/discuss', data, LLM);
 /** 读完一篇：记录答题与想法，第一次读完加积分、解锁图鉴、检查勋章 */
 export const storyFinish = (data: {

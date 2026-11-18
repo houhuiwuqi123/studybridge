@@ -1,0 +1,49 @@
+# Study Bridges 后端配置模板（GoFrame）
+# 用法：复制成同目录的 config.yaml 再改（config.yaml 已加入 .gitignore，不会提交；后端启动只读 config.yaml）
+server:
+  address: ":8005"
+  serverAgent: "StudyBridges"
+  # 上传文件、电子课本等较大的请求
+  clientMaxBodySize: 600MB
+  logPath: "logs"
+  accessLogEnabled: true
+  errorStack: true
+
+database:
+  # 业务库：家庭、大模型、星辰学院……
+  default:
+    # mysql:账号:密码@tcp(地址:端口)/库名?参数
+    link: "mysql:studybridge:CHANGE_ME@tcp(127.0.0.1:3306)/studybridges?charset=utf8mb4&parseTime=true&loc=Local"
+    debug: false
+    maxIdle: 10
+    maxOpen: 100
+    maxLifetime: "30s"
+  # 后台 RBAC 库：sys_ 开头的表（部门、菜单、角色、账号）；删掉这一段则和业务库共用
+  admin:
+    link: "mysql:studybridge:CHANGE_ME@tcp(127.0.0.1:3306)/studybridges_admin?charset=utf8mb4&parseTime=true&loc=Local"
+    debug: false
+
+# 预留：以后多实例部署时给组队房间做广播（Redis Pub/Sub），目前未使用
+redis:
+  default:
+    address: "127.0.0.1:6379"
+    pass: ""
+    db: 0
+
+app:
+  # 登录令牌的签名密钥：上线前务必换成足够长的随机串
+  jwtSecret: "CHANGE_ME_TO_A_LONG_RANDOM_STRING"
+  # 令牌有效期（小时）
+  jwtHours: 12
+  # 允许跨域的前端地址（开发时 Vite 在 5174）
+  corsOrigins: ["http://localhost:5174", "http://127.0.0.1:5174"]
+  # 启动时自动建表（CREATE TABLE IF NOT EXISTS）并在空库里写入初始数据（菜单、角色、演示账号）
+  autoMigrate: true
+  seedDemo: true
+  # 家长上传的电子课本等文件放在这里（相对启动目录）
+  storagePath: "storage"
+
+logger:
+  path: "logs"
+  level: "info"
+  stdout: true

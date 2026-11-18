@@ -428,6 +428,8 @@ const ENGLISH: B = {
 };
 
 // ---------------------------------------------------------------- 展开成表
+/** 国家中小学智慧教育平台教材专区；管理员可以换成具体某一册的地址 */
+export const EBOOK_HOME = 'https://basic.smartedu.cn/tchMaterial';
 export const courseBooks: CourseBook[] = [];
 export const courseUnits: CourseUnit[] = [];
 export const courseLessons: CourseLesson[] = [];
@@ -448,7 +450,7 @@ const toPoint = (p: P, unit_id: number, lesson_id: number, sort: number): Course
 
 [CHINESE, MATH, ENGLISH].forEach(({ units, ...b }, bi) => {
   const book_id = bi + 1;
-  courseBooks.push({ ...b, id: book_id, status: 1, sort: bi, created_on: T0 });
+  courseBooks.push({ ...b, id: book_id, ebook_url: EBOOK_HOME, status: 1, sort: bi, created_on: T0, owner_id: 0 });
   units.forEach((u, ui) => {
     const unit_id = courseUnits.length + 1;
     courseUnits.push({ id: unit_id, book_id, no: u.no, title: u.title, goal: u.goal, weeks: u.weeks, sort: ui });
@@ -456,7 +458,7 @@ const toPoint = (p: P, unit_id: number, lesson_id: number, sort: number): Course
     (u.points ?? []).forEach((p) => coursePoints.push(toPoint(p, unit_id, 0, ps++)));
     (u.lessons ?? []).forEach((l, li) => {
       const lesson_id = courseLessons.length + 1;
-      courseLessons.push({ id: lesson_id, unit_id, kind: l.kind, no: l.no ?? '', title: l.title, optional: !!l.optional, author: l.author ?? '', content: l.content ?? '', sort: li });
+      courseLessons.push({ id: lesson_id, unit_id, kind: l.kind, no: l.no ?? '', title: l.title, optional: !!l.optional, author: l.author ?? '', content: l.content ?? '', page: null, sort: li });
       (l.points ?? []).forEach((p) => coursePoints.push(toPoint(p, unit_id, lesson_id, ps++)));
     });
   });

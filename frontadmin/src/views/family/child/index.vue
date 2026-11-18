@@ -25,7 +25,7 @@
                     <n-input v-model:value="form.name" :maxlength="20" />
                 </n-form-item-gi>
                 <n-form-item-gi label="昵称" span="2 400:1">
-                    <n-input v-model:value="form.nickname" :maxlength="20" placeholder="AI 导师会这样称呼 TA" />
+                    <n-input v-model:value="form.nickname" :maxlength="20" placeholder="学习助手会这样称呼 TA" />
                 </n-form-item-gi>
                 <n-form-item-gi label="性别" span="2 400:1">
                     <n-radio-group v-model:value="form.gender">
@@ -59,7 +59,7 @@
                     <n-switch v-model:value="form.status" :checked-value="1" :unchecked-value="0" />
                 </n-form-item-gi>
             </n-grid>
-            <div class="muted">开通登录账号后，会在后台创建一个「孩子」角色的用户，孩子登录后进入儿童模式（学习空间、成长看板、AI 导师）。</div>
+            <div class="muted">开通登录账号后，会在后台创建一个「孩子」角色的用户，孩子登录后进入儿童模式（学习空间、成长看板、学习助手）。</div>
         </n-form>
         <template #footer>
             <n-space justify="end">

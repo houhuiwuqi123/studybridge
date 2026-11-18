@@ -330,7 +330,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize));
 .assistant {
     display: flex;
     gap: 16px;
-    height: calc(100vh - 56px - 32px);
+    height: calc(100vh - 57px - 32px);
     min-height: 480px;
 }
 .chats {
@@ -598,7 +598,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize));
 }
 @media (max-width: 900px) {
     .assistant {
-        height: calc(100vh - 56px - 32px);
+        height: calc(100vh - 57px - 32px);
     }
     .bar-title {
         max-width: 160px;

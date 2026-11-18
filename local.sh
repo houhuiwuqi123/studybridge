@@ -1,0 +1,228 @@
+#!/usr/bin/env bash
+# =============================================================================
+# Study Bridges · 本地开发脚本（Windows Git Bash / Linux / macOS）
+#
+#   ./local.sh start      启动后端（:8005）和网页开发服务器（:5174）；后端代码改过会先重新编译
+#   ./local.sh stop       停止
+#   ./local.sh restart    重启（改了 Go 代码后用它：自动重新编译）
+#   ./local.sh status     状态 + 端口 + 接口自检
+#
+# 编译和运行都放在低优先级，Go 编译最多 2 个并发：不占满本机 CPU。
+# 后端配置：backend/manifest/config/config.yaml（不提交；第一次用从 config.example.yaml 复制）。日志：.run/*.log，框架日志 backend/logs
+# =============================================================================
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+APP_TITLE="Study Bridges"
+BACKEND="$ROOT/backend"
+WEB="$ROOT/frontadmin"
+RUN="$ROOT/.run"
+WEB_PORT="${WEB_PORT:-5174}"
+LINE="----------------------------------------------------------------------------------------"
+mkdir -p "$RUN"
+
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) OS=win; EXE="studybridge.exe" ;;
+  *) OS=unix; EXE="studybridge-dev" ;;        # 和生产的 Linux 二进制 backend/studybridge 分开
+esac
+
+if [ -t 1 ]; then C_OK=$'\e[32m'; C_WARN=$'\e[33m'; C_ERR=$'\e[31m'; C_DIM=$'\e[2m'; C_B=$'\e[1m'; C_0=$'\e[0m'; else C_OK=; C_WARN=; C_ERR=; C_DIM=; C_B=; C_0=; fi
+ok()   { echo "  ${C_OK}✔${C_0} $*"; }
+warn() { echo "  ${C_WARN}!${C_0} $*"; }
+bad()  { echo "  ${C_ERR}✘${C_0} $*"; }
+
+conf_file() { if [ -f "$BACKEND/manifest/config/config.yaml" ]; then echo "$BACKEND/manifest/config/config.yaml"; else echo "$BACKEND/manifest/config/config.example.yaml"; fi; }
+api_port() {
+  local p
+  p=$(sed -n '/^server:/,/^[^[:space:]#]/p' "$(conf_file)" | grep -m1 -E '^[[:space:]]+address:' | sed -E 's/.*:([0-9]+)["'\'']?[[:space:]]*$/\1/')
+  echo "${p:-8005}"
+}
+API_PORT=$(api_port)
+
+# ---------------------------------------------------------------- 进程工具（Windows 用 PowerShell，其余用 ps / kill）
+ps1() { powershell.exe -NoProfile -NonInteractive -Command "$1" 2>/dev/null | tr -d '\r'; }
+
+port_pid() {   # 监听这个端口的进程
+  if [ "$OS" = win ]; then
+    netstat -ano 2>/dev/null | tr -d '\r' | awk -v p=":$1" '$1=="TCP" && $4=="LISTENING" && substr($2, length($2)-length(p)+1)==p {print $5; exit}'
+  elif command -v lsof >/dev/null 2>&1; then
+    lsof -t -nP -iTCP:"$1" -sTCP:LISTEN 2>/dev/null | head -1
+  else
+    ss -ltnpH "sport = :$1" 2>/dev/null | sed -nE 's/.*pid=([0-9]+).*/\1/p' | head -1
+  fi
+}
+
+alive() {
+  [ -n "${1:-}" ] || return 1
+  if [ "$OS" = win ]; then tasklist //FI "PID eq $1" //NH 2>/dev/null | grep -q " $1 "; else kill -0 "$1" 2>/dev/null; fi
+}
+
+proc_cmd() {   # 进程的命令行（判断端口是不是被我们自己的程序占着）
+  if [ "$OS" = win ]; then ps1 "(Get-CimInstance Win32_Process -Filter 'ProcessId=$1').CommandLine"; else ps -o args= -p "$1" 2>/dev/null; fi
+}
+
+proc_info() {   # “内存 MB|启动时间”
+  if [ "$OS" = win ]; then
+    ps1 "\$p = Get-Process -Id $1 -ErrorAction SilentlyContinue; if (\$p) { '{0}|{1}' -f [int](\$p.WorkingSet64/1MB), \$p.StartTime.ToString('yyyy-MM-dd HH:mm:ss') }"
+  else
+    local rss start
+    rss=$(ps -o rss= -p "$1" 2>/dev/null | tr -d ' ')
+    start=$(ps -o lstart= -p "$1" 2>/dev/null)
+    start=$(date -d "$start" '+%F %T' 2>/dev/null || echo "$start")
+    echo "$(( ${rss:-0} / 1024 ))|$start"
+  fi
+}
+
+kill_tree() {
+  if [ "$OS" = win ]; then taskkill //PID "$1" //T //F >/dev/null 2>&1; else
+    kill -TERM "$1" 2>/dev/null; for _ in 1 2 3 4 5; do kill -0 "$1" 2>/dev/null || return 0; sleep 1; done; kill -KILL "$1" 2>/dev/null
+  fi
+}
+
+# 后台启动并放到低优先级，进程号写进 .run/<名字>.pid
+#   Windows：用 PowerShell 的 Start-Process 脱离当前终端（关掉 Git Bash 也不会停）。
+#   注意不能用 $(…) 去接它的输出：新进程会继承这根管道，$(…) 会一直等到它退出
+spawn() {   # spawn <名字> <工作目录> <程序> [参数…]
+  local name="$1" dir="$2" prog="$3"; shift 3
+  local log="$RUN/$name.log" pidf="$RUN/$name.pid"
+  rm -f "$pidf"
+  echo "===== $(date '+%F %T') 启动 =====" >> "$log"
+  if [ "$OS" = win ]; then
+    local args="" a
+    for a in "$@"; do args="$args'$a',"; done
+    args="${args%,}"
+    local wdir wlog werr wpid
+    wdir=$(cygpath -w "$dir"); wlog=$(cygpath -w "$RUN/$name.out.log"); werr=$(cygpath -w "$RUN/$name.err.log"); wpid=$(cygpath -w "$pidf")
+    powershell.exe -NoProfile -NonInteractive -Command "\$p = Start-Process -FilePath '$prog' $( [ -n "$args" ] && echo "-ArgumentList $args" ) -WorkingDirectory '$wdir' -WindowStyle Hidden -RedirectStandardOutput '$wlog' -RedirectStandardError '$werr' -PassThru; \$p.PriorityClass = 'BelowNormal'; Set-Content -Path '$wpid' -Value \$p.Id -Encoding ascii" >> "$log" 2>&1 < /dev/null
+  else
+    ( cd "$dir" && nohup nice -n 10 "$prog" "$@" >> "$log" 2>&1 < /dev/null & echo $! > "$pidf" )
+  fi
+  tr -d '\r\n ' < "$pidf" 2>/dev/null
+}
+
+# ---------------------------------------------------------------- 后端
+needs_build() {
+  [ -f "$BACKEND/$EXE" ] || return 0
+  [ -n "$(find "$BACKEND" \( -name '*.go' -o -name 'go.mod' -o -name 'go.sum' -o -path '*/manifest/sql/*' -o -path '*/manifest/data/*' \) -newer "$BACKEND/$EXE" -print -quit 2>/dev/null)" ]
+}
+
+build_backend() {
+  command -v go >/dev/null 2>&1 || { bad "没有找到 go，编译不了后端"; return 1; }
+  echo "  编译后端（低优先级，最多 2 个并发）…"
+  if ( cd "$BACKEND" && GOMAXPROCS=2 nice -n 19 go build -p 2 -o "$EXE.new" . ) > "$RUN/build.log" 2>&1; then
+    mv -f "$BACKEND/$EXE.new" "$BACKEND/$EXE" && ok "编译完成：backend/$EXE"
+  else
+    bad "编译失败："; sed 's/^/      /' "$RUN/build.log" | tail -20; rm -f "$BACKEND/$EXE.new"; return 1
+  fi
+}
+
+start_backend() {
+  local pid; pid=$(port_pid "$API_PORT")
+  if [ -n "$pid" ]; then
+    if proc_cmd "$pid" | grep -q "studybridge"; then ok "后端已经在运行（PID $pid）"; echo "$pid" > "$RUN/backend.pid"; return 0; fi
+    bad "端口 $API_PORT 被别的程序占着（PID $pid：$(proc_cmd "$pid" | cut -c1-80)），后端没有启动"; return 1
+  fi
+  if needs_build; then build_backend || return 1; fi
+  if [ "$OS" = win ]; then spawn backend "$BACKEND" "$(cygpath -w "$BACKEND/$EXE")" >/dev/null; else spawn backend "$BACKEND" "./$EXE" >/dev/null; fi
+  pid=$(tr -d '\r\n ' < "$RUN/backend.pid" 2>/dev/null)
+  for _ in $(seq 1 40); do
+    if curl -fsS -m 2 "http://127.0.0.1:$API_PORT/admin/health" >/dev/null 2>&1; then ok "后端已启动：http://127.0.0.1:$API_PORT（PID $pid）"; return 0; fi
+    alive "$pid" || break
+    sleep 1
+  done
+  bad "后端没有起来，最后几行日志："
+  tail -15 "$RUN/backend.out.log" "$RUN/backend.err.log" "$RUN/backend.log" 2>/dev/null | sed 's/^/      /'
+  return 1
+}
+
+start_web() {
+  local pid; pid=$(port_pid "$WEB_PORT")
+  if [ -n "$pid" ]; then
+    if proc_cmd "$pid" | grep -q "vite"; then ok "网页开发服务器已经在运行（PID $pid）"; echo "$pid" > "$RUN/web.pid"; return 0; fi
+    bad "端口 $WEB_PORT 被别的程序占着（PID $pid），网页开发服务器没有启动"; return 1
+  fi
+  [ -d "$WEB/node_modules" ] || { echo "  安装网页依赖（第一次）…"; ( cd "$WEB" && nice -n 19 npm install --no-audit --no-fund ) || return 1; }
+  spawn web "$WEB" node node_modules/vite/bin/vite.js --port "$WEB_PORT" --strictPort >/dev/null
+  pid=$(tr -d '\r\n ' < "$RUN/web.pid" 2>/dev/null)
+  for _ in $(seq 1 30); do
+    if curl -fsS -m 2 -o /dev/null "http://localhost:$WEB_PORT/" 2>/dev/null; then ok "网页开发服务器已启动：http://localhost:$WEB_PORT/（PID $pid）"; return 0; fi
+    alive "$pid" || break
+    sleep 1
+  done
+  bad "网页开发服务器没有起来，最后几行日志："
+  tail -15 "$RUN/web.out.log" "$RUN/web.err.log" "$RUN/web.log" 2>/dev/null | sed 's/^/      /'
+  return 1
+}
+
+stop_one() {   # stop_one <名字> <端口> <命令行关键字>
+  local name="$1" port="$2" key="$3" pid stopped=0
+  pid=$(cat "$RUN/$name.pid" 2>/dev/null || true)
+  if alive "$pid"; then kill_tree "$pid"; stopped=1; fi
+  rm -f "$RUN/$name.pid"
+  # 不是本脚本启动的（比如手动 go run / npm run dev），只要是本项目的程序也停掉
+  pid=$(port_pid "$port")
+  if [ -n "$pid" ]; then
+    if proc_cmd "$pid" | grep -q "$key"; then kill_tree "$pid"; stopped=1
+    else warn "端口 $port 上是别的程序（PID $pid），没有动它"; fi
+  fi
+  if [ "$stopped" = 1 ]; then ok "已停止 $name"; else echo "  ${C_DIM}$name 本来就没在运行${C_0}"; fi
+}
+
+# ---------------------------------------------------------------- 命令
+cmd_start() {
+  echo "${C_B}启动 $APP_TITLE（本地开发）${C_0}"
+  local rc=0
+  start_backend || rc=1
+  start_web || rc=1
+  echo; cmd_status; return $rc
+}
+
+cmd_stop() {
+  echo "${C_B}停止 $APP_TITLE（本地开发）${C_0}"
+  stop_one web "$WEB_PORT" "vite"
+  stop_one backend "$API_PORT" "studybridge"
+}
+
+row() {   # row <标签> <端口> <关键字>
+  local label="$1" port="$2" key="$3" pid info mem since
+  pid=$(port_pid "$port")
+  if [ -n "$pid" ] && proc_cmd "$pid" | grep -q "$key"; then
+    info=$(proc_info "$pid"); mem="${info%%|*}"; since="${info#*|}"
+    printf "  %-26s ${C_OK}运行中${C_0}  PID %-7s 内存 %-7s 启动于 %s\n" "$label" "$pid" "${mem} MB" "$since"
+  elif [ -n "$pid" ]; then
+    printf "  %-26s ${C_WARN}端口被占${C_0}  PID %s 不是本项目的程序\n" "$label" "$pid"
+  else
+    printf "  %-26s ${C_DIM}未运行${C_0}\n" "$label"
+  fi
+}
+
+cmd_status() {
+  local osname="Linux / macOS"; [ "$OS" = win ] && osname="Windows · Git Bash"
+  echo "${C_B}$APP_TITLE · 本地开发（$osname）${C_0}   API 端口 $API_PORT   网页端口 $WEB_PORT"
+  echo "        目录 $ROOT   配置 $(conf_file | sed "s#^$ROOT/##")"
+  echo "$LINE"
+  row "backend  ($EXE)" "$API_PORT" "studybridge"
+  row "frontend (vite)" "$WEB_PORT" "vite"
+  echo "$LINE"
+  local h
+  if h=$(curl -fsS -m 3 "http://127.0.0.1:$API_PORT/admin/health" 2>/dev/null); then
+    local st tb
+    st=$(echo "$h" | sed -nE 's/.*"status":"([a-z]+)".*/\1/p')
+    tb=$(echo "$h" | sed -nE 's/.*"tables":\{"actual":([0-9]+),"expected":([0-9]+)\}.*/\1\/\2/p')
+    [ -z "$tb" ] && tb=$(echo "$h" | sed -nE 's/.*"tables":\{"expected":([0-9]+),"actual":([0-9]+)\}.*/\2\/\1/p')
+    if [ "$st" = "ok" ]; then echo "        接口：http://127.0.0.1:$API_PORT/admin/health → ${C_OK}正常${C_0}（数据表 $tb）"
+    else echo "        接口：http://127.0.0.1:$API_PORT/admin/health → ${C_WARN}$st${C_0}（数据表 $tb，数据库或初始数据有问题）"; fi
+  else
+    echo "        接口：http://127.0.0.1:$API_PORT/admin/health → ${C_DIM}连不上${C_0}"
+  fi
+  echo "        网页：http://localhost:$WEB_PORT/"
+  echo "        日志：.run/backend*.log、.run/web*.log，框架日志 backend/logs"
+}
+
+case "${1:-}" in
+  start) cmd_start ;;
+  stop) cmd_stop ;;
+  restart) cmd_stop; echo; cmd_start ;;
+  status) cmd_status ;;
+  *) sed -n '3,8p' "$0" | sed 's/^# \{0,1\}//'; [ -n "${1:-}" ] && exit 1 ;;
+esac

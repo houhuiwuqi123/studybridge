@@ -2,7 +2,9 @@
  * 英语精读演示数据：按三年级上册 PEP 各单元主题编写的原创短文（不是教材原文），以及配套的小词典和生词本
  * 家长对照课本录入的课文用 source=family 保存，只在自己家里可见
  */
-import type { DictEntry, EnSentence, EnText, WordItem } from '@/api/english';
+import type { DictEntry, EnSentence, EnSeries, EnText, WordItem } from '@/api/english';
+import LIB from './enlib.json';
+import DICT from './endict.json';
 import { addDays, ymd } from '@/utils/study';
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -205,13 +207,49 @@ const D: Record<string, [string, string]> = {
   you: ['你；你们', '/juː/'],
   your: ['你的；你们的', '/jɔː(r)/'],
 };
-export const dictionary: Record<string, DictEntry> = Object.fromEntries(Object.entries(D).map(([k, [zh, phonetic]]) => [k, { zh, phonetic }]));
+/** 词典：采集的 ECDICT 词条（scripts/en_collect.py 按读物和词表用到的词筛出来的）打底，上面手写的常用词释义更适合孩子，优先 */
+export const dictionary: Record<string, DictEntry> = {
+  ...Object.fromEntries(Object.entries((DICT as unknown as { words: Record<string, [string, string]> }).words).map(([k, [zh, phonetic]]) => [k, { zh, phonetic }])),
+  ...Object.fromEntries(Object.entries(D).map(([k, [zh, phonetic]]) => [k, { zh, phonetic }])),
+};
+/** 不规则变化 → 原形（went → go） */
+export const wordBase = (DICT as unknown as { base: Record<string, string> }).base;
+
+interface LibText {
+  key: string;
+  series: string;
+  level: number;
+  title: string;
+  intro: string;
+  origin: string;
+  sentences: { en: string; zh: string }[];
+}
+const lib = LIB as unknown as { series: EnSeries[]; texts: LibText[]; wordlists: { key: string; title: string; words: string[] }[] };
+export const enSeries = lib.series;
+export const wordLists = lib.wordlists;
+/** 读物库的课文 id 从 1000 开始，和按单元的演示短文、家长导入的分开 */
+export const LIBRARY_ID_BASE = 1000;
+export const libraryTexts: EnText[] = lib.texts.map((t, i) => ({
+  id: LIBRARY_ID_BASE + i,
+  book_id: 0,
+  unit_id: 0,
+  title: t.title,
+  intro: t.intro,
+  sentences: t.sentences.map((x) => ({ speaker: '', en: x.en, zh: x.zh })),
+  glossary: {},
+  source: 'library',
+  series: t.series,
+  level: t.level,
+  origin: t.origin,
+  created_by: 0,
+  created_on: T0,
+}));
 
 /** unitOf：第 n 个英语单元的 id（由 mock/index 按课程库数据传入） */
 export function buildTexts(unitOf: (n: number) => { book_id: number; unit_id: number } | null): EnText[] {
   return DEMO.flatMap(([n, title, intro, sentences], i) => {
     const u = unitOf(n);
-    return u ? [{ id: i + 1, ...u, title, intro, sentences, glossary: {}, source: 'demo' as const, created_by: 0, created_on: T0 }] : [];
+    return u ? [{ id: i + 1, ...u, title, intro, sentences, glossary: {}, source: 'demo' as const, series: '', level: 0, origin: '', created_by: 0, created_on: T0 }] : [];
   });
 }
 
