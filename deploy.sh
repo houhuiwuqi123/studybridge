@@ -168,6 +168,27 @@ wait_healthy() {
   return 1
 }
 
+# JWT 密钥：配置里还是空的或模板里的 CHANGE_ME，就生成一个 64 位的随机串写进去（已经填过的不动）
+rand_hex() {
+  if command -v openssl >/dev/null 2>&1; then openssl rand -hex 32
+  else head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'; fi
+}
+ensure_jwt_secret() {
+  local line cur secret
+  line=$(grep -m1 -E '^[[:space:]]+jwtSecret:' "$CONF" || true)
+  if [ -z "$line" ]; then
+    warn "$CONF 里没有 app.jwtSecret 这一项，请照 config.example.yaml 补上"
+    return 0
+  fi
+  # 取出值：去掉键名、行尾注释和引号
+  cur=$(printf '%s' "$line" | sed -E 's/^[[:space:]]+jwtSecret:[[:space:]]*//; s/[[:space:]]+#.*$//' | tr -d "\"'")
+  if [ -n "$cur" ] && ! printf '%s' "$cur" | grep -q 'CHANGE_ME'; then return 0; fi
+  secret=$(rand_hex)
+  [ "${#secret}" -ge 64 ] || die "生成 JWT 密钥失败（没有 openssl，也读不了 /dev/urandom）"
+  sed -i -E "s|^([[:space:]]+jwtSecret:).*\$|\\1 \"$secret\"|" "$CONF"
+  ok "已生成 JWT 密钥并写入 $CONF（app.jwtSecret）"
+}
+
 cmd_install() {
   need_systemd; need_root install
   local force=0; [ "${1:-}" = "--build" ] && force=1
@@ -177,11 +198,16 @@ cmd_install() {
   if [ ! -f "$CONF" ] && [ -f "$CONF_DIR/config.local.yaml" ]; then
     mv "$CONF_DIR/config.local.yaml" "$CONF" && ok "已把 config.local.yaml 改名为 config.yaml"
   fi
+  local fresh=0
   if [ ! -f "$CONF" ]; then
-    cp "$CONF_DIR/config.example.yaml" "$CONF"
-    die "已从模板生成 $CONF：请填好数据库账号密码（database.default / database.admin）、app.jwtSecret 后再运行 install"
+    cp "$CONF_DIR/config.example.yaml" "$CONF" && chmod 600 "$CONF"
+    fresh=1
   fi
-  if grep -q 'CHANGE_ME' "$CONF"; then die "$CONF 里还有 CHANGE_ME，请先改成真实的数据库密码和 JWT 密钥"; fi
+  ensure_jwt_secret
+  if [ "$fresh" = 1 ]; then
+    die "已从模板生成 $CONF（JWT 密钥已自动生成）：请填好数据库账号密码（database.default / database.admin）后再运行 install"
+  fi
+  if grep -q 'CHANGE_ME' "$CONF"; then die "$CONF 里还有 CHANGE_ME，请先改成真实的数据库账号密码"; fi
   ok "配置：$CONF"
 
   if [ "$force" = 1 ] || ! is_linux_binary; then

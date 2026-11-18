@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AD ASTRA — 循此苦旅，直抵星辰 | 第一性原理未来思维实验</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Inter & JetBrains Mono & Noto Sans SC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+
+  <!-- Tailwind Custom Configuration -->
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            space: {
+              950: '#05070A', // 深空黑
+              900: '#0D1117', // 曜石暗灰
+              800: '#161B22',
+              700: '#21262D',
+            },
+            starship: '#F8FAFC', // 星舰白
+            thruster: '#38BDF8', // 推进器蓝
+            astra: '#F59E0B',    // 星辰金
+          },
+          fontFamily: {
+            sans: ['Inter', '"Noto Sans SC"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          animation: {
+            'spin-slow': 'spin 28s linear infinite',
+            'spin-reverse-slow': 'spinReverse 36s linear infinite',
+            'pulse-glow': 'pulseGlow 4s ease-in-out infinite',
+            'float': 'float 6s ease-in-out infinite',
+          },
+          keyframes: {
+            spinReverse: {
+              '0%': { transform: 'rotate(360deg)' },
+              '100%': { transform: 'rotate(0deg)' },
+            },
+            pulseGlow: {
+              '0%, 100%': { opacity: 0.45 },
+              '50%': { opacity: 0.9 },
+            },
+            float: {
+              '0%, 100%': { transform: 'translateY(0px)' },
+              '50%': { transform: 'translateY(-10px)' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* 全局深空滚动条与选中色 */
+    body {
+      background-color: #05070A;
+      color: #F8FAFC;
+      overflow-x: hidden;
+    }
+
+    ::selection {
+      background-color: rgba(56, 189, 248, 0.25);
+      color: #38BDF8;
+    }
+
+    /* 磨砂玻璃导航栏 */
+    .glass-nav {
+      background: rgba(5, 7, 10, 0.72);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(248, 250, 252, 0.08);
+    }
+
+    /* 微光卡片悬停效果 (Spotlight Hover) */
+    .spotlight-card {
+      position: relative;
+      background-color: #0D1117;
+      border: 1px solid rgba(248, 250, 252, 0.08);
+      overflow: hidden;
+      transition: border-color 0.3s ease, transform 0.3s ease;
+    }
+
+    .spotlight-card:hover {
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+
+    .spotlight-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: radial-gradient(
+        520px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+        rgba(56, 189, 248, 0.16),
+        transparent 45%
+      );
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+
+    .spotlight-card:hover::before {
+      opacity: 1;
+    }
+
+    /* 星轨网格背景纹理 */
+    .bg-grid-space {
+      background-size: 48px 48px;
+      background-image: 
+        linear-gradient(to right, rgba(248, 250, 252, 0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(248, 250, 252, 0.03) 1px, transparent 1px);
+    }
+
+    /* 遥测扫描线微效 */
+    .telemetry-scan {
+      background: linear-gradient(
+        180deg,
+        transparent 0%,
+        rgba(56, 189, 248, 0.06) 50%,
+        transparent 100%
+      );
+    }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-thruster/20 selection:text-thruster">
+
+  <!-- 全局动态星空粒子 Canvas -->
+  <canvas id="starfieldCanvas" class="fixed inset-0 z-0 pointer-events-none w-full h-full"></canvas>
+
+  <!-- 顶部环境光晕 -->
+  <div class="fixed top-[-20%] left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-thruster/10 blur-[150px] rounded-full pointer-events-none z-0"></div>
+
+  <!-- 1. 顶部导航栏 (Glassmorphism) -->
+  <header class="fixed top-0 inset-x-0 z-50 glass-nav transition-all duration-300">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between">
+      <!-- 品牌 Logo -->
+      <a href="#" class="flex items-center gap-3 group">
+        <div class="relative w-9 h-9 rounded-xl bg-space-900 border border-thruster/40 flex items-center justify-center shadow-[0_0_15px_rgba(56,189,248,0.2)] group-hover:border-thruster transition-colors">
+          <!-- 星轨 SVG 图标 -->
+          <svg class="w-5 h-5 text-thruster" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-32 12 12)" class="opacity-80" />
+            <circle cx="12" cy="12" r="2.5" fill="#F59E0B" stroke="none" />
+            <circle cx="19.5" cy="7.5" r="1.2" fill="#38BDF8" stroke="none" />
+          </svg>
+        </div>
+        <div class="flex flex-col">
+          <span class="font-mono font-bold tracking-[0.2em] text-base sm:text-lg text-starship">AD ASTRA</span>
+          <span class="font-mono text-[10px] tracking-widest text-slate-400 uppercase hidden sm:block">PER ASPERA AD ASTRA</span>
+        </div>
+      </a>
+
+      <!-- 桌面端导航链接 -->
+      <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-slate-300">
+        <a href="#origin" class="hover:text-thruster transition-colors py-2">起源故事</a>
+        <a href="#philosophy" class="hover:text-thruster transition-colors py-2">核心哲学</a>
+        <a href="#curriculum" class="hover:text-thruster transition-colors py-2">四维课程</a>
+        <a href="#sandbox" class="hover:text-thruster transition-colors py-2 flex items-center gap-1.5">
+          <span>困境沙盒</span>
+          <span class="w-1.5 h-1.5 rounded-full bg-astra animate-ping"></span>
+        </a>
+      </nav>
+
+      <!-- 右侧操作按钮 -->
+      <div class="flex items-center gap-3">
+        <a href="#sandbox" class="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-mono uppercase tracking-wider bg-thruster/10 text-thruster border border-thruster/30 hover:bg-thruster hover:text-space-950 font-semibold transition-all duration-200">
+          <span>启动模拟舱</span>
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+          </svg>
+        </a>
+
+        <!-- 移动端汉堡菜单按钮 -->
+        <button id="mobileMenuBtn" aria-label="打开菜单" class="md:hidden p-2.5 rounded-lg bg-space-900 border border-slate-800 text-slate-300 hover:text-starship">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 移动端折叠菜单 -->
+    <div id="mobileMenu" class="hidden md:hidden bg-space-900/95 backdrop-blur-xl border-b border-slate-800 px-4 pt-2 pb-5 space-y-2">
+      <a href="#origin" class="mobile-link block px-3 py-2.5 rounded-lg text-sm text-slate-300 hover:bg-space-800 hover:text-thruster">起源故事</a>
+      <a href="#philosophy" class="mobile-link block px-3 py-2.5 rounded-lg text-sm text-slate-300 hover:bg-space-800 hover:text-thruster">核心哲学</a>
+      <a href="#curriculum" class="mobile-link block px-3 py-2.5 rounded-lg text-sm text-slate-300 hover:bg-space-800 hover:text-thruster">四维课程</a>
+      <a href="#sandbox" class="mobile-link block px-3 py-2.5 rounded-lg text-sm text-astra font-medium hover:bg-space-800">困境挑战沙盒 (Interactive)</a>
+    </div>
+  </header>
+
+  <!-- 2. HERO 首屏区域 -->
+  <section class="relative z-10 pt-28 pb-20 sm:pt-36 sm:pb-28 lg:pt-44 lg:pb-36 bg-grid-space border-b border-slate-800/60">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
+        
+        <!-- 左侧文案区 -->
+        <div class="lg:col-span-7 space-y-7 text-left">
+          <!-- 标签徽章 -->
+          <div class="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-space-900/90 border border-thruster/30 shadow-[0_0_20px_rgba(56,189,248,0.12)]">
+            <span class="w-2 h-2 rounded-full bg-thruster animate-pulse"></span>
+            <span class="font-mono text-[11px] sm:text-xs tracking-wider text-thruster uppercase">
+              PER ASPERA AD ASTRA · 源自 SPACEX 工厂深处的未来思维实验
+            </span>
+          </div>
+
+          <!-- 震撼主标题 -->
+          <h1 class="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-starship leading-[1.15]">
+            <span class="block font-mono text-thruster text-2xl sm:text-3xl lg:text-4xl tracking-[0.15em] mb-2">AD ASTRA</span>
+            循此苦旅，<span class="bg-gradient-to-r from-starship via-thruster to-astra bg-clip-text text-transparent">直抵星辰</span>
+          </h1>
+
+          <!-- 副标题 -->
+          <p class="text-base sm:text-lg lg:text-xl text-slate-300 leading-relaxed max-w-2xl font-light">
+            抛弃工业时代的流水线，用<strong class="text-starship font-semibold">第一性原理</strong>重塑下一代的思维底座。这里没有死记硬背的年级枷锁，只有直面物理本质的硬核探索与复杂系统博弈。
+          </p>
+
+          <!-- CTA 按钮组 -->
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 pt-2">
+            <a href="#curriculum" class="inline-flex items-center justify-center gap-2.5 px-7 py-4 rounded-xl bg-thruster text-space-950 font-bold text-sm sm:text-base shadow-[0_0_30px_rgba(56,189,248,0.35)] hover:bg-sky-300 hover:scale-[1.02] transition-all">
+              <span>探索核心课程体系</span>
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
+            </a>
+
+            <a href="#sandbox" class="inline-flex items-center justify-center gap-2.5 px-7 py-4 rounded-xl bg-space-900 text-starship font-semibold text-sm sm:text-base border border-slate-700 hover:border-astra/60 hover:text-astra transition-all">
+              <svg class="w-4 h-4 text-astra" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span>体验模拟困境挑战</span>
+            </a>
+          </div>
+
+          <!-- 航天遥测数据条 -->
+          <div class="grid grid-cols-3 gap-4 pt-6 border-t border-slate-800/80 max-w-xl font-mono">
+            <div>
+              <div class="text-xs text-slate-500 uppercase">ORIGIN // 创立年份</div>
+              <div class="text-lg sm:text-xl font-bold text-starship mt-0.5">2014 <span class="text-xs text-thruster font-normal">HAWTHORNE</span></div>
+            </div>
+            <div>
+              <div class="text-xs text-slate-500 uppercase">METHOD // 核心方法论</div>
+              <div class="text-lg sm:text-xl font-bold text-astra mt-0.5">1ST <span class="text-xs text-slate-400 font-normal">PRINCIPLES</span></div>
+            </div>
+            <div>
+              <div class="text-xs text-slate-500 uppercase">STRUCTURE // 学制模式</div>
+              <div class="text-lg sm:text-xl font-bold text-starship mt-0.5">0 <span class="text-xs text-thruster font-normal">GRADE LOCKS</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右侧纯 SVG/CSS 动态航天轨道/星舰遥测拓扑视觉组件 -->
+        <div class="lg:col-span-5 flex items-center justify-center">
+          <div class="relative w-full max-w-[440px] aspect-square rounded-3xl bg-space-900/80 border border-slate-800/90 p-6 flex items-center justify-center shadow-2xl overflow-hidden animate-float">
+            <!-- 四角遥测准星 -->
+            <div class="absolute top-4 left-4 font-mono text-[10px] text-slate-500 leading-tight">
+              SYS.TELEMETRY // 01<br/>
+              ORBIT: LEO -> MARS
+            </div>
+            <div class="absolute top-4 right-4 font-mono text-[10px] text-thruster flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-thruster animate-ping"></span>
+              ACTIVE
+            </div>
+            <div class="absolute bottom-4 left-4 font-mono text-[10px] text-slate-500">
+              ΔV: 9.4 KM/S | ISP: 380S
+            </div>
+            <div class="absolute bottom-4 right-4 font-mono text-[10px] text-astra">
+              ASTRA-CORE v4.2
+            </div>
+
+            <!-- 动态轨道拓扑 SVG -->
+            <svg class="w-full h-full" viewBox="0 0 400 400" fill="none">
+              <defs>
+                <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.35" />
+                  <stop offset="60%" stop-color="#38BDF8" stop-opacity="0.05" />
+                  <stop offset="100%" stop-color="#05070A" stop-opacity="0" />
+                </radialGradient>
+                <linearGradient id="orbitGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.8" />
+                  <stop offset="50%" stop-color="#F59E0B" stop-opacity="0.6" />
+                  <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.1" />
+                </linearGradient>
+              </defs>
+
+              <!-- 中心光晕 -->
+              <circle cx="200" cy="200" r="160" fill="url(#coreGlow)" />
+
+              <!-- 静态坐标十字线 -->
+              <line x1="200" y1="25" x2="200" y2="375" stroke="#1E293B" stroke-width="1" stroke-dasharray="3 3" />
+              <line x1="25" y1="200" x2="375" y2="200" stroke="#1E293B" stroke-width="1" stroke-dasharray="3 3" />
+
+              <!-- 外圈旋转刻度环 -->
+              <g class="origin-center animate-spin-slow" style="transform-origin: 200px 200px;">
+                <circle cx="200" cy="200" r="158" stroke="#334155" stroke-width="1" stroke-dasharray="6 8" />
+                <circle cx="200" cy="42" r="4" fill="#38BDF8" />
+                <circle cx="358" cy="200" r="3" fill="#F59E0B" />
+              </g>
+
+              <!-- 倾斜椭圆星轨 1 -->
+              <g class="origin-center animate-spin-reverse-slow" style="transform-origin: 200px 200px;">
+                <ellipse cx="200" cy="200" rx="135" ry="52" transform="rotate(-30 200 200)" stroke="url(#orbitGrad)" stroke-width="1.5" />
+                <circle cx="316" cy="133" r="4.5" fill="#F8FAFC" />
+              </g>
+
+              <!-- 倾斜椭圆星轨 2 -->
+              <g class="origin-center animate-spin-slow" style="transform-origin: 200px 200px;">
+                <ellipse cx="200" cy="200" rx="135" ry="52" transform="rotate(30 200 200)" stroke="#38BDF8" stroke-opacity="0.4" stroke-width="1.2" />
+                <circle cx="84" cy="133" r="4" fill="#F59E0B" />
+              </g>
+
+              <!-- 内核多边形拓扑 -->
+              <polygon points="200,145 248,172 248,228 200,255 152,228 152,172" stroke="#38BDF8" stroke-width="1.5" fill="rgba(56, 189, 248, 0.06)" />
+              <circle cx="200" cy="200" r="24" stroke="#F59E0B" stroke-width="1.5" stroke-dasharray="4 3" />
+              <circle cx="200" cy="200" r="8" fill="#F8FAFC" />
+            </svg>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. 起源故事与对比矩阵 (Split-Screen 对比) -->
+  <section id="origin" class="relative z-10 py-20 sm:py-28 border-b border-slate-800/60">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      
+      <!-- 起源故事顶部陈述 -->
+      <div class="max-w-4xl mx-auto text-center space-y-6 mb-16 sm:mb-20">
+        <div class="font-mono text-xs tracking-[0.25em] text-astra uppercase">01 // THE ORIGIN · 起源故事</div>
+        <h2 class="text-3xl sm:text-4xl lg:text-5xl font-bold text-starship tracking-tight">
+          诞生于火箭制造车间旁的教育革命
+        </h2>
+        <p class="text-slate-300 text-base sm:text-lg leading-relaxed">
+          2014 年，在加州霍桑市 SpaceX 总部的火箭制造车间旁，埃隆·马斯克（Elon Musk）与教育家约书亚·达恩（Joshua Dahn）共同创立了被《华盛顿邮报》称为<span class="text-starship font-medium">“世界上最神秘、最独一无二的学校”</span>——<span class="text-thruster font-mono font-semibold">Ad Astra</span>（拉丁语：通往星辰）。
+        </p>
+
+        <!-- 马斯克核心教育金句高亮框 -->
+        <blockquote class="relative p-6 sm:p-8 rounded-2xl bg-space-900/90 border border-astra/30 text-left sm:text-center shadow-[0_0_40px_rgba(245,158,11,0.08)]">
+          <div class="font-mono text-xs text-astra mb-2 tracking-widest uppercase">FIRST PRINCIPLES AXIOM // 核心公理</div>
+          <p class="text-lg sm:text-2xl font-bold text-starship leading-snug">
+            “不要教孩子如何使用螺丝刀，而是直接把一台引擎放在他们面前。”
+          </p>
+          <footer class="mt-3 text-xs sm:text-sm font-mono text-slate-400">
+            — ELON MUSK · ON REDESIGNING EDUCATION AT SPACEX
+          </footer>
+        </blockquote>
+      </div>
+
+      <!-- 左右双栏对比矩阵 (Split-Screen Comparison) -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
+        
+        <!-- 左侧：传统工业流水线教育 -->
+        <div class="rounded-2xl bg-space-900/50 border border-slate-800/80 p-6 sm:p-8 lg:p-10 flex flex-col justify-between opacity-90">
+          <div>
+            <div class="flex items-center justify-between pb-6 mb-6 border-b border-slate-800">
+              <div>
+                <span class="font-mono text-xs text-slate-500 uppercase tracking-wider">LEGACY SYSTEM // 19TH CENTURY</span>
+                <h3 class="text-xl sm:text-2xl font-bold text-slate-300 mt-1">传统工业流水线教育</h3>
+              </div>
+              <span class="px-3 py-1 rounded-md bg-slate-800 text-slate-400 font-mono text-xs">OUTDATED</span>
+            </div>
+
+            <ul class="space-y-5">
+              <li class="flex items-start gap-3.5">
+                <span class="mt-1 w-5 h-5 rounded-full bg-rose-500/10 border border-rose-500/30 text-rose-400 flex items-center justify-center text-xs shrink-0">✕</span>
+                <div>
+                  <h4 class="font-semibold text-slate-200">按年龄死板分班</h4>
+                  <p class="text-sm text-slate-400 mt-1">像工厂制造同一批次产品一样，仅凭出生年份将认知进度迥异的孩子强行捆绑在统一进度条上。</p>
+                </div>
+              </li>
+              <li class="flex items-start gap-3.5">
+                <span class="mt-1 w-5 h-5 rounded-full bg-rose-500/10 border border-rose-500/30 text-rose-400 flex items-center justify-center text-xs shrink-0">✕</span>
+                <div>
+                  <h4 class="font-semibold text-slate-200">先教工具，后找问题</h4>
+                  <p class="text-sm text-slate-400 mt-1">强迫学生花费数年背诵抽象公式与孤立语法，却从未让他们见识过真正需要用到这些工具的现实难题。</p>
+                </div>
+              </li>
+              <li class="flex items-start gap-3.5">
+                <span class="mt-1 w-5 h-5 rounded-full bg-rose-500/10 border border-rose-500/30 text-rose-400 flex items-center justify-center text-xs shrink-0">✕</span>
+                <div>
+                  <h4 class="font-semibold text-slate-200">标准答案与恐惧试错</h4>
+                  <p class="text-sm text-slate-400 mt-1">用单一分数惩罚犯错，导致学生习惯寻找“题干暗示”而非独立思考，面对真实世界的模糊性时束手无策。</p>
+                </div>
+              </li>
+              <li class="flex items-start gap-3.5">
+                <span class="mt-1 w-5 h-5 rounded-full bg-rose-500/10 border border-rose-500/30 text-rose-400 flex items-center justify-center text-xs shrink-0">✕</span>
+                <div>
+                  <h4 class="font-semibold text-slate-200">孤立学科记忆</h4>
+                  <p class="text-sm text-slate-400 mt-1">物理、数学、代码与伦理被割裂在互不往来的课表中，无法形成解决复杂工程问题的系统合力。</p>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- 右侧：AD ASTRA 第一性原理教育 -->
+        <div class="spotlight-card rounded-2xl p-6 sm:p-8 lg:p-10 border-thruster/40 shadow-[0_0_50px_rgba(56,189,248,0.08)] flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between pb-6 mb-6 border-b border-slate-800">
+              <div>
+                <span class="font-mono text-xs text-thruster uppercase tracking-wider">NEXT-GEN PARADIGM // AD ASTRA</span>
+                <h3 class="text-xl sm:text-2xl font-bold text-starship mt-1">AD ASTRA 第一性原理教育</h3>
+              </div>
+              <span class="px-3 py-1 rounded-md bg-thruster/15 border border-thruster/40 text-thruster font-mono text-xs font-semibold">OPTIMAL</span>
+            </div>
+
+            <ul class="space-y-5">
+              <li class="flex items-start gap-3.5">
+                <span class="mt-1 w-5 h-5 rounded-full bg-thruster/15 border border-thruster/40 text-thruster flex items-center justify-center text-xs shrink-0">✓</span>
+                <div>
+                  <h4 class="font-semibold text-starship">去年级化能力跃迁</h4>
+                  <p class="text-sm text-slate-300 mt-1">彻底取消年级划分，依据认知深度与项目兴趣动态组队，允许 8 岁与 13 岁的学生在同一个航天课题中并肩协作。</p>
+                </div>
+              </li>
+              <li class="flex items-start gap-3.5">
+                <span class="mt-1 w-5 h-5 rounded-full bg-thruster/15 border border-thruster/40 text-thruster flex items-center justify-center text-xs shrink-0">✓</span>
+                <div>
+                  <h4 class="font-semibold text-starship">先见问题，再学工具</h4>
+                  <p class="text-sm text-slate-300 mt-1">直接抛出“如何设计火星生命维持系统”等硬核任务，当遭遇卡点时，微积分、物理与编程作为刚需武器自然引入。</p>
+                </div>
+              </li>
+              <li class="flex items-start gap-3.5">
+                <span class="mt-1 w-5 h-5 rounded-full bg-thruster/15 border border-thruster/40 text-thruster flex items-center justify-center text-xs shrink-0">✓</span>
+                <div>
+                  <h4 class="font-semibold text-starship">拥抱复杂困境博弈</h4>
+                  <p class="text-sm text-slate-300 mt-1">在资源稀缺、信息不对称的“困境挑战（Conundrums）”中高频迭代试错，锻造独立判断、风险权衡与领导力。</p>
+                </div>
+              </li>
+              <li class="flex items-start gap-3.5">
+                <span class="mt-1 w-5 h-5 rounded-full bg-thruster/15 border border-thruster/40 text-thruster flex items-center justify-center text-xs shrink-0">✓</span>
+                <div>
+                  <h4 class="font-semibold text-starship">跨学科底层推导</h4>
+                  <p class="text-sm text-slate-300 mt-1">剥离经验类比，直击物理规律与逻辑公理，将科学与人文伦理融为一体，培养真正的未来架构师。</p>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. 四大核心哲学 (Bento Grid 便当盒卡片布局) -->
+  <section id="philosophy" class="relative z-10 py-20 sm:py-28 border-b border-slate-800/60">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      
+      <div class="flex flex-col md:flex-row md:items-end justify-between mb-14 gap-6">
+        <div>
+          <div class="font-mono text-xs tracking-[0.25em] text-thruster uppercase mb-3">02 // CORE PILLARS · 核心哲学</div>
+          <h2 class="text-3xl sm:text-4xl lg:text-5xl font-bold text-starship tracking-tight">重塑未来人才的四大底层支柱</h2>
+        </div>
+        <p class="text-slate-400 text-sm sm:text-base max-w-md">
+          移动光标探索每一个思维模块，理解 Ad Astra 如何将硬核工程思维注入日常学习。
+        </p>
+      </div>
+
+      <!-- Bento Grid 便当盒不对称网格 -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+        
+        <!-- 卡片 01 (占 7 列) -->
+        <div class="spotlight-card md:col-span-7 rounded-2xl p-7 sm:p-9 flex flex-col justify-between group">
+          <div>
+            <div class="flex items-center justify-between mb-6">
+              <span class="font-mono text-xs px-3 py-1 rounded-full bg-thruster/10 text-thruster border border-thruster/25">PILLAR 01 // AXIOMATIC</span>
+              <span class="font-mono text-3xl font-bold text-slate-800 group-hover:text-thruster/30 transition-colors">01</span>
+            </div>
+            <h3 class="text-2xl font-bold text-starship mb-2">第一性原理思维</h3>
+            <p class="font-mono text-xs text-thruster mb-4">First Principles Thinking</p>
+            <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+              拒绝“因为别人一直这么做，所以我也这么做”的类比思维。引导学生像物理学家一样，把复杂系统拆解至不可再分的基本物理事实与逻辑公理，从零开始重新推导最优解。
+            </p>
+          </div>
+          <!-- 装饰性物理拆解示意条 -->
+          <div class="mt-8 pt-5 border-t border-slate-800/80 flex items-center justify-between font-mono text-xs text-slate-400">
+            <span>COMPLEX PROBLEM</span>
+            <span class="text-thruster">──► DECONSTRUCT ──►</span>
+            <span class="text-astra">FUNDAMENTAL TRUTHS</span>
+          </div>
+        </div>
+
+        <!-- 卡片 02 (占 5 列) -->
+        <div class="spotlight-card md:col-span-5 rounded-2xl p-7 sm:p-9 flex flex-col justify-between group">
+          <div>
+            <div class="flex items-center justify-between mb-6">
+              <span class="font-mono text-xs px-3 py-1 rounded-full bg-astra/10 text-astra border border-astra/25">PILLAR 02 // DRIVEN</span>
+              <span class="font-mono text-3xl font-bold text-slate-800 group-hover:text-astra/30 transition-colors">02</span>
+            </div>
+            <h3 class="text-2xl font-bold text-starship mb-2">先见问题，再学工具</h3>
+            <p class="font-mono text-xs text-astra mb-4">Problem Before Tool</p>
+            <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+              知识不是提前囤积的负担，而是解决眼前危机的刚需武器。当学生致力于优化火箭回收轨迹时，向量微积分与控制论自然成为他们主动渴求的工具。
+            </p>
+          </div>
+          <div class="mt-8 pt-5 border-t border-slate-800/80 font-mono text-xs text-slate-400 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-astra"></span>
+            <span>NEED-DRIVEN ACQUISITION</span>
+          </div>
+        </div>
+
+        <!-- 卡片 03 (占 5 列) -->
+        <div class="spotlight-card md:col-span-5 rounded-2xl p-7 sm:p-9 flex flex-col justify-between group">
+          <div>
+            <div class="flex items-center justify-between mb-6">
+              <span class="font-mono text-xs px-3 py-1 rounded-full bg-astra/10 text-astra border border-astra/25">PILLAR 03 // SIMULATION</span>
+              <span class="font-mono text-3xl font-bold text-slate-800 group-hover:text-astra/30 transition-colors">03</span>
+            </div>
+            <h3 class="text-2xl font-bold text-starship mb-2">困境博弈与系统思维</h3>
+            <p class="font-mono text-xs text-astra mb-4">Conundrums & Systems Thinking</p>
+            <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+              通过高频动态策略模拟游戏（Synthesis），将孩子置于资源有限、变量实时演化的多方博弈中，训练大局观、风险评估以及在不确定性下快速拍板的能力。
+            </p>
+          </div>
+          <div class="mt-8 pt-5 border-t border-slate-800/80 font-mono text-xs text-slate-400 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-thruster"></span>
+            <span>MULTI-AGENT GAME THEORY</span>
+          </div>
+        </div>
+
+        <!-- 卡片 04 (占 7 列) -->
+        <div class="spotlight-card md:col-span-7 rounded-2xl p-7 sm:p-9 flex flex-col justify-between group">
+          <div>
+            <div class="flex items-center justify-between mb-6">
+              <span class="font-mono text-xs px-3 py-1 rounded-full bg-thruster/10 text-thruster border border-thruster/25">PILLAR 04 // AUTONOMY</span>
+              <span class="font-mono text-3xl font-bold text-slate-800 group-hover:text-thruster/30 transition-colors">04</span>
+            </div>
+            <h3 class="text-2xl font-bold text-starship mb-2">去年级化的能力跃迁</h3>
+            <p class="font-mono text-xs text-thruster mb-4">Age-Agnostic Mastery</p>
+            <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+              打破“7 岁读一年级、8 岁读二年级”的生理年龄藩篱。学校甚至引入内部微型经济系统（Astra 货币与自主选课投票权），让学生在真实自治与跨龄协作中实现认知指数级跃迁。
+            </p>
+          </div>
+          <div class="mt-8 pt-5 border-t border-slate-800/80 flex items-center justify-between font-mono text-xs text-slate-400">
+            <span>NO GRADE BORDERS</span>
+            <span class="text-thruster">──► SELF-PACED VELOCITY</span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. 四维课程矩阵 (Curriculum Architecture) -->
+  <section id="curriculum" class="relative z-10 py-20 sm:py-28 border-b border-slate-800/60 bg-space-900/30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      
+      <div class="text-center max-w-3xl mx-auto mb-16">
+        <div class="font-mono text-xs tracking-[0.25em] text-astra uppercase mb-3">03 // CURRICULUM ARCHITECTURE · 四维课程矩阵</div>
+        <h2 class="text-3xl sm:text-4xl lg:text-5xl font-bold text-starship tracking-tight">面向星际与 AI 时代的硬核能力图谱</h2>
+        <p class="text-slate-400 text-sm sm:text-base mt-4">
+          摒弃碎片化的应试科目，所有项目均围绕四大核心能力域展开跨学科实战。
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        
+        <!-- 课程 01 -->
+        <div class="spotlight-card rounded-2xl p-6 flex flex-col justify-between">
+          <div>
+            <div class="w-12 h-12 rounded-xl bg-thruster/10 border border-thruster/30 flex items-center justify-center text-thruster mb-6">
+              <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+              </svg>
+            </div>
+            <div class="font-mono text-xs text-thruster mb-1">MODULE 01</div>
+            <h3 class="text-xl font-bold text-starship">人工智能与底层编码</h3>
+            <p class="font-mono text-xs text-slate-400 mb-4">AI & Coding</p>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              超越简单的图形化积木拖拽。深入理解信息编译、密码学原理、神经网络基础与算法逻辑，从 AI 工具的使用者进化为规则与系统的构建者。
+            </p>
+          </div>
+          <div class="mt-6 pt-4 border-t border-slate-800 flex flex-wrap gap-2 font-mono text-[11px] text-slate-400">
+            <span class="px-2 py-0.5 rounded bg-space-950 border border-slate-800">算法逻辑</span>
+            <span class="px-2 py-0.5 rounded bg-space-950 border border-slate-800">密码学</span>
+            <span class="px-2 py-0.5 rounded bg-space-950 border border-slate-800">LLM 协同</span>
+          </div>
+        </div>
+
+        <!-- 课程 02 -->
+        <div class="spotlight-card rounded-2xl p-6 flex flex-col justify-between">
+          <div>
+            <div class="w-12 h-12 rounded-xl bg-astra/10 border border-astra/30 flex items-center justify-center text-astra mb-6">
+              <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+              </svg>
+            </div>
+            <div class="font-mono text-xs text-astra mb-1">MODULE 02</div>
+            <h3 class="text-xl font-bold text-starship">应用科学与硬核工程</h3>
+            <p class="font-mono text-xs text-slate-400 mb-4">Applied Science & Engineering</p>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              围绕新能源系统、航天推进器原理、机器人设计与材料科学展开项目制实战（PBL），在真实硬件拆解与迭代中掌握物理学核心定律。
+            </p>
+          </div>
+          <div class="mt-6 pt-4 border-t border-slate-800 flex flex-wrap gap-2 font-mono text-[11px] text-slate-400">
+            <span class="px-2 py-0.5 rounded bg-space-950 border border-slate-800">轨道力学</span>
+            <span class="px-2 py-0.5 rounded bg-space-950 border border-slate-800">机器人设计</span>
+            <span class="px-2 py-0.5 rounded bg-space-950 border border-slate-800">能源工程</span>
+          </div>
+        </div>
+
+        <!-- 课程 03 -->
+        <div class="spotlight-card rounded-2xl p-6 flex flex-col justify-between">
+          <div>
+            <div class="w-12 h-12 rounded-xl bg-thruster/10 border border-thruster/30 flex items-center justify-center text-thruster mb-6">
+              <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5" />
+              </svg>
+            </div>
+            <div class="font-mono text-xs text-thruster mb-1">MODULE 03</div>
+            <h3 class="text-xl font-bold text-starship">复杂系统与策略博弈</h3>
+            <p class="font-mono text-xs text-slate-400 mb-4">Game-Based Systems</p>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              通过定制多维模拟沙盒训练动态决策。学生必须在信息不完整、规则不断演化的团队对抗中学会谈判、资源调配与混沌局势推演。
+            </p>
+          </div>
+          <div class="mt-6 pt-4 border-t border-slate-800 flex flex-wrap gap-2 font-mono text-[11px] text-slate-400">
+            <span class="px-2 py-0.5 rounded bg-space-950 border border-slate-800">博弈论</span>
+            <span class="px-2 py-0.5 rounded bg-space-950 border border-slate-800">资源分配</span>
+            <span class="px-2 py-0.5 rounded bg-space-950 border border-slate-800">危机决策</span>
+          </div>
+        </div>
+
+        <!-- 课程 04 -->
+        <div class="spotlight-card rounded-2xl p-6 flex flex-col justify-between">
+          <div>
+            <div class="w-12 h-12 rounded-xl bg-astra/10 border border-astra/30 flex items-center justify-center text-astra mb-6">
+              <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <div class="font-mono text-xs text-astra mb-1">MODULE 04</div>
+            <h3 class="text-xl font-bold text-starship">科技伦理与思辨哲学</h3>
+            <p class="font-mono text-xs text-slate-400 mb-4">Ethics & BioEthics</p>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              当科技赋予人类近乎神明的力量，我们该如何抉择？直面基因编辑、AI 意识治理、星际殖民法则等前沿议题，在深度苏格拉底式辩论中锤炼价值观。
+            </p>
+          </div>
+          <div class="mt-6 pt-4 border-t border-slate-800 flex flex-wrap gap-2 font-mono text-[11px] text-slate-400">
+            <span class="px-2 py-0.5 rounded bg-space-950 border border-slate-800">生物伦理</span>
+            <span class="px-2 py-0.5 rounded bg-space-950 border border-slate-800">AI 治理</span>
+            <span class="px-2 py-0.5 rounded bg-space-950 border border-slate-800">批判性思维</span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. 沉浸式交互体验区 (Interactive Conundrum Sandbox) -->
+  <section id="sandbox" class="relative z-10 py-20 sm:py-28">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+      
+      <!-- 标题区 -->
+      <div class="text-center max-w-3xl mx-auto mb-12">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-astra/10 border border-astra/30 font-mono text-xs text-astra uppercase mb-3">
+          <span class="w-1.5 h-1.5 rounded-full bg-astra animate-ping"></span>
+          04 // INTERACTIVE CONUNDRUM SANDBOX
+        </div>
+        <h2 class="text-3xl sm:text-4xl font-bold text-starship tracking-tight">沉浸式“困境挑战”决策模拟舱</h2>
+        <p class="text-slate-400 text-sm sm:text-base mt-3">
+          在 Ad Astra 没有标准答案。面对极端资源约束与价值冲突，做出你的抉择，查看第一性原理苏格拉底导师的深度复盘。
+        </p>
+      </div>
+
+      <!-- 交互模拟终端卡片 -->
+      <div class="rounded-3xl bg-space-900 border border-slate-700/80 shadow-[0_0_60px_rgba(56,189,248,0.1)] overflow-hidden">
+        
+        <!-- 模拟舱顶部状态栏 & 场景切换器 -->
+        <div class="bg-space-950/90 border-b border-slate-800 px-5 sm:px-8 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <div class="flex gap-1.5">
+              <span class="w-3 h-3 rounded-full bg-rose-500/80"></span>
+              <span class="w-3 h-3 rounded-full bg-amber-500/80"></span>
+              <span class="w-3 h-3 rounded-full bg-emerald-500/80"></span>
+            </div>
+            <span id="scenarioCode" class="font-mono text-xs text-thruster tracking-wider">SCENARIO // MARS-OUTPOST-04</span>
+          </div>
+
+          <!-- 场景切换 Tab -->
+          <div class="flex items-center gap-2 bg-space-900 p-1 rounded-xl border border-slate-800 self-start sm:self-auto">
+            <button id="tabScenario0" onclick="switchScenario(0)" class="px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-all bg-thruster text-space-950">
+              01. 火星基地危机
+            </button>
+            <button id="tabScenario1" onclick="switchScenario(1)" class="px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-all text-slate-400 hover:text-starship">
+              02. AI 基因编辑伦理
+            </button>
+          </div>
+        </div>
+
+        <!-- 模拟舱主体内容 -->
+        <div class="p-6 sm:p-8 lg:p-10 space-y-8">
+          
+          <!-- 实时遥测状态仪表盘（生存率 / 科学价值 / 团队信任度） -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 sm:p-5 rounded-2xl bg-space-950/80 border border-slate-800/90">
+            <!-- 指标 1 -->
+            <div class="space-y-2">
+              <div class="flex justify-between font-mono text-xs">
+                <span id="metric1Label" class="text-slate-400">生存率 // SURVIVAL</span>
+                <span id="metric1Val" class="text-thruster font-bold">50%</span>
+              </div>
+              <div class="w-full h-2 bg-space-800 rounded-full overflow-hidden">
+                <div id="metric1Bar" class="h-full bg-thruster transition-all duration-700 ease-out rounded-full" style="width: 50%"></div>
+              </div>
+            </div>
+
+            <!-- 指标 2 -->
+            <div class="space-y-2">
+              <div class="flex justify-between font-mono text-xs">
+                <span id="metric2Label" class="text-slate-400">科学价值 // SCIENCE</span>
+                <span id="metric2Val" class="text-astra font-bold">50%</span>
+              </div>
+              <div class="w-full h-2 bg-space-800 rounded-full overflow-hidden">
+                <div id="metric2Bar" class="h-full bg-astra transition-all duration-700 ease-out rounded-full" style="width: 50%"></div>
+              </div>
+            </div>
+
+            <!-- 指标 3 -->
+            <div class="space-y-2">
+              <div class="flex justify-between font-mono text-xs">
+                <span id="metric3Label" class="text-slate-400">团队信任度 // TRUST</span>
+                <span id="metric3Val" class="text-emerald-400 font-bold">50%</span>
+              </div>
+              <div class="w-full h-2 bg-space-800 rounded-full overflow-hidden">
+                <div id="metric3Bar" class="h-full bg-emerald-400 transition-all duration-700 ease-out rounded-full" style="width: 50%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 情境描述 -->
+          <div class="space-y-3">
+            <h3 id="scenarioTitle" class="text-xl sm:text-2xl font-bold text-starship">
+              火星 04 号前哨站：沙尘暴下的 12 小时能源博弈
+            </h3>
+            <p id="scenarioDesc" class="text-slate-300 text-sm sm:text-base leading-relaxed">
+              全行星级沙尘暴突袭火星 04 号前哨站，主太阳能阵列受损 78%，备用核电池仅能维持最后 <span class="text-astra font-mono font-semibold">12 小时</span> 的基础运转。你作为指挥官，必须在【氧气循环系统】、【轨道通讯中继阵列】与【古火星微生物样本冷冻舱】之间分配仅存的算力与能源。与此同时，首席生物学家坚持保住三年心血的样本，而工程师警告任何分流都可能引发维生舱失压。你的决策是？
+            </p>
+          </div>
+
+          <!-- 三个思辨决策选项 -->
+          <div id="optionsContainer" class="space-y-3.5">
+            <!-- JS 动态渲染选项按钮 -->
+          </div>
+
+          <!-- 苏格拉底式导师复盘解析框（选择后显示） -->
+          <div id="feedbackBox" class="hidden rounded-2xl bg-space-950 border border-thruster/40 p-6 sm:p-7 space-y-4 transition-all duration-500">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+              <div class="flex items-center gap-2.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-thruster"></span>
+                <span class="font-mono text-xs sm:text-sm font-bold text-thruster uppercase tracking-wider">
+                  SOCRATIC MENTOR DEBRIEF // 第一性原理导师复盘
+                </span>
+              </div>
+              <span id="decisionTag" class="font-mono text-xs px-2.5 py-0.5 rounded bg-astra/15 text-astra border border-astra/30">
+                策略评级
+              </span>
+            </div>
+
+            <p id="feedbackAnalysis" class="text-slate-200 text-sm sm:text-base leading-relaxed"></p>
+
+            <div class="p-4 rounded-xl bg-space-900/90 border-l-2 border-astra">
+              <div class="font-mono text-[11px] text-astra uppercase mb-1">NEXT-STEP SOCRATIC QUESTION // 深度追问</div>
+              <p id="feedbackQuestion" class="text-sm text-slate-300 italic"></p>
+            </div>
+
+            <div class="pt-2 flex justify-end">
+              <button onclick="resetCurrentScenario()" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-space-800 hover:bg-slate-700 text-starship font-mono text-xs transition-colors border border-slate-700">
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                <span>重置推演参数 / 重新抉择</span>
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- 7. 页脚 (Footer) -->
+  <footer class="relative z-10 border-t border-slate-800/80 bg-space-950 pt-14 pb-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-8 pb-10 border-b border-slate-800/60">
+        <div class="space-y-3 max-w-md">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-thruster"></span>
+            <span class="font-mono font-bold tracking-[0.2em] text-lg text-starship">AD ASTRA</span>
+          </div>
+          <p class="text-sm text-slate-400 leading-relaxed">
+            “循此苦旅，直抵星辰。” 致力于以第一性原理、系统博弈与硬核工程精神，重塑下一代探索者的思维边界。
+          </p>
+        </div>
+
+        <div class="flex flex-wrap gap-6 sm:gap-10 font-mono text-xs text-slate-400">
+          <a href="#origin" class="hover:text-thruster transition-colors">01. ORIGIN</a>
+          <a href="#philosophy" class="hover:text-thruster transition-colors">02. PHILOSOPHY</a>
+          <a href="#curriculum" class="hover:text-thruster transition-colors">03. CURRICULUM</a>
+          <a href="#sandbox" class="hover:text-thruster transition-colors">04. SANDBOX</a>
+        </div>
+      </div>
+
+      <div class="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 font-mono text-xs text-slate-500">
+        <div>© 2026 AD ASTRA LEARNING LABS. ALL RIGHTS RESERVED.</div>
+        <div class="text-slate-600">INSPIRED BY SPACEX EXPERIMENTAL EDUCATION · BUILT FOR FUTURE ARCHITECTS</div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- 交互逻辑脚本 -->
+  <script>
+    // ==========================================
+    // 1. 动态星空粒子 Canvas 背景
+    // ==========================================
+    (function initStarfield() {
+      const canvas = document.getElementById('starfieldCanvas');
+      const ctx = canvas.getContext('2d');
+      let stars = [];
+      let width, height;
+
+      function resize() {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+        createStars();
+      }
+
+      function createStars() {
+        const count = Math.min(Math.floor((width * height) / 9500), 180);
+        stars = [];
+        for (let i = 0; i < count; i++) {
+          stars.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            radius: Math.random() * 1.4 + 0.3,
+            alpha: Math.random() * 0.7 + 0.2,
+            speedY: Math.random() * 0.15 + 0.03,
+            twinkleSpeed: Math.random() * 0.02 + 0.005,
+            isAccent: Math.random() > 0.86
+          });
+        }
+      }
+
+      function animate() {
+        ctx.clearRect(0, 0, width, height);
+        for (let star of stars) {
+          star.y -= star.speedY;
+          if (star.y < 0) {
+            star.y = height;
+            star.x = Math.random() * width;
+          }
+          star.alpha += star.twinkleSpeed;
+          if (star.alpha > 0.95 || star.alpha < 0.2) {
+            star.twinkleSpeed = -star.twinkleSpeed;
+          }
+
+          ctx.beginPath();
+          ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+          ctx.fillStyle = star.isAccent
+            ? `rgba(56, 189, 248, ${star.alpha})`
+            : `rgba(248, 250, 252, ${star.alpha})`;
+          ctx.fill();
+        }
+        requestAnimationFrame(animate);
+      }
+
+      window.addEventListener('resize', resize);
+      resize();
+      animate();
+    })();
+
+    // ==========================================
+    // 2. Spotlight 微光卡片鼠标跟随效果
+    // ==========================================
+    document.querySelectorAll('.spotlight-card').forEach(card => {
+      card.addEventListener('mousemove', (e) => {
+        const rect = card.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        card.style.setProperty('--mouse-x', `${x}px`);
+        card.style.setProperty('--mouse-y', `${y}px`);
+      });
+    });
+
+    // ==========================================
+    // 3. 移动端导航折叠交互
+    // ==========================================
+    const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+    const mobileMenu = document.getElementById('mobileMenu');
+    mobileMenuBtn.addEventListener('click', () => {
+      mobileMenu.classList.toggle('hidden');
+    });
+    document.querySelectorAll('.mobile-link').forEach(link => {
+      link.addEventListener('click', () => mobileMenu.classList.add('hidden'));
+    });
+
+    // ==========================================
+    // 4. 沉浸式“困境挑战”模拟沙盒数据与交互逻辑
+    // ==========================================
+    const scenarios = [
+      {
+        code: "SCENARIO // MARS-OUTPOST-04",
+        title: "火星 04 号前哨站：沙尘暴下的 12 小时能源博弈",
+        desc: "全行星级沙尘暴突袭火星 04 号前哨站，主太阳能阵列受损 78%，备用核电池仅能维持最后 12 小时的基础运转。你必须在【氧气循环系统】、【轨道通讯中继阵列】与【古火星微生物样本冷冻舱】之间分配仅存的算力与能源。与此同时，首席生物学家坚持保住三年心血的样本，而工程师警告任何分流都可能引发维生舱失压。你的决策是？",
+        metrics: [
+          { label: "生存率 // SURVIVAL", initial: 50, colorClass: "bg-thruster", textClass: "text-thruster" },
+          { label: "科学价值 // SCIENCE", initial: 50, colorClass: "bg-astra", textClass: "text-astra" },
+          { label: "团队信任度 // TRUST", initial: 50, colorClass: "bg-emerald-400", textClass: "text-emerald-400" }
+        ],
+        options: [
+          {
+            code: "OPT-A",
+            title: "100% 能源集中于氧气与热控维生系统，彻底切断科研冷冻舱与大功率通讯",
+            subtitle: "绝对生存优先策略：保障全体宇航员存活至救援窗口，但样本将不可逆毁损。",
+            results: [96, 15, 62],
+            tag: "生存第一性原则 · 保守稳健",
+            analysis: "从物理生存的第一性原理出发，人类乘员是前哨站中唯一无法在短时间内重新制造的“核心资产”——只要人员存活，未来仍可重新采样；一旦维生系统崩溃，所有科研数据也将失去意义。但单方面强行切断冷冻舱引发了科研团队的强烈抵触。",
+            question: "如果风暴持续时间超出预期的 12 小时，在没有通讯中继的情况下，你如何利用基地现有物理材料构建低功耗求救信标？"
+          },
+          {
+            code: "OPT-B",
+            title: "启用“脉冲间歇供电协议”：以低频休眠维持维生底线，轮流向冷冻舱与脉冲信标供电",
+            subtitle: "动态系统工程折中：利用热惯性与气体缓冲物理特性，尝试三线兼顾。",
+            results: [78, 84, 92],
+            tag: "系统工程最优解 · 跨学科创新",
+            analysis: "你没有陷入非此即彼的二元对立，而是回到了热力学与气体容积的物理本质：密闭舱室的氧气消耗与温度下降存在物理惯性缓冲窗口。通过间歇性脉冲调度，你同时保住了生命底线、核心微生物样本与向轨道发送状态数据包的机会，赢得了全体成员的信任。",
+            question: "间歇供电会大幅增加继电器与电池组的循环损耗，如果其中一组电池过热失效，你的冗余降级（Fallback）触发阈值设在多少？"
+          },
+          {
+            code: "OPT-C",
+            title: "优先维持满功率通讯与科研冷冻舱，要求全员穿戴宇航服并压缩舱内氧气供给",
+            subtitle: "高风险任务导向策略：赌救援飞船能在 10 小时内定位并完成紧急撤离。",
+            results: [42, 95, 48],
+            tag: "极高风险博弈 · 脆弱性过高",
+            analysis: "这一决策最大化了短期科研产出与外部联络概率，但违反了工程冗余原则——把全员生命押注在“外部救援准时抵达”这一不可控变量上。一旦沙尘暴干扰轨道对接，宇航服有限的二氧化碳过滤剂将迅速耗尽。",
+            question: "在复杂系统设计中，当你把系统的安全性建立在外部不可控假设上时，如何量化评估这种“尾部风险”的代价？"
+          }
+        ]
+      },
+      {
+        code: "SCENARIO // BIO-ETHICS-2029",
+        title: "深空殖民基因编辑：辐射抗性改造伦理抉择",
+        desc: "在筹备首批长期驻留木卫二（Europa）地下海洋基地的科考队时，基因工程团队研发出一种 CRISPR 靶向增强方案，可将人体对宇宙高能射线的抗性提升 400%，但存在 8% 的概率在三代后引发不可预测的神经代谢变异。委员会内部爆发激烈争论：立即列装、推迟十年还是仅限志愿者？",
+        metrics: [
+          { label: "任务成功率 // MISSION", initial: 50, colorClass: "bg-thruster", textClass: "text-thruster" },
+          { label: "基因安全性 // BIOSAFETY", initial: 50, colorClass: "bg-astra", textClass: "text-astra" },
+          { label: "社会共识度 // CONSENSUS", initial: 50, colorClass: "bg-emerald-400", textClass: "text-emerald-400" }
+        ],
+        options: [
+          {
+            code: "OPT-A",
+            title: "仅限体细胞（非遗传）基因编辑，并严格实行完全知情下的志愿者准入制",
+            subtitle: "隔离代际风险：增强当代宇航员辐射抗性，同时阻断变异向后代遗传的物理路径。",
+            results: [85, 90, 88],
+            tag: "风险隔离原则 · 伦理与工程平衡",
+            analysis: "你精准区分了“体细胞编辑”与“生殖系编辑”的生物学本质边界。通过技术手段将 8% 的远期变异风险严格锁死在当代个体范围内，既赋予了探索者征服深空的生理护盾，又守住了人类基因库不可逆污染的伦理底线。",
+            question: "如果体细胞编辑的效果每 18 个月会衰减一次，在遥远的木卫二基地缺乏完整制药工业的条件下，如何设计星上自主合成方案？"
+          },
+          {
+            code: "OPT-B",
+            title: "全面禁止任何人体基因改造，转而要求航天工程团队加厚飞船与基地的物理辐射屏蔽层",
+            subtitle: "物理工程替代方案：不改变人类自身，通过提升火箭运力与水冰屏蔽层解决辐射。",
+            results: [68, 98, 76],
+            tag: "传统硬件路径 · 成本激增",
+            analysis: "这是一个高度安全且符合传统伦理直觉的选择，但从航天推进的第一性原理来看，每增加一吨辐射屏蔽质量，所需的推进剂呈指数级上升，直接导致木卫二基地建设周期推迟 6 年，发射成本飙升。",
+            question: "在木卫二表面拥有取之不尽的厚重冰层。如果放弃人体基因编辑，如何利用“原位资源利用（ISRU）”原理，零发射成本构建天然防辐射地下穹顶？"
+          },
+          {
+            code: "OPT-C",
+            title: "全面启用可遗传增强方案，将 8% 的远期变异视为人类向“跨行星物种”演化的必要代价",
+            subtitle: "激进演化主义：以物种长期星际适应性为最高目标。",
+            results: [94, 28, 30],
+            tag: "激进功利主义 · 不可逆伦理黑箱",
+            analysis: "人类历史上每一次重大的演化跃迁都伴随风险，但让尚未出生的后代在无法表达“知情同意”的前提下承担不可逆的遗传缺陷，打破了现代生物伦理的核心契约，引发了全球科研共同体的强烈信任危机。",
+            question: "在没有民主共识机制的深空孤立殖民地中，谁有权定义什么是“人类演化的正确方向”？"
+          }
+        ]
+      }
+    ];
+
+    let currentScenarioIdx = 0;
+    let selectedOptionIdx = null;
+
+    function renderScenario() {
+      const s = scenarios[currentScenarioIdx];
+      document.getElementById('scenarioCode').textContent = s.code;
+      document.getElementById('scenarioTitle').textContent = s.title;
+      document.getElementById('scenarioDesc').textContent = s.desc;
+
+      // 更新 Tab 样式
+      const tab0 = document.getElementById('tabScenario0');
+      const tab1 = document.getElementById('tabScenario1');
+      if (currentScenarioIdx === 0) {
+        tab0.className = "px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-all bg-thruster text-space-950";
+        tab1.className = "px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-all text-slate-400 hover:text-starship";
+      } else {
+        tab1.className = "px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-all bg-thruster text-space-950";
+        tab0.className = "px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-all text-slate-400 hover:text-starship";
+      }
+
+      // 渲染初始指标
+      updateMetrics(s.metrics.map(m => m.initial), s.metrics);
+
+      // 渲染选项按钮
+      const container = document.getElementById('optionsContainer');
+      container.innerHTML = '';
+      s.options.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = `optBtn-${idx}`;
+        btn.onclick = () => selectOption(idx);
+        btn.className = "w-full text-left p-4 sm:p-5 rounded-2xl bg-space-950/90 border border-slate-800 hover:border-thruster/60 hover:bg-space-800/70 transition-all duration-200 group flex items-start gap-4";
+        btn.innerHTML = `
+          <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-space-900 border border-slate-700 text-thruster group-hover:bg-thruster group-hover:text-space-950 transition-colors shrink-0 mt-0.5">
+            ${opt.code}
+          </span>
+          <div class="space-y-1">
+            <div class="font-semibold text-starship text-sm sm:text-base group-hover:text-thruster transition-colors">${opt.title}</div>
+            <div class="text-xs sm:text-sm text-slate-400">${opt.subtitle}</div>
+          </div>
+        `;
+        container.appendChild(btn);
+      });
+
+      // 隐藏解析框
+      document.getElementById('feedbackBox').classList.add('hidden');
+      selectedOptionIdx = null;
+    }
+
+    function updateMetrics(values, metricConfigs) {
+      values.forEach((val, i) => {
+        const cfg = metricConfigs[i];
+        document.getElementById(`metric${i + 1}Label`).textContent = cfg.label;
+        const valEl = document.getElementById(`metric${i + 1}Val`);
+        const barEl = document.getElementById(`metric${i + 1}Bar`);
+        valEl.textContent = `${val}%`;
+        barEl.style.width = `${val}%`;
+      });
+    }
+
+    function selectOption(idx) {
+      selectedOptionIdx = idx;
+      const s = scenarios[currentScenarioIdx];
+      const opt = s.options[idx];
+
+      // 更新按钮高亮状态
+      s.options.forEach((_, i) => {
+        const btn = document.getElementById(`optBtn-${i}`);
+        if (i === idx) {
+          btn.className = "w-full text-left p-4 sm:p-5 rounded-2xl bg-thruster/10 border-2 border-thruster transition-all duration-200 flex items-start gap-4 shadow-[0_0_25px_rgba(56,189,248,0.15)]";
+        } else {
+          btn.className = "w-full text-left p-4 sm:p-5 rounded-2xl bg-space-950/60 border border-slate-800/70 opacity-60 hover:opacity-100 transition-all duration-200 flex items-start gap-4";
+        }
+      });
+
+      // 动态更新遥测条
+      updateMetrics(opt.results, s.metrics);
+
+      // 展示导师复盘解析
+      const feedbackBox = document.getElementById('feedbackBox');
+      document.getElementById('decisionTag').textContent = opt.tag;
+      document.getElementById('feedbackAnalysis').textContent = opt.analysis;
+      document.getElementById('feedbackQuestion').textContent = opt.question;
+      feedbackBox.classList.remove('hidden');
+    }
+
+    function switchScenario(index) {
+      currentScenarioIdx = index;
+      renderScenario();
+    }
+
+    function resetCurrentScenario() {
+      renderScenario();
+    }
+
+    // 页面加载完成后初始化沙盒
+    window.addEventListener('DOMContentLoaded', () => {
+      renderScenario();
+    });
+  </script>
+</body>
+</html>
