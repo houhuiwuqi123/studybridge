@@ -6,13 +6,13 @@
 #                                                    编译（默认 all；web 和 frontadmin 是同一个：网页 frontadmin）
 #                                                    course：把本机的课程库（教材 + 电子课本 PDF + 整理好的学习页）导出到 backend/seed/course
 #   ./deploy.sh install [--build] [--course]         安装：二进制、网页、systemd 服务；服务在运行就重启
-#                                                    课程库：服务器第一次安装时自动导入 backend/seed/course；以后要覆盖加 --course
+#                                                    默认不处理课程库；加 --course 用 backend/seed/course 替换服务器上的平台课程库
 #   ./deploy.sh start | stop | restart               控制 systemd 服务
 #   ./deploy.sh status                               服务状态 + 监听端口
 #   ./deploy.sh logs [行数]                          跟踪日志（默认最近 100 行）
 #   ./deploy.sh check                                自检：本机 API、bootstrap 列表、端口、GeoIP 文件
 #
-# 推荐流程：在本地编译（./deploy.sh build，Linux 二进制会交叉编译出来），连同 frontadmin/dist、backend/seed/course 一起传到服务器，
+# 推荐流程：在本地编译（./deploy.sh build，Linux 二进制会交叉编译出来），连同 frontadmin/dist 一起传到服务器，
 #          服务器上只跑 ./deploy.sh install。服务器上缺二进制或网页时 install 会自己编译（低优先级、限并发、限内存），
 #          加 --build 表示强制在服务器上重新编译。
 #
@@ -123,7 +123,7 @@ swap_dist() {
 
 cmd_build() {
   case "${1:-all}" in
-    all) build_backend; build_web; build_course ;;
+    all) build_backend; build_web ;;
     backend) build_backend ;;
     web|frontadmin) build_web ;;
     course) build_course ;;
@@ -134,7 +134,7 @@ cmd_build() {
 # ---------------------------------------------------------------- 课程库快照
 # 本机：./deploy.sh build course 把本机数据库里的平台课程库（教材 / 单元 / 课 / 知识点、电子课本 PDF、已整理好的学习页）
 #       导出到 backend/seed/course（不进 git：PDF 有版权、体积大），连同二进制、网页一起传到服务器
-# 服务器：install 时导入。服务器从没导入过就自动导入（替换开箱自带的示例教材）；导入过、又传了新版本，要加 --course 才覆盖
+# 服务器：install 默认不处理课程库；sudo ./deploy.sh install --course 才导入（替换平台教材，家庭自己导入的不动）
 build_course() {
   info "导出课程库（本机数据库里的平台教材、电子课本 PDF、已整理好的学习页）→ $SEED_DIR"
   [ -f "$CONF" ] || die "没有 $CONF：课程库从本机数据库导出，要先有本机配置"
@@ -150,20 +150,12 @@ build_course() {
   ok "课程库已导出：$SEED_DIR（$(du -sh "$SEED_DIR" 2>/dev/null | cut -f1)），上传服务器时连同这个目录一起传"
 }
 
-seed_course() {   # seed_course <强制 0|1>
-  local force="${1:-0}" ver cur
-  if [ ! -f "$SEED_DIR/course.json" ]; then
-    echo "  ${C_DIM}没有课程库包（$SEED_DIR），用的是开箱自带的示例教材；要用本机的课程库：本地 ./deploy.sh build course，再把 backend/seed/course 传上来${C_0}"
-    return 0
-  fi
+seed_course() {   # 只在 install --course 时调用：用传上来的 backend/seed/course 替换服务器上的平台课程库
+  local ver cur
+  [ -f "$SEED_DIR/course.json" ] || die "没有课程库包 $SEED_DIR：先在本地 ./deploy.sh build course，再把 backend/seed/course 传上来"
   ver=$(tr -d ' \r\n' < "$SEED_DIR/VERSION" 2>/dev/null || true)
   cur=$(tr -d ' \r\n' < "$STORAGE/.course-version" 2>/dev/null || true)
-  if [ -n "$cur" ] && [ "$force" != 1 ]; then
-    if [ "$cur" = "$ver" ]; then ok "课程库已是这个版本（$ver）"
-    else warn "传上来的课程库是新版本（$ver，服务器上是 $cur）。要用它替换服务器上的平台课程库：sudo ./deploy.sh install --course"; fi
-    return 0
-  fi
-  info "导入课程库（版本 $ver）：替换服务器上的平台教材和平台电子课本；家庭自己导入的教材、上传的课本不动"
+  info "导入课程库（版本 $ver${cur:+，服务器上原来是 $cur}）：替换服务器上的平台教材和平台电子课本；家庭自己导入的教材、上传的课本不动"
   chmod -R a+rX "$SEED_DIR"
   if ! ( cd "$BACKEND" && runuser -u "$RUN_USER" -- "$BIN" course import "$SEED_DIR" ); then
     die "课程库导入失败（服务器上的课程库没有改动），看上面的错误"
@@ -198,29 +190,61 @@ dist_paths() {
 }
 # 逐个 server 块看：块里出现网页目录的，输出 “SERVER <client_max_body_size 或 none>”；server 块外（http 块）的上限输出 “HTTP <值>”
 nginx_scan() {
+  # 按 Nginx 的规则算上传接口（/admin/...）实际用的 client_max_body_size：
+  #   location /admin/ 里写的 > server 块里写的 > http 块里写的 > 默认 1m
+  #   （站点没有单独的 /admin/ location 时，location / 里写的也算，因为请求会落到它）
+  # 每个托管网页的 server 块输出一行：SERVER <值> <在哪设置的>
   local d; d=$(dist_paths | tr '\n' '|')
   awk -v dists="$d" '
-    BEGIN { n = split(dists, ds, "|") }
+    BEGIN { n = split(dists, ds, "|"); nb = 0 }
     function hit(s,   i) { for (i = 1; i <= n; i++) if (ds[i] != "" && index(s, ds[i])) return 1; return 0 }
     function size(s,   v) {
-      if (match(s, /client_max_body_size[ \t]+[0-9]+[kKmMgG]?/)) { v = substr(s, RSTART, RLENGTH); sub(/client_max_body_size[ \t]+/, "", v); return v }
+      if (match(s, /client_max_body_size[ \t]+"?[0-9]+[kKmMgG]?/)) { v = substr(s, RSTART, RLENGTH); sub(/client_max_body_size[ \t]+"?/, "", v); return v }
       return ""
     }
-    /^# configuration file / { depth = 0; ins = 0; buf = ""; next }
+    /^# configuration file / { depth = 0; ins = 0; pend = 0; fl = 0; file = $4; sub(/:$/, "", file); next }
     {
-      line = $0; sub(/#.*/, "", line)
+      fl++; raw = $0; sub(/\r$/, "", raw); line = raw; sub(/#.*/, "", line)
       # “server {” 在同一行，或者宝塔那样 “server” 一行、“{” 下一行
-      if (!ins && (line ~ /(^|[ \t;{}])server[ \t]*\{/ || (pend && line ~ /^[ \t]*\{/))) { ins = 1; sd = depth; buf = "" }
+      if (!ins && (line ~ /(^|[ \t;{}])server[ \t]*\{/ || (pend && line ~ /^[ \t]*\{/))) {
+        ins = 1; sd = depth; found = 0; sv = ""; av = ""; rv = ""; svw = ""; avw = ""; rvw = ""; hasadmin = 0; loc = ""; locd = -1; lopen = 0
+      }
       pend = (!ins && line ~ /(^|[ \t;{}])server[ \t]*$/)
-      if (ins) buf = buf "\n" line
-      else if ((v = size(line)) != "") http = v
+      if (ins) {
+        if (hit(line)) found = 1
+        # server 块下一层的 location（“{” 可能在下一行）
+        if (loc == "" && depth == sd + 1 && line ~ /(^|[ \t;{}])location[ \t]/) {
+          loc = line; locd = depth; lopen = 0
+          if (loc ~ /\/admin/) hasadmin = 1
+        }
+        v = size(line)
+        if (v != "") {
+          l = loc; sub(/^[ \t]+/, "", l); sub(/[ \t]*\{.*$/, "", l); gsub(/[ \t]+/, " ", l)
+          where = file " 第 " fl " 行，" (loc == "" ? "server 块" : l " 里")
+          if (loc != "" && loc ~ /\/admin/) { av = v; avw = where }
+          else if (loc != "" && loc ~ /location[ \t]+(\^~[ \t]+|=[ \t]*)?\/[ \t]*(\{|$)/) { rv = v; rvw = where }
+          else if (loc == "" && depth == sd + 1) { sv = v; svw = where }
+        }
+      } else if ((v = size(line)) != "") { http = v; httpw = file " 第 " fl " 行，http 块" }
       o = gsub(/\{/, "{", line); c = gsub(/\}/, "}", line); depth += o - c
+      if (ins && loc != "") {
+        if (depth > locd) lopen = 1
+        else if (lopen || c > 0) { loc = ""; lopen = 0 }
+      }
       if (ins && depth <= sd) {
-        if (hit(buf)) { v = size(buf); print "SERVER " (v == "" ? "none" : v) }
-        ins = 0; buf = ""
+        if (found) { nb++; bsv[nb] = sv; bsw[nb] = svw; bav[nb] = av; baw[nb] = avw; brv[nb] = rv; brw[nb] = rvw; bha[nb] = hasadmin }
+        ins = 0
       }
     }
-    END { if (http != "") print "HTTP " http }'
+    END {
+      for (i = 1; i <= nb; i++) {
+        if (bav[i] != "") print "SERVER", bav[i], baw[i]
+        else if (!bha[i] && brv[i] != "") print "SERVER", brv[i], brw[i]
+        else if (bsv[i] != "") print "SERVER", bsv[i], bsw[i]
+        else if (http != "") print "SERVER", http, httpw
+        else print "SERVER", "1m", "-"
+      }
+    }'
 }
 # 退回方案：nginx -T 拿不到时，把常见目录里的配置文件拼起来（-R 跟着软链接走）
 nginx_files_dump() {
@@ -251,30 +275,32 @@ to_mb() {   # 50m / 600M / 1g / 1024k / 1048576 → MB
     *) echo $(( v / 1048576 )) ;;
   esac
 }
-nginx_body_mb() {   # 托管网页的 server 块里的上限；块里没写就用 http 块的；都没有是 Nginx 默认的 1MB。有多个块（80 / 443）取最大的
-  local res http best=0 v mb
-  res=$(nginx_scan_result)
-  http=$(printf '%s\n' "$res" | awk '$1 == "HTTP" { print $2 }' | tail -1)
-  while read -r kind v; do
+nginx_body() {   # 输出 “<MB> <在哪设置的>”；有多个托管网页的 server 块（如 80 / 443 分开写）取最大的
+  local kind v where mb best=0 bestw=""
+  while read -r kind v where; do
     [ "$kind" = "SERVER" ] || continue
-    if [ "$v" = "none" ]; then mb=$([ -n "$http" ] && to_mb "$http" || echo 1); else mb=$(to_mb "$v"); fi
-    [ "$mb" -gt "$best" ] && best=$mb
-  done <<<"$res"
-  [ "$best" -gt 0 ] || best=1
-  echo "$best"
+    mb=$(to_mb "$v")
+    if [ "$mb" -gt "$best" ]; then
+      best=$mb
+      if [ "$where" = "-" ]; then bestw="没有设置 client_max_body_size，按 Nginx 默认 1m"; else bestw="client_max_body_size $v，在 $where"; fi
+    fi
+  done <<<"$(nginx_scan_result)"
+  [ "$best" -gt 0 ] || { best=1; bestw="没有设置 client_max_body_size，按 Nginx 默认 1m"; }
+  echo "$best $bestw"
 }
 check_nginx_body() {   # 返回 1 表示太小
   nginx_hosted || return 0
-  local mb; mb=$(nginx_body_mb)
+  local res mb where; res=$(nginx_body); mb=${res%% *}; where=${res#* }
   if [ "$mb" -lt 50 ]; then
-    bad "Nginx 只收 ${mb}MB 以内的请求：上传电子课本（一本 10~30MB）会被拒（413）。在网站配置的 server 块里加 client_max_body_size 600m; 然后 nginx -t && nginx -s reload"
+    bad "Nginx 只收 ${mb}MB 以内的请求，上传电子课本（一本 10~30MB）会被拒（413）。生效的设置：$where。改大（建议 client_max_body_size 600m;）后 nginx -t && nginx -s reload"
     return 1
   fi
-  if [ "$mb" -lt 600 ]; then
-    warn "Nginx 上传上限 ${mb}MB：电子课本够用，上传视频可能不够；建议在网站配置的 server 块里改成 client_max_body_size 600m;"
+  # 50MB 以上电子课本就够用；视频上传网页上最大 500MB，低于这个只提一句，不算问题
+  if [ "$mb" -lt 500 ]; then
+    ok "Nginx 上传上限 ${mb}MB（$where）：电子课本没问题；超过 ${mb}MB 的视频会被拒（视频上传最大 500MB），需要时再调大"
     return 0
   fi
-  ok "Nginx 上传上限 ${mb}MB"
+  ok "Nginx 上传上限 ${mb}MB（$where）"
 }
 nginx_hint() {   # 没找到站点时：说明是怎么找的
   if nginx_bin >/dev/null && [ -z "$(nginx_dump)" ]; then
@@ -411,8 +437,8 @@ cmd_install() {
   fi
   wait_healthy || true
 
-  info "课程库"
-  seed_course "$course"
+  # 课程库默认不处理；要用本机导出的课程库替换服务器上的，加 --course
+  if [ "$course" = 1 ]; then seed_course; fi
 
   if ! nginx_hosted; then
     warn "Nginx 里没找到指向 $DIST 的站点$(nginx_hint)"
@@ -556,15 +582,6 @@ cmd_check() {
   if [ -n "$use" ]; then
     if [ "$use" -ge 90 ]; then bad "磁盘已用 ${use}%（上传和数据库都会受影响，请清理）"; fails=$((fails+1)); else ok "磁盘已用 ${use}%"; fi
   fi
-
-  echo "课程库"
-  local cver sver
-  sver=$(tr -d ' \r\n' < "$STORAGE/.course-version" 2>/dev/null || true)
-  cver=$(tr -d ' \r\n' < "$SEED_DIR/VERSION" 2>/dev/null || true)
-  if [ -z "$cver" ]; then ok "${sver:+已导入版本 $sver；}没有待导入的课程库包"
-  elif [ "$cver" = "$sver" ]; then ok "已导入课程库包（版本 $sver）"
-  elif [ -z "$sver" ]; then warn "有课程库包（版本 $cver）还没导入：sudo ./deploy.sh install"
-  else warn "课程库包是新版本（$cver，服务器上是 $sver）：要覆盖运行 sudo ./deploy.sh install --course"; fi
 
   echo "Nginx"
   if nginx_hosted; then check_nginx_body || fails=$((fails+1))
