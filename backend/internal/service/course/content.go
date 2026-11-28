@@ -304,7 +304,7 @@ func buildAI(ctx context.Context, page int, raw Raw, hint Hint) (*Content, error
 		}
 	}
 	user := fmt.Sprintf("学科：%s\n单元：%s\n这一页属于：%s（%s）\nPDF 第 %d 页\n\n课本文字：\n%s", map[string]string{"chinese": "语文", "math": "数学", "english": "英语"}[hint.Subject], hint.UnitTitle, hint.Title, hint.LessonKind, page, clip(b.String(), 6000))
-	res, err := llm.Chat(ctx, llm.Request{Scene: "course_content", System: contentSystem, Messages: []llm.Message{{Role: "user", Content: user}}, MaxTokens: 4000, JSON: true})
+	res, err := llm.Chat(ctx, llm.Request{Scene: "course_content", System: contentSystem, Messages: []llm.Message{{Role: "user", Content: user}}, MaxTokens: 4000, JSON: true, Timeout: 5 * time.Minute})
 	if err != nil {
 		return nil, err
 	}

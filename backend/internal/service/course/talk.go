@@ -30,7 +30,7 @@ import (
 //	讲稿里的情境图（image）备好课以后在后台一张张画，画好写回讲稿（没有能画图的模型就一直是占位）
 
 // TalkVersion 讲稿格式 / 提示词改了就加一，老讲稿自动作废重备
-const TalkVersion = 1
+const TalkVersion = 3
 
 type TalkPoint struct {
 	Title  string `json:"title"`
@@ -77,35 +77,95 @@ type TalkGroup struct {
 	Count int    `json:"count"`
 }
 
+// TalkFrac 分数图：平均分成 parts 份，涂 fill 份
+type TalkFrac struct {
+	Parts int `json:"parts"`
+	Fill  int `json:"fill"`
+}
+
+// TalkGrid 方格图：cols × rows 个格子；涂左上角 fill_cols × fill_rows 的一块，或按行涂前 count 个
+type TalkGrid struct {
+	Cols     int `json:"cols"`
+	Rows     int `json:"rows"`
+	FillCols int `json:"fill_cols"`
+	FillRows int `json:"fill_rows"`
+	Count    int `json:"count"`
+}
+
+// TalkChart 统计图：条形 / 折线
+type TalkChart struct {
+	Kind   string    `json:"kind"`
+	Title  string    `json:"title"`
+	Labels []string  `json:"labels"`
+	Values []float64 `json:"values"`
+	Unit   string    `json:"unit"`
+}
+
+type TalkMoney struct {
+	Value string `json:"value"`
+	Count int    `json:"count"`
+}
+
+type TalkWord struct {
+	En    string `json:"en"`
+	Zh    string `json:"zh,omitempty"`
+	Emoji string `json:"emoji,omitempty"`
+	Ipa   string `json:"ipa,omitempty"`
+}
+
+// TalkChar 生字：字 + 课文里的一个词（拼音由前端按词注音，避免多音字注错）
+type TalkChar struct {
+	Char string `json:"char"`
+	Word string `json:"word,omitempty"`
+}
+
+// TalkHW 作业题：和讲一讲配套，交卷时和其他作业题一起判分（answer 同练习题：选择题是选项序号，判断题 1 / 0）
+type TalkHW struct {
+	Type    string   `json:"type"`
+	Stem    string   `json:"stem"`
+	Options []string `json:"options,omitempty"`
+	Answer  []string `json:"answer"`
+	Explain string   `json:"explain,omitempty"`
+}
+
 // TalkEl 板书上的一个元素（t 决定用哪些字段）
 type TalkEl struct {
-	T      string            `json:"t"`
-	Text   string            `json:"text,omitempty"`
-	Size   string            `json:"size,omitempty"`
-	Mark   []string          `json:"mark,omitempty"`
-	Circle []string          `json:"circle,omitempty"`
-	Lines  []string          `json:"lines,omitempty"`
-	Title  string            `json:"title,omitempty"`
-	Author string            `json:"author,omitempty"`
-	Dialog []TalkLine        `json:"dialog,omitempty"`
-	Op     string            `json:"op,omitempty"`
-	A      string            `json:"a,omitempty"`
-	B      string            `json:"b,omitempty"`
-	Bars   []TalkBar         `json:"bars,omitempty"`
-	Braces []TalkBrace       `json:"braces,omitempty"`
-	Unit   string            `json:"unit,omitempty"`
-	Axis   *TalkAxis         `json:"axis,omitempty"`
-	Marks  []TalkMark        `json:"marks,omitempty"`
-	Jumps  []TalkJump        `json:"jumps,omitempty"`
-	Shape  string            `json:"shape,omitempty"`
-	Labels map[string]string `json:"labels,omitempty"`
-	Groups []TalkGroup       `json:"groups,omitempty"`
-	Head   []string          `json:"head,omitempty"`
-	Rows   [][]string        `json:"rows,omitempty"`
-	Items  []string          `json:"items,omitempty"`
-	Prompt string            `json:"prompt,omitempty"`
-	Alt    string            `json:"alt,omitempty"`
-	URL    string            `json:"url,omitempty"`
+	T       string            `json:"t"`
+	Text    string            `json:"text,omitempty"`
+	Size    string            `json:"size,omitempty"`
+	Mark    []string          `json:"mark,omitempty"`
+	Circle  []string          `json:"circle,omitempty"`
+	Lines   []string          `json:"lines,omitempty"`
+	Title   string            `json:"title,omitempty"`
+	Author  string            `json:"author,omitempty"`
+	Dialog  []TalkLine        `json:"dialog,omitempty"`
+	Op      string            `json:"op,omitempty"`
+	A       string            `json:"a,omitempty"`
+	B       string            `json:"b,omitempty"`
+	Bars    []TalkBar         `json:"bars,omitempty"`
+	Braces  []TalkBrace       `json:"braces,omitempty"`
+	Unit    string            `json:"unit,omitempty"`
+	Axis    *TalkAxis         `json:"axis,omitempty"`
+	Marks   []TalkMark        `json:"marks,omitempty"`
+	Jumps   []TalkJump        `json:"jumps,omitempty"`
+	Shape   string            `json:"shape,omitempty"`
+	Labels  map[string]string `json:"labels,omitempty"`
+	Groups  []TalkGroup       `json:"groups,omitempty"`
+	Head    []string          `json:"head,omitempty"`
+	Rows    [][]string        `json:"rows,omitempty"`
+	Items   []string          `json:"items,omitempty"`
+	Fracs   []TalkFrac        `json:"fracs,omitempty"`
+	Grid    *TalkGrid         `json:"grid,omitempty"`
+	Chart   *TalkChart        `json:"chart,omitempty"`
+	Time    string            `json:"time,omitempty"`
+	Money   []TalkMoney       `json:"money,omitempty"`
+	Words   []TalkWord        `json:"words,omitempty"`
+	Letters string            `json:"letters,omitempty"`
+	Sound   string            `json:"sound,omitempty"`
+	Chars   []TalkChar        `json:"chars,omitempty"`
+	Prompt  string            `json:"prompt,omitempty"`
+	Alt     string            `json:"alt,omitempty"`
+	URL     string            `json:"url,omitempty"`
 	// 图：pending 等着画 / done 画好了 / none 没有能画图的模型 / failed 画失败了
 	Status string `json:"status,omitempty"`
 }
@@ -142,12 +202,15 @@ type Talk struct {
 	Points   []TalkPoint   `json:"points"`
 	Mistakes []string      `json:"mistakes"`
 	Sections []TalkSection `json:"sections"`
-	BuiltOn  int64         `json:"built_on"`
+	// Homework 和这节课配套的作业题（口语交际没有）
+	Homework []TalkHW `json:"homework"`
+	BuiltOn  int64    `json:"built_on"`
 }
 
 // TalkInput 备课用的材料
 type TalkInput struct {
 	Subject     string
+	Edition     string
 	Grade       int
 	Term        int
 	BookTitle   string
@@ -330,51 +393,74 @@ func mustJSON(v any) string {
 
 // ---------------------------------------------------------------- 备课（调大模型）
 
-var talkSystem = `你是一位特别会讲课的小学老师，要把课本里的一课备成一节“白板课”：你一边讲（讲解词会用语音读出来），一边在白板上写板书、画图；讲到关键处停下来问孩子，孩子也可以随时举手提问。
+var talkSystem = `你是一位特别会讲课的小学老师，要把课本里的一课备成一节“白板课”：你一边讲（讲解词会用语音读出来），一边在白板上写板书、画图；讲到关键处停下来问孩子，孩子也可以随时举手提问。课后还要留几道配套的作业题。
 
 只输出一个 JSON 对象：
-{"title":"这节课的标题","goal":"一句话：学完能做到什么","points":[{"title":"要点","detail":"一两句解释"}],"mistakes":["容易错的地方"],"sections":[{"title":"小节标题","steps":[{"say":"讲解词","show":[板书元素],"ask":提问（可省略）,"page":PDF页码（可省略）}]}]}
+{"title":"这节课的标题","goal":"一句话：学完能做到什么","points":[{"title":"要点（短语）","detail":"一两句解释"}],"mistakes":["容易错的地方"],"sections":[{"title":"小节标题","steps":[{"say":"讲解词","show":[板书元素],"ask":提问（可省略）,"page":PDF页码（可省略）}]}],"homework":[作业题]}
 
 板书元素（每一步 0~3 个）只能是这几种：
+通用
 {"t":"text","text":"板书文字","size":"title|big|normal|small","mark":["要用荧光笔划出的词"],"circle":["要圈出来的词"]}
+{"t":"table","head":["列名"],"rows":[["格子"]]}
+{"t":"flow","items":["起因","经过","结果"],"text":"说明"}  —— 方框加箭头：结构、顺序、关系
+{"t":"image","prompt":"画面描述","alt":"图注"}    —— 情境插图：整节课最多 2 张，只描述画面（人物、场景、物品、动作），不能要求画里出现文字、数字、算式
+数学
 {"t":"calc","lines":["算式，一步一行"]}            —— 分数写成 3/4，乘除号用 × ÷
-{"t":"vertical","op":"+","a":"356","b":"127"}      —— 竖式：op 只能是 + - ×，两个整数，结果由程序算
+{"t":"vertical","op":"+","a":"356","b":"127"}      —— 竖式：op 是 + - × ÷，两个整数（÷ 时 a 是被除数、b 是一两位数的除数），结果和每一步由程序算
 {"t":"bars","bars":[{"label":"小明","parts":3},{"label":"小红","parts":5}],"unit":"1份表示4个","braces":[{"bar":1,"from":3,"to":5,"text":"多8个"}]}
                                                    —— 线段图：每条线段分几份（同样长的一份代表同样多）；braces 在第 bar 条（从 0 数）线段的第 from 份到第 to 份下面画大括号
 {"t":"numberline","from":0,"to":10,"step":1,"marks":[{"at":3,"text":"3"}],"jumps":[{"from":0,"to":3,"text":"+3"}]}
                                                    —— 数轴：刻度不超过 20 格；jumps 画成从 from 跳到 to 的弧线
 {"t":"shape","shape":"rect|square|triangle|circle|parallelogram|trapezoid|cuboid|cube","labels":{"w":"6厘米","h":"4厘米"},"text":"图下的说明"}
                                                    —— 几何图形：labels 标在边上（w 底边或长，h 高或宽，r 半径，top 梯形上底，d 长方体的高）
-{"t":"objects","groups":[{"emoji":"🍎","count":4},{"emoji":"🍎","count":4}],"text":"2 盘，每盘 4 个"}
-                                                   —— 摆实物，一共不超过 30 个
-{"t":"table","head":["列名"],"rows":[["格子"]]}
-{"t":"flow","items":["起因","经过","结果"],"text":"说明"}  —— 方框加箭头：结构、顺序、关系
+{"t":"objects","groups":[{"emoji":"🍎","count":4},{"emoji":"🍎","count":4}],"text":"2 盘，每盘 4 个"}  —— 摆实物，一共不超过 30 个
+{"t":"fraction","shape":"circle|bar","items":[{"parts":4,"fill":3}],"text":"3/4"}   —— 分数图：平均分成 parts 份、涂 fill 份，最多并排 3 个
+{"t":"grid","cols":6,"rows":4,"fill":{"cols":3,"rows":2},"text":"说明"}             —— 方格图（每边不超过 12 格）：涂左上角 3 列 2 行；也可以用 "count":7 按行涂前 7 格。面积、周长、乘法的意义用它
+{"t":"chart","kind":"bar|line","title":"图名","labels":["一月","二月"],"values":[12,18],"unit":"人"}  —— 条形 / 折线统计图，最多 8 项
+{"t":"clock","time":"8:30","text":"8 时 30 分"}      —— 钟面
+{"t":"money","items":[{"value":"1元","count":2},{"value":"5角","count":1}],"text":"一共 2 元 5 角"}  —— 人民币：value 只能是 1分 2分 5分 1角 2角 5角 1元 2元 5元 10元 20元 50元 100元
+语文
 {"t":"poem","title":"诗题","author":"作者","lines":["一句一行"]}
+{"t":"chars","items":[{"char":"晴","word":"晴天"}]}  —— 生字：田字格里写字、标拼音、能演示笔顺（拼音由程序注，不用写）；word 是课文里用到这个字的词；一次最多 6 个
+英语
 {"t":"en","dialog":[{"speaker":"说话人","en":"英文原句","zh":"中文意思"}]}
-{"t":"image","prompt":"画面描述","alt":"图注"}    —— 情境插图：整节课最多 2 张，只描述画面（人物、场景、物品、动作），不能要求画里出现文字、数字、算式
+{"t":"words","items":[{"en":"apple","zh":"苹果","emoji":"🍎","ipa":"/ˈæpl/"}]}  —— 单词卡，点一下能听；最多 8 个
+{"t":"phonics","letters":"a","sound":"/æ/","words":["cat","bag","hat"]}  —— 字母组合和发音：words 里都要含有 letters，程序会把它标出来
 
 提问（ask）：讲完这一步停下来问孩子，三种：
 {"type":"choice","q":"问题","options":["选项","选项","选项"],"answer":"正确选项的原文","explain":"为什么"}
-{"type":"fill","q":"问题","answer":["可以接受的答案"],"explain":"为什么"}   —— 答案要短（一个数、一个词）
+{"type":"fill","q":"问题","answer":["可以接受的答案"],"explain":"为什么"}   —— 只用于答案是一个数或一两个词、能判断对错的；意思相同的说法都列进 answer（如“惊喜”“兴奋”）；开放性的问题（为什么、你觉得）一律用 say
 {"type":"say","q":"请孩子说一说的要求","sample":"参考说法","lang":"zh 或 en"}
+
+作业题（homework，4~6 道；口语交际给空数组）：
+{"type":"choice","stem":"题目","options":["选项","选项","选项"],"answer":"正确选项的原文","explain":"讲解"}
+{"type":"judge","stem":"判断这句话对不对","answer":true,"explain":"讲解"}
+{"type":"fill","stem":"题目，要填的地方写成（ ）","answer":["可以接受的答案"],"explain":"讲解"}
+—— 和这节课讲的内容配套，先基础后提高，至少 1 道是讲过的例题换了数字或情境的变式；答案唯一、简短（fill 把意思相同的说法都列上）；不考大段默写；
+   题目只能是纯文字：不要出“加点字”“看图”“连线”“下面的表格”这类要特殊排版或图片的题，拼音、字音题直接把字和拼音写在选项里。
 
 怎么上这节课：
 - 讲给 %s 的孩子听：讲解词像老师当面说话，亲切、口语、短句，每步 1~3 句、不超过 80 字；讲解词不要念板书，板书只写关键词、算式和图。
+- 孩子是一个人在家里跟着白板学（爸妈可能在旁边）：用“你”称呼，不要说“同学们”“同桌”“分组讨论”“举手回答”这类课堂用语；要读、要演的就让孩子自己读、自己演。
+- 讲解词里不要说“打开课本第几页”“看第几页”（课本页码对不上，讲哪一页用 page 字段标）；也不要布置“课后完成练习几第几题”（作业由 homework 出）。
 - 先抛问题再讲道理：从生活里的情境或一个小疑问开始，让孩子先想、先猜，再一步步讲清楚“为什么”，不要直接给结论。全课提问 3~5 次，要能引人思考，不要只问记忆题。
-- 只依据给你的课本内容和知识点来讲，例题、数据用课本里的，可以补 1 道同类的变式题；不要编造课本里没有的事实；不要提页码、版权、出版信息。
+- 依据给你的课本内容和知识点来讲，例题、数据用课本里的，可以补 1 道同类的变式题；不要编造课本里没有的事实；不要提页码、版权、出版信息。
 - 3~5 个小节、一共 8~16 步；最后一个小节做总结：回顾要点、提醒易错点。
 - 讲到课本某一页的内容时，用 page 标出那一页的 PDF 页码（材料里“【第 N 页】”的 N）。
 - points 是这一课的知识库：3~6 条，覆盖这一课全部重要知识，学完能拿它复习；mistakes 0~4 条。
 - 所有算式、答案必须正确：写之前自己验算一遍。`
 
 var talkSubjectRules = map[string]string{
-	"math": `数学：每个新知识都要配图讲道理——数量关系用线段图（bars），数的大小和加减用数轴（numberline），低年级多用实物（objects），图形用 shape，计算过程用 calc 或竖式（vertical）。
+	"math": `数学：每个新知识都要配图讲道理——数量关系用线段图（bars），数的大小和加减用数轴（numberline），低年级多用实物（objects），图形用 shape，分数用 fraction，面积、周长和乘法的意义用方格图（grid），统计用 chart，认识钟表用 clock，认识人民币用 money，计算过程用 calc 或竖式（vertical，除法也能列竖式）。
 讲例题按“读题 → 找出知道什么、要求什么 → 画图分析 → 列式计算 → 检验”的顺序，画图要和题里的数量一致。`,
 	"english": `英语：用一个贴近生活的情境把这一课的对话、句型串起来；课文对话用 en 写上板书（en 必须是课本原句）。讲解词用中文，带出的英文单词和句子原样写英文。
-重点句型用 text 写出来并 mark；至少 2 次 say 提问让孩子开口说英语（lang 用 en），sample 给出可以照着说的英文。`,
-	"chinese": `语文：古诗、儿歌把原文用 poem 写上板书；现代文不要整篇抄，只摘关键句。讲清楚写了什么、怎么写的、为什么这样写（结构用 flow），挑重点字词讲（text + circle）；最后给朗读或背诵的方法。`,
-	"oral":    `口语交际：这节课是练“说”的。先用情境讲清楚要说什么、怎样说清楚、怎样听别人说（要点用 flow 或 text），再给一段示范说法；然后至少 3 次 say 提问让孩子自己说（lang 用 zh），要求一次比一次高。`,
+新单词用 words（配 emoji 和中文），字母和发音规律用 phonics；重点句型用 text 写出来并 mark；至少 2 次 say 提问让孩子开口说英语（lang 用 en），sample 给出可以照着说的英文短句。`,
+	"chinese": `语文：古诗、儿歌把原文用 poem 写上板书；现代文不要整篇抄，只摘关键句。讲清楚写了什么、怎么写的、为什么这样写（结构用 flow），挑重点字词讲（text + circle）。
+这一课要会写的字用 chars 写在田字格里（3~6 个），讲清字形结构、容易写错的笔画；最后给朗读或背诵的方法。`,
+	"oral":    `口语交际：这节课是练“说”的。先用情境讲清楚要说什么、怎样说清楚、怎样听别人说（要点用 flow 或 text），再给一段示范说法；然后至少 3 次 say 提问让孩子自己说（lang 用 zh），要求一次比一次高。homework 给空数组。`,
 	"writing": `习作：讲清楚写什么、按什么顺序写（flow）、怎样写具体（举一两个好句子），最后用 say 让孩子先口头说一说打算怎么写。`,
+	"garden":  `语文园地：按课本里有的板块分小节讲（识字加油站、字词句运用、日积月累、书写提示、我的发现等，有哪些讲哪些），每个板块一两步、配一次小提问；生字用 chars，日积月累用 poem 或 text 写上板书，最后用 say 让孩子背一背或说一说。`,
+	"reading": `阅读课（快乐读书吧、略读课文等）：介绍这本书或这篇作品（作者、写了什么、有什么特点，用 flow 或 table 梳理），教一个读书方法（预测、做批注、边读边想象画面、提问等）并示范一次；用 say 让孩子说说读后的想法或想读哪一篇、为什么；不要把整本书的结局剧透出来。`,
 }
 
 var kindLabel = map[string]string{"text": "课文", "poem": "古诗文", "oral": "口语交际", "writing": "习作", "garden": "语文园地", "reading": "阅读", "part": "部分", "practice": "练习"}
@@ -401,7 +487,11 @@ func buildTalk(ctx context.Context, in TalkInput, childID int64) (*Talk, string,
 	sys := fmt.Sprintf(talkSystem, gradeText(in.Grade)) + "\n\n" + talkRules(in)
 	var b strings.Builder
 	term := map[int]string{1: "上册", 2: "下册"}[in.Term]
-	fmt.Fprintf(&b, "学科：%s；%s%s《%s》\n", subjectLabel[in.Subject], gradeText(in.Grade), term, in.BookTitle)
+	fmt.Fprintf(&b, "学科：%s；%s%s《%s》", subjectLabel[in.Subject], gradeText(in.Grade), term, in.BookTitle)
+	if in.Edition != "" {
+		b.WriteString("（" + in.Edition + "）")
+	}
+	b.WriteString("\n")
 	fmt.Fprintf(&b, "单元：%s %s", in.UnitNo, in.UnitTitle)
 	if in.UnitGoal != "" {
 		fmt.Fprintf(&b, "（单元要点：%s）", strings.TrimSuffix(in.UnitGoal, "（参考）"))
@@ -435,11 +525,16 @@ func buildTalk(ctx context.Context, in TalkInput, childID int64) (*Talk, string,
 	if strings.TrimSpace(in.Material) != "" {
 		b.WriteString("\n课本内容：\n" + clip(in.Material, 9000))
 	} else {
-		b.WriteString("\n课本内容：（没有电子课本的内容，只按课题和知识点来讲；不要写 page）")
+		// 没有电子课本：按这个版本、这个年级这一课通常教的内容来讲，不然只有课题和知识点会讲得很空
+		ed := in.Edition
+		if ed == "" {
+			ed = map[string]string{"chinese": "统编版", "math": "人教版", "english": "人教版 PEP"}[in.Subject]
+		}
+		fmt.Fprintf(&b, "\n课本内容：（没有电子课本的内容。请按%s%s%s这一课通常教的内容来讲：例题、情境、对话可以自己编，但要符合这个年级的水平、紧扣课题和上面的知识点；古诗只用你确定无误的原文，不确定就不写原文；不要写 page）", ed, gradeText(in.Grade), term)
 	}
 	var lastErr error
 	for try := 0; try < 2; try++ {
-		res, err := llm.Chat(ctx, llm.Request{Scene: "course_talk", ChildID: childID, System: sys, Messages: []llm.Message{{Role: "user", Content: b.String()}}, MaxTokens: 8000, JSON: true})
+		res, err := llm.Chat(ctx, llm.Request{Scene: "course_talk", ChildID: childID, System: sys, Messages: []llm.Message{{Role: "user", Content: b.String()}}, MaxTokens: 8000, JSON: true, Timeout: 8 * time.Minute})
 		if err != nil {
 			if errors.Is(err, llm.ErrNoProvider) {
 				return nil, "", errors.New("还没有配置大模型：请管理员在「AI 模型管理」里添加并填好 API Key")
@@ -524,7 +619,11 @@ func jstrs(v any, max, n int) []string {
 	return out
 }
 
-var digitsRe = regexp.MustCompile(`^\d{1,7}$`)
+var (
+	digitsRe    = regexp.MustCompile(`^\d{1,7}$`)
+	enWordRe    = regexp.MustCompile(`^[A-Za-z][A-Za-z '’.-]*$`)
+	moneyValues = map[string]bool{"1分": true, "2分": true, "5分": true, "1角": true, "2角": true, "5角": true, "1元": true, "2元": true, "5元": true, "10元": true, "20元": true, "50元": true, "100元": true}
+)
 
 // NormalizeTalk 大模型给的 JSON → 讲稿；一步都没有返回 nil
 func NormalizeTalk(raw map[string]any, in TalkInput, canDraw bool) *Talk {
@@ -533,9 +632,22 @@ func NormalizeTalk(raw map[string]any, in TalkInput, canDraw bool) *Talk {
 		t.Title = in.LessonTitle
 	}
 	for _, x := range jarr(raw, "points") {
-		if m := jobj(x); m != nil && len(t.Points) < 8 {
-			if ti := clip(jstr(m, "title"), 40); ti != "" {
-				t.Points = append(t.Points, TalkPoint{Title: ti, Detail: clip(jstr(m, "detail"), 160)})
+		if len(t.Points) >= 8 {
+			break
+		}
+		// 有的模型把要点写成一句话（“标题：解释”）
+		if s, ok := x.(string); ok {
+			s = strings.TrimSpace(s)
+			ti, de, _ := strings.Cut(strings.Replace(s, ":", "：", 1), "：")
+			if ti = clip(strings.TrimSpace(ti), 60); ti != "" {
+				t.Points = append(t.Points, TalkPoint{Title: ti, Detail: clip(strings.TrimSpace(de), 160)})
+			}
+			continue
+		}
+		if m := jobj(x); m != nil {
+			ti := clip(firstNonEmpty(jstr(m, "title"), jstr(m, "name"), jstr(m, "point")), 40)
+			if ti != "" {
+				t.Points = append(t.Points, TalkPoint{Title: ti, Detail: clip(firstNonEmpty(jstr(m, "detail"), jstr(m, "desc"), jstr(m, "content")), 160)})
 			}
 		}
 	}
@@ -593,7 +705,98 @@ func NormalizeTalk(raw map[string]any, in TalkInput, canDraw bool) *Talk {
 	if steps == 0 {
 		return nil
 	}
+	t.Homework = []TalkHW{}
+	if in.LessonKind != "oral" {
+		for _, x := range jarr(raw, "homework") {
+			if len(t.Homework) >= 8 {
+				break
+			}
+			if h := normHW(jobj(x)); h != nil {
+				t.Homework = append(t.Homework, *h)
+			}
+		}
+	}
 	return t
+}
+
+// normHW 作业题：答案换成练习题的格式（选择题是选项序号，判断题 1 / 0）
+func normHW(m map[string]any) *TalkHW {
+	if m == nil {
+		return nil
+	}
+	h := &TalkHW{Type: jstr(m, "type"), Stem: clip(jstr(m, "stem"), 200), Explain: clip(jstr(m, "explain"), 200)}
+	if h.Stem == "" {
+		return nil
+	}
+	switch h.Type {
+	case "choice":
+		h.Options = jstrs(m["options"], 4, 60)
+		ans := jstr(m, "answer")
+		if len(h.Options) < 2 || ans == "" {
+			return nil
+		}
+		idx := -1
+		for i, o := range h.Options {
+			if o == ans {
+				idx = i
+			}
+		}
+		if idx < 0 {
+			if i, ok := letterIdx[strings.ToUpper(ans[:1])]; ok && i < len(h.Options) && (len(ans) == 1 || strings.ContainsAny(ans[1:2], ".、．:： ")) {
+				idx = i
+			}
+		}
+		if idx < 0 {
+			return nil
+		}
+		h.Answer = []string{strconv.Itoa(idx)}
+	case "judge":
+		v := ""
+		switch a := m["answer"].(type) {
+		case bool:
+			v = map[bool]string{true: "1", false: "0"}[a]
+		case string:
+			switch strings.TrimSpace(a) {
+			case "true", "对", "正确", "√", "✔", "1":
+				v = "1"
+			case "false", "错", "错误", "×", "✘", "0":
+				v = "0"
+			}
+		case float64:
+			if a == 1 || a == 0 {
+				v = strconv.Itoa(int(a))
+			}
+		}
+		if v == "" {
+			return nil
+		}
+		h.Answer = []string{v}
+	case "fill":
+		h.Answer = jstrs(m["answer"], 6, 40)
+		if len(h.Answer) == 0 {
+			return nil
+		}
+	default:
+		return nil
+	}
+	return h
+}
+
+// Questions 作业题 → 练习题（交给作业页出题、判分）
+func (t *Talk) Questions(english bool) []Question {
+	out := []Question{}
+	for _, h := range t.Homework {
+		x := q(h.Type, h.Stem)
+		if h.Options != nil {
+			x.Options = h.Options
+		}
+		x.Answer, x.Explain = h.Answer, h.Explain
+		if english {
+			x.Lang = "en-US"
+		}
+		out = append(out, x)
+	}
+	return out
 }
 
 // keepIn 只留在 text 里出现过的词（荧光笔、圈词要能在板书上找到）
@@ -630,9 +833,9 @@ func normEl(m map[string]any) *TalkEl {
 			return nil
 		}
 	case "vertical":
-		el.Op = strings.NewReplacer("x", "×", "X", "×", "*", "×", "－", "-", "＋", "+").Replace(jstr(m, "op"))
+		el.Op = strings.NewReplacer("x", "×", "X", "×", "*", "×", "－", "-", "＋", "+", "/", "÷").Replace(jstr(m, "op"))
 		el.A, el.B = jstr(m, "a"), jstr(m, "b")
-		if (el.Op != "+" && el.Op != "-" && el.Op != "×") || !digitsRe.MatchString(el.A) || !digitsRe.MatchString(el.B) {
+		if (el.Op != "+" && el.Op != "-" && el.Op != "×" && el.Op != "÷") || !digitsRe.MatchString(el.A) || !digitsRe.MatchString(el.B) {
 			return nil
 		}
 		a, _ := strconv.Atoi(el.A)
@@ -640,7 +843,145 @@ func normEl(m map[string]any) *TalkEl {
 		if el.Op == "-" && a < b {
 			return nil
 		}
+		// 除法竖式：除数一两位、被除数最多 6 位
+		if el.Op == "÷" && (b == 0 || len(el.B) > 2 || len(el.A) > 6) {
+			return nil
+		}
 		if el.Op == "×" && len(el.B) > 3 {
+			return nil
+		}
+	case "fraction":
+		el.Shape = jstr(m, "shape")
+		if el.Shape != "bar" {
+			el.Shape = "circle"
+		}
+		for _, x := range jarr(m, "items") {
+			fm := jobj(x)
+			if fm == nil || len(el.Fracs) >= 3 {
+				continue
+			}
+			p, _ := jnum(fm, "parts")
+			f, _ := jnum(fm, "fill")
+			if p >= 1 && p <= 12 && f >= 0 && f <= p {
+				el.Fracs = append(el.Fracs, TalkFrac{Parts: int(p), Fill: int(f)})
+			}
+		}
+		if len(el.Fracs) == 0 {
+			return nil
+		}
+		el.Text = clip(jstr(m, "text"), 40)
+	case "grid":
+		cols, _ := jnum(m, "cols")
+		rows, _ := jnum(m, "rows")
+		if cols < 1 || cols > 12 || rows < 1 || rows > 12 {
+			return nil
+		}
+		gd := &TalkGrid{Cols: int(cols), Rows: int(rows)}
+		if fm := jobj(m["fill"]); fm != nil {
+			fc, _ := jnum(fm, "cols")
+			fr, _ := jnum(fm, "rows")
+			gd.FillCols, gd.FillRows = min(int(fc), gd.Cols), min(int(fr), gd.Rows)
+		}
+		if n, ok := jnum(m, "count"); ok && gd.FillCols == 0 {
+			gd.Count = max(0, min(int(n), gd.Cols*gd.Rows))
+		}
+		el.Grid = gd
+		el.Text = clip(jstr(m, "text"), 40)
+	case "chart":
+		labels := jstrs(m["labels"], 8, 10)
+		var values []float64
+		for _, v := range jarr(m, "values") {
+			if f, ok := jnum(map[string]any{"v": v}, "v"); ok && f >= 0 && len(values) < len(labels) {
+				values = append(values, f)
+			}
+		}
+		if len(labels) < 2 || len(values) != len(labels) {
+			return nil
+		}
+		kind := jstr(m, "kind")
+		if kind != "line" {
+			kind = "bar"
+		}
+		el.Chart = &TalkChart{Kind: kind, Title: clip(jstr(m, "title"), 24), Labels: labels, Values: values, Unit: clip(jstr(m, "unit"), 6)}
+	case "clock":
+		el.Time = jstr(m, "time")
+		hm := strings.Split(strings.ReplaceAll(el.Time, "：", ":"), ":")
+		if len(hm) != 2 {
+			return nil
+		}
+		h, e1 := strconv.Atoi(strings.TrimSpace(hm[0]))
+		mi, e2 := strconv.Atoi(strings.TrimSpace(hm[1]))
+		if e1 != nil || e2 != nil || h < 0 || h > 23 || mi < 0 || mi > 59 {
+			return nil
+		}
+		el.Time = fmt.Sprintf("%d:%02d", h, mi)
+		el.Text = clip(jstr(m, "text"), 30)
+	case "money":
+		for _, x := range jarr(m, "items") {
+			mm := jobj(x)
+			if mm == nil || len(el.Money) >= 6 {
+				continue
+			}
+			v := jstr(mm, "value")
+			n, _ := jnum(mm, "count")
+			if moneyValues[v] && n >= 1 && n <= 10 {
+				el.Money = append(el.Money, TalkMoney{Value: v, Count: int(n)})
+			}
+		}
+		if len(el.Money) == 0 {
+			return nil
+		}
+		el.Text = clip(jstr(m, "text"), 40)
+	case "chars":
+		for _, x := range jarr(m, "items") {
+			cm := jobj(x)
+			if cm == nil || len(el.Chars) >= 6 {
+				continue
+			}
+			c := []rune(jstr(cm, "char"))
+			if len(c) != 1 || c[0] < 0x4e00 || c[0] > 0x9fff {
+				continue
+			}
+			w := clip(jstr(cm, "word"), 8)
+			if !strings.ContainsRune(w, c[0]) {
+				w = ""
+			}
+			el.Chars = append(el.Chars, TalkChar{Char: string(c), Word: w})
+		}
+		if len(el.Chars) == 0 {
+			return nil
+		}
+	case "words":
+		for _, x := range jarr(m, "items") {
+			wm := jobj(x)
+			if wm == nil || len(el.Words) >= 8 {
+				continue
+			}
+			en := clip(jstr(wm, "en"), 40)
+			if en == "" || !enWordRe.MatchString(en) {
+				continue
+			}
+			e := jstr(wm, "emoji")
+			if utf8.RuneCountInString(e) > 4 {
+				e = ""
+			}
+			el.Words = append(el.Words, TalkWord{En: en, Zh: clip(jstr(wm, "zh"), 16), Emoji: e, Ipa: clip(jstr(wm, "ipa"), 30)})
+		}
+		if len(el.Words) == 0 {
+			return nil
+		}
+	case "phonics":
+		el.Letters = strings.ToLower(clip(jstr(m, "letters"), 6))
+		el.Sound = clip(jstr(m, "sound"), 12)
+		if el.Letters == "" {
+			return nil
+		}
+		for _, w := range jstrs(m["words"], 6, 20) {
+			if strings.Contains(strings.ToLower(w), el.Letters) {
+				el.Items = append(el.Items, w)
+			}
+		}
+		if len(el.Items) == 0 {
 			return nil
 		}
 	case "bars":
@@ -959,7 +1300,7 @@ func AnswerHand(ctx context.Context, in TalkInput, t *Talk, context_, question s
 		b.WriteString("刚才讲到：" + clip(context_, 400) + "\n")
 	}
 	b.WriteString("孩子的问题：" + clip(question, 200))
-	res, err := llm.Chat(ctx, llm.Request{Scene: "course_talk_hand", ChildID: childID, System: sys, Messages: []llm.Message{{Role: "user", Content: b.String()}}, MaxTokens: 600})
+	res, err := llm.Chat(ctx, llm.Request{Scene: "course_talk_hand", ChildID: childID, System: sys, Messages: []llm.Message{{Role: "user", Content: b.String()}}, MaxTokens: 600, Timeout: 3 * time.Minute})
 	if err != nil {
 		if errors.Is(err, llm.ErrNoProvider) {
 			return "", errors.New("还没有配置大模型，老师暂时没法回答")

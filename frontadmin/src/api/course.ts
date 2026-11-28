@@ -269,7 +269,8 @@ export interface LessonPracticeLast {
  * 练习页的题目：按知识点条目、古诗原文、英语课文出题；text 是从电子课本里读出的这一课文字（有的话一起发过去，用来出朗读、造句题）
  * 用 POST 是因为 text 可能比较长
  */
-export const lessonPractice = (p: LessonTarget & { text?: string }) => post<{ questions: import('./practice').Question[]; last: LessonPracticeLast | null }>('course/lesson/practice', p, { timeout: 60000 });
+export const lessonPractice = (p: LessonTarget & { text?: string; book_id?: number; from?: number; to?: number }) =>
+  post<{ questions: import('./practice').Question[]; last: LessonPracticeLast | null; talk?: number }>('course/lesson/practice', p, { timeout: 60000 });
 /** 交卷：后端复核判分，答错的进错题本；保留分数和星级（课本学习是传统学科，照常打分） */
 export const submitLessonPractice = (p: LessonTarget & { minutes: number; answers: import('./practice').AnswerRecord[] }) =>
   post<LessonPracticeLast & { wrong_added: number }>('course/lesson/practice/submit', p);
@@ -341,7 +342,27 @@ export const lessonContent = (p: { child_id: number; book_id: number; from: numb
  * 后端按电子课本的页码 / 课存下来，只备一次；情境图在后台画，画好后 url 才有
  */
 export interface TalkEl {
-  t: 'text' | 'calc' | 'vertical' | 'bars' | 'numberline' | 'shape' | 'objects' | 'table' | 'flow' | 'poem' | 'en' | 'image';
+  t:
+    | 'text'
+    | 'calc'
+    | 'vertical'
+    | 'bars'
+    | 'numberline'
+    | 'shape'
+    | 'objects'
+    | 'fraction'
+    | 'grid'
+    | 'chart'
+    | 'clock'
+    | 'money'
+    | 'table'
+    | 'flow'
+    | 'poem'
+    | 'chars'
+    | 'en'
+    | 'words'
+    | 'phonics'
+    | 'image';
   text?: string;
   size?: 'title' | 'big' | 'normal' | 'small';
   /** 荧光笔划出的词 / 圈出来的词 */
@@ -352,8 +373,8 @@ export interface TalkEl {
   title?: string;
   author?: string;
   dialog?: { speaker?: string; en: string; zh?: string }[];
-  /** 竖式：两个整数，结果前端算 */
-  op?: '+' | '-' | '×';
+  /** 竖式：两个整数，结果前端算（÷ 时 a 是被除数、b 是除数） */
+  op?: '+' | '-' | '×' | '÷';
   a?: string;
   b?: string;
   /** 线段图：每条几份；braces 在第 bar 条的第 from 份到第 to 份下面画大括号 */
@@ -363,9 +384,25 @@ export interface TalkEl {
   axis?: { from: number; to: number; step: number };
   marks?: { at: number; text: string }[];
   jumps?: { from: number; to: number; text: string }[];
-  shape?: 'rect' | 'square' | 'triangle' | 'circle' | 'parallelogram' | 'trapezoid' | 'cuboid' | 'cube';
+  /** 几何图形；分数图用 circle / bar */
+  shape?: 'rect' | 'square' | 'triangle' | 'circle' | 'parallelogram' | 'trapezoid' | 'cuboid' | 'cube' | 'bar';
   labels?: Partial<Record<'w' | 'h' | 'r' | 'top' | 'd', string>>;
   groups?: { emoji: string; count: number }[];
+  /** 分数图：平均分成 parts 份、涂 fill 份 */
+  fracs?: { parts: number; fill: number }[];
+  /** 方格图：涂左上角 fill_cols × fill_rows，或按行涂前 count 个 */
+  grid?: { cols: number; rows: number; fill_cols: number; fill_rows: number; count: number };
+  chart?: { kind: 'bar' | 'line'; title: string; labels: string[]; values: number[]; unit: string };
+  /** 钟面 “8:30” */
+  time?: string;
+  money?: { value: string; count: number }[];
+  /** 英语单词卡 */
+  words?: { en: string; zh?: string; emoji?: string; ipa?: string }[];
+  /** 自然拼读：字母组合、发音，例词放在 items */
+  letters?: string;
+  sound?: string;
+  /** 生字：拼音由前端按词注音 */
+  chars?: { char: string; word?: string }[];
   head?: string[];
   rows?: string[][];
   items?: string[];
@@ -399,8 +436,12 @@ export interface Talk {
   points: { title: string; detail: string }[];
   mistakes: string[];
   sections: { title: string; steps: TalkStep[] }[];
+  /** 配套作业题（作业页出题时排在前面） */
+  homework: { type: 'choice' | 'judge' | 'fill'; stem: string; options?: string[]; answer: string[]; explain?: string }[];
   built_on: number;
 }
+/** 汉字笔顺数据（hanzi-writer 的格式），一次最多 30 个字 */
+export const hanziStrokes = (chars: string) => get<{ chars: Record<string, { strokes: string[]; medians: number[][][] }> }>('hanzi', { c: chars });
 export interface TalkTarget extends LessonTarget {
   book_id: number;
   /** 这一课在电子课本里的页码，没有电子课本为 0 */

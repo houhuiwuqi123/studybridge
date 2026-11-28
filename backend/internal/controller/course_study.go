@@ -100,9 +100,11 @@ func questionsByIDs(ctx context.Context, ids []int64) ([]course.Question, error)
 	return out, nil
 }
 
-// lessonQuestionSet 这一课当前的那套题：同一课的题目留着（错题本要按题目找回来），电子课本文字变了就重新出
-func lessonQuestionSet(ctx context.Context, key int64, s *course.Scope, text string, regen bool) ([]course.Question, error) {
-	sig := utf8.RuneCountInString(text)
+// lessonQuestionSet 这一课当前的那套题：同一课的题目留着（错题本要按题目找回来），电子课本文字变了、老师重新备课了就重新出
+//
+//	talk 是讲一讲里老师出的作业题（排在前面），talkBuilt 是那份讲稿的备课时间
+func lessonQuestionSet(ctx context.Context, key int64, s *course.Scope, text string, talk []course.Question, talkBuilt int64, regen bool) ([]course.Question, error) {
+	sig := utf8.RuneCountInString(text) + int(talkBuilt%100000)*10000
 	if !regen {
 		row, err := g.Model("course_lesson_qset").Ctx(ctx).Where("lesson_key", key).One()
 		if err != nil {
@@ -116,7 +118,7 @@ func lessonQuestionSet(ctx context.Context, key int64, s *course.Scope, text str
 			}
 		}
 	}
-	made := course.LessonQuestions(course.LessonInput{Scope: s, EnSentences: enSentencesOf(ctx, s.Unit.Id), Text: text})
+	made := append(append([]course.Question{}, talk...), course.LessonQuestions(course.LessonInput{Scope: s, EnSentences: enSentencesOf(ctx, s.Unit.Id), Text: text})...)
 	qs, err := insertQuestions(ctx, nil, made, 0, key)
 	if err != nil {
 		return nil, err
@@ -149,7 +151,8 @@ func CourseLessonPractice(r *ghttp.Request) (any, error) {
 	if utf8.RuneCountInString(text) > 6000 {
 		text = string([]rune(text)[:6000])
 	}
-	qs, err := lessonQuestionSet(ctx, key, s, text, false)
+	talk, built := talkQuestions(r)
+	qs, err := lessonQuestionSet(ctx, key, s, text, talk, built, false)
 	if err != nil {
 		return nil, err
 	}
@@ -160,7 +163,25 @@ func CourseLessonPractice(r *ghttp.Request) (any, error) {
 	if qs == nil {
 		qs = []course.Question{}
 	}
-	return g.Map{"questions": qs, "last": last}, nil
+	return g.Map{"questions": qs, "last": last, "talk": len(talk)}, nil
+}
+
+// talkQuestions 这一课讲一讲里老师出的作业题（还没备课、拿不到讲稿时为空）
+//
+//	要带 book_id、from、to（同讲一讲），才知道是哪一份讲稿
+func talkQuestions(r *ghttp.Request) ([]course.Question, int64) {
+	if r.Get("book_id").Int64() == 0 {
+		return nil, 0
+	}
+	key, in, err := talkTarget(r)
+	if err != nil {
+		return nil, 0
+	}
+	row, err := course.LoadTalk(r.Context(), key)
+	if err != nil || row == nil || row.Status != "done" || row.Talk == nil {
+		return nil, 0
+	}
+	return row.Talk.Questions(in.Subject == "english"), row.Talk.BuiltOn
 }
 
 // addWrong 答错的题进错题本（已有的累计次数并重新标成待复习）

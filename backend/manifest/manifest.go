@@ -12,3 +12,8 @@ var SQL embed.FS
 //
 //go:embed data/*.json
 var Data embed.FS
+
+// Strokes 常用汉字的笔顺数据（gzip 的 JSON Lines，来源和许可见 hanzi/README.md），讲一讲的生字卡演示笔顺用
+//
+//go:embed hanzi/strokes.jsonl.gz
+var Strokes []byte

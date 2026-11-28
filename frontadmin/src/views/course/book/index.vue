@@ -88,7 +88,7 @@
                         </template>
 
                         <!-- 作业 -->
-                        <LessonPractice v-else-if="view === 'practice' && curUnit" :child-id="family.currentId" :unit-id="curUnit.id" :lesson-id="curLesson?.id ?? 0" :title="pageTitle" :text="lessonText" :has-file="!!file" />
+                        <LessonPractice v-else-if="view === 'practice' && curUnit" :child-id="family.currentId" :unit-id="curUnit.id" :lesson-id="curLesson?.id ?? 0" :title="pageTitle" :text="lessonText" :has-file="!!file" :book-id="bookId" :from="talkTarget.from" :to="talkTarget.to" />
 
                         <!-- 讲一讲：老师在白板上边讲边写 -->
                         <TalkPlayer v-else-if="curUnit && family.currentId" :target="talkTarget" :title="pageTitle" :subject="book.subject" :can-edit="canEdit" :has-pdf="!!file" :homework="!isOral" @homework="view = 'practice'" @page="openPdfPage" />

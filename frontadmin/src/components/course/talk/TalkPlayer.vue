@@ -33,9 +33,9 @@
                         class="step"
                         :class="{ cur: f.n === cur && phase !== 'done', jumpable: f.n !== cur }"
                         :title="f.n !== cur ? '从这里接着讲' : undefined"
-                        @click="jump(f.n)"
+                        @click="onStepClick($event, f.n)"
                     >
-                        <TalkItem v-for="(el, i) in f.step.show" :key="i" :el="el" class="el" :style="{ animationDelay: `${i * 0.5}s` }" @say-en="sayEn" />
+                        <TalkItem v-for="(el, i) in f.step.show" :key="i" :el="el" class="el" :style="{ animationDelay: `${i * 0.5}s` }" @say-en="sayEn" @say-zh="sayZh" />
                         <button v-if="f.step.page && hasPdf" type="button" class="page-link" @click.stop="openPage(f.step.page)">📖 看课本这一页</button>
 
                         <!-- 停下来提问 -->
@@ -66,11 +66,14 @@
                                 <button type="button" class="go small" :disabled="!canAnswer(f.n)" @click="sayDone(f.n)">说好了</button>
                             </div>
                             <div v-if="thinking === f.n" class="think">想一想…</div>
-                            <div v-if="askOf(f.n).hint && !askOf(f.n).result" class="res wrong">再想想，你可以的！</div>
-                            <div v-if="askOf(f.n).result" class="res" :class="askOf(f.n).result">
-                                <b>{{ RESULT[askOf(f.n).result!] }}</b>
-                                <span v-if="f.step.ask.type === 'fill' && askOf(f.n).result !== 'right'">答案：{{ f.step.ask.answer?.[0] }}。</span>
+                            <div v-if="askOf(f.n).hint && !resultOf(f.n)" class="res wrong">再想想，你可以的！</div>
+                            <div v-if="resultOf(f.n)" class="res" :class="resultOf(f.n)">
+                                <b>{{ resultLabel(f.n) }}</b>
+                                <span v-if="f.step.ask.type === 'fill' && resultOf(f.n) !== 'right'">答案：{{ f.step.ask.answer?.[0] }}。</span>
                                 <span v-if="f.step.ask.explain">{{ f.step.ask.explain }}</span>
+                                <span v-if="askOf(f.n).match" class="match" aria-label="说到的词">
+                                    <span v-for="(m, i) in askOf(f.n).match!.list" :key="i" :class="{ ok: m.ok }">{{ m.w }}</span>
+                                </span>
                                 <span v-if="f.step.ask.sample" class="sample">可以这样说：{{ f.step.ask.sample }}</span>
                             </div>
                             <button v-if="phase === 'asking' && askAt === f.n && askOf(f.n).result" type="button" class="go" @click="continueAsk">继续 ›</button>
@@ -174,13 +177,14 @@
         <div class="ctrl">
             <div class="caption" aria-live="polite">{{ caption }}</div>
             <div class="ctrl-row">
-                <span class="prog">{{ flat.length ? `${Math.min(cur + 1, flat.length)} / ${flat.length}` : '' }}</span>
+                <button type="button" class="hand-btn" :disabled="!talk || phase === 'cover'" title="有问题就举手，老师会停下来回答" @click="raiseHand">✋ 举手</button>
                 <div class="ctrl-mid">
                     <button type="button" class="round" :disabled="!talk || phase === 'cover' || cur <= 0" aria-label="上一步" @click="playFrom(Math.max(0, cur - 1))">⏮</button>
                     <button type="button" class="round big" :disabled="!canToggle" :aria-label="playing ? '暂停' : '播放'" @click="togglePlay">{{ playing ? '⏸' : '▶' }}</button>
                     <button type="button" class="round" :disabled="!talk || phase === 'cover' || cur >= flat.length - 1" aria-label="下一步" @click="playFrom(Math.min(flat.length - 1, cur + 1))">⏭</button>
                 </div>
-                <button type="button" class="hand-btn" :disabled="!talk || phase === 'cover'" title="有问题就举手，老师会停下来回答" @click="raiseHand">✋ 举手</button>
+                <!-- 右下角常有悬浮的学习助手，这里只放不怕被挡的进度 -->
+                <span class="prog">{{ flat.length ? `${Math.min(cur + 1, flat.length)} / ${flat.length}` : '' }}</span>
             </div>
         </div>
     </div>
@@ -192,7 +196,7 @@ import { useDialog } from 'naive-ui';
 import TalkItem from './TalkItem.vue';
 import { askLessonTalk, lessonTalk, makeLessonTalk, type Talk, type TalkAsk, type TalkState, type TalkTarget } from '@/api/course';
 import { canRecognize, canSpeak, createRecognizer, speak, stopSpeak, type Recognizer } from '@/utils/speech';
-import { fillRight, flatSteps, hasPendingImage, readMs, speechParts, type SpeechPart } from '@/utils/talk';
+import { enMatch, fillRight, flatSteps, hasPendingImage, readMs, speechParts, type SpeechPart } from '@/utils/talk';
 
 /**
  * 讲一讲：老师在白板上一边讲一边写。
@@ -274,15 +278,26 @@ interface AskSt {
     tried: string[];
     hint: boolean;
     result?: 'right' | 'shown' | 'said';
+    /** 英语开口说：参考说法里哪些词说到了 */
+    match?: ReturnType<typeof enMatch>;
 }
 const asks = reactive<Record<number, AskSt>>({});
 const askOf = (n: number) => (asks[n] ??= { input: '', heard: '', tried: [], hint: false });
+const resultLabel = (n: number) => {
+    const st = askOf(n);
+    if (st.match) return st.match.score >= 0.8 ? '读得真准！' : st.match.score >= 0.5 ? '不错，再读一遍会更好' : '再听一遍，跟着读';
+    const r = resultOf(n);
+    if (r === 'shown' && flat.value[n]?.step.ask?.type === 'say') return '';
+    return RESULT[r ?? ''] ?? '';
+};
 const askAt = ref(-1);
 const thinking = ref(-1);
 /** 提问卡什么时候出现：讲到这一步的提问了、或者以前答过 */
 const askVisible = (n: number) => n < cur.value || askAt.value === n || thinking.value === n || !!asks[n]?.result || (n === cur.value && stepDone.value) || phase.value === 'done';
 const canAnswer = (n: number) => phase.value === 'asking' && askAt.value === n && !askOf(n).result;
-const revealedAns = (n: number) => askOf(n).result === 'right' || askOf(n).result === 'shown';
+/** 提问的结果；已经讲过去（跳过了）还没答的，直接把答案亮出来 */
+const resultOf = (n: number) => askOf(n).result ?? (n < cur.value || phase.value === 'done' ? 'shown' : undefined);
+const revealedAns = (n: number) => resultOf(n) === 'right' || resultOf(n) === 'shown';
 
 // ---------------------------------------------------------------- 朗读
 let token = 0;
@@ -326,6 +341,10 @@ const narrate = async (text: string, my: number, en = english.value) => {
 const sayEn = (text: string) => {
     if (playing.value) pause();
     speak(text, { lang: 'en-US', rate: 0.85 });
+};
+const sayZh = (text: string) => {
+    if (playing.value) pause();
+    speak(text, { voice: 'style:teacher', rate: 0.85 });
 };
 /** 停下一切：朗读、等待、提问 */
 const stopAll = () => {
@@ -435,7 +454,17 @@ const sayDone = (n: number) => {
     const ask = flat.value[n]?.step.ask;
     if (!ask || !canAnswer(n)) return;
     recognizer?.stop();
-    askOf(n).result = 'said';
+    const st = askOf(n);
+    // 英语：和参考说法对一对，说到八成以上算读得准（不打分，只给鼓励）
+    if (ask.lang === 'en' && ask.sample && st.heard.trim()) {
+        st.match = enMatch(st.heard, ask.sample);
+        const s = st.match.score;
+        st.result = 'said';
+        const praise = s >= 0.8 ? '读得真准！' : s >= 0.5 ? '不错！再跟着读一遍会更好。' : '再听一遍，跟着读：';
+        void narrate(`${praise}${ask.sample}`, token, true);
+        return;
+    }
+    st.result = 'said';
     void narrate(`说得好！${ask.sample ? `也可以这样说：${ask.sample}` : ''}`, token, english.value || ask.lang === 'en');
 };
 const skipAsk = (n: number) => {
@@ -470,6 +499,11 @@ const jump = (n: number) => {
     if (n === cur.value && phase.value !== 'done') return;
     following.value = true;
     void playFrom(n);
+};
+/** 点白板上讲过的一步：从那里接着讲（点的是步骤里的按钮——生字、单词、对话——就只做按钮的事） */
+const onStepClick = (e: MouseEvent, n: number) => {
+    if ((e.target as HTMLElement).closest('button, input, textarea, a')) return;
+    jump(n);
 };
 const openPage = (page: number) => {
     pause();
@@ -524,7 +558,6 @@ const load = async () => {
         loading.value = false;
     }
 };
-watch(() => JSON.stringify(props.target), load, { immediate: true });
 
 const start = async () => {
     if (!talk.value) {
@@ -748,6 +781,9 @@ const onKey = (e: KeyboardEvent) => {
     e.preventDefault();
     togglePlay();
 };
+// 换课就重新读讲稿（放在最后：load 里用到的状态都要先声明好）
+watch(() => JSON.stringify(props.target), load, { immediate: true });
+
 let ro: ResizeObserver | null = null;
 onMounted(() => {
     window.addEventListener('keydown', onKey);
@@ -769,7 +805,8 @@ onBeforeUnmount(() => {
 .talk {
     display: flex;
     flex-direction: column;
-    height: min(76vh, 820px);
+    /* 页面上方还有书架、标签：让底部的播放按钮在一屏里看得到 */
+    height: min(calc(100vh - 300px), 820px);
     min-height: 460px;
     border: 1px solid var(--sb-border);
     border-radius: var(--sb-radius-lg, 14px);
@@ -1054,6 +1091,24 @@ onBeforeUnmount(() => {
 }
 .sample {
     color: #2f6fd6;
+}
+.match {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 2px 0;
+    font-family: 'Segoe Print', 'Comic Sans MS', var(--talk-font);
+    font-size: 15px;
+}
+.match span {
+    padding: 0 4px;
+    border-radius: 4px;
+    color: #9a8f74;
+    background: #f3efe4;
+}
+.match span.ok {
+    color: #1d7a55;
+    background: #e8f7ef;
 }
 .go {
     justify-self: start;
@@ -1347,7 +1402,9 @@ onBeforeUnmount(() => {
     gap: 10px;
 }
 .prog {
-    min-width: 60px;
+    min-width: 90px;
+    padding-right: 70px;
+    text-align: right;
     font-size: 12px;
     color: #8a8270;
     font-variant-numeric: tabular-nums;

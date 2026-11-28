@@ -1,6 +1,30 @@
 <template>
+    <!-- 除法竖式 -->
+    <figure v-if="el.t === 'vertical' && dv" class="dv" role="img" :aria-label="`竖式 ${el.a} ÷ ${el.b}`">
+        <div class="dv-grid" :style="{ '--bc': (el.b ?? '').length, '--n': (el.a ?? '').length }">
+            <!-- 商 -->
+            <span v-for="q in dv.quotient" :key="`q${q.col}`" class="dv-cell q ink" :style="{ gridRow: 1, gridColumn: col(q.col), animationDelay: `${0.3 + q.col * 0.3}s` }">{{ q.d }}</span>
+            <!-- 除数 ) 被除数 -->
+            <span class="dv-div" :style="{ gridRow: 2, gridColumn: `1 / span ${(el.b ?? '').length}` }">{{ el.b }}</span>
+            <span class="dv-bracket" :style="{ gridRow: 2, gridColumn: (el.b ?? '').length + 1 }" aria-hidden="true" />
+            <span v-for="(d, i) in el.a" :key="`a${i}`" class="dv-cell top" :style="{ gridRow: 2, gridColumn: col(i) }">{{ d }}</span>
+            <!-- 每一步 -->
+            <template v-for="(r, k) in dv.rows" :key="`r${k}`">
+                <span
+                    v-for="(d, j) in r.text"
+                    :key="`r${k}-${j}`"
+                    class="dv-cell ink"
+                    :class="{ line: r.line }"
+                    :style="{ gridRow: 3 + k, gridColumn: col(r.end - r.text.length + 1 + j), animationDelay: `${0.6 + k * 0.35}s` }"
+                    >{{ d }}</span
+                >
+            </template>
+        </div>
+        <figcaption>{{ el.a }} ÷ {{ el.b }} = {{ dv.q }}<template v-if="dv.r">……{{ dv.r }}</template></figcaption>
+    </figure>
+
     <!-- 竖式 -->
-    <div v-if="el.t === 'vertical' && vt" class="vt" :style="{ '--cols': vt.width + 1 }" role="img" :aria-label="`竖式 ${el.a} ${el.op} ${el.b}`">
+    <div v-else-if="el.t === 'vertical' && vt" class="vt" :style="{ '--cols': vt.width + 1 }" role="img" :aria-label="`竖式 ${el.a} ${el.op} ${el.b}`">
         <div class="vt-row carry">
             <span v-for="c in vt.width + 1" :key="c" class="vt-cell">{{ vt.carry[vt.width + 1 - c] ?? '' }}</span>
         </div>
@@ -50,12 +74,98 @@
         </svg>
         <figcaption v-if="el.text">{{ el.text }}</figcaption>
     </figure>
+
+    <!-- 分数图 -->
+    <figure v-else-if="el.t === 'fraction' && el.fracs?.length" class="frac">
+        <div class="frac-row">
+            <div v-for="(f, i) in el.fracs" :key="i" class="frac-one">
+                <svg v-if="el.shape !== 'bar'" viewBox="-60 -60 120 120" width="112" height="112" role="img" :aria-label="`${f.parts}分之${f.fill}`">
+                    <path v-for="k in f.parts" :key="k" :d="sector(k - 1, f.parts)" class="piece" :class="{ on: k <= f.fill }" :style="{ animationDelay: `${i * 0.3 + k * 0.08}s` }" />
+                </svg>
+                <svg v-else :viewBox="`0 0 ${BAR_W} 40`" :width="BAR_W" height="40" role="img" :aria-label="`${f.parts}分之${f.fill}`">
+                    <rect v-for="k in f.parts" :key="k" :x="2 + ((k - 1) * (BAR_W - 4)) / f.parts" y="4" :width="(BAR_W - 4) / f.parts" height="32" class="piece" :class="{ on: k <= f.fill }" :style="{ animationDelay: `${i * 0.3 + k * 0.08}s` }" />
+                </svg>
+                <MathText class="frac-label" :text="`${f.fill}/${f.parts}`" />
+            </div>
+        </div>
+        <figcaption v-if="el.text">{{ el.text }}</figcaption>
+    </figure>
+
+    <!-- 方格图 -->
+    <figure v-else-if="el.t === 'grid' && el.grid" class="gridfig">
+        <svg :viewBox="`0 0 ${el.grid.cols * cell + 4} ${el.grid.rows * cell + 4}`" :width="el.grid.cols * cell + 4" :height="el.grid.rows * cell + 4" role="img" aria-label="方格图">
+            <rect
+                v-for="c in el.grid.cols * el.grid.rows"
+                :key="c"
+                :x="2 + ((c - 1) % el.grid.cols) * cell"
+                :y="2 + Math.floor((c - 1) / el.grid.cols) * cell"
+                :width="cell"
+                :height="cell"
+                class="sq"
+                :class="{ on: gridOn(c - 1) }"
+                :style="{ animationDelay: `${0.2 + (c - 1) * 0.02}s` }"
+            />
+        </svg>
+        <figcaption v-if="el.text">{{ el.text }}</figcaption>
+    </figure>
+
+    <!-- 统计图 -->
+    <figure v-else-if="el.t === 'chart' && chart" class="chartfig">
+        <div v-if="el.chart?.title" class="chart-title">{{ el.chart.title }}</div>
+        <svg class="fig" :viewBox="`0 0 ${W} ${CH}`" :width="W" :height="CH" role="img" :aria-label="el.chart?.title || '统计图'">
+            <text v-if="el.chart?.unit" :x="CL - 6" y="12" text-anchor="end" class="unit">单位：{{ el.chart.unit }}</text>
+            <g v-for="t in chart.ticks" :key="t.v">
+                <line :x1="CL" :x2="W - 10" :y1="t.y" :y2="t.y" class="gridline" />
+                <text :x="CL - 6" :y="t.y + 4" text-anchor="end" class="num">{{ t.v }}</text>
+            </g>
+            <line :x1="CL" :y1="CT" :x2="CL" :y2="CB" class="axis" />
+            <line :x1="CL" :y1="CB" :x2="W - 10" :y2="CB" class="axis" />
+            <template v-if="el.chart?.kind === 'line'">
+                <polyline class="draw lineplot" pathLength="1" fill="none" :points="chart.pts.map((p) => `${p.x},${p.y}`).join(' ')" />
+                <g v-for="(p, i) in chart.pts" :key="i">
+                    <circle :cx="p.x" :cy="p.y" r="4" class="dot" />
+                    <text :x="p.x" :y="p.y - 9" text-anchor="middle" class="note">{{ p.v }}</text>
+                </g>
+            </template>
+            <template v-else>
+                <g v-for="(p, i) in chart.pts" :key="i">
+                    <rect :x="p.x - chart.bw / 2" :y="p.y" :width="chart.bw" :height="CB - p.y" class="barplot" :style="{ animationDelay: `${i * 0.12}s` }" />
+                    <text :x="p.x" :y="p.y - 6" text-anchor="middle" class="note">{{ p.v }}</text>
+                </g>
+            </template>
+            <text v-for="(p, i) in chart.pts" :key="`l${i}`" :x="p.x" :y="CB + 18" text-anchor="middle" class="lbl small">{{ p.label }}</text>
+        </svg>
+    </figure>
+
+    <!-- 钟面 -->
+    <figure v-else-if="el.t === 'clock' && clock" class="clock">
+        <svg viewBox="-80 -80 160 160" width="170" height="170" role="img" :aria-label="`钟面 ${el.time}`">
+            <circle r="74" class="face" />
+            <line v-for="k in 60" :key="k" :x1="0" :y1="-70" :x2="0" :y2="k % 5 === 0 ? -61 : -66" class="tick-m" :class="{ big: k % 5 === 0 }" :transform="`rotate(${k * 6})`" />
+            <text v-for="k in 12" :key="`n${k}`" :x="Math.sin((k * Math.PI) / 6) * 50" :y="-Math.cos((k * Math.PI) / 6) * 50 + 6" text-anchor="middle" class="clock-num">{{ k }}</text>
+            <line x1="0" y1="8" x2="0" y2="-36" class="hand hour" :transform="`rotate(${clock.h})`" />
+            <line x1="0" y1="10" x2="0" y2="-56" class="hand minute" :transform="`rotate(${clock.m})`" />
+            <circle r="4" class="dot" />
+        </svg>
+        <figcaption v-if="el.text">{{ el.text }}</figcaption>
+    </figure>
+
+    <!-- 人民币 -->
+    <figure v-else-if="el.t === 'money' && el.money?.length" class="money">
+        <div class="money-row">
+            <template v-for="(m, i) in el.money" :key="i">
+                <span v-for="k in m.count" :key="k" class="cash ink" :class="cashKind(m.value)" :style="{ animationDelay: `${i * 0.3 + k * 0.1}s` }">{{ m.value }}</span>
+            </template>
+        </div>
+        <figcaption v-if="el.text">{{ el.text }}</figcaption>
+    </figure>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { TalkEl } from '@/api/course';
-import { vertical, type VRow } from '@/utils/talk';
+import MathText from '@/components/course/MathText.vue';
+import { longDivision, vertical, type VRow } from '@/utils/talk';
 
 /** 板书上要画的图：竖式、线段图、数轴、几何图形。都由程序按数据画，数字和比例不会错 */
 const props = defineProps<{ el: TalkEl }>();
@@ -65,7 +175,66 @@ const PAD = 26;
 const PENS = ['#2f6fd6', '#e0533d', '#2a9d6f', '#8a5cd0'];
 
 // ---------------------------------------------------------------- 竖式
-const vt = computed(() => (props.el.t === 'vertical' && props.el.a && props.el.b && props.el.op ? vertical(props.el.op, props.el.a, props.el.b) : null));
+const vt = computed(() => (props.el.t === 'vertical' && props.el.a && props.el.b && props.el.op && props.el.op !== '÷' ? vertical(props.el.op, props.el.a, props.el.b) : null));
+const dv = computed(() => (props.el.t === 'vertical' && props.el.op === '÷' && props.el.a && Number(props.el.b) > 0 ? longDivision(props.el.a, props.el.b!) : null));
+/** 除法竖式里被除数第 i 位所在的列：前面是除数和括号 */
+const col = (i: number) => (props.el.b ?? '').length + 2 + i;
+
+// ---------------------------------------------------------------- 分数图、方格图
+const BAR_W = 150;
+/** 圆平均分成 n 份的第 k 块（从 12 点方向顺时针） */
+const sector = (k: number, n: number) => {
+    const R = 54;
+    if (n === 1) return `M0,${-R} A${R},${R} 0 1 1 -0.01,${-R} Z`;
+    const a0 = (k / n) * Math.PI * 2 - Math.PI / 2;
+    const a1 = ((k + 1) / n) * Math.PI * 2 - Math.PI / 2;
+    const p = (a: number) => `${(Math.cos(a) * R).toFixed(2)},${(Math.sin(a) * R).toFixed(2)}`;
+    return `M0,0 L${p(a0)} A${R},${R} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${p(a1)} Z`;
+};
+const cell = computed(() => Math.min(30, Math.floor(380 / Math.max(1, props.el.grid?.cols ?? 1))));
+const gridOn = (i: number) => {
+    const g = props.el.grid!;
+    if (g.fill_cols && g.fill_rows) return i % g.cols < g.fill_cols && Math.floor(i / g.cols) < g.fill_rows;
+    return i < g.count;
+};
+
+// ---------------------------------------------------------------- 统计图
+const CH = 240;
+const CL = 46;
+const CT = 24;
+const CB = CH - 30;
+/** 坐标轴的刻度取整：1、2、5 × 10ⁿ */
+const niceStep = (max: number) => {
+    const raw = max / 5 || 1;
+    const p = 10 ** Math.floor(Math.log10(raw));
+    return [1, 2, 5, 10].map((m) => m * p).find((s) => s >= raw) ?? raw;
+};
+const chart = computed(() => {
+    const c = props.el.chart;
+    if (props.el.t !== 'chart' || !c?.values.length) return null;
+    const step = niceStep(Math.max(...c.values));
+    const top = Math.ceil(Math.max(...c.values) / step) * step || step;
+    const y = (v: number) => CB - ((CB - CT) * v) / top;
+    const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => ({ v: Math.round(i * step * 100) / 100, y: y(i * step) }));
+    const span = (W - 10 - CL) / c.values.length;
+    const pts = c.values.map((v, i) => ({ x: CL + span * (i + 0.5), y: y(v), v, label: c.labels[i] }));
+    return { ticks, pts, bw: Math.min(34, span * 0.55) };
+});
+
+// ---------------------------------------------------------------- 钟面
+const clock = computed(() => {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(props.el.time ?? '');
+    if (props.el.t !== 'clock' || !m) return null;
+    const h = Number(m[1]) % 12;
+    const mi = Number(m[2]);
+    return { h: (h + mi / 60) * 30, m: mi * 6 };
+});
+
+// ---------------------------------------------------------------- 人民币：分、角和 1 元是硬币，其余是纸币
+const cashKind = (v: string) => {
+    if (/分$|角$/.test(v) || v === '1元') return v.endsWith('分') ? 'coin fen' : v === '1元' ? 'coin yuan' : 'coin jiao';
+    return `note n${parseInt(v, 10)}`;
+};
 /** 第 c 列（从左数，1 是运算符那一列）写什么 */
 const cellOf = (r: VRow, c: number) => {
     const w = vt.value!.width;
@@ -344,6 +513,227 @@ const shape = computed(() => {
     to {
         opacity: 1;
         clip-path: inset(0 0 0 0);
+    }
+}
+/* 除法竖式 */
+.dv {
+    margin: 0;
+}
+.dv-grid {
+    display: inline-grid;
+    grid-template-columns: repeat(calc(var(--bc) + 1 + var(--n)), 0.8em);
+    grid-auto-rows: 1.3em;
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-size: 26px;
+    line-height: 1.3;
+    justify-items: center;
+}
+.dv-cell.q {
+    color: #2f6fd6;
+}
+.dv-cell.top {
+    border-top: 2.5px solid #2b2b2b;
+    width: 100%;
+    text-align: center;
+}
+.dv-cell.line {
+    border-bottom: 2.5px solid #2b2b2b;
+    width: 100%;
+    text-align: center;
+}
+.dv-div {
+    justify-self: end;
+    padding-right: 2px;
+}
+/* 除号的弧：括号的右半边，接上被除数上面的横线 */
+.dv-bracket {
+    justify-self: end;
+    width: 0.45em;
+    height: 100%;
+    border-top: 2.5px solid #2b2b2b;
+    border-right: 2.5px solid #2b2b2b;
+    border-radius: 0 0.5em 0 0 / 0 100% 0 0;
+    transform: translateX(-1px);
+}
+.dv figcaption,
+.frac figcaption,
+.gridfig figcaption,
+.clock figcaption,
+.money figcaption {
+    margin-top: 6px;
+    font-family: var(--talk-font);
+    font-size: 15px;
+    color: #555;
+}
+
+/* 分数图 */
+.frac,
+.gridfig,
+.clock,
+.money,
+.chartfig {
+    margin: 0;
+}
+.frac-row {
+    display: flex;
+    gap: 18px;
+    align-items: flex-end;
+}
+.frac-one {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+}
+.piece {
+    fill: #fff;
+    stroke: #2b2b2b;
+    stroke-width: 2;
+    opacity: 0;
+    animation: fade 0.3s forwards;
+}
+.piece.on {
+    fill: rgba(240, 160, 40, 0.55);
+}
+.frac-label {
+    font-size: 20px;
+}
+
+/* 方格图 */
+.sq {
+    fill: #fff;
+    stroke: #9aa7bd;
+    stroke-width: 1.2;
+}
+.sq.on {
+    fill: rgba(47, 111, 214, 0.28);
+    opacity: 0;
+    animation: fade 0.25s forwards;
+}
+
+/* 统计图 */
+.chart-title {
+    font-family: var(--talk-font);
+    font-size: 17px;
+    text-align: center;
+    color: #2b2b2b;
+}
+.gridline {
+    stroke: #e5e0d2;
+    stroke-width: 1;
+}
+.barplot {
+    fill: rgba(47, 111, 214, 0.7);
+    transform-box: fill-box;
+    transform-origin: bottom;
+    transform: scaleY(0);
+    animation: grow 0.6s ease-out forwards;
+}
+.lineplot {
+    stroke: #2f6fd6;
+    stroke-width: 2.5;
+}
+.lbl.small {
+    font-size: 13px;
+}
+@keyframes grow {
+    to {
+        transform: scaleY(1);
+    }
+}
+
+/* 钟面 */
+.face {
+    fill: #fff;
+    stroke: #2b2b2b;
+    stroke-width: 3;
+}
+.tick-m {
+    stroke: #888;
+    stroke-width: 1;
+}
+.tick-m.big {
+    stroke: #2b2b2b;
+    stroke-width: 2.5;
+}
+.clock-num {
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-size: 15px;
+    fill: #2b2b2b;
+}
+.hand {
+    stroke-linecap: round;
+}
+.hand.hour {
+    stroke: #2b2b2b;
+    stroke-width: 5;
+}
+.hand.minute {
+    stroke: #e0533d;
+    stroke-width: 3;
+}
+
+/* 人民币 */
+.money-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+.cash {
+    display: inline-grid;
+    place-items: center;
+    font-family: var(--talk-font);
+    font-weight: 700;
+    color: #3b3220;
+}
+.cash.coin {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    font-size: 13px;
+    border: 2px solid rgba(0, 0, 0, 0.15);
+}
+.coin.fen {
+    background: #e8e8e8;
+}
+.coin.jiao {
+    background: #f2d27a;
+}
+.coin.yuan {
+    background: #d9dde3;
+    width: 52px;
+    height: 52px;
+}
+.cash.note {
+    width: 86px;
+    height: 44px;
+    border-radius: 6px;
+    font-size: 15px;
+    border: 2px solid rgba(0, 0, 0, 0.12);
+    background: #cfe8d4;
+}
+.note.n5 {
+    background: #dccbe8;
+}
+.note.n10 {
+    background: #c9d8ef;
+}
+.note.n20 {
+    background: #e6d3b8;
+}
+.note.n50 {
+    background: #c3e3cc;
+}
+.note.n100 {
+    background: #f1c4c0;
+}
+@media (prefers-reduced-motion: reduce) {
+    .piece,
+    .sq.on,
+    .barplot {
+        animation: none;
+        opacity: 1;
+        transform: none;
     }
 }
 @media (prefers-reduced-motion: reduce) {

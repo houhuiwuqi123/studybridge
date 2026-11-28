@@ -12,7 +12,33 @@
         <MathText v-for="(l, i) in el.lines" :key="i" tag="div" class="ink calc-line" :text="l" :style="{ animationDelay: `${i * 0.45}s` }" />
     </div>
 
-    <TalkFigure v-else-if="['vertical', 'bars', 'numberline', 'shape'].includes(el.t)" :el="el" />
+    <TalkFigure v-else-if="FIGURES.includes(el.t)" :el="el" />
+
+    <!-- 生字：田字格 + 拼音 + 笔顺 -->
+    <TalkChars v-else-if="el.t === 'chars' && el.chars?.length" :items="el.chars" @say="(t: string) => $emit('say-zh', t)" />
+
+    <!-- 英语单词卡 -->
+    <div v-else-if="el.t === 'words'" class="t-words">
+        <button v-for="(w, i) in el.words" :key="i" type="button" class="wcard ink" :style="{ animationDelay: `${i * 0.25}s` }" :aria-label="`听：${w.en}`" @click="$emit('say-en', w.en)">
+            <span v-if="w.emoji" class="w-emoji" aria-hidden="true">{{ w.emoji }}</span>
+            <b class="w-en">{{ w.en }}</b>
+            <span v-if="w.ipa" class="w-ipa">{{ w.ipa }}</span>
+            <span v-if="w.zh" class="w-zh">{{ w.zh }}</span>
+        </button>
+    </div>
+
+    <!-- 自然拼读：字母组合标红 -->
+    <div v-else-if="el.t === 'phonics'" class="t-phonics">
+        <div class="ph-head ink">
+            <b class="ph-letters">{{ el.letters }}</b>
+            <span v-if="el.sound" class="ph-sound">{{ el.sound }}</span>
+        </div>
+        <div class="ph-words">
+            <button v-for="(w, i) in el.items" :key="i" type="button" class="ph-word ink" :style="{ animationDelay: `${0.3 + i * 0.25}s` }" :aria-label="`听：${w}`" @click="$emit('say-en', w)">
+                <span v-for="(s, j) in letterParts(w, el.letters ?? '')" :key="j" :class="{ hit: s.hit }">{{ s.t }}</span>
+            </button>
+        </div>
+    </div>
 
     <!-- 摆实物 -->
     <figure v-else-if="el.t === 'objects'" class="t-objects">
@@ -76,14 +102,35 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, defineAsyncComponent } from 'vue';
 import type { TalkEl } from '@/api/course';
 import MathText from '@/components/course/MathText.vue';
 import TalkFigure from './TalkFigure.vue';
 
+/** 生字卡要用拼音库和笔顺库，用到时才加载 */
+const TalkChars = defineAsyncComponent(() => import('./TalkChars.vue'));
+
 /** 板书上的一个元素 */
 const props = defineProps<{ el: TalkEl }>();
-defineEmits<{ (e: 'say-en', text: string): void }>();
+defineEmits<{ (e: 'say-en', text: string): void; (e: 'say-zh', text: string): void }>();
+/** 由程序画的图 */
+const FIGURES: TalkEl['t'][] = ['vertical', 'bars', 'numberline', 'shape', 'fraction', 'grid', 'chart', 'clock', 'money'];
+
+/** 单词按字母组合切开，组合部分标出来 */
+const letterParts = (word: string, letters: string) => {
+    const out: { t: string; hit: boolean }[] = [];
+    const lw = word.toLowerCase();
+    let i = 0;
+    while (letters && i < word.length) {
+        const j = lw.indexOf(letters, i);
+        if (j < 0) break;
+        if (j > i) out.push({ t: word.slice(i, j), hit: false });
+        out.push({ t: word.slice(j, j + letters.length), hit: true });
+        i = j + letters.length;
+    }
+    if (i < word.length) out.push({ t: word.slice(i), hit: false });
+    return out;
+};
 const PENS = ['#2f6fd6', '#e0533d', '#2a9d6f', '#8a5cd0', '#d98a00', '#2b2b2b'];
 
 /** 后端给的 /media/... 要接上接口地址（开发时网页和后端不在一个端口） */
@@ -296,6 +343,85 @@ const segs = computed(() => {
     font-family: var(--talk-font);
     font-size: 14px;
     color: #777;
+}
+.t-words {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.wcard {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    min-width: 92px;
+    padding: 8px 12px;
+    border: 2px solid #d6e2f5;
+    border-radius: 14px;
+    background: #fff;
+    cursor: pointer;
+    font: inherit;
+}
+.wcard:hover {
+    border-color: #2f6fd6;
+}
+.w-emoji {
+    font-size: 30px;
+    line-height: 1.1;
+}
+.w-en {
+    font-family: 'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', var(--talk-font);
+    font-size: 19px;
+    color: #1f3f8a;
+}
+.w-ipa {
+    font-family: 'Segoe UI', 'Lucida Sans Unicode', sans-serif;
+    font-size: 13px;
+    color: #777;
+}
+.w-zh {
+    font-family: var(--talk-font);
+    font-size: 14px;
+    color: #555;
+}
+.t-phonics {
+    display: grid;
+    gap: 8px;
+}
+.ph-head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+}
+.ph-letters {
+    font-family: 'Segoe Print', 'Comic Sans MS', var(--talk-font);
+    font-size: 34px;
+    color: #e0533d;
+}
+.ph-sound {
+    font-family: 'Segoe UI', 'Lucida Sans Unicode', sans-serif;
+    font-size: 20px;
+    color: #2f6fd6;
+}
+.ph-words {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.ph-word {
+    padding: 4px 12px;
+    border: 2px solid #e6dcc4;
+    border-radius: 10px;
+    background: #fff;
+    font-family: 'Segoe Print', 'Comic Sans MS', var(--talk-font);
+    font-size: 20px;
+    color: #2b2b2b;
+    cursor: pointer;
+}
+.ph-word .hit {
+    color: #e0533d;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 4px;
 }
 .t-image {
     margin: 0;

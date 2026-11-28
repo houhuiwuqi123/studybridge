@@ -43,6 +43,8 @@ type Request struct {
 	MaxTokens  int
 	// JSON 要求只输出一个 JSON 对象（OpenAI 兼容接口会打开 response_format）
 	JSON bool
+	// Timeout 这次调用最多等多久，0 为 170 秒（备课这种长输出要更久）
+	Timeout time.Duration
 }
 
 type Result struct {
@@ -121,7 +123,11 @@ func ChatWith(ctx context.Context, p *Provider, req Request) (*Result, error) {
 	if strings.TrimSpace(p.ApiKey) == "" {
 		return nil, fmt.Errorf("%s 还没有填写 API Key", p.Name)
 	}
-	ctx, cancel := context.WithTimeout(ctx, 170*time.Second)
+	timeout := req.Timeout
+	if timeout <= 0 {
+		timeout = 170 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	start := time.Now()
 	var res *Result

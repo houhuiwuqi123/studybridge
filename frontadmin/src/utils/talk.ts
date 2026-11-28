@@ -61,6 +61,55 @@ export function vertical(op: string, a: string, b: string): Vertical {
     return { rows, width, carry };
 }
 
+/** 除法竖式的一行：数字的最后一位落在被除数的第 end 位（从左数，0 开始） */
+export interface DRow {
+    text: string;
+    end: number;
+    /** 这一行下面画横线（商乘除数的积） */
+    line?: boolean;
+}
+export interface Division {
+    /** 商的每一位写在被除数的第几位上面 */
+    quotient: { d: string; col: number }[];
+    rows: DRow[];
+    q: number;
+    r: number;
+}
+/**
+ * 除法竖式（一位数 / 两位数除）：按课本的写法——
+ *   商写在被除数对应数位的上面；每一步写出积、画横线，再写余数并移下下一位；
+ *   中间不够商 1 的那一位商 0，不写积，直接接着移下一位
+ */
+export function longDivision(a: string, b: string): Division {
+    const B = Number(b);
+    const ds = a.split('').map(Number);
+    const quotient: Division['quotient'] = [];
+    const rows: DRow[] = [];
+    let cur = 0;
+    let started = false;
+    let pending = -1;
+    ds.forEach((d, i) => {
+        cur = cur * 10 + d;
+        if (pending >= 0) rows[pending] = { text: String(cur), end: i };
+        if (!started && cur < B && i < ds.length - 1) return;
+        started = true;
+        const qd = Math.floor(cur / B);
+        quotient.push({ d: String(qd), col: i });
+        if (qd === 0) return;
+        const rem = cur - qd * B;
+        rows.push({ text: String(qd * B), end: i, line: true });
+        if (i < ds.length - 1) {
+            rows.push({ text: String(rem * 10 + ds[i + 1]), end: i + 1 });
+            pending = rows.length - 1;
+        } else {
+            rows.push({ text: String(rem), end: i });
+            pending = -1;
+        }
+        cur = rem;
+    });
+    return { quotient, rows, q: Math.floor(Number(a) / B), r: Number(a) % B };
+}
+
 // ---------------------------------------------------------------- 讲解词朗读
 export interface SpeechPart {
     text: string;
@@ -127,6 +176,22 @@ export const fillRight = (input: string, answers: string[]) => {
     const x = normAnswer(input);
     return !!x && answers.some((a) => normAnswer(a) === x);
 };
+
+/**
+ * 英语开口说：孩子说的（语音识别出来的）和参考说法对一对，看哪些词说到了
+ *   不打分，只给鼓励：说到八成以上“读得真准”，一半以上“再读一遍会更好”
+ */
+export function enMatch(heard: string, sample: string) {
+    const words = (s: string): string[] => s.toLowerCase().replace(/[’']/g, "'").match(/[a-z']+/g) ?? [];
+    const pool = words(heard);
+    const list = words(sample).map((w) => {
+        const i = pool.indexOf(w);
+        if (i >= 0) pool.splice(i, 1);
+        return { w, ok: i >= 0 };
+    });
+    const score = list.length ? list.filter((x) => x.ok).length / list.length : 0;
+    return { list, score };
+}
 
 // ---------------------------------------------------------------- 讲稿
 export interface FlatStep {

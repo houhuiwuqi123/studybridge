@@ -121,6 +121,7 @@ func Run(ctx context.Context) error {
 			group.GET("/course/lesson/talk", resp.H(c.CourseLessonTalk))
 			group.POST("/course/lesson/talk/make", resp.H(resp.Async(c.CourseLessonTalkMake)))
 			group.POST("/course/lesson/talk/ask", resp.H(resp.Async(c.CourseLessonTalkAsk)))
+			group.GET("/hanzi", resp.H(c.Hanzi))
 			group.GET("/course/progress", resp.H(c.CourseProgress))
 			group.GET("/course/child/books", resp.H(c.CourseChildBooks))
 			group.POST("/course/plan/preview", resp.H(c.CoursePlanPreview))

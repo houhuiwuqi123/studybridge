@@ -68,6 +68,9 @@
   - 思考深度固定为 medium；
   - Claude Opus 5.5 / Sonnet 5.5 / Fable 5.x 打开了服务端拒答回退（`fallbacks: "default"`）：安全分类器拒答时，同一次调用里自动换一个模型重答；被最终拒答时返回“模型拒绝回答”。
 - **DeepSeek、ChatGPT（OpenAI）、通义千问、其他 OpenAI 兼容接口**：走 `/chat/completions`，DeepSeek 和 OpenAI 打开 JSON 模式。
+  - **会先思考再回答的模型**（如 deepseek-v4-pro、reasoner）：`max_tokens` 包含思考用掉的部分，调用方按回答长度给的上限常常被思考用完、回答是空的。网关看到回复里有思考内容（`reasoning_content` / `reasoning_tokens`），或者“回答为空、到上限才停”，就记下这个模型，多给 16000（最多 32000）的额度重试，以后的调用直接多给；接口嫌额度太大时退回原来的上限。回答还是空的就报错，调用方走各自的退路。
+  - 每次调用默认最多等 170 秒，备课（讲一讲）8 分钟、电子课本整理 5 分钟（`Request.Timeout`）。
+- **画图**（讲一讲的情境图）：只有 OpenAI 能画，用第一个启用的 OpenAI 模型的地址和 Key 调 `/images/generations`（`llm/image.go`，配置 `app.image`）。
 - **调用日志**：每次调用记到 `ai_log`（场景、孩子、用时、token、成败、请求和回复），模型管理页显示调用次数和最近错误。API Key 只在服务端使用，接口只返回掩码。
 - **星辰学院用到的地方**：
   - `lab/star/lesson`：没有缓存和示例时，让模型现场生成这颗星的微课并缓存到 `lab_lesson`；

@@ -29,7 +29,7 @@ func talkTarget(r *ghttp.Request) (string, course.TalkInput, error) {
 	if id := r.Get("book_id").Int64(); id > 0 && id != t.Book.Id {
 		return "", course.TalkInput{}, resp.Fail("课本和单元对不上")
 	}
-	in := course.TalkInput{Subject: t.Book.Subject, Grade: t.Book.Grade, Term: t.Book.Term, BookTitle: t.Book.Title, UnitNo: s.Unit.No, UnitTitle: s.Unit.Title, UnitGoal: s.Unit.Goal, Points: s.Points}
+	in := course.TalkInput{Subject: t.Book.Subject, Edition: t.Book.Edition, Grade: t.Book.Grade, Term: t.Book.Term, BookTitle: t.Book.Title, UnitNo: s.Unit.No, UnitTitle: s.Unit.Title, UnitGoal: s.Unit.Goal, Points: s.Points}
 	key := fmt.Sprintf("u:%d", s.Unit.Id)
 	if l := s.Lesson; l != nil {
 		in.LessonNo, in.LessonTitle, in.LessonKind, in.Author = l.No, l.Title, l.Kind, l.Author

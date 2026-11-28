@@ -21,11 +21,12 @@
                         一共 {{ questions.length }} 道，大约 {{ Math.max(3, Math.round(questions.length * 0.8)) }} 分钟。听写、跟读、单词卡要用到声音，最好戴上耳机或者在安静的地方做。
                         <template v-if="last && !result">上次 {{ last.score }} 分（{{ '★'.repeat(last.stars) || '—' }}）。</template>
                     </p>
-                    <n-button type="primary" size="large" round @click="start">{{ result || last ? '再练一次' : '开始练习' }}</n-button>
+                    <p class="muted small">{{ talkCount ? `前 ${talkCount} 道是老师在「讲一讲」里出的配套题，后面是按知识点出的。` : '先去「讲一讲」上完这节课，作业里会加上老师出的配套题。' }}</p>
+                    <n-button type="primary" size="large" round @click="start">{{ result || last ? '再练一次' : '开始做作业' }}</n-button>
                 </div>
                 <div v-else-if="!loading" class="empty">
-                    <span>✏️ 这一页还没有能自动出的题。</span>
-                    <span class="muted">题目是按知识点里的字词、算式、单词、古诗原文出的{{ hasFile ? '' : '；上传电子课本后，还能按课文内容出朗读和造句题' }}。接上大模型后，会按课本内容出更多题。</span>
+                    <span>✏️ 这一页还没有作业。</span>
+                    <span class="muted">先去「讲一讲」上完这节课，老师会出配套的作业题{{ hasFile ? '' : '；上传电子课本后，还能按课文内容出朗读和造句题' }}。</span>
                 </div>
             </template>
         </n-spin>
@@ -45,8 +46,10 @@ import { celebrate } from '@/utils/celebrate';
  * 练习页：这一课的题——读写（听写、补全诗句）、造句、计算、英文句子跟读、单词听和说。
  * 课本学习是传统学科，照常打分、给星级，答错的进错题本
  */
-const props = defineProps<{ childId: number; unitId: number; lessonId: number; title: string; text: string; hasFile: boolean }>();
+const props = defineProps<{ childId: number; unitId: number; lessonId: number; title: string; text: string; hasFile: boolean; bookId?: number; from?: number; to?: number }>();
 const message = useMessage();
+/** 其中几道是老师在讲一讲里出的配套题 */
+const talkCount = ref(0);
 
 const loading = ref(false);
 const questions = ref<Question[]>([]);
@@ -63,15 +66,16 @@ const kinds = computed(() => {
 const load = async () => {
     loading.value = true;
     try {
-        const r = await lessonPractice({ child_id: props.childId, unit_id: props.unitId, lesson_id: props.lessonId, text: props.text || undefined });
+        const r = await lessonPractice({ child_id: props.childId, unit_id: props.unitId, lesson_id: props.lessonId, text: props.text || undefined, book_id: props.bookId, from: props.from, to: props.to });
         questions.value = r.questions;
         last.value = r.last;
+        talkCount.value = r.talk ?? 0;
     } finally {
         loading.value = false;
     }
 };
 watch(
-    () => [props.childId, props.unitId, props.lessonId, props.text.length],
+    () => [props.childId, props.unitId, props.lessonId, props.text.length, props.from, props.to],
     () => {
         running.value = false;
         result.value = null;
@@ -141,6 +145,10 @@ const submit = async (data: { answers: AnswerRecord[] }) => {
     border-radius: 999px;
     padding: 4px 12px;
     font-size: 14px;
+}
+.muted.small {
+    margin: -4px 0 0;
+    font-size: 12px;
 }
 .muted {
     color: var(--sb-text-3);

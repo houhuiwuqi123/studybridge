@@ -63,3 +63,69 @@ func TestNormalizeTalk(t *testing.T) {
 		t.Fatalf("mistakes: %v", tk.Mistakes)
 	}
 }
+
+func TestNormalizeTalkElementsAndHomework(t *testing.T) {
+	src := `{"title":"t","sections":[{"title":"s","steps":[{"say":"x","show":[
+	  {"t":"vertical","op":"÷","a":"156","b":"4"},
+	  {"t":"vertical","op":"/","a":"156","b":"123"},
+	  {"t":"fraction","shape":"pie","items":[{"parts":4,"fill":3},{"parts":3,"fill":5}],"text":"3/4"},
+	  {"t":"grid","cols":6,"rows":4,"fill":{"cols":9,"rows":2}}
+	]},{"say":"y","show":[
+	  {"t":"chart","kind":"bar","labels":["一","二","三"],"values":[3,"5",2],"unit":"人"},
+	  {"t":"chart","labels":["一","二"],"values":[3]},
+	  {"t":"clock","time":"8：5"},
+	  {"t":"money","items":[{"value":"1元","count":2},{"value":"3元","count":1}]}
+	]},{"say":"z","show":[
+	  {"t":"chars","items":[{"char":"晴","word":"晴天"},{"char":"天空","word":"x"},{"char":"朗","word":"明亮"}]},
+	  {"t":"words","items":[{"en":"apple","zh":"苹果","emoji":"🍎"},{"en":"苹果"}]},
+	  {"t":"phonics","letters":"A","sound":"/æ/","words":["cat","bed","bag"]}
+	]}]}],
+	"homework":[
+	  {"type":"choice","stem":"选一选","options":["1","2","3"],"answer":"2"},
+	  {"type":"choice","stem":"字母","options":["甲","乙"],"answer":"B"},
+	  {"type":"judge","stem":"对吗","answer":false},
+	  {"type":"judge","stem":"对吗","answer":"对"},
+	  {"type":"fill","stem":"36+27=（ ）","answer":63},
+	  {"type":"essay","stem":"写作文"}
+	]}`
+	var raw map[string]any
+	if err := json.Unmarshal([]byte(src), &raw); err != nil {
+		t.Fatal(err)
+	}
+	tk := NormalizeTalk(raw, TalkInput{}, false)
+	if tk == nil {
+		t.Fatal("nil")
+	}
+	s := tk.Sections[0].Steps
+	if len(s[0].Show) != 3 || s[0].Show[0].Op != "÷" {
+		t.Fatalf("vertical ÷ filter: %+v", s[0].Show)
+	}
+	if f := s[0].Show[1]; f.Shape != "circle" || len(f.Fracs) != 1 {
+		t.Fatalf("fraction: %+v", f)
+	}
+	if g := s[0].Show[2].Grid; g == nil || g.FillCols != 6 || g.FillRows != 2 {
+		t.Fatalf("grid: %+v", g)
+	}
+	if len(s[1].Show) != 3 || s[1].Show[0].Chart.Values[1] != 5 || s[1].Show[1].Time != "8:05" || len(s[1].Show[2].Money) != 1 {
+		t.Fatalf("chart/clock/money: %+v", s[1].Show)
+	}
+	c := s[2].Show[0].Chars
+	if len(c) != 2 || c[0].Word != "晴天" || c[1].Word != "" {
+		t.Fatalf("chars: %+v", c)
+	}
+	if len(s[2].Show[1].Words) != 1 || s[2].Show[2].Letters != "a" || len(s[2].Show[2].Items) != 2 {
+		t.Fatalf("words/phonics: %+v", s[2].Show[1:])
+	}
+	hw := tk.Homework
+	if len(hw) != 5 || hw[0].Answer[0] != "1" || hw[1].Answer[0] != "1" || hw[2].Answer[0] != "0" || hw[3].Answer[0] != "1" || hw[4].Answer[0] != "63" {
+		t.Fatalf("homework: %+v", hw)
+	}
+	qs := tk.Questions(false)
+	if len(qs) != 5 || qs[0].Type != "choice" || len(qs[0].Options) != 3 || qs[2].Options == nil {
+		t.Fatalf("questions: %+v", qs)
+	}
+	// 口语交际没有作业
+	if NormalizeTalk(raw, TalkInput{LessonKind: "oral"}, false).Homework == nil || len(NormalizeTalk(raw, TalkInput{LessonKind: "oral"}, false).Homework) != 0 {
+		t.Fatal("oral homework")
+	}
+}
