@@ -122,6 +122,12 @@ func Run(ctx context.Context) error {
 			group.POST("/course/lesson/talk/make", resp.H(resp.Async(c.CourseLessonTalkMake)))
 			group.POST("/course/lesson/talk/ask", resp.H(resp.Async(c.CourseLessonTalkAsk)))
 			group.GET("/hanzi", resp.H(c.Hanzi))
+			// 语音合成（朗读）
+			group.GET("/tts/config", resp.H(c.TtsConfig))
+			group.POST("/tts", resp.H(c.TtsSpeak))
+			group.GET("/tts/voice/list", resp.H(c.TtsVoiceList))
+			group.POST("/tts/voice/upload", resp.H(c.TtsVoiceUpload))
+			group.POST("/tts/voice/remove", resp.H(c.TtsVoiceRemove))
 			group.GET("/course/progress", resp.H(c.CourseProgress))
 			group.GET("/course/child/books", resp.H(c.CourseChildBooks))
 			group.POST("/course/plan/preview", resp.H(c.CoursePlanPreview))

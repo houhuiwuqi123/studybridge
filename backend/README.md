@@ -71,6 +71,7 @@
   - **会先思考再回答的模型**（如 deepseek-v4-pro、reasoner）：`max_tokens` 包含思考用掉的部分，调用方按回答长度给的上限常常被思考用完、回答是空的。网关看到回复里有思考内容（`reasoning_content` / `reasoning_tokens`），或者“回答为空、到上限才停”，就记下这个模型，多给 16000（最多 32000）的额度重试，以后的调用直接多给；接口嫌额度太大时退回原来的上限。回答还是空的就报错，调用方走各自的退路。
   - 每次调用默认最多等 170 秒，备课（讲一讲）8 分钟、电子课本整理 5 分钟（`Request.Timeout`）。
 - **画图**（讲一讲的情境图）：只有 OpenAI 能画，用第一个启用的 OpenAI 模型的地址和 Key 调 `/images/generations`（`llm/image.go`，配置 `app.image`）。
+- **朗读**（`service/tts`，接口 `GET tts/config`、`POST tts`、`tts/voice/list|upload|remove`）：默认 `auto` 优先用**本地语音服务**（仓库根目录 `voice/`，sherpa-onnx：Kokoro 朗读 + ZipVoice 克隆家人的声音，只听 127.0.0.1:8006，不连外部服务，见 `voice/README.md`）；也能接 Azure 语音（官方 REST + express-as 说话风格）或 OpenAI 兼容的 `/audio/speech`。合成结果按内容存到 `storage/media/tts`，同一句只合成一次；`POST tts` 带 `warm: true` 只排进后台队列（讲一讲打开时把整节课交过来）。家人的声音（`clone:<id>`，表 `tts_voice`，录音在 `storage/voices/<家庭>/`）只能用自己家录的。Azure / OpenAI 碰到 Key 不对、没余额、被限流时停 10 分钟（`tts/config` 返回 `engine: browser` 和 `down` 原因）。
 - **调用日志**：每次调用记到 `ai_log`（场景、孩子、用时、token、成败、请求和回复），模型管理页显示调用次数和最近错误。API Key 只在服务端使用，接口只返回掩码。
 - **星辰学院用到的地方**：
   - `lab/star/lesson`：没有缓存和示例时，让模型现场生成这颗星的微课并缓存到 `lab_lesson`；

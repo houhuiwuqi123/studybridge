@@ -6,6 +6,7 @@
 #   ./local.sh stop       停止
 #   ./local.sh restart    重启（改了 Go 代码后用它：自动重新编译）
 #   ./local.sh status     状态 + 端口 + 接口自检
+#   ./local.sh voice-setup  安装 / 重新编译本地语音服务（Go 程序 + 约 600MB 模型；改了 voice/ 的代码也用它）
 #
 # 编译和运行都放在低优先级，Go 编译最多 2 个并发：不占满本机 CPU。
 # 后端配置：backend/manifest/config/config.yaml（不提交；第一次用从 config.example.yaml 复制）。日志：.run/*.log，框架日志 backend/logs
@@ -18,6 +19,8 @@ BACKEND="$ROOT/backend"
 WEB="$ROOT/frontadmin"
 RUN="$ROOT/.run"
 WEB_PORT="${WEB_PORT:-5174}"
+VOICE="$ROOT/voice"
+VOICE_PORT="${VOICE_PORT:-8006}"
 LINE="----------------------------------------------------------------------------------------"
 mkdir -p "$RUN"
 
@@ -154,6 +157,34 @@ start_web() {
   return 1
 }
 
+# ---------------------------------------------------------------- 本地语音服务（voice/ 的 Go 程序，可选：没装就用浏览器语音）
+VOICE_EXE="voice-server"; [ "$OS" = win ] && VOICE_EXE="voice-server.exe"
+voice_bin() { echo "$VOICE/bin/$VOICE_EXE"; }
+voice_ready() { [ -x "$(voice_bin)" ] && [ -f "$VOICE/models/kokoro-multi-lang-v1_0/model.onnx" ]; }
+
+start_voice() {
+  local pid; pid=$(port_pid "$VOICE_PORT")
+  if [ -n "$pid" ]; then
+    if proc_cmd "$pid" | grep -q "voice-server"; then ok "本地语音服务已经在运行（PID $pid）"; echo "$pid" > "$RUN/voice.pid"; return 0; fi
+    warn "端口 $VOICE_PORT 被别的程序占着（PID $pid），本地语音服务没有启动：朗读用浏览器语音"; return 0
+  fi
+  if ! voice_ready; then warn "本地语音服务还没安装（./local.sh voice-setup 一次）：朗读先用浏览器语音"; return 0; fi
+  if [ -n "$(find "$VOICE" -maxdepth 3 \( -name '*.go' -o -name go.mod \) -newer "$(voice_bin)" -not -path '*/models/*' 2>/dev/null | head -1)" ]; then
+    warn "voice/ 的代码改过了，还在用旧的语音程序：./local.sh voice-setup 重新编译"
+  fi
+  if [ "$OS" = win ]; then spawn voice "$VOICE" "$(cygpath -w "$(voice_bin)")" >/dev/null
+  else VOICE_PORT="$VOICE_PORT" spawn voice "$VOICE" "$(voice_bin)" >/dev/null; fi
+  pid=$(tr -d '\r\n ' < "$RUN/voice.pid" 2>/dev/null)
+  for _ in $(seq 1 30); do
+    if curl -fsS -m 2 "http://127.0.0.1:$VOICE_PORT/health" >/dev/null 2>&1; then ok "本地语音服务已启动：http://127.0.0.1:$VOICE_PORT（PID $pid）"; return 0; fi
+    alive "$pid" || break
+    sleep 1
+  done
+  warn "本地语音服务没有起来（朗读先用浏览器语音），最后几行日志："
+  tail -8 "$RUN/voice.out.log" "$RUN/voice.err.log" 2>/dev/null | sed 's/^/      /'
+  return 0
+}
+
 stop_one() {   # stop_one <名字> <端口> <命令行关键字>
   local name="$1" port="$2" key="$3" pid stopped=0
   pid=$(cat "$RUN/$name.pid" 2>/dev/null || true)
@@ -172,6 +203,7 @@ stop_one() {   # stop_one <名字> <端口> <命令行关键字>
 cmd_start() {
   echo "${C_B}启动 $APP_TITLE（本地开发）${C_0}"
   local rc=0
+  start_voice
   start_backend || rc=1
   start_web || rc=1
   echo; cmd_status; return $rc
@@ -181,6 +213,7 @@ cmd_stop() {
   echo "${C_B}停止 $APP_TITLE（本地开发）${C_0}"
   stop_one web "$WEB_PORT" "vite"
   stop_one backend "$API_PORT" "studybridge"
+  stop_one voice "$VOICE_PORT" "voice-server"
 }
 
 row() {   # row <标签> <端口> <关键字>
@@ -203,6 +236,7 @@ cmd_status() {
   echo "$LINE"
   row "backend  ($EXE)" "$API_PORT" "studybridge"
   row "frontend (vite)" "$WEB_PORT" "vite"
+  row "voice    (本地语音)" "$VOICE_PORT" "voice-server"
   echo "$LINE"
   local h
   if h=$(curl -fsS -m 3 "http://127.0.0.1:$API_PORT/admin/health" 2>/dev/null); then
@@ -216,7 +250,8 @@ cmd_status() {
     echo "        接口：http://127.0.0.1:$API_PORT/admin/health → ${C_DIM}连不上${C_0}"
   fi
   echo "        网页：http://localhost:$WEB_PORT/"
-  echo "        日志：.run/backend*.log、.run/web*.log，框架日志 backend/logs"
+  voice_ready || echo "        语音：${C_DIM}本地语音服务没安装（./local.sh voice-setup），朗读用浏览器语音${C_0}"
+  echo "        日志：.run/backend*.log、.run/web*.log、.run/voice*.log，框架日志 backend/logs"
 }
 
 case "${1:-}" in
@@ -224,5 +259,6 @@ case "${1:-}" in
   stop) cmd_stop ;;
   restart) cmd_stop; echo; cmd_start ;;
   status) cmd_status ;;
-  *) sed -n '3,8p' "$0" | sed 's/^# \{0,1\}//'; [ -n "${1:-}" ] && exit 1 ;;
+  voice-setup) bash "$VOICE/setup.sh" ;;
+  *) sed -n '3,9p' "$0" | sed 's/^# \{0,1\}//'; [ -n "${1:-}" ] && exit 1 ;;
 esac

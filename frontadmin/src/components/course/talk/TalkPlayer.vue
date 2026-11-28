@@ -13,6 +13,9 @@
                 <n-dropdown trigger="click" :to="false" :options="SPEEDS.map((s) => ({ label: `${s}x`, key: s }))" @select="setSpeed">
                     <button type="button" class="tool" aria-label="语速">{{ speed }}x ▾</button>
                 </n-dropdown>
+                <n-dropdown v-if="voiceOptions.length > 1" trigger="click" :to="false" :options="voiceOptions" @select="setTeacherVoice">
+                    <button type="button" class="tool" aria-label="老师的声音" title="老师的声音">🗣 {{ voiceOptions.find((o) => o.key === teacherVoice)?.label ?? '老师' }} ▾</button>
+                </n-dropdown>
                 <button type="button" class="tool" :aria-label="muted ? '打开声音' : '静音'" :title="muted ? '打开声音' : '静音（只看字幕）'" @click="toggleMute">{{ muted ? '🔇' : '🔊' }}</button>
                 <button type="button" class="tool" :class="{ on: kbOpen }" :disabled="!talk" title="这一课的要点和易错点" @click="kbOpen = !kbOpen">📌 要点</button>
                 <n-dropdown v-if="canEdit && talk" trigger="click" :to="false" :options="[{ label: '让老师重新备课', key: 'regen' }]" @select="regen">
@@ -56,16 +59,19 @@
                                     </button>
                                 </div>
                             </template>
-                            <div v-else-if="f.step.ask.type === 'fill'" class="fill">
+                            <div v-else-if="f.step.ask.type === 'fill' && mode === 'interact'" class="fill">
                                 <input v-model="askOf(f.n).input" :disabled="!canAnswer(f.n)" placeholder="写下你的答案" aria-label="你的答案" @keydown.enter="submitFill(f.n)" />
                                 <button type="button" class="go small" :disabled="!canAnswer(f.n) || !askOf(f.n).input.trim()" @click="submitFill(f.n)">确定</button>
                             </div>
-                            <div v-else class="say">
+                            <div v-else-if="f.step.ask.type === 'say' && mode === 'interact'" class="say">
                                 <button v-if="canRecognize" type="button" class="mic" :class="{ on: listening === f.n }" :disabled="!canAnswer(f.n)" @click="listenSay(f.n)">🎤 {{ listening === f.n ? '我在听…' : '按一下，说给老师听' }}</button>
                                 <input v-model="askOf(f.n).heard" :disabled="!canAnswer(f.n)" :placeholder="canRecognize ? '也可以打字' : '把你想说的写下来'" aria-label="你说的话" />
                                 <button type="button" class="go small" :disabled="!canAnswer(f.n)" @click="sayDone(f.n)">说好了</button>
                             </div>
-                            <div v-if="thinking === f.n" class="think">想一想…</div>
+                            <div v-if="thinking === f.n" class="think">
+                                想一想
+                                <b class="count">{{ countdown }}</b>
+                            </div>
                             <div v-if="askOf(f.n).hint && !resultOf(f.n)" class="res wrong">再想想，你可以的！</div>
                             <div v-if="resultOf(f.n)" class="res" :class="resultOf(f.n)">
                                 <b>{{ resultLabel(f.n) }}</b>
@@ -77,7 +83,16 @@
                                 <span v-if="f.step.ask.sample" class="sample">可以这样说：{{ f.step.ask.sample }}</span>
                             </div>
                             <button v-if="phase === 'asking' && askAt === f.n && askOf(f.n).result" type="button" class="go" @click="continueAsk">继续 ›</button>
-                            <button v-else-if="phase === 'asking' && askAt === f.n" type="button" class="skip" @click="skipAsk(f.n)">不会，告诉我答案</button>
+                            <button v-else-if="phase === 'asking' && askAt === f.n && mode === 'interact'" type="button" class="skip" @click="skipAsk(f.n)">不会，告诉我答案</button>
+                        </div>
+
+                        <!-- 互动：一节讲完问听懂了没有 -->
+                        <div v-if="checkAt === f.n" class="check" @click.stop>
+                            <span>📝 「{{ talk?.sections[f.sec].title }}」这一节听懂了吗？</span>
+                            <div class="check-btns">
+                                <button type="button" class="go" @click="answerCheck('go')">听懂了，继续 ›</button>
+                                <button type="button" class="tool" @click="answerCheck('again')">↺ 再讲一遍</button>
+                            </div>
                         </div>
 
                         <!-- 举手问过的 -->
@@ -175,7 +190,10 @@
 
         <!-- 字幕 + 播放控制 -->
         <div class="ctrl">
-            <div class="caption" aria-live="polite">{{ caption }}</div>
+            <div class="caption" aria-live="polite">
+                <span v-if="turnHint" class="turn-hint" :class="mode">{{ turnHint }}</span>
+                {{ caption }}
+            </div>
             <div class="ctrl-row">
                 <button type="button" class="hand-btn" :disabled="!talk || phase === 'cover'" title="有问题就举手，老师会停下来回答" @click="raiseHand">✋ 举手</button>
                 <div class="ctrl-mid">
@@ -192,10 +210,11 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { useDialog } from 'naive-ui';
+import { useDialog, useMessage } from 'naive-ui';
 import TalkItem from './TalkItem.vue';
 import { askLessonTalk, lessonTalk, makeLessonTalk, type Talk, type TalkAsk, type TalkState, type TalkTarget } from '@/api/course';
-import { canRecognize, canSpeak, createRecognizer, speak, stopSpeak, type Recognizer } from '@/utils/speech';
+import { canRecognize, canSpeak, createRecognizer, prefetchSpeech, speak, stopSpeak, ttsStatus, type Recognizer, type SpeakOptions } from '@/utils/speech';
+import { listFamilyVoices, type FamilyVoice } from '@/api/tts';
 import { enMatch, fillRight, flatSteps, hasPendingImage, readMs, speechParts, type SpeechPart } from '@/utils/talk';
 
 /**
@@ -207,12 +226,13 @@ import { enMatch, fillRight, flatSteps, hasPendingImage, readMs, speechParts, ty
 const props = defineProps<{ target: TalkTarget; title: string; subject: string; canEdit: boolean; hasPdf: boolean; homework: boolean }>();
 const emit = defineEmits<{ (e: 'homework'): void; (e: 'page', page: number): void }>();
 const dialog = useDialog();
+const message = useMessage();
 
 const FONT = `'LXGW WenKai', 'KaiTi', 'STKaiti', '楷体', 'Kaiti SC', serif`;
 type Mode = 'interact' | 'lecture';
 const MODES: { key: Mode; label: string; tip: string }[] = [
-    { key: 'interact', label: '互动', tip: '互动：讲到关键的地方，老师会停下来等你回答' },
-    { key: 'lecture', label: '讲座', tip: '讲座：老师一口气讲完，提问时停一下让你想一想' },
+    { key: 'interact', label: '互动', tip: '互动：讲到提问会停下来等你回答；每讲完一节问你听懂了没有，没听懂可以再讲一遍' },
+    { key: 'lecture', label: '讲座', tip: '讲座：老师一口气讲完；提问时倒数 3 秒就公布答案，只听不用答' },
 ];
 const SPEEDS = [0.75, 1, 1.25, 1.5];
 const RESULT: Record<string, string> = { right: '✔ 答对了！', shown: '答案在这里：', said: '说得好！', wrong: '再想想' };
@@ -235,6 +255,22 @@ const savePref = (k: string, v: unknown) => {
 };
 const mode = ref<Mode>(pref('mode', 'interact'));
 const speed = ref<number>(pref('speed', 1));
+/** 老师的声音：几种风格，或者家里录的家人的声音（clone:<id>，本地语音服务开着才能用） */
+const teacherVoice = ref<string>(pref('voice', 'style:teacher'));
+const familyVoices = ref<FamilyVoice[]>([]);
+const voiceOptions = computed(() => [
+    { key: 'style:teacher', label: '沉稳老师' },
+    { key: 'style:gentle', label: '温柔姐姐' },
+    { key: 'style:sunny', label: '阳光哥哥' },
+    ...familyVoices.value.map((v) => ({ key: `clone:${v.id}`, label: `${v.name}的声音` })),
+]);
+const setTeacherVoice = (v: string) => savePref('voice', (teacherVoice.value = v));
+onMounted(async () => {
+    const st = await ttsStatus();
+    if (st.clone) familyVoices.value = await listFamilyVoices().catch(() => []);
+    // 选过的家人声音被删了：退回沉稳老师
+    if (teacherVoice.value.startsWith('clone:') && !familyVoices.value.some((v) => `clone:${v.id}` === teacherVoice.value)) teacherVoice.value = 'style:teacher';
+});
 const muted = ref<boolean>(pref('muted', false));
 const setMode = (m: Mode) => savePref('mode', (mode.value = m));
 const setSpeed = (s: number) => savePref('speed', (speed.value = s));
@@ -265,6 +301,13 @@ const stepsOf = (si: number) => {
     const real = talk.value?.sections.indexOf(shownSections.value[si]) ?? -1;
     return flat.value.filter((f) => f.sec === real && f.n <= revealed.value);
 };
+/** 字幕前面的小标签：互动停下来等孩子时“轮到你了”，讲座倒数时“想一想” */
+const turnHint = computed(() => {
+    if (phase.value !== 'asking') return '';
+    if (checkAt.value >= 0) return '👉 轮到你了';
+    if (thinking.value >= 0) return `🤔 想一想 ${countdown.value}`;
+    return askAt.value >= 0 && !askOf(askAt.value).result ? '👉 轮到你了' : '';
+});
 const caption = computed(() => {
     if (phase.value === 'cover') return '';
     if (phase.value === 'done') return '这节课讲完了';
@@ -329,9 +372,19 @@ const speakPart = (p: SpeechPart, my: number) =>
             resolve();
         }
         cancelCur = fin;
-        const en = p.lang === 'en-US';
-        speak(p.text, { lang: p.lang, voice: en ? undefined : 'style:teacher', rate: (en ? 0.85 : 0.95) * speed.value, pitch: 1, onEnd: fin });
+        speak(p.text, { ...partOpts(p), onEnd: fin });
     });
+/** 老师的声音：中文用“沉稳老师”，英文用英文声音；语速跟着倍速 */
+// 语速固定、倍速交给播放器：服务器合成一次，换倍速不用重新合成
+const partOpts = (p: SpeechPart): SpeakOptions => (p.lang === 'en-US' ? { lang: 'en-US', rate: 0.85, pitch: 1, playbackRate: speed.value } : { voice: teacherVoice.value, rate: 0.95, pitch: 1, playbackRate: speed.value });
+/** 整节课要读的话一次交给服务器后台合成（讲一讲一打开就交，孩子点开始时前面几步已经好了） */
+const warmLesson = () => {
+    const t = talk.value;
+    if (!t || muted.value) return;
+    const texts = flat.value.flatMap((f) => [f.step.say, f.step.ask?.q ?? '', f.step.ask ? answerWords(f.step.ask) : '']).filter(Boolean);
+    texts.push('这一节听懂了吗？', '答对了！', '再想想，你可以的！');
+    prefetchSpeech(texts.flatMap((x) => speechParts(x, english.value).map((p) => ({ text: p.text, opts: partOpts(p) }))));
+};
 const narrate = async (text: string, my: number, en = english.value) => {
     for (const p of speechParts(text, en)) {
         if (my !== token) return;
@@ -344,7 +397,7 @@ const sayEn = (text: string) => {
 };
 const sayZh = (text: string) => {
     if (playing.value) pause();
-    speak(text, { voice: 'style:teacher', rate: 0.85 });
+    speak(text, { voice: teacherVoice.value, rate: 0.85 });
 };
 /** 停下一切：朗读、等待、提问 */
 const stopAll = () => {
@@ -352,6 +405,8 @@ const stopAll = () => {
     stopSpeak();
     cancelCur?.();
     askResolve?.();
+    checkResolve?.('go');
+    disarmLecture();
     recognizer?.abort();
     listening.value = -1;
 };
@@ -377,6 +432,15 @@ const playFrom = async (i: number) => {
         const ask = flat.value[k].step.ask;
         if (ask) await runAsk(k, ask, my);
         if (my !== token) return;
+        // 互动：一节讲完问一句听懂了没有
+        const next = flat.value[k + 1];
+        if (mode.value === 'interact' && next && next.sec !== flat.value[k].sec) {
+            if ((await sectionCheck(k, my)) === 'again') {
+                if (my === token) void playFrom(flat.value.find((x) => x.sec === flat.value[k].sec)!.n);
+                return;
+            }
+            if (my !== token) return;
+        }
         await wait(600 / speed.value, my);
     }
     if (my !== token) return;
@@ -386,6 +450,10 @@ const playFrom = async (i: number) => {
     follow(true, 'end');
     await narrate(props.homework ? '这节课就上到这里，去做作业练一练吧！' : '这节课就上到这里。', my, false);
 };
+/**
+ * 停在提问上：互动——一直等孩子答完点“继续”；讲座——倒数 3 秒，公布答案后自己接着讲。
+ *   中途切换上课方式马上生效（见下面 watch(mode)）
+ */
 const runAsk = async (k: number, ask: TalkAsk, my: number) => {
     const st = askOf(k);
     if (st.result) return;
@@ -393,24 +461,70 @@ const runAsk = async (k: number, ask: TalkAsk, my: number) => {
     follow();
     await narrate(ask.q, my);
     if (my !== token) return;
-    if (mode.value === 'interact') {
-        phase.value = 'asking';
-        askAt.value = k;
-        await new Promise<void>((r) => (askResolve = r));
-        askResolve = null;
-        if (my !== token) return;
-        phase.value = 'playing';
-        askAt.value = -1;
-        return;
-    }
-    // 讲座：停一下让孩子想，再公布答案
-    thinking.value = k;
-    await wait(3500 / speed.value, my);
-    thinking.value = -1;
+    phase.value = 'asking';
+    askAt.value = k;
+    const answered = new Promise<void>((r) => (askResolve = r));
+    if (mode.value === 'lecture') armLecture(k, my);
+    await answered;
+    askResolve = null;
+    disarmLecture();
     if (my !== token) return;
-    st.result = 'shown';
-    await narrate(answerWords(ask), my, english.value || ask.lang === 'en');
+    phase.value = 'playing';
+    askAt.value = -1;
 };
+/** 讲座的倒数：到 0 公布答案（孩子已经答了就不再念答案），念完自己往下讲 */
+const countdown = ref(0);
+let lectureTimer: number | undefined;
+const disarmLecture = () => {
+    window.clearInterval(lectureTimer);
+    lectureTimer = undefined;
+    thinking.value = -1;
+    countdown.value = 0;
+};
+const armLecture = (k: number, my: number) => {
+    disarmLecture();
+    thinking.value = k;
+    countdown.value = 3;
+    lectureTimer = window.setInterval(async () => {
+        if (my !== token) return disarmLecture();
+        if (--countdown.value > 0) return;
+        disarmLecture();
+        const ask = flat.value[k]?.step.ask;
+        const st = askOf(k);
+        if (ask && !st.result) {
+            st.result = 'shown';
+            await narrate(answerWords(ask), my, english.value || ask.lang === 'en');
+        }
+        if (my === token && askAt.value === k) askResolve?.();
+    }, 1000 / speed.value);
+};
+
+/** 互动：每讲完一节问一句“听懂了吗？”——听懂了接着讲，没听懂把这一节再讲一遍 */
+const checkAt = ref(-1);
+let checkResolve: ((v: 'go' | 'again') => void) | null = null;
+const answerCheck = (v: 'go' | 'again') => checkResolve?.(v);
+const sectionCheck = async (k: number, my: number): Promise<'go' | 'again'> => {
+    checkAt.value = k;
+    phase.value = 'asking';
+    await nextTick();
+    follow();
+    void narrate('这一节听懂了吗？', my, false);
+    const v = await new Promise<'go' | 'again'>((r) => (checkResolve = r));
+    checkResolve = null;
+    checkAt.value = -1;
+    if (my === token) phase.value = 'playing';
+    return v;
+};
+
+// 切换上课方式：马上生效，并说清楚有什么不同
+watch(mode, (m) => {
+    message.info(m === 'lecture' ? '讲座：老师一口气讲下去，提问时倒数 3 秒就公布答案' : '互动：讲到提问会停下来等你回答，每讲完一节还会问你听懂了没有');
+    if (phase.value !== 'asking') return;
+    if (checkAt.value >= 0 && m === 'lecture') return answerCheck('go');
+    if (askAt.value < 0) return;
+    if (m === 'lecture' && !askOf(askAt.value).result) armLecture(askAt.value, token);
+    if (m === 'interact') disarmLecture();
+});
 const answerWords = (ask: TalkAsk) => (ask.type === 'say' ? `可以这样说：${ask.sample ?? ''}` : `答案是：${ask.answer?.[0] ?? ''}。${ask.explain ?? ''}`);
 
 const pickOption = (n: number, o: string) => {
@@ -781,6 +895,8 @@ const onKey = (e: KeyboardEvent) => {
     e.preventDefault();
     togglePlay();
 };
+watch([() => talk.value?.built_on, teacherVoice, muted], () => warmLesson());
+
 // 换课就重新读讲稿（放在最后：load 里用到的状态都要先声明好）
 watch(() => JSON.stringify(props.target), load, { immediate: true });
 
@@ -1072,6 +1188,47 @@ onBeforeUnmount(() => {
     50% {
         opacity: 0.4;
     }
+}
+.think .count {
+    display: inline-grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    margin-left: 4px;
+    border-radius: 50%;
+    background: #f0a028;
+    color: #fff;
+    font-size: 15px;
+}
+.check {
+    display: grid;
+    gap: 8px;
+    width: 100%;
+    padding: 12px 14px;
+    border: 2px dashed #9bb8e6;
+    border-radius: 14px;
+    background: #f3f7ff;
+    font-family: var(--talk-font);
+    font-size: 17px;
+    cursor: default;
+}
+.check-btns {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+.turn-hint {
+    display: inline-block;
+    margin-right: 8px;
+    padding: 1px 10px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #fff;
+    background: #2f6fd6;
+}
+.turn-hint.lecture {
+    background: #f0a028;
 }
 .res {
     display: grid;

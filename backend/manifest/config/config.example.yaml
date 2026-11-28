@@ -48,6 +48,26 @@ app:
     model: "gpt-image-1"
     # low / medium / high：越高越清楚也越贵；一节课最多 2 张，画好存下来，所有家庭共用
     quality: "medium"
+  # 朗读（讲一讲的老师、学习助手、故事、英语……）：服务器合成后所有设备都是同一个真人感声音，合成过的话存下来反复用
+  tts:
+    # auto：本地语音服务开着就用它；其次配了 azure 用 azure，有 OpenAI（或下面的兼容服务）用它；都没有用浏览器自带语音
+    # 也可以写死 local / azure / openai / browser
+    engine: "auto"
+    # 本地语音服务（voice/ 的 Go 程序，sherpa-onnx：Kokoro 朗读 + ZipVoice 克隆家人的声音），和后端在同一台机器上，不连外部服务
+    local:
+      enabled: true
+      url: "http://127.0.0.1:8006"
+    # 微软 Azure 语音服务（推荐）：晓晓、云希等 Neural 声音，能按角色指定说话风格；在 Azure 门户创建“语音服务”拿 key 和区域
+    azure:
+      key: ""
+      region: ""          # 如 eastasia、southeastasia
+    # OpenAI 的 TTS，或自建的兼容服务（如在有显卡的机器上部署的 VoiceStudio、CosyVoice 等）
+    openai:
+      enabled: true       # false：模型管理里有 OpenAI 也不用它朗读
+      baseUrl: ""         # 不填就用模型管理里第一个启用的 OpenAI 模型的地址和 Key
+      apiKey: ""
+      model: "gpt-4o-mini-tts"
+      voice: ""           # 填了就都用这个声音（自建服务的声音名）
 
 logger:
   path: "logs"

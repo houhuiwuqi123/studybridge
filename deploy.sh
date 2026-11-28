@@ -11,6 +11,7 @@
 #   ./deploy.sh status                               服务状态 + 监听端口
 #   ./deploy.sh logs [行数]                          跟踪日志（默认最近 100 行）
 #   ./deploy.sh check                                自检：本机 API、bootstrap 列表、端口、GeoIP 文件
+#   ./deploy.sh voice-setup                          安装本地语音服务（编译 Go 程序 + 约 600MB 模型）并注册 systemd 服务
 #
 # 推荐流程：在本地编译（./deploy.sh build，Linux 二进制会交叉编译出来），连同 frontadmin/dist 一起传到服务器，
 #          服务器上只跑 ./deploy.sh install。服务器上缺二进制或网页时 install 会自己编译（低优先级、限并发、限内存），
@@ -37,6 +38,9 @@ UNIT="/etc/systemd/system/$SERVICE.service"
 LOG_DIR="$BACKEND/logs"
 STORAGE="$BACKEND/storage"
 SEED_DIR="$BACKEND/seed/course"                 # 课程库快照（./deploy.sh build course 生成，不进 git）
+VOICE="$ROOT/voice"                              # 本地语音服务（sherpa-onnx：朗读 + 克隆家人的声音），可选
+VOICE_SERVICE="studybridge-voice"
+VOICE_UNIT="/etc/systemd/system/$VOICE_SERVICE.service"
 LINE="----------------------------------------------------------------------------------------"
 
 # ---------------------------------------------------------------- 输出
@@ -342,6 +346,65 @@ WantedBy=multi-user.target
 EOF
 }
 
+# ---------------------------------------------------------------- 本地语音服务（可选：没装就用浏览器语音）
+VOICE_BIN="$VOICE/bin/voice-server"
+voice_ready() { [ -x "$VOICE_BIN" ] && [ -f "$VOICE/models/kokoro-multi-lang-v1_0/model.onnx" ]; }
+# voice/ 的代码比程序新（git pull 之后）：要重新编译
+voice_stale() { [ -n "$(find "$VOICE" -maxdepth 3 \( -name '*.go' -o -name go.mod -o -name go.sum \) -newer "$VOICE_BIN" -not -path '*/models/*' 2>/dev/null | head -1)" ]; }
+
+write_voice_unit() {
+  cat > "$VOICE_UNIT" <<EOF
+[Unit]
+Description=$APP_TITLE 本地语音服务（Go + sherpa-onnx，只听 127.0.0.1:8006）
+After=network.target
+
+[Service]
+Type=simple
+User=$RUN_USER
+Group=$RUN_USER
+WorkingDirectory=$VOICE
+ExecStart=$VOICE_BIN
+Restart=on-failure
+RestartSec=5
+# 合成是 CPU 活：只用 2 个线程、优先级调低，不抢后端；两个模型都加载约 1.2GB 内存
+Environment=VOICE_THREADS=2
+Environment=VOICE_MODELS=$VOICE/models
+Nice=10
+MemoryMax=2500M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target
+EOF
+}
+
+# 装好了就（重新）注册并启动语音服务
+start_voice_service() {
+  if ! voice_ready; then
+    warn "本地语音服务没有安装：朗读先用浏览器语音。要用真人语音（含家人的声音）：sudo ./deploy.sh voice-setup（约 600MB）"
+    return 0
+  fi
+  if voice_stale; then
+    info "voice/ 的代码更新了，重新编译语音服务"
+    if bash "$VOICE/setup.sh"; then chmod -R a+rX "$VOICE/bin"; else warn "语音服务编译失败，先继续用旧的程序"; fi
+  fi
+  write_voice_unit
+  systemctl daemon-reload
+  systemctl enable "$VOICE_SERVICE" >/dev/null 2>&1
+  if systemctl is-active --quiet "$VOICE_SERVICE"; then systemctl restart "$VOICE_SERVICE"; ok "已重启 $VOICE_SERVICE"
+  else systemctl start "$VOICE_SERVICE"; ok "已启动 $VOICE_SERVICE"; fi
+}
+
+cmd_voice_setup() {
+  need_systemd; need_root voice-setup
+  info "安装本地语音服务"
+  bash "$VOICE/setup.sh"
+  chmod -R a+rX "$VOICE/bin" "$VOICE/models"
+  start_voice_service
+}
+
 wait_healthy() {
   local port; port=$(api_port)
   for _ in $(seq 1 30); do
@@ -440,6 +503,9 @@ cmd_install() {
   # 课程库默认不处理；要用本机导出的课程库替换服务器上的，加 --course
   if [ "$course" = 1 ]; then seed_course; fi
 
+  info "本地语音服务"
+  start_voice_service
+
   if ! nginx_hosted; then
     warn "Nginx 里没找到指向 $DIST 的站点$(nginx_hint)"
   else
@@ -453,6 +519,7 @@ cmd_ctl() {
   need_systemd; need_root "$1"
   systemctl "$1" "$SERVICE"
   ok "$1 $SERVICE"
+  if [ -f "$VOICE_UNIT" ]; then systemctl "$1" "$VOICE_SERVICE"; ok "$1 $VOICE_SERVICE"; fi
   if [ "$1" != "stop" ]; then wait_healthy || true; fi
 }
 
@@ -484,6 +551,7 @@ cmd_status() {
   echo "        目录 $ROOT   配置 $CONF_DIR   运行用户 $RUN_USER"
   echo "$LINE"
   svc_line "$SERVICE"
+  if [ -f "$VOICE_UNIT" ]; then svc_line "$VOICE_SERVICE"; fi
   echo "$LINE"
   local listen
   listen=$(ss -ltnpH "sport = :$port" 2>/dev/null | awk '{print $4}' | sort -u | paste -sd' ' -)
@@ -495,6 +563,8 @@ cmd_status() {
   else
     echo "        前端：${C_WARN}还没有构建${C_0}（./deploy.sh build web）"
   fi
+  if [ -f "$VOICE_UNIT" ]; then echo "        语音：本地语音服务（journalctl -u $VOICE_SERVICE 看日志）"
+  else echo "        语音：${C_DIM}本地语音服务没安装（sudo ./deploy.sh voice-setup），朗读用浏览器语音${C_0}"; fi
   echo "        日志：./deploy.sh logs [行数]，框架日志 $LOG_DIR"
   echo
 }
@@ -589,7 +659,7 @@ cmd_check() {
   [ "$fails" -eq 0 ]
 }
 
-usage() { sed -n '3,10p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '3,14p' "$0" | sed 's/^# \{0,1\}//'; }
 
 case "${1:-}" in
   build)   shift; cmd_build "${1:-all}" ;;
@@ -598,6 +668,7 @@ case "${1:-}" in
   status)  cmd_status ;;
   logs)    shift; cmd_logs "${1:-100}" ;;
   check)   cmd_check ;;
+  voice-setup) cmd_voice_setup ;;
   -h|--help|help|"") usage ;;
   *) echo "不认识的命令：$1"; echo; usage; exit 1 ;;
 esac

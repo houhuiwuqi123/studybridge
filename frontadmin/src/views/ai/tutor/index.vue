@@ -97,7 +97,13 @@
                                         </button>
                                     </div>
                                     <p class="hint">点一个就能听到。选好以后，下面的语速和音调还可以再微调。</p>
-                                    <p v-if="voicesReady && !hasNatural" class="hint warn">这台设备上能用的语音比较少，几种风格听起来会比较接近。用 <b>Edge 浏览器</b>并保持联网，区别最明显。</p>
+                                    <FamilyVoices v-model="form.tts_voice" />
+                                    <p v-if="ttsServer !== 'browser'" class="hint ok">🎙️ 已开启服务器真人语音（{{ { local: '本地语音服务', azure: 'Azure 语音', openai: 'OpenAI 兼容语音' }[ttsServer] ?? ttsServer }}）：每种风格是专门设计的声音，所有设备听到的都一样。</p>
+                                    <template v-else>
+                                        <p v-if="ttsDown" class="hint warn">服务器真人语音暂时用不了（{{ ttsDown }}），先用浏览器自带的语音，10 分钟后会再试。</p>
+                                        <p v-if="voicesReady && !hasNatural" class="hint warn">这台设备上能用的语音比较少，几种风格听起来会比较接近。用 <b>Edge 浏览器</b>并保持联网，区别最明显。</p>
+                                        <p class="hint">现在用的是浏览器自带的语音。管理员在服务器配置里接上 Azure 语音或 OpenAI 语音后，所有设备都能用真人感的声音。</p>
+                                    </template>
                                 </div>
                                 <div class="field indent two">
                                     <div>
@@ -223,7 +229,8 @@ import Pet3D from '@/components/tutor/Pet3D.vue';
 import { petSound, type PetSound } from '@/utils/petSound';
 import { getTutorConfig, listAi, saveTutorConfig, tutorPreview, type AiProvider, type TutorConfig, type TutorReply } from '@/api/ai';
 import { DEFAULT_TUTOR, TUTOR_PRESETS, useTutorStore } from '@/store/tutor';
-import { VOICE_STYLES, canSpeak, isNaturalVoice, onVoicesReady, speak, zhVoices, type VoiceStyle } from '@/utils/speech';
+import FamilyVoices from '@/components/tutor/FamilyVoices.vue';
+import { VOICE_STYLES, canSpeak, isNaturalVoice, onVoicesReady, speak, ttsStatus, zhVoices, type VoiceStyle } from '@/utils/speech';
 import { celebrate } from '@/utils/celebrate';
 import { STRICT_TIPS } from '@/utils/assistant';
 
@@ -345,7 +352,13 @@ const loadFor = async (id: number) => {
     testResult.value = null;
 };
 const { family } = useCurrentChild(loadFor);
+const ttsServer = ref('browser');
+const ttsDown = ref('');
 onMounted(async () => {
+    ttsStatus().then((s) => {
+        ttsServer.value = s.engine;
+        ttsDown.value = s.configured !== 'browser' ? s.down : '';
+    });
     onVoicesReady(() => {
         hasNatural.value = zhVoices().some(isNaturalVoice);
         voicesReady.value = true;
@@ -488,6 +501,12 @@ onMounted(async () => {
 .hint.warn {
     color: #8a5a00;
     background: var(--sb-highlight);
+    border-radius: 8px;
+    padding: 6px 10px;
+}
+.hint.ok {
+    color: #1d7a55;
+    background: #e8f7ef;
     border-radius: 8px;
     padding: 6px 10px;
 }
