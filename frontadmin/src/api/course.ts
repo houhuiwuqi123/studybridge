@@ -1,4 +1,4 @@
-import { get, post } from '@/utils/request';
+import { get, getQuiet, post } from '@/utils/request';
 
 /**
  * 课程库：教材（册）→ 单元 → 课（课文 / 小节）→ 知识点
@@ -334,3 +334,89 @@ export const organizeBook = (p: { child_id: number; book_id: number; pages: Orga
 export type LessonContentStatus = 'none' | 'working' | 'done' | 'failed';
 export const lessonContent = (p: { child_id: number; book_id: number; from: number; to: number }) =>
   get<{ status: LessonContentStatus; content: LessonContent | null; done?: number; total?: number }>('course/lesson/content', p);
+
+// ---------------------------------------------------------------- 讲一讲：老师把一课备成一节白板课
+/**
+ * 讲稿：本课要点（这一课的知识库）+ 小节 → 步骤（讲解词会读出来，板书元素跟着出现，讲到关键处停下来提问）
+ * 后端按电子课本的页码 / 课存下来，只备一次；情境图在后台画，画好后 url 才有
+ */
+export interface TalkEl {
+  t: 'text' | 'calc' | 'vertical' | 'bars' | 'numberline' | 'shape' | 'objects' | 'table' | 'flow' | 'poem' | 'en' | 'image';
+  text?: string;
+  size?: 'title' | 'big' | 'normal' | 'small';
+  /** 荧光笔划出的词 / 圈出来的词 */
+  mark?: string[];
+  circle?: string[];
+  /** calc：一步一行的算式；poem：诗句 */
+  lines?: string[];
+  title?: string;
+  author?: string;
+  dialog?: { speaker?: string; en: string; zh?: string }[];
+  /** 竖式：两个整数，结果前端算 */
+  op?: '+' | '-' | '×';
+  a?: string;
+  b?: string;
+  /** 线段图：每条几份；braces 在第 bar 条的第 from 份到第 to 份下面画大括号 */
+  bars?: { label: string; parts: number }[];
+  braces?: { bar: number; from: number; to: number; text: string }[];
+  unit?: string;
+  axis?: { from: number; to: number; step: number };
+  marks?: { at: number; text: string }[];
+  jumps?: { from: number; to: number; text: string }[];
+  shape?: 'rect' | 'square' | 'triangle' | 'circle' | 'parallelogram' | 'trapezoid' | 'cuboid' | 'cube';
+  labels?: Partial<Record<'w' | 'h' | 'r' | 'top' | 'd', string>>;
+  groups?: { emoji: string; count: number }[];
+  head?: string[];
+  rows?: string[][];
+  items?: string[];
+  alt?: string;
+  url?: string;
+  /** 情境图：pending 正在画 / done 画好了 / none 没有能画图的模型 / failed 没画成 */
+  status?: 'pending' | 'done' | 'none' | 'failed';
+}
+export interface TalkAsk {
+  type: 'choice' | 'fill' | 'say';
+  q: string;
+  options?: string[];
+  /** choice：正确选项原文；fill：可以接受的答案 */
+  answer?: string[];
+  explain?: string;
+  /** say：参考说法 */
+  sample?: string;
+  lang?: 'zh' | 'en';
+}
+export interface TalkStep {
+  say: string;
+  show: TalkEl[];
+  ask?: TalkAsk;
+  /** 讲的是电子课本第几页（PDF 页码） */
+  page?: number;
+}
+export interface Talk {
+  subject: string;
+  title: string;
+  goal: string;
+  points: { title: string; detail: string }[];
+  mistakes: string[];
+  sections: { title: string; steps: TalkStep[] }[];
+  built_on: number;
+}
+export interface TalkTarget extends LessonTarget {
+  book_id: number;
+  /** 这一课在电子课本里的页码，没有电子课本为 0 */
+  from: number;
+  to: number;
+}
+export type TalkStatus = 'none' | 'working' | 'done' | 'failed';
+export interface TalkState {
+  status: TalkStatus;
+  talk: Talk | null;
+  error: string;
+  model_ready: boolean;
+  can_draw: boolean;
+}
+export const lessonTalk = (p: TalkTarget) => getQuiet<TalkState>('course/lesson/talk', p);
+/** 备课：第一次上这节课时调大模型，半分钟到两分钟；regen 重新备（爸爸妈妈） */
+export const makeLessonTalk = (p: TalkTarget & { regen?: boolean }) => post<{ status: 'done'; talk: Talk }>('course/lesson/talk/make', p, { timeout: 60000 });
+/** 上课时举手提问 */
+export const askLessonTalk = (p: TalkTarget & { question: string; context: string }) => post<{ answer: string }>('course/lesson/talk/ask', p, { timeout: 60000 });

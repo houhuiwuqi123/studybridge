@@ -32,6 +32,8 @@ func Run(ctx context.Context) error {
 	c.WarnDefaultAdmin(ctx)
 	// 电子课本整理队列：接着整理上次没完成的页
 	course.StartWorker()
+	// 讲一讲：上次没画完的情境图接着画
+	course.ResumeTalkImages()
 	// 内容自动化：每天早上检查一次
 	story.StartScheduler()
 	video.StartScheduler(c.SaveVideoQuestionsFunc)
@@ -115,7 +117,10 @@ func Run(ctx context.Context) error {
 			group.POST("/course/book/file/upload", resp.H(c.CourseBookFileUpload))
 			group.POST("/course/book/file/setting", resp.H(c.CourseBookFileSetting))
 			group.POST("/course/book/file/remove", resp.H(c.CourseBookFileRemove))
-			// 课本：进度、排课、学习页、练习页
+			// 课本：进度、排课、讲一讲、作业
+			group.GET("/course/lesson/talk", resp.H(c.CourseLessonTalk))
+			group.POST("/course/lesson/talk/make", resp.H(resp.Async(c.CourseLessonTalkMake)))
+			group.POST("/course/lesson/talk/ask", resp.H(resp.Async(c.CourseLessonTalkAsk)))
 			group.GET("/course/progress", resp.H(c.CourseProgress))
 			group.GET("/course/child/books", resp.H(c.CourseChildBooks))
 			group.POST("/course/plan/preview", resp.H(c.CoursePlanPreview))

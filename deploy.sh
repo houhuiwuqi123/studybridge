@@ -583,10 +583,6 @@ cmd_check() {
     if [ "$use" -ge 90 ]; then bad "磁盘已用 ${use}%（上传和数据库都会受影响，请清理）"; fails=$((fails+1)); else ok "磁盘已用 ${use}%"; fi
   fi
 
-  echo "Nginx"
-  if nginx_hosted; then check_nginx_body || fails=$((fails+1))
-  else warn "Nginx 里没找到指向 $DIST 的站点$(nginx_hint)"; fi
-
   echo "$LINE"
   if [ "$fails" -eq 0 ]; then echo "${C_OK}全部正常${C_0}"; else echo "${C_ERR}$fails 项有问题${C_0}"; fi
   echo

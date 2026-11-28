@@ -1,0 +1,357 @@
+<template>
+    <!-- 竖式 -->
+    <div v-if="el.t === 'vertical' && vt" class="vt" :style="{ '--cols': vt.width + 1 }" role="img" :aria-label="`竖式 ${el.a} ${el.op} ${el.b}`">
+        <div class="vt-row carry">
+            <span v-for="c in vt.width + 1" :key="c" class="vt-cell">{{ vt.carry[vt.width + 1 - c] ?? '' }}</span>
+        </div>
+        <div v-for="(r, i) in vt.rows" :key="i" class="vt-row ink" :class="{ line: r.line, result: r.result }" :style="{ animationDelay: `${i * 0.35}s` }">
+            <span v-for="c in vt.width + 1" :key="c" class="vt-cell" :class="{ op: c === 1 && r.op }">{{ cellOf(r, c) }}</span>
+        </div>
+    </div>
+
+    <!-- 线段图 -->
+    <svg v-else-if="el.t === 'bars' && bars" class="fig" :viewBox="`0 0 ${W} ${bars.h}`" :width="W" :height="bars.h" role="img" aria-label="线段图">
+        <g v-for="(b, i) in bars.rows" :key="i" :style="{ '--pen': PENS[i % PENS.length] }">
+            <text :x="LABEL_W - 10" :y="b.y + 5" text-anchor="end" class="lbl">{{ b.label }}</text>
+            <line class="draw pen" pathLength="1" :x1="LABEL_W" :y1="b.y" :x2="LABEL_W + b.parts * bars.unit" :y2="b.y" :style="{ animationDelay: `${i * 0.4}s` }" />
+            <line v-for="k in b.parts + 1" :key="k" class="pen tick" :x1="LABEL_W + (k - 1) * bars.unit" :x2="LABEL_W + (k - 1) * bars.unit" :y1="b.y - (k === 1 || k === b.parts + 1 ? 9 : 6)" :y2="b.y + (k === 1 || k === b.parts + 1 ? 9 : 6)" />
+            <g v-for="(br, j) in b.braces" :key="j">
+                <path class="draw brace" pathLength="1" :d="br.d" :style="{ animationDelay: `${0.6 + j * 0.3}s` }" />
+                <text :x="br.x" :y="br.ty" text-anchor="middle" class="note">{{ br.text }}</text>
+            </g>
+        </g>
+        <text v-if="el.unit" :x="LABEL_W" :y="bars.h - 6" class="unit">{{ el.unit }}</text>
+    </svg>
+
+    <!-- 数轴 -->
+    <svg v-else-if="el.t === 'numberline' && nl" class="fig" :viewBox="`0 0 ${W} ${nl.h}`" :width="W" :height="nl.h" role="img" aria-label="数轴">
+        <line class="draw axis" pathLength="1" :x1="PAD - 8" :y1="nl.y" :x2="W - PAD + 14" :y2="nl.y" />
+        <polyline class="axis" fill="none" :points="`${W - PAD + 6},${nl.y - 5} ${W - PAD + 14},${nl.y} ${W - PAD + 6},${nl.y + 5}`" />
+        <g v-for="t in nl.ticks" :key="t.x">
+            <line class="axis" :x1="t.x" :x2="t.x" :y1="nl.y - 6" :y2="nl.y + 6" />
+            <text v-if="t.label !== ''" :x="t.x" :y="nl.y + 22" text-anchor="middle" class="num">{{ t.label }}</text>
+        </g>
+        <g v-for="(j, i) in nl.jumps" :key="`j${i}`">
+            <path class="draw jump" pathLength="1" :d="j.d" :style="{ animationDelay: `${0.4 + i * 0.5}s` }" />
+            <polyline class="jump head" fill="none" :points="j.head" />
+            <text :x="j.mx" :y="j.my" text-anchor="middle" class="note">{{ j.text }}</text>
+        </g>
+        <g v-for="(m, i) in nl.marks" :key="`m${i}`">
+            <circle :cx="m.x" :cy="nl.y" r="4.5" class="dot" />
+            <text :x="m.x" :y="nl.y - 12" text-anchor="middle" class="note">{{ m.text }}</text>
+        </g>
+    </svg>
+
+    <!-- 几何图形 -->
+    <figure v-else-if="el.t === 'shape' && shape" class="shape">
+        <svg class="fig" viewBox="0 0 300 190" width="300" height="190" role="img" :aria-label="el.text || '图形'">
+            <component :is="p.tag" v-for="(p, i) in shape.paths" :key="i" v-bind="p.attrs" class="draw pen" :class="p.cls" pathLength="1" :style="{ animationDelay: `${i * 0.25}s`, '--pen': PENS[0] }" />
+            <text v-for="(t, i) in shape.labels" :key="`t${i}`" :x="t.x" :y="t.y" :text-anchor="t.anchor ?? 'middle'" class="note">{{ t.text }}</text>
+        </svg>
+        <figcaption v-if="el.text">{{ el.text }}</figcaption>
+    </figure>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue';
+import type { TalkEl } from '@/api/course';
+import { vertical, type VRow } from '@/utils/talk';
+
+/** 板书上要画的图：竖式、线段图、数轴、几何图形。都由程序按数据画，数字和比例不会错 */
+const props = defineProps<{ el: TalkEl }>();
+const W = 400;
+const LABEL_W = 70;
+const PAD = 26;
+const PENS = ['#2f6fd6', '#e0533d', '#2a9d6f', '#8a5cd0'];
+
+// ---------------------------------------------------------------- 竖式
+const vt = computed(() => (props.el.t === 'vertical' && props.el.a && props.el.b && props.el.op ? vertical(props.el.op, props.el.a, props.el.b) : null));
+/** 第 c 列（从左数，1 是运算符那一列）写什么 */
+const cellOf = (r: VRow, c: number) => {
+    const w = vt.value!.width;
+    if (c === 1) return r.op;
+    const fromRight = w + 1 - c - r.shift;
+    if (fromRight < 0 || fromRight >= r.text.length) return '';
+    return r.text[r.text.length - 1 - fromRight];
+};
+
+// ---------------------------------------------------------------- 线段图
+const bars = computed(() => {
+    const el = props.el;
+    if (el.t !== 'bars' || !el.bars?.length) return null;
+    const max = Math.max(...el.bars.map((b) => b.parts));
+    const unit = Math.min(46, (W - LABEL_W - 18) / max);
+    let y = 22;
+    const rows = el.bars.map((b, i) => {
+        const braces = (el.braces ?? [])
+            .filter((x) => x.bar === i)
+            .map((x) => {
+                const x1 = LABEL_W + x.from * unit;
+                const x2 = LABEL_W + x.to * unit;
+                const m = (x1 + x2) / 2;
+                const y0 = y + 12;
+                const d = `M${x1},${y0} Q${x1},${y0 + 9} ${x1 + 7},${y0 + 9} L${m - 7},${y0 + 9} Q${m},${y0 + 9} ${m},${y0 + 17} Q${m},${y0 + 9} ${m + 7},${y0 + 9} L${x2 - 7},${y0 + 9} Q${x2},${y0 + 9} ${x2},${y0}`;
+                return { d, x: m, ty: y0 + 33, text: x.text };
+            });
+        const row = { ...b, y, braces };
+        y += braces.length ? 74 : 40;
+        return row;
+    });
+    return { rows, unit, h: y + (el.unit ? 14 : -6) };
+});
+
+// ---------------------------------------------------------------- 数轴
+const fmt = (v: number) => String(Math.round(v * 1000) / 1000);
+const nl = computed(() => {
+    const el = props.el;
+    const ax = el.axis;
+    if (el.t !== 'numberline' || !ax) return null;
+    const n = Math.round((ax.to - ax.from) / ax.step);
+    const dx = (W - 2 * PAD) / n;
+    const x = (v: number) => PAD + ((v - ax.from) / ax.step) * dx;
+    const lift = el.jumps?.length ? 58 : 18;
+    const y = lift + 26;
+    const ticks = Array.from({ length: n + 1 }, (_, i) => ({ x: PAD + i * dx, label: n <= 12 || i % 2 === 0 ? fmt(ax.from + i * ax.step) : '' }));
+    const jumps = (el.jumps ?? []).map((j) => {
+        const x1 = x(j.from);
+        const x2 = x(j.to);
+        const mx = (x1 + x2) / 2;
+        const top = y - Math.min(46, 16 + Math.abs(x2 - x1) * 0.35);
+        // 箭头：沿弧线末端的切线方向
+        const tx = x2 - mx;
+        const ty = y - top;
+        const len = Math.hypot(tx, ty) || 1;
+        const ux = tx / len;
+        const uy = ty / len;
+        const rot = (a: number) => [ux * Math.cos(a) - uy * Math.sin(a), ux * Math.sin(a) + uy * Math.cos(a)];
+        const [ax1, ay1] = rot(Math.PI - 0.45);
+        const [ax2, ay2] = rot(Math.PI + 0.45);
+        const head = `${x2 + ax1 * 9},${y - 2 + ay1 * 9} ${x2},${y - 2} ${x2 + ax2 * 9},${y - 2 + ay2 * 9}`;
+        return { d: `M${x1},${y - 2} Q${mx},${top} ${x2},${y - 2}`, head, mx, my: (y + top) / 2 - 6, text: j.text };
+    });
+    const marks = (el.marks ?? []).map((m) => ({ x: x(m.at), text: m.text }));
+    return { y, h: y + 32, ticks, jumps, marks };
+});
+
+// ---------------------------------------------------------------- 几何图形
+type P = { tag: string; attrs: Record<string, string | number>; cls?: string };
+type L = { x: number; y: number; text: string; anchor?: string };
+const shape = computed(() => {
+    const el = props.el;
+    if (el.t !== 'shape') return null;
+    const lb = el.labels ?? {};
+    const paths: P[] = [];
+    const labels: L[] = [];
+    const poly = (pts: number[][], cls?: string) => paths.push({ tag: 'polygon', attrs: { points: pts.map((p) => p.join(',')).join(' ') }, cls });
+    const line = (x1: number, y1: number, x2: number, y2: number, cls = 'dash') => paths.push({ tag: 'line', attrs: { x1, y1, x2, y2 }, cls });
+    switch (el.shape) {
+        case 'rect':
+        case 'square': {
+            const [w, h] = el.shape === 'square' ? [130, 130] : [190, 115];
+            const x0 = (300 - w) / 2;
+            const y0 = 20;
+            poly([[x0, y0], [x0 + w, y0], [x0 + w, y0 + h], [x0, y0 + h]]);
+            if (lb.w) labels.push({ x: 150, y: y0 + h + 22, text: lb.w });
+            if (lb.h) labels.push({ x: x0 + w + 8, y: y0 + h / 2 + 5, text: lb.h, anchor: 'start' });
+            break;
+        }
+        case 'triangle':
+            poly([[45, 160], [255, 160], [120, 30]]);
+            line(120, 30, 120, 160);
+            if (lb.w) labels.push({ x: 150, y: 182, text: lb.w });
+            if (lb.h) labels.push({ x: 126, y: 105, text: lb.h, anchor: 'start' });
+            break;
+        case 'parallelogram':
+            poly([[30, 155], [215, 155], [270, 40], [85, 40]]);
+            line(85, 40, 85, 155);
+            if (lb.w) labels.push({ x: 122, y: 178, text: lb.w });
+            if (lb.h) labels.push({ x: 91, y: 103, text: lb.h, anchor: 'start' });
+            break;
+        case 'trapezoid':
+            poly([[30, 155], [270, 155], [205, 45], [95, 45]]);
+            line(95, 45, 95, 155);
+            if (lb.top) labels.push({ x: 150, y: 36, text: lb.top });
+            if (lb.w) labels.push({ x: 150, y: 178, text: lb.w });
+            if (lb.h) labels.push({ x: 101, y: 106, text: lb.h, anchor: 'start' });
+            break;
+        case 'circle':
+            paths.push({ tag: 'circle', attrs: { cx: 150, cy: 92, r: 72 } });
+            paths.push({ tag: 'circle', attrs: { cx: 150, cy: 92, r: 2.5 }, cls: 'fill' });
+            line(150, 92, 222, 92, 'solid');
+            if (lb.r) labels.push({ x: 186, y: 84, text: lb.r });
+            if (lb.d) labels.push({ x: 150, y: 184, text: lb.d });
+            break;
+        case 'cuboid':
+        case 'cube': {
+            const [w, h, dx, dy] = el.shape === 'cube' ? [110, 110, 45, 32] : [170, 90, 55, 36];
+            const x0 = (300 - w - dx) / 2;
+            const y0 = 30 + dy;
+            poly([[x0, y0], [x0 + w, y0], [x0 + w, y0 + h], [x0, y0 + h]]);
+            poly([[x0, y0], [x0 + dx, y0 - dy], [x0 + w + dx, y0 - dy], [x0 + w, y0]]);
+            poly([[x0 + w, y0], [x0 + w + dx, y0 - dy], [x0 + w + dx, y0 - dy + h], [x0 + w, y0 + h]]);
+            line(x0, y0 + h, x0 + dx, y0 + h - dy);
+            line(x0 + dx, y0 + h - dy, x0 + w + dx, y0 + h - dy);
+            line(x0 + dx, y0 - dy, x0 + dx, y0 + h - dy);
+            if (lb.w) labels.push({ x: x0 + w / 2, y: y0 + h + 20, text: lb.w });
+            if (lb.h) labels.push({ x: x0 + w + dx / 2 + 8, y: y0 + h - dy / 2 + 10, text: lb.h, anchor: 'start' });
+            if (lb.d) labels.push({ x: x0 - 8, y: y0 + h / 2 + 5, text: lb.d, anchor: 'end' });
+            break;
+        }
+        default:
+            return null;
+    }
+    return { paths, labels };
+});
+</script>
+
+<style scoped>
+.fig {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    overflow: visible;
+}
+.pen {
+    stroke: var(--pen, #2f6fd6);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    fill: none;
+}
+.pen.dash,
+.dash {
+    stroke: #e0533d;
+    stroke-width: 2;
+    stroke-dasharray: 5 5;
+}
+.pen.solid {
+    stroke: #e0533d;
+    stroke-width: 2;
+}
+.pen.fill {
+    fill: var(--pen, #2f6fd6);
+}
+.tick {
+    stroke-width: 2.4;
+}
+.brace,
+.jump {
+    stroke: #e0533d;
+    stroke-width: 2.2;
+    fill: none;
+    stroke-linecap: round;
+}
+.axis {
+    stroke: #333;
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+.dot {
+    fill: #e0533d;
+}
+.lbl,
+.note,
+.unit,
+.num {
+    font-family: var(--talk-font);
+    font-size: 16px;
+    fill: #2b2b2b;
+}
+.note {
+    fill: #e0533d;
+    font-size: 15px;
+}
+.num {
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-size: 14px;
+}
+.unit {
+    font-size: 14px;
+    fill: #666;
+}
+/* 线条一笔画出来；虚线不做描线动画，只淡入 */
+.draw {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: draw 0.9s ease-out forwards;
+}
+.draw.dash {
+    stroke-dasharray: 5 5;
+    stroke-dashoffset: 0;
+    opacity: 0;
+    animation: fade 0.5s 0.6s forwards;
+}
+@keyframes draw {
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+@keyframes fade {
+    to {
+        opacity: 1;
+    }
+}
+.shape {
+    margin: 0;
+}
+.shape figcaption {
+    font-family: var(--talk-font);
+    font-size: 15px;
+    color: #555;
+    text-align: center;
+}
+
+/* 竖式 */
+.vt {
+    display: inline-grid;
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-size: 26px;
+    line-height: 1.25;
+    padding: 0 8px;
+}
+.vt-row {
+    display: grid;
+    grid-template-columns: repeat(var(--cols), 0.8em);
+    justify-items: center;
+}
+.vt-row.line {
+    border-bottom: 2.5px solid #2b2b2b;
+    padding-bottom: 2px;
+    margin-bottom: 4px;
+}
+.vt-row.result {
+    color: #2f6fd6;
+}
+.vt-row.carry {
+    font-size: 15px;
+    line-height: 1;
+    height: 16px;
+    color: #e0533d;
+    transform: translateY(6px);
+}
+.vt-cell.op {
+    color: #e0533d;
+}
+.ink {
+    opacity: 0;
+    animation: ink 0.5s ease-out forwards;
+}
+@keyframes ink {
+    from {
+        opacity: 0;
+        clip-path: inset(0 100% 0 0);
+    }
+    to {
+        opacity: 1;
+        clip-path: inset(0 0 0 0);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .draw,
+    .ink {
+        animation: none;
+        stroke-dashoffset: 0;
+        opacity: 1;
+    }
+}
+</style>

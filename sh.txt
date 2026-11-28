@@ -1,0 +1,162 @@
+Study Bridges · Nginx 配置（网页 = frontadmin/dist，后端 = Go 服务 127.0.0.1:8005，由 Nginx 代理）
+====================================================================================
+
+一、请求怎么走
+------------------------------------------------------------------------------------
+  浏览器 ──> Nginx :80/:443
+              ├─ /              → 磁盘上的 frontadmin/dist（index.html + /assets/*）
+              ├─ /admin/...     → proxy_pass http://127.0.0.1:8005   （全部接口 + 组队 WebSocket /admin/lab/room/ws）
+              └─ /media/...     → proxy_pass http://127.0.0.1:8005   （上传的视频、作品照片，后端静态目录 storage/media）
+
+  前提：
+  1. 网页用 ./deploy.sh build web 构建，读的是 frontadmin/.env.production，其中 VITE_API_BASE= 留空，
+     所以网页直接请求“自己的域名/admin/...”，不需要跨域，也不用在网页里写后端地址。
+  2. 后端只监听本机即可（config.yaml 里 server.address 可以从 ":8005" 改成 "127.0.0.1:8005"，
+     这样 8005 不对公网暴露；防火墙/安全组也不要放行 8005）。
+  3. 下面的路径 /www/wwwroot/studybridge 换成你实际的项目目录（deploy.sh 里的 $ROOT）。
+
+
+二、http 块（nginx.conf 的 http { } 里，只需要一份；宝塔一般已经有，先 grep 一下）
+------------------------------------------------------------------------------------
+  grep -rn 'connection_upgrade' /www/server/nginx/conf/ /etc/nginx/ 2>/dev/null
+
+  没有就加到 http { } 里：
+
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+
+三、站点 server 块（宝塔：网站 → 设置 → 配置文件；普通 Nginx：/etc/nginx/conf.d/studybridge.conf）
+------------------------------------------------------------------------------------
+
+upstream studybridge_api {
+    server 127.0.0.1:8005;
+    keepalive 16;                                  # 和后端保持长连接（/media/ 用得上；/admin/ 为兼容 WebSocket 每次带 Connection 头）
+}
+
+server {
+    listen 80;
+    server_name example.com;                       # 换成你的域名或公网 IP
+    root /www/wwwroot/studybridge/frontadmin/dist;
+    index index.html;
+
+    # 电子课本 PDF（一本 10~30MB）、视频上传；deploy.sh check 会检查这个值，太小会报 413
+    client_max_body_size 600m;
+
+    # 压缩：JS/CSS/JSON 体积能小 60%~80%
+    gzip on;
+    gzip_comp_level 5;
+    gzip_min_length 1k;
+    gzip_types text/plain text/css application/javascript application/json image/svg+xml;
+
+    # ^~：前缀匹配命中后不再看正则 location。宝塔默认带 location ~ .*\.(gif|jpg|png|js|css)$ 这类正则，
+    #     不加 ^~ 的话 /media/xxx.jpg 会被它截走、去 dist 里找文件而 404
+
+    # ---------- 网页 ----------
+    # 构建产物带 hash 文件名，可以长期缓存
+    location ^~ /assets/ {
+        expires 30d;
+        add_header Cache-Control "public, immutable";
+        try_files $uri =404;
+    }
+    # 网页是 hash 路由（#/xxx）；try_files 兜底到 index.html，index.html 不缓存，发版后立刻生效
+    location / {
+        try_files $uri $uri/ /index.html;
+        add_header Cache-Control "no-cache";
+    }
+
+    # ---------- 接口（含 WebSocket） ----------
+    location ^~ /admin/ {
+        proxy_pass http://studybridge_api;         # 不带结尾 /，保留 /admin 前缀原样转给后端
+        proxy_http_version 1.1;
+
+        # WebSocket：组队房间 /admin/lab/room/ws
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        # AI 生成、整理课本、导入教材可能比较慢；WebSocket 空闲时也靠它不被断开
+        proxy_connect_timeout 10s;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+
+        # 大文件上传直接边收边转给后端，不先落到 Nginx 临时目录
+        proxy_request_buffering off;
+    }
+
+    # ---------- 上传的视频、照片 ----------
+    location ^~ /media/ {
+        proxy_pass http://studybridge_api;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # <video> 拖进度条靠 Range 分段请求：Nginx 默认原样转发，后端会回 206，不用额外写
+        proxy_buffering off;                       # 视频边读边发，不在 Nginx 里囤
+        expires 7d;                                # 文件名是随机的，内容不会变
+    }
+
+    # 不让外面直接访问隐藏文件（.git、.env 等）；放过 .well-known，否则申请 / 续期 SSL 证书会失败
+    location ~ /\.(?!well-known) {
+        deny all;
+    }
+
+    access_log /www/wwwlogs/studybridge.access.log;
+    error_log  /www/wwwlogs/studybridge.error.log;
+}
+
+
+四、HTTPS（有证书时；宝塔在“SSL”里申请后会自动写好 443，只要确认上面几个 location 在 443 的 server 块里也有）
+------------------------------------------------------------------------------------
+  做法：把上面 server 块里的 listen 80 换成下面两行，并加证书；再另起一个 80 的 server 只做跳转。
+
+    listen 443 ssl;
+    http2 on;                                      # Nginx 1.25 以下写成 listen 443 ssl http2;
+    ssl_certificate     /path/to/fullchain.pem;
+    ssl_certificate_key /path/to/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+server {
+    listen 80;
+    server_name example.com;
+    return 301 https://$host$request_uri;
+}
+
+  注意：80 和 443 分成两个 server 块时，client_max_body_size 要写在真正处理请求的那个（443）里。
+  WebSocket 在 https 下自动变成 wss://，网页里不用改（collab.ts 用的是 location.origin）。
+
+
+五、生效与自检
+------------------------------------------------------------------------------------
+  nginx -t && nginx -s reload                      # 宝塔：/www/server/nginx/sbin/nginx -t
+
+  # 1. 网页
+  curl -I http://example.com/                      # 200，Cache-Control: no-cache
+  # 2. 接口经过 Nginx 到后端
+  curl -s http://example.com/admin/health          # 返回后端 health 的 JSON
+  # 3. 直接访问后端（只在服务器本机能通）
+  curl -s http://127.0.0.1:8005/admin/health
+  # 4. WebSocket 握手（返回 101 Switching Protocols 才对；没带 token 时后端可能直接拒绝，看到 101/401 都说明代理通了）
+  curl -i -N -H "Connection: Upgrade" -H "Upgrade: websocket" \
+       -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" \
+       http://example.com/admin/lab/room/ws
+  # 5. 部署脚本自带检查（会按 nginx -T 找 root 指向 dist 的站点并检查上传上限）
+  sudo ./deploy.sh check
+
+
+六、常见问题
+------------------------------------------------------------------------------------
+  502 Bad Gateway      后端没起来或端口不对：./deploy.sh status；ss -ltnp | grep 8005
+  413 Too Large        client_max_body_size 没写到生效的 server/location 里（见第四节注意）
+  504 Gateway Timeout  AI 整理课本超过 300s：把 /admin/ 的 proxy_read_timeout 调大
+  刷新页面 404         location / 少了 try_files ... /index.html
+  组队房间连不上       http 块没有 map $connection_upgrade，或 /admin/ 里少了 Upgrade/Connection 两行
+  视频不能拖进度条     /media/ 被 CDN / 宝塔“静态缓存”截走了（Range 被吃掉），关掉对 /media/ 的缓存
+  登录后接口请求了 127.0.0.1:8005
+                       构建时没用 .env.production（VITE_API_BASE 不是空的），重新 ./deploy.sh build web

@@ -42,6 +42,12 @@ app:
   seedDemo: true
   # 家长上传的电子课本等文件放在这里（相对启动目录）
   storagePath: "storage"
+  # 讲一讲的情境图：只有 OpenAI 能画（用模型管理里第一个启用的 OpenAI 模型的地址和 Key），没有就用占位
+  image:
+    enabled: true
+    model: "gpt-image-1"
+    # low / medium / high：越高越清楚也越贵；一节课最多 2 张，画好存下来，所有家庭共用
+    quality: "medium"
 
 logger:
   path: "logs"

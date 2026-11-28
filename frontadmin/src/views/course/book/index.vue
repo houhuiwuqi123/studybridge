@@ -57,7 +57,7 @@
                             </span>
                         </div>
 
-                        <!-- 课本原页 / 学习页 / 练习页 -->
+                        <!-- 课本原页 / 讲一讲 / 作业 -->
                         <div class="view-switch" role="tablist" aria-label="显示方式">
                             <button v-for="v in shownViews" :key="v.key" type="button" role="tab" :aria-selected="view === v.key" :class="{ on: view === v.key }" @click="view = v.key">{{ v.label }}</button>
                         </div>
@@ -66,12 +66,12 @@
                             <div class="pdf-title">
                                 <b>{{ curLesson ? [curLesson.no, curLesson.title].filter(Boolean).join(' ') : [curUnit?.no, curUnit?.title].filter(Boolean).join(' ') }}</b>
                                 <span v-if="file.offset > 0 && printedPage > 0" class="muted small">课本第 {{ printedPage }} 页</span>
-                                <span v-if="studyHidden" class="muted small">{{ hiddenReason }}，没有学习页和练习页</span>
+                                <span v-if="studyHidden" class="muted small">{{ hiddenReason }}，还不能讲一讲、做作业</span>
                                 <span v-if="!startPage" class="muted small">还不知道这一课在第几页{{ canEdit ? '，翻到后点「这一课从本页开始」' : '，可以自己翻一翻' }}</span>
                             </div>
                             <PdfBook v-model:page="pdfPage" :url="file.url">
                                 <template v-if="canEdit" #tools>
-                                    <n-button size="small" round :loading="docBusy" :disabled="!pageStarts.length || docWorking || docState?.status === 'done'" title="整本交给 AI 整理成学习页：每一页只整理一次，整理好的存下来，以后直接显示" @click="organizeAll()">✨ {{ docButtonText }}</n-button>
+                                    <n-button size="small" round :loading="docBusy" :disabled="!pageStarts.length || docWorking || (docState?.status === 'done' && !docMissing)" title="整本交给 AI 读懂、整理好（每一页只整理一次），老师才能按课本内容备课、出作业" @click="organizeAll()">✨ {{ docButtonText }}</n-button>
                                     <n-button size="small" round :type="markedHere ? 'primary' : 'default'" @click="markHere">📌 {{ markedHere ? '本课从这页开始' : '这一课从本页开始' }}</n-button>
                                     <n-dropdown trigger="click" :to="false" :options="fileMenu" @select="onFileMenu">
                                         <n-button size="small" round aria-label="电子课本设置">⚙️</n-button>
@@ -83,71 +83,15 @@
                         <div v-else class="placeholder">
                             <span>📖 还没有这本书的电子课本</span>
                             <n-button v-if="canEdit" size="small" round type="primary" :loading="uploading" @click="pickFile">⬆️ 上传电子课本 PDF</n-button>
-                            <span class="muted small">{{ canEdit ? '上传整本课本的 PDF 后，这里可以直接翻课本，学习页也会显示课文、练习页能按课文出题（只在自己家里可见）' : '请爸爸妈妈上传电子课本，先看看学习页和练习页吧' }}</span>
+                            <span class="muted small">{{ canEdit ? '上传整本课本的 PDF 后，这里可以直接翻课本，老师也能按课本内容讲一讲、出作业（只在自己家里可见）' : '请爸爸妈妈上传电子课本，先听老师讲一讲吧' }}</span>
                         </div>
                         </template>
 
-                        <!-- 练习页 -->
+                        <!-- 作业 -->
                         <LessonPractice v-else-if="view === 'practice' && curUnit" :child-id="family.currentId" :unit-id="curUnit.id" :lesson-id="curLesson?.id ?? 0" :title="pageTitle" :text="lessonText" :has-file="!!file" />
 
-                        <!-- 学习页：只放标题、作者和正文；注释、知识总结、注意事项、知识关联挂在正文的词句上，点一下从右边滑出 -->
-                        <div v-else class="study">
-                            <!-- 单元页 -->
-                            <template v-if="sel.type === 'unit' && curUnit">
-                                <div class="unit-no">{{ curUnit.no || '综合与实践' }}</div>
-                                <AnnoText id="blk-title" tag="h1" class="unit-title" :segs="doc.title" :active="activeSeg('title')" @pick="(i: number, ids: string[]) => pick('title', i, ids)" />
-                            </template>
-                            <!-- 课 -->
-                            <template v-else-if="curLesson">
-                                <h1 id="blk-title" class="lesson-title">
-                                    <span v-if="curLesson.no" class="lesson-no">{{ curLesson.no }}</span>
-                                    <AnnoText tag="span" :segs="doc.title" :active="activeSeg('title')" @pick="(i: number, ids: string[]) => pick('title', i, ids)" />
-                                </h1>
-                                <div v-if="curLesson.author && !poemBlocks.some((b) => b.title)" class="author">{{ curLesson.author }}</div>
-                            </template>
-
-                            <!-- 正文 -->
-                            <div v-if="doc.blocks.length" class="body" :class="`body-${doc.kind}`">
-                                <template v-for="b in doc.blocks" :key="b.key">
-                                    <div v-if="b.kind === 'en-title'" :class="b.cls">{{ b.text }}</div>
-                                    <section v-else-if="b.kind === 'en'" :id="`blk-${b.key}`" class="en-sentence">
-                                        <span class="s-no">{{ String(b.no ?? 0).padStart(2, '0') }}</span>
-                                        <p class="en-line">
-                                            <b v-if="b.speaker" class="speaker">{{ b.speaker }}:</b>
-                                            <AnnoText tag="span" :segs="b.segs" :active="activeSeg(b.key)" @pick="(i: number, ids: string[]) => pick(b.key, i, ids)" />
-                                        </p>
-                                        <button type="button" class="s-say" :aria-label="`听：${b.text}`" @click="sayEn(b.text)">🔊</button>
-                                    </section>
-                                    <div v-else-if="b.kind === 'math'" :id="`blk-${b.key}`" :class="b.cls">
-                                        <span v-if="b.mathNo" class="m-no">{{ b.cls.includes('sub') ? `（${b.mathNo}）` : b.mathNo }}</span>
-                                        <MathText :text="b.text" />
-                                    </div>
-                                    <AnnoText v-else :id="`blk-${b.key}`" :tag="b.tag" :class="b.cls" :segs="b.segs" :active="activeSeg(b.key)" @pick="(i: number, ids: string[]) => pick(b.key, i, ids)" />
-                                </template>
-                            </div>
-                            <div v-else-if="enLoading" class="placeholder"><n-spin size="small" /></div>
-                            <!-- 单元页没有读出正文时，列出这个单元的课 -->
-                            <ul v-else-if="sel.type === 'unit' && curUnit?.lessons.length" class="unit-lessons">
-                                <li v-for="l in curUnit.lessons" :key="l.id">
-                                    <button type="button" @click="selectLesson(curUnit.id, l.id)">
-                                        <span class="toc-no">{{ l.no }}{{ l.optional ? '*' : '' }}</span>
-                                        {{ l.title }}
-                                    </button>
-                                </li>
-                            </ul>
-                            <div v-else class="placeholder">
-                                <span>📖 {{ file ? (startPage ? '这几页读不出文字（可能是扫描版），请切到「课本原页」看' : '还不知道这一页在电子课本的第几页') : '正文在课本里' }}</span>
-                                <span v-if="file && !startPage" class="muted small">{{ canEdit ? '到「课本原页」翻到这里，点「这一课从本页开始」，以后这里就会显示正文' : '请爸爸妈妈在「课本原页」里标一下从哪页开始' }}</span>
-                                <n-button v-if="canEdit && !file" size="small" round type="primary" :loading="uploading" @click="pickFile">⬆️ 上传电子课本 PDF</n-button>
-                            </div>
-
-                            <!-- 批注：从右边滑出 -->
-                            <transition name="side">
-                                <aside v-if="card" class="anno-side" aria-label="批注">
-                                    <AnnoCard v-bind="card" :english="book.subject === 'english'" @close="active = null" @say="sayItem" @read="readActive" @link="goLink" />
-                                </aside>
-                            </transition>
-                        </div>
+                        <!-- 讲一讲：老师在白板上边讲边写 -->
+                        <TalkPlayer v-else-if="curUnit && family.currentId" :target="talkTarget" :title="pageTitle" :subject="book.subject" :can-edit="canEdit" :has-pdf="!!file" :homework="!isOral" @homework="view = 'practice'" @page="openPdfPage" />
 
                         <!-- 翻页 -->
                         <div class="turn">
@@ -182,22 +126,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed, h, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { useDialog, useMessage } from 'naive-ui';
 import PdfBook from '@/components/course/PdfBook.vue';
 import LessonPractice from '@/components/course/LessonPractice.vue';
-import AnnoText from '@/components/course/AnnoText.vue';
-import AnnoCard from '@/components/course/AnnoCard.vue';
-import { noteHead, segmentText, type Anchor, type Seg } from '@/utils/annotate';
+import TalkPlayer from '@/components/course/talk/TalkPlayer.vue';
 import {
     bookDetail,
     bookFile,
     childBooks,
     courseProgress,
-    lessonGuide,
-    type LessonGuide,
-    type PointLink,
+    type TalkTarget,
     removeBookFile,
     saveBookFileSetting,
     importBook,
@@ -214,27 +154,21 @@ import {
     type BookFile,
     type CourseBookDetail,
     type CourseBookItem,
-    type CoursePoint,
     type PointProgress,
 } from '@/api/course';
 import { pdfPageCount, pdfRangeParagraphs } from '@/utils/pdf';
 import { fetchFile } from '@/utils/filestore';
 import { contentText, structureContent } from '@/utils/structure';
-import MathText from '@/components/course/MathText.vue';
 import { parseImportFile, withBasicPoints, type ImportParsed } from '@/utils/courseImport';
-import { listTexts, textDetail, type EnText, type EnTextItem } from '@/api/english';
 import { useUserStore } from '@/store/user';
 import { useCurrentChild } from '@/utils/child';
-import { gradeLabel, md, starsOf, subjectMeta, ymd } from '@/utils/study';
-import { POINT_KINDS, POINT_STATUS, TERMS } from '@/utils/course';
-import { speak } from '@/utils/speech';
+import { gradeLabel, subjectMeta } from '@/utils/study';
+import { TERMS } from '@/utils/course';
 
 const route = useRoute();
-const router = useRouter();
 const message = useMessage();
 const dialog = useDialog();
 const store = useUserStore();
-const today = ymd();
 const canEdit = computed(() => store.can('course:text:edit') && !store.isChild());
 const tocOpen = ref(window.innerWidth >= 900);
 
@@ -245,7 +179,6 @@ const book = ref<CourseBookDetail | null>(null);
 const loading = ref(false);
 const bookLoading = ref(false);
 const progress = ref(new Map<number, PointProgress>());
-const enTexts = ref<{ id: number; texts: EnTextItem[] }[]>([]);
 /** 书架只放孩子这个年级的课本：用得多的排左边，一样多时这学期的在前 */
 const nowTerm = new Date().getMonth() >= 7 || new Date().getMonth() === 0 ? 1 : 2;
 const USE_KEY = 'studybridges_book_use_';
@@ -304,9 +237,8 @@ const selectBook = async (id: number) => {
         const [b, list, f] = await Promise.all([bookDetail(id), courseProgress(family.currentId, id), bookFile(id, family.currentId).catch(() => null)]);
         book.value = b;
         file.value = f;
-        view.value = 'study';
+        view.value = 'talk';
         progress.value = new Map(list.map((x) => [x.point_id, x]));
-        enTexts.value = b.subject === 'english' ? ((await listTexts(family.currentId).catch(() => null))?.units ?? []) : [];
         // 默认翻到正在学的地方：第一个没学完的知识点所在的课
         const next = b.units.flatMap((u) => u.points).find((p) => prog(p.id).status !== 2);
         const u = b.units.find((x) => x.id === next?.unit_id) ?? b.units[0];
@@ -326,14 +258,6 @@ const curLesson = computed(() => {
     const s = sel.value;
     return s?.type === 'lesson' ? (curUnit.value?.lessons.find((l) => l.id === s.lessonId) ?? null) : null;
 });
-const isText = computed(() => curLesson.value?.kind === 'text');
-const pagePoints = computed(() => {
-    const u = curUnit.value;
-    if (!u) return [];
-    if (sel.value?.type === 'unit') return u.lessons.length ? u.points.filter((p) => !p.lesson_id) : u.points;
-    return u.points.filter((p) => p.lesson_id === curLesson.value?.id);
-});
-const unitTexts = computed(() => enTexts.value.find((u) => u.id === curUnit.value?.id)?.texts ?? []);
 
 /** 翻页顺序：有课的单元按课翻，没有课的单元整单元算一页 */
 const nav = computed<Sel[]>(() => (book.value?.units ?? []).flatMap((u): Sel[] => (u.lessons.length ? u.lessons.map((l) => ({ type: 'lesson', unitId: u.id, lessonId: l.id })) : [{ type: 'unit', unitId: u.id }])));
@@ -369,12 +293,13 @@ const jumpToSel = () => {
 // ---------------------------------------------------------------- 家庭上传的电子课本
 const MAX_PDF = 300 * 1024 * 1024;
 const file = ref<BookFile | null>(null);
-const VIEWS: { key: 'pdf' | 'study' | 'practice'; label: string }[] = [
+type View = 'pdf' | 'talk' | 'practice';
+const VIEWS: { key: View; label: string }[] = [
     { key: 'pdf', label: '📖 课本原页' },
-    { key: 'study', label: '📝 学习页' },
-    { key: 'practice', label: '✏️ 练习页' },
+    { key: 'talk', label: '🎙️ 讲一讲' },
+    { key: 'practice', label: '✏️ 作业' },
 ];
-const view = ref<'pdf' | 'study' | 'practice'>('study');
+const view = ref<View>('talk');
 const pdfPage = ref(1);
 const selKey = computed(() => (sel.value ? (sel.value.type === 'lesson' ? `l${sel.value.lessonId}` : `u${sel.value.unitId}`) : ''));
 /** 这一课在 PDF 的第几页：家长标记的优先，其次用课本页码 + 页码对齐；都没有为 0 */
@@ -540,58 +465,23 @@ const saveOffset = async () => {
     }
 };
 
-// ---------------------------------------------------------------- 古诗文排版
-/** 原文格式：多首诗用空行分开，每首“题目 / 作者 / 正文”三行；只有一段的是文言或散文 */
-const poemBlocks = computed(() =>
-    (curLesson.value?.content ?? '')
-        .split(/\n\s*\n/)
-        .map((block) =>
-            block
-                .split('\n')
-                .map((x) => x.trim())
-                .filter(Boolean),
-        )
-        .filter((ls) => ls.length)
-        .map((ls) => (ls.length >= 3 ? { title: ls[0], author: ls[1], lines: ls.slice(2).join('').match(/[^。！？]+[。！？]?/g) ?? [] } : { title: '', author: '', lines: ls })),
-);
 const saving = ref(false);
-const say = (text: string) => speak(text, { rate: 0.8 });
-const sayEn = (text: string) => speak(text, { lang: 'en-US', rate: 0.85 });
 const pageTitle = computed(() => (curLesson.value ? [curLesson.value.no, curLesson.value.title].filter(Boolean).join(' ') : [curUnit.value?.no, curUnit.value?.title].filter(Boolean).join(' ')));
 
-// ---------------------------------------------------------------- 学习页：注意事项（接大模型后按课本内容生成）
-const tips = ref<string[]>([]);
-const guide = ref<LessonGuide | null>(null);
-const guideOf = (pointId: number) => guide.value?.points.find((x) => x.point_id === pointId);
-watch(selKey, async (k) => {
-    tips.value = [];
-    guide.value = null;
-    if (!k || !curUnit.value || !family.currentId) return;
-    const r = await lessonGuide({ child_id: family.currentId, unit_id: curUnit.value.id, lesson_id: curLesson.value?.id ?? 0 }).catch(() => null);
-    if (k !== selKey.value || !r) return;
-    tips.value = r.tips;
-    guide.value = r;
+// ---------------------------------------------------------------- 讲一讲
+/** 老师备课用哪一课：有电子课本的带上这一课的页码（后端用整理好的那几页） */
+const talkTarget = computed<TalkTarget>(() => {
+    const x = sel.value;
+    const [from, to] = x && file.value && needsContent(x) ? paraRange.value : [0, 0];
+    return { child_id: family.currentId!, book_id: bookId.value, unit_id: curUnit.value?.id ?? 0, lesson_id: curLesson.value?.id ?? 0, from, to };
 });
-/** 知识关联：跳到那一课，并展开那个知识点的批注 */
-const goLink = (l: PointLink) => {
-    const target: Sel = l.lesson_id ? { type: 'lesson', unitId: l.unit_id, lessonId: l.lesson_id } : { type: 'unit', unitId: l.unit_id };
-    if (sameSel(sel.value, target)) return openPointAnno(l.point_id);
-    if (l.lesson_id) selectLesson(l.unit_id, l.lesson_id);
-    else selectUnit(l.unit_id);
-    view.value = 'study';
-    // 等新一课的知识点加载出来再展开
-    const stop = watch(guide, (g) => {
-        if (!g) return;
-        stop();
-        nextTick(() => {
-            openPointAnno(l.point_id);
-            nextTick(() => document.getElementById(`blk-${active.value?.block}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
-        });
-    });
-    document.querySelector('.paper')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+/** 讲一讲里点了“看课本这一页” */
+const openPdfPage = (page: number) => {
+    view.value = 'pdf';
+    nextTick(() => (pdfPage.value = page));
 };
 
-// ---------------------------------------------------------------- 课本原页和目录、学习页、练习页同步
+// ---------------------------------------------------------------- 课本原页和目录、讲一讲、作业同步
 /** 每一课（没有课的单元整单元算一页）在 PDF 里从第几页开始；按页码排好 */
 const pageStarts = computed(() => {
     const f = file.value;
@@ -612,7 +502,7 @@ const pageStarts = computed(() => {
 /** PDF 的某一页属于哪一课：最后一个开始页不晚于这一页的 */
 const lessonAtPage = (pg: number) => [...pageStarts.value].reverse().find((e) => e.pg <= pg)?.x;
 const sameSel = (a: Sel | null, b: Sel | undefined) => !!a && !!b && a.unitId === b.unitId && (a.type === 'lesson' ? b.type === 'lesson' && a.lessonId === b.lessonId : b.type === 'unit');
-// 在课本原页上翻页、跳页：目录高亮、学习页、练习页跟着换到这一页所在的课（不再反过来跳页）
+// 在课本原页上翻页、跳页：目录高亮、讲一讲、作业跟着换到这一页所在的课（不再反过来跳页）
 watch(pdfPage, (pg) => {
     if (view.value !== 'pdf') return;
     // 这一课还不知道从哪页开始：多半是家长正在翻找它的起始页准备标记，先别把目录换走
@@ -655,10 +545,6 @@ const onFsChange = () => {
     if (!fsElement() && !fakeFs.value) fullscreen.value = false;
 };
 const onFsKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && active.value) {
-        active.value = null;
-        return;
-    }
     if (e.key === 'Escape' && fakeFs.value) {
         fakeFs.value = false;
         fullscreen.value = false;
@@ -674,170 +560,11 @@ onBeforeUnmount(() => {
     if (fsElement()) document.exitFullscreen?.().catch(() => undefined);
 });
 
-// ---------------------------------------------------------------- 学习页：正文 + 下划线批注
-interface Block {
-    key: string;
-    /** goal 单元要点 / para 课文段落 / poem-title / poem-author / poem-line / prose / say 朗读按钮 / en-title / en */
-    kind: string;
-    tag: string;
-    cls: string;
-    text: string;
-    segs: Seg[];
-    speaker?: string;
-    zh?: string;
-    textId?: number;
-    /** 英语句子的序号（同英语精读） */
-    no?: number;
-    /** 数学题号 */
-    mathNo?: string;
-}
-/** 知识点要在正文里找的词：条目里的字词、单词、句子（算式不在正文里，不找） */
-const termsOf = (p: CoursePoint) => [
-    // “背诵《望天门山》”这类：书名号里的诗题 / 课题，挂到正文里对应的标题上
-    ...[...p.title.matchAll(/《([^》]+)》/g)].map((m) => m[1]),
-    ...p.items
-        .map((x) => x.split('|')[0].trim())
-        .filter((x) => x && !x.includes('='))
-        .slice(0, 8),
-];
-const doc = computed(() => {
-    // 英语“句型”知识点没写条目时：这一页正文里的问句就是要学的句型
-    const sentences = (content.value?.blocks ?? []).filter((x) => x.t === 'sentence').map((x) => (x as { text: string }).text);
-    const questions = [...new Set(sentences.filter((x) => /\?$/.test(x) && x.length >= 8 && x.length <= 60))].slice(0, 4);
-    const anchors: Anchor[] = pagePoints.value.flatMap((p) => (p.kind === 'sentence' && !termsOf(p).length ? questions : termsOf(p)).map((term) => ({ id: `p${p.id}`, term })));
-    // 正文里没找到 ①② 标记的注释（标记有时排在拼音行上读不出来）：按注释开头的词，挂到正文里第一次出现的地方
-    const allText = lessonText.value + JSON.stringify(content.value?.blocks ?? []);
-    for (const [mark, note] of Object.entries(lessonNotes.value)) if (!allText.includes(mark)) anchors.unshift({ id: `n${mark}`, term: noteHead(note) });
-    const used = new Set<string>();
-    const raw: Omit<Block, 'segs'>[] = [];
-    const add = (key: string, kind: string, text: string, tag = 'p', cls = kind, extra: Partial<Block> = {}) => raw.push({ key, kind, tag, cls, text, ...extra });
-    let kind = 'none';
-    const english = book.value?.subject === 'english';
-    if (curLesson.value?.content) {
-        kind = 'poem';
-        poemBlocks.value.forEach((b, i) => {
-            if (b.title) {
-                add(`pt${i}`, 'poem-title', b.title, 'div');
-                if (b.author) add(`pa${i}`, 'poem-author', b.author, 'div');
-                b.lines.forEach((l, j) => add(`pl${i}-${j}`, 'poem-line', l, 'div'));
-            } else add(`pr${i}`, 'prose', b.lines.join(''));
-        });
-    } else if (english && curLesson.value && enDetails.value.length) {
-        kind = 'en';
-        enDetails.value.forEach((t) => {
-            add(`et${t.id}`, 'en-title', t.title, 'div', 'en-head', { textId: t.id });
-            t.sentences.forEach((x, k) => add(`e${t.id}-${k}`, 'en', x.en, 'span', 'en', { speaker: x.speaker, zh: x.zh, no: k + 1 }));
-        });
-    } else if (content.value?.blocks.length) {
-        // AI 整理好的内容：语文（古诗 / 儿歌 / 文章）、数学（题目，按数学格式排）、英语（一句一句）
-        const c = content.value;
-        kind = c.subject === 'math' ? 'math' : c.subject === 'english' ? 'en' : c.blocks.some((x) => x.t === 'poem') ? 'poem' : 'text';
-        let n = 0;
-        c.blocks.forEach((x, i) => {
-            if (x.t === 'heading') add(`h${i}`, 'en-title', x.text, 'div', 'sec-head');
-            else if (x.t === 'poem') {
-                if (x.title) add(`pt${i}`, 'poem-title', x.title, 'div');
-                if (x.author) add(`pa${i}`, 'poem-author', x.author, 'div');
-                x.lines.forEach((l, j) => add(`pl${i}-${j}`, 'poem-line', l, 'div'));
-            } else if (x.t === 'para') add(`p${i}`, 'para', x.text, 'p', 'para');
-            else if (x.t === 'sentence') add(`e${i}`, 'en', x.text, 'span', 'en', { speaker: x.speaker, zh: x.zh, no: ++n });
-            else add(`m${i}`, 'math', x.text, 'div', x.sub ? 'math-item sub' : 'math-item', { mathNo: x.no });
-        });
-    }
-    const blocks: Block[] = raw.map((b) => ({ ...b, segs: ['say', 'en-title', 'math'].includes(b.kind) ? [] : segmentText(b.text, lessonNotes.value, anchors, used) }));
-    // 在正文里一个词都没找到的知识点，和整课的提示一起挂在课题上
-    const found = new Set([...used].map((k) => k.split('|')[0]));
-    const titlePoints = pagePoints.value.filter((p) => !found.has(`p${p.id}`));
-    const titleText = curLesson.value?.title ?? curUnit.value?.title ?? '';
-    const title: Seg[] = [{ text: titleText, ids: titlePoints.length || titleTips.value.length ? ['t'] : [] }];
-    return { kind, blocks, title, titlePoints };
-});
-/** 挂在课题上的提示：单元学习要点（不是课本原文）+ 课本里的阅读提示 / 学习要求 + 整课提示 */
-const titleTips = computed(() => [
-    ...(sel.value?.type === 'unit' && curUnit.value?.goal ? [`本单元学习要点：${curUnit.value.goal.replace(/（参考）$/, '')}`] : []),
-    ...(content.value?.tips ?? []).map((t) => `课本提示：${t}`),
-    ...tips.value,
-]);
-const docHas = computed(() => {
-    const ids = [...doc.value.title, ...doc.value.blocks.flatMap((b) => b.segs)].flatMap((s) => s.ids);
-    return { note: ids.some((x) => x.startsWith('n')), point: ids.some((x) => !x.startsWith('n')) };
-});
-
-/** 当前展开的批注：在哪一段、第几个片段 */
-const active = ref<{ block: string; seg: number; ids: string[]; term: string } | null>(null);
-const activeSeg = (block: string) => (active.value?.block === block ? active.value.seg : -1);
-const pick = (block: string, seg: number, ids: string[]) => {
-    if (active.value?.block === block && active.value.seg === seg) {
-        active.value = null;
-        return;
-    }
-    const segs = block === 'title' ? doc.value.title : (doc.value.blocks.find((b) => b.key === block)?.segs ?? []);
-    active.value = { block, seg, ids, term: segs[seg]?.text ?? '' };
-};
-watch(selKey, () => (active.value = null));
-/** 展开框里的内容：注释、知识总结、注意事项、知识关联 */
-const card = computed(() => {
-    const a = active.value;
-    if (!a) return null;
-    const points: CoursePoint[] = [];
-    const notes: string[] = [];
-    for (const id of a.ids) {
-        if (id.startsWith('n')) notes.push(lessonNotes.value[id.slice(1)] ?? '');
-        else if (id === 't') points.push(...doc.value.titlePoints);
-        else {
-            const p = pagePoints.value.find((x) => `p${x.id}` === id);
-            if (p) points.push(p);
-        }
-    }
-    const tipList = [...(a.ids.includes('t') ? titleTips.value : []), ...points.flatMap((p) => guideOf(p.id)?.notes ?? [])];
-    const links = points.flatMap((p) => guideOf(p.id)?.links ?? []).filter((l, i, arr) => arr.findIndex((x) => x.point_id === l.point_id) === i);
-    const blk = doc.value.blocks.find((b) => b.key === a.block);
-    return { term: a.term, notes: notes.filter(Boolean), points: [...new Set(points)], tips: [...new Set(tipList)], links, translation: blk?.zh ?? '', reading: blk?.text ?? a.term };
-});
-/** 读出点中的那一句 / 那一段 */
-const readActive = () => {
-    const t = card.value?.reading;
-    if (!t) return;
-    if (book.value?.subject === 'english') sayEn(t.replace(/[①-⑳]/g, ''));
-    else say(t.replace(/[①-⑳]/g, ''));
-};
-const sayItem = (text: string) => (book.value?.subject === 'english' ? sayEn(text.split(' ')[0]) : say(text));
-/** 打开某个知识点的批注：正文里有它的词就展开那一处，没有就展开课题 */
-const openPointAnno = (pointId: number) => {
-    const id = `p${pointId}`;
-    for (const b of doc.value.blocks) {
-        const i = b.segs.findIndex((s) => s.ids.includes(id));
-        if (i >= 0) return pick(b.key, i, b.segs[i].ids);
-    }
-    if (doc.value.title[0]?.ids.length) pick('title', 0, doc.value.title[0].ids);
-};
-
-// ---------------------------------------------------------------- 学习页：英语课文直接显示
-const enDetails = ref<EnText[]>([]);
-const enLoading = ref(false);
-watch(
-    () => [curUnit.value?.id, unitTexts.value.length],
-    async () => {
-        enDetails.value = [];
-        if (book.value?.subject !== 'english' || !unitTexts.value.length) return;
-        const unit = curUnit.value?.id;
-        enLoading.value = true;
-        try {
-            const list = await Promise.all(unitTexts.value.slice(0, 3).map((t) => textDetail(t.id, family.currentId).then((d) => d.text).catch(() => null)));
-            if (unit === curUnit.value?.id) enDetails.value = list.filter((x): x is EnText => !!x);
-        } finally {
-            enLoading.value = false;
-        }
-    },
-);
-
-// ---------------------------------------------------------------- 学习页内容：电子课本 AI 整理（每份文件每一页只整理一次）
-// 整理好的内容存在后端，以后直接显示，不会再调用大模型；没整理好之前这一课只能看课本原页
+// ---------------------------------------------------------------- 课本内容：电子课本 AI 整理（每份文件每一页只整理一次）
+// 整理好的内容存在后端：老师备课（讲一讲）、出作业都按它来；没整理好之前这一课只能看课本原页
 const content = ref<LessonContent | null>(null);
 const contentState = ref<LessonContentStatus | 'idle'>('idle');
-/** 课本注释：圈码 → 内容 */
-const lessonNotes = computed(() => content.value?.notes ?? {});
-/** 学习内容里的纯文字（练习页出题用） */
+/** 这一课课本内容的纯文字（作业出题用） */
 const lessonText = computed(() => contentText(content.value));
 
 /** 某一课（或没有课的单元）在 PDF 里从第几页到第几页：到下一个已知起始页的前一页为止 */
@@ -852,13 +579,11 @@ const rangeOf = (x: Sel): [number, number] => {
     return [start, Math.min(end, start + cap - 1, f.page_count || end)];
 };
 const paraRange = computed<[number, number]>(() => (sel.value ? rangeOf(sel.value) : [0, 0]));
-/** 这一课要不要从电子课本整理：古诗文有原文、英语有配套课文、口语交际的不用 */
+/** 这一课要不要从电子课本整理：课里存着原文的（古诗文）不用，其余都要（老师按课本内容备课） */
 const needsContent = (x: Sel) => {
     const u = book.value?.units.find((y) => y.id === x.unitId);
     const l = x.type === 'lesson' ? u?.lessons.find((y) => y.id === x.lessonId) : undefined;
-    if (l?.content || l?.kind === 'oral') return false;
-    if (book.value?.subject === 'english' && l && enTexts.value.find((e) => e.id === x.unitId)?.texts.length) return false;
-    return true;
+    return !l?.content;
 };
 const selOf = (x: Sel) => {
     const u = book.value?.units.find((y) => y.id === x.unitId);
@@ -882,7 +607,7 @@ const loadContent = async () => {
     contentState.value = st?.status ?? 'none';
     content.value = st?.status === 'done' ? st.content : null;
 };
-watch(() => [selKey.value, file.value?.url, paraRange.value[0], paraRange.value[1], unitTexts.value.length], () => loadContent());
+watch(() => [selKey.value, file.value?.url, paraRange.value[0], paraRange.value[1]], () => loadContent());
 
 // 整份电子课本的整理状态
 const docState = ref<DocState | null>(null);
@@ -897,7 +622,6 @@ const loadDoc = async () => {
 };
 watch(() => [book.value?.id, file.value?.url], loadDoc, { immediate: true });
 const docWorking = computed(() => docState.value?.status === 'organizing');
-const docOrganized = computed(() => docState.value?.status === 'done' || docState.value?.status === 'partial');
 // 整理中：每 3 秒看一下进度，当前这一课整理好了就显示出来
 let docTimer: number | undefined;
 watch(
@@ -915,6 +639,21 @@ watch(
 );
 onBeforeUnmount(() => window.clearInterval(docTimer));
 
+/** 要整理哪些页：每一页属于哪一课（按目录的起始页切开），去掉已经整理过、正在整理的 */
+const pagesToOrganize = () => {
+    const owner = new Map<number, Sel>();
+    for (const x of nav.value) {
+        if (!needsContent(x)) continue;
+        const [from, to] = rangeOf(x);
+        for (let p = from; from && p <= to; p++) if (!owner.has(p)) owner.set(p, x);
+    }
+    const known = docState.value?.pages ?? {};
+    const todo = [...owner.keys()].filter((p) => !known[p] || known[p] === 'failed').sort((a, c) => a - c);
+    return { owner, todo };
+};
+/** 整理过的书里还有没交过的页（以前口语交际、有配套课文的英语课不整理，现在老师备课也要用） */
+const docMissing = computed(() => (file.value && docState.value?.status === 'done' ? pagesToOrganize().todo.length : 0));
+
 /**
  * AI 整理全书：把还没整理过的页读出来（文字 + 按规则整理的一份）一次交给后端，后端排队交给大模型
  *   整理过的页不再读、不再交；同一份文件后端只整理一次。auto：上传 / 重新对齐后自动开始（没配模型时不提示）
@@ -928,15 +667,7 @@ const organizeAll = async (auto = false) => {
         if (!auto) message.warning('还没有配置大模型：请管理员在「AI 模型管理」里添加并填好 API Key，再来整理');
         return;
     }
-    // 每一页属于哪一课：按目录的起始页切开
-    const owner = new Map<number, Sel>();
-    for (const x of nav.value) {
-        if (!needsContent(x)) continue;
-        const [from, to] = rangeOf(x);
-        for (let p = from; from && p <= to; p++) if (!owner.has(p)) owner.set(p, x);
-    }
-    const known = docState.value?.pages ?? {};
-    const todo = [...owner.keys()].filter((p) => !known[p] || known[p] === 'failed').sort((a, c) => a - c);
+    const { owner, todo } = pagesToOrganize();
     if (!todo.length) {
         if (!auto) message.info(owner.size ? '这本电子课本已经整理过了，不会重复整理' : '还不知道每一课在电子课本的第几页：先用「按电子课本重新对齐目录」或标记起始页');
         return;
@@ -959,7 +690,7 @@ const organizeAll = async (auto = false) => {
             queued += st.queued ?? 0;
             docState.value = st;
         }
-        if (queued) message.success(`已交给 AI 整理 ${queued} 页：整理好的课会出现学习页和练习页，不用一直开着这个页面`);
+        if (queued) message.success(`已交给 AI 整理 ${queued} 页：整理好的课老师就能讲一讲、出作业，不用一直开着这个页面`);
         else if (!auto) message.info('这些页已经整理过了，不会重复整理');
     } catch {
         // 错误提示由请求拦截器统一弹出
@@ -974,31 +705,29 @@ const docButtonText = computed(() => {
     if (docBusy.value) return docProgress.value || '准备中…';
     if (d?.status === 'organizing') return `AI 整理中 ${d.done}/${d.total}`;
     if (d?.status === 'partial') return `重试没整理好的 ${d.failed} 页`;
+    if (d?.status === 'done' && docMissing.value) return `整理新加的 ${docMissing.value} 页`;
     if (d?.status === 'done') return '已整理';
     return 'AI 整理全书';
 });
 
-/** 有电子课本的书：这一课整理好了才有学习页和练习页（没有电子课本的书照旧） */
+/** 有电子课本的书：这一课整理好了才能讲一讲、做作业（课里存着原文的、没有电子课本的书不用等） */
 const lessonReady = computed(() => {
     const x = sel.value;
-    if (!file.value || !x) return true;
-    if (!needsContent(x)) return docOrganized.value;
+    if (!file.value || !x || !needsContent(x)) return true;
     return contentState.value === 'done';
 });
 
-/** 目录页、封面、插图页、口语交际、还没整理好的课：没有学习页和练习页，只看课本原页 */
+/** 目录页、封面、插图页、还没整理好的课：不能讲一讲、做作业，只看课本原页 */
 const firstStart = computed(() => pageStarts.value[0]?.pg ?? 0);
-/** 口语交际是在课堂上说一说、听一听，不出学习页和练习页 */
+/** 口语交际：讲一讲里练说话，没有作业 */
 const isOral = computed(() => curLesson.value?.kind === 'oral');
 const studyHidden = computed(() => {
-    if (isOral.value) return true;
     if (!file.value) return false;
     if (!lessonReady.value) return true;
     if (view.value === 'pdf' && firstStart.value && pdfPage.value < firstStart.value) return true;
     return !!content.value && content.value.pageType !== 'content';
 });
 const hiddenReason = computed(() => {
-    if (isOral.value) return '口语交际是和家人、同学说一说、听一听';
     if (file.value && !lessonReady.value) {
         const d = docState.value;
         if (sel.value && needsContent(sel.value) && !paraRange.value[0]) return '还不知道这一课在电子课本的第几页';
@@ -1009,7 +738,10 @@ const hiddenReason = computed(() => {
     if (view.value === 'pdf' && firstStart.value && pdfPage.value < firstStart.value) return '这几页是封面、编写人员名单、前言和目录';
     return { toc: '这一页是目录', credits: '这一页是编写人员名单和出版说明', illustration: '这一页主要是插图', empty: '这一页没有文字', content: '' }[content.value?.pageType ?? 'content'];
 });
-const shownViews = computed(() => (studyHidden.value ? VIEWS.filter((v) => v.key === 'pdf') : VIEWS));
+const shownViews = computed(() => (studyHidden.value ? VIEWS.filter((v) => v.key === 'pdf') : isOral.value ? VIEWS.filter((v) => v.key !== 'practice') : VIEWS));
+watch(isOral, (o) => {
+    if (o && view.value === 'practice') view.value = 'talk';
+});
 watch(studyHidden, (h) => {
     if (h && view.value !== 'pdf') view.value = 'pdf';
 });
@@ -1255,134 +987,6 @@ watch(studyHidden, (h) => {
     padding-bottom: 8px;
     font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
 }
-.unit-no {
-    margin-top: 40px;
-    text-align: center;
-    letter-spacing: 6px;
-    color: var(--sb-primary-strong);
-    font-size: 18px;
-}
-.unit-title {
-    text-align: center;
-    font-size: 34px;
-    margin: 8px 0 24px;
-    font-weight: 600;
-}
-.goal {
-    display: grid;
-    gap: 4px;
-    max-width: 520px;
-    margin: 0 auto 20px;
-    background: var(--sb-surface);
-    border: 1px dashed var(--sb-primary-border);
-    border-radius: 12px;
-    padding: 12px 16px;
-    font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
-    line-height: 1.7;
-}
-.unit-lessons {
-    list-style: none;
-    padding: 0;
-    max-width: 420px;
-    margin: 0 auto;
-    display: grid;
-    gap: 4px;
-}
-.unit-lessons button {
-    width: 100%;
-    display: flex;
-    gap: 10px;
-    border: none;
-    background: none;
-    font: inherit;
-    font-size: 18px;
-    cursor: pointer;
-    padding: 6px 10px;
-    border-radius: 8px;
-    color: inherit;
-    text-align: left;
-}
-.unit-lessons button:hover {
-    background: var(--sb-fill-2);
-}
-.lesson-title {
-    text-align: center;
-    font-size: 30px;
-    font-weight: 600;
-    margin: 30px 0 6px;
-}
-.lesson-no {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 40px;
-    height: 40px;
-    padding: 0 8px;
-    border-radius: 20px;
-    background: var(--sb-primary-soft);
-    color: var(--sb-primary-strong);
-    font-size: 20px;
-    margin-right: 6px;
-    vertical-align: middle;
-}
-.optional-tag {
-    font-size: 13px;
-    color: var(--sb-text-3);
-    border: 1px solid var(--sb-border-strong);
-    border-radius: 6px;
-    padding: 0 6px;
-    vertical-align: middle;
-    margin-left: 6px;
-}
-.author {
-    text-align: center;
-    color: var(--sb-text-2);
-    margin-bottom: 10px;
-}
-.en-unit {
-    font-family: var(--sb-font-en);
-    font-size: 16px;
-}
-.poems {
-    display: grid;
-    gap: 28px;
-    margin-top: 22px;
-}
-.poem {
-    text-align: center;
-}
-.poem-title {
-    font-size: 24px;
-    font-weight: 600;
-}
-.poem-author {
-    color: var(--sb-text-2);
-    margin: 4px 0 10px;
-}
-.poem-line {
-    font-size: 24px;
-    line-height: 2;
-    letter-spacing: 2px;
-}
-.prose {
-    font-size: 22px;
-    line-height: 2.1;
-    text-indent: 2em;
-    text-align: left;
-    max-width: 600px;
-    margin: 0 auto;
-}
-.say {
-    margin-top: 8px;
-    border: 1px solid var(--sb-border);
-    background: var(--sb-surface);
-    border-radius: 14px;
-    padding: 3px 12px;
-    cursor: pointer;
-    font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
-    font-size: 13px;
-    color: var(--sb-text-2);
-}
 .placeholder {
     margin: 36px auto 10px;
     max-width: 460px;
@@ -1401,65 +1005,6 @@ watch(studyHidden, (h) => {
     gap: 8px;
     flex-wrap: wrap;
     justify-content: center;
-}
-.en-texts {
-    display: grid;
-    gap: 10px;
-    margin-top: 18px;
-}
-.en-text {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    text-align: left;
-    border: 1px solid var(--sb-border);
-    border-radius: 12px;
-    background: var(--sb-surface);
-    padding: 12px 90px 12px 14px;
-    cursor: pointer;
-    font: inherit;
-    color: inherit;
-    position: relative;
-}
-.pdf-text {
-    margin-top: 16px;
-}
-.pdf-text p {
-    font-size: 19px;
-    line-height: 2;
-    text-indent: 2em;
-    margin: 0 0 6px;
-}
-.en-text {
-    border: 1px solid var(--sb-border);
-    border-radius: 12px;
-    padding: 10px 14px;
-    margin-bottom: 10px;
-    background: var(--sb-surface);
-}
-.en-head {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 6px;
-}
-.en-line {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 2px 8px;
-    padding: 3px 0;
-    line-height: 1.7;
-}
-.en-line .en {
-    font-size: 17px;
-}
-.say-mini {
-    border: none;
-    background: none;
-    cursor: pointer;
-    font-size: 14px;
-    padding: 0 2px;
 }
 .turn {
     display: flex;
@@ -1621,74 +1166,6 @@ watch(studyHidden, (h) => {
     scroll-snap-align: start;
 }
 
-/* ================================================================ 学习页：排版
- * 课文用楷体（和课本一致），其余用黑体；字号 / 行高 / 间距按 4 的倍数统一，阅读区最宽 46 个字
- */
-.study {
-    --kai: 'KaiTi', 'STKaiti', 'Kaiti SC', '楷体', serif;
-    --hei: -apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
-    max-width: 46em;
-    margin: 0 auto;
-    padding: 8px 0 4px;
-    font-family: var(--hei);
-    font-size: 16px;
-    line-height: 1.75;
-    color: var(--sb-text);
-    font-feature-settings: 'tnum';
-}
-.study .unit-no {
-    margin: 28px 0 4px;
-    font-size: 14px;
-    letter-spacing: 0.3em;
-    font-weight: 500;
-}
-.study .unit-title,
-.study .lesson-title {
-    font-family: var(--kai);
-    font-size: 30px;
-    line-height: 1.35;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-align: center;
-    margin: 20px 0 8px;
-}
-.study .lesson-no {
-    font-family: var(--hei);
-    font-size: 15px;
-    font-weight: 600;
-    vertical-align: 0.35em;
-    margin-right: 8px;
-}
-.study .author {
-    text-align: center;
-    color: var(--sb-text-3);
-    font-size: 15px;
-    margin-bottom: 24px;
-}
-.study .goal {
-    font-size: 15px;
-    line-height: 1.8;
-    margin: 20px 0;
-}
-/* 课文正文 */
-.study .poem-line,
-.study .poem-title {
-    font-family: var(--kai);
-}
-.study .prose {
-    font-family: var(--kai);
-    font-size: 20px;
-    line-height: 2;
-}
-.study .placeholder {
-    font-size: 15px;
-}
-
-.learn-go {
-    margin-top: 20px;
-    text-align: center;
-}
-
 /* ================================================================ 全屏 */
 .paper-head-right {
     display: inline-flex;
@@ -1731,199 +1208,13 @@ watch(studyHidden, (h) => {
 .reader.fs .paper {
     min-height: calc(100vh - 24px);
 }
-
-@media (max-width: 640px) {
-    .study .unit-title,
-    .study .lesson-title {
-        font-size: 24px;
-    }
-    .study .para,
-    .study .prose {
-        font-size: 18px;
-    }
-    .study .poem-line {
-        font-size: 20px;
-    }
-}
-/* ================================================================ 学习页正文（批注版） */
-.study .body {
-    margin: 24px 0 8px;
-}
-.study .para {
-    font-family: var(--kai);
-    font-size: 20px;
-    line-height: 2.1;
-    text-indent: 2em;
-    margin: 0 0 14px;
-    letter-spacing: 0.02em;
-    text-align: justify;
-}
-.study .goal {
-    font-size: 16px;
-    line-height: 1.9;
-    background: var(--sb-fill-2);
-    border-radius: 10px;
-    padding: 12px 16px;
-}
-.study .body-poem {
-    text-align: center;
-}
-.study .poem-title {
-    font-family: var(--kai);
-    font-size: 24px;
-    font-weight: 600;
+/* 讲一讲：白板用黑体做界面字，全屏时铺满 */
+.paper .talk {
     margin-top: 12px;
+    font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
 }
-.study .poem-author {
-    font-size: 15px;
-    color: var(--sb-text-3);
-    margin: 2px 0 10px;
+.reader.fs .talk {
+    height: calc(100vh - 150px);
 }
-.study .poem-line {
-    font-family: var(--kai);
-    font-size: 24px;
-    line-height: 2;
-    letter-spacing: 0.12em;
-}
-/* ================================================================ 批注面板：从右边滑出，不遮住整页（正文还能接着点） */
-.anno-side {
-    position: fixed;
-    top: 72px;
-    right: 16px;
-    bottom: 16px;
-    width: min(380px, calc(100vw - 32px));
-    z-index: 50;
-    overflow-y: auto;
-    background: var(--sb-surface);
-    border: 1px solid var(--sb-primary-border);
-    border-left: 4px solid var(--sb-primary);
-    border-radius: 14px;
-    box-shadow: -8px 8px 32px rgba(0, 0, 0, 0.12);
-}
-.reader.fs .anno-side {
-    top: 16px;
-}
-.side-enter-active,
-.side-leave-active {
-    transition:
-        transform 0.22s ease,
-        opacity 0.22s ease;
-}
-.side-enter-from,
-.side-leave-to {
-    transform: translateX(calc(100% + 24px));
-    opacity: 0;
-}
-@media (prefers-reduced-motion: reduce) {
-    .side-enter-active,
-    .side-leave-active {
-        transition: none;
-    }
-}
-/* 英文正文：不用楷体、不缩进 */
-.study .en-para,
-.study .en-line {
-    font-family: var(--sb-font-en);
-    font-size: 19px;
-    line-height: 1.8;
-    margin: 0 0 10px;
-}
-.study .en-line .speaker {
-    margin-right: 6px;
-    color: var(--sb-text-2);
-    font-weight: 600;
-}
-.study .en-head {
-    margin: 24px 0 10px;
-    padding-left: 12px;
-    border-left: 3px solid var(--sb-primary-border);
-    font-family: var(--sb-font-en);
-    font-size: 17px;
-    font-weight: 600;
-}
-/* ================================================================ 学习页：三科的排法 */
-/* 小标题（英语板块名、数学“做一做”） */
-.study .sec-head {
-    margin: 28px 0 10px;
-    padding-left: 10px;
-    border-left: 3px solid var(--sb-primary);
-    font-family: var(--hei);
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--sb-text-2);
-}
-/* 英语：一句一行，和英语精读一样带序号、说话人 */
-.study .en-sentence {
-    display: grid;
-    grid-template-columns: 28px minmax(0, 1fr) auto;
-    align-items: baseline;
-    gap: 4px 10px;
-    padding: 12px 0;
-    border-bottom: 1px solid var(--sb-border);
-}
-.study .en-sentence .s-no {
-    font-size: 12px;
-    color: var(--sb-text-4);
-    font-variant-numeric: tabular-nums;
-}
-.study .en-sentence .en-line {
-    margin: 0;
-    font-family: var(--sb-font-en);
-    font-size: 20px;
-    line-height: 1.7;
-}
-.study .en-sentence .speaker {
-    display: block;
-    font-family: var(--hei);
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--sb-primary-strong);
-    margin: 0 0 2px;
-}
-.study .s-say {
-    border: none;
-    background: none;
-    cursor: pointer;
-    font-size: 14px;
-    opacity: 0.55;
-}
-.study .s-say:hover {
-    opacity: 1;
-}
-/* 数学：一题一行，题号是圆标，算式按数学格式 */
-.study .math-item {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    margin: 0 0 12px;
-    font-family: var(--hei);
-    font-size: 18px;
-    line-height: 1.9;
-}
-.study .math-item.sub {
-    padding-left: 34px;
-    font-size: 17px;
-}
-.study .m-no {
-    flex: none;
-    display: inline-grid;
-    place-items: center;
-    min-width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    background: var(--sb-primary-soft);
-    color: var(--sb-primary-strong);
-    font-size: 14px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-}
-.study .math-item.sub .m-no {
-    background: none;
-    min-width: 0;
-    color: var(--sb-text-2);
-    font-weight: 500;
-}
-.study .ai-working {
-    gap: 8px;
-}
+
 </style>
