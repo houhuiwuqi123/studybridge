@@ -1,5 +1,6 @@
 import { get, getQuiet, post, type PageData } from '@/utils/request';
 import { LLM } from './ai';
+import type { Talk, TalkCheck, TalkSource, TalkState } from './course';
 
 /**
  * 探索工坊：围绕“自己创作、独立思考、不怕失败”的开放式挑战。和课本学习不同——
@@ -186,6 +187,10 @@ export interface GameProgress {
   cleared: Record<string, string>;
   /** 知识库里读懂了的条目（课程 → 条目 id），只是读书记录，和点亮星星无关 */
   library?: Record<string, string[]>;
+  /** 小检查第一次就答对的比例 0~100（课程:知识点 → 掌握度），只有做过新版小检查的才有 */
+  mastery?: Record<string, number>;
+  /** 课后动手做的记录（课程:知识点 → 说的结果、照片） */
+  tryit?: Record<string, { text: string; photo: string; at: number }>;
 }
 export const labGameProgress = (child_id: number) => get<GameProgress>('lab/game/progress', { child_id });
 export const saveLabGame = (data: { child_id: number } & Partial<GameProgress>) => post('lab/game/save', data);
@@ -209,7 +214,16 @@ export const labPlaza = (child_id: number) => getQuiet<{ rooms: PlazaRoom[]; max
 export const logRoom = (data: { child_id: number; code: string; kind: 'join' | 'chat'; text?: string; flags?: string[] }) => post('lab/room/log', data);
 /** 家长端：星辰学院的成长报告 */
 export interface StarReport {
-  courses: { key: string; name: string; icon: string; color: string; lit: string[]; learned: string[]; total: number }[];
+  /** mastery：学过的星的掌握度（知识点 id → 小检查第一次就答对的比例 0~100） */
+  courses: { key: string; name: string; icon: string; color: string; lit: string[]; learned: string[]; total: number; mastery?: Record<string, number> }[];
+  /** 课后动手做（最新在前） */
+  tryits?: { course: string; node: string; name: string; text: string; photo: string; at: number }[];
+  /** 综合任务 */
+  projects?: { course: string; title: string; status: 0 | 1; plan: string; photo: string; at: number; done_on: number }[];
+  /** 复习：该复习还没复习的、学过的总数 */
+  review?: { due: number; learned: number };
+  /** 最近一次学习点评 */
+  summary?: StarSummary | null;
   /** 点亮记录（最新在前） */
   events: { course: string; node: string; name: string; challenge: string; thought: string; team: string[]; at: number }[];
   /** 组过的队伍和聊天记录（最新在前） */
@@ -218,8 +232,88 @@ export interface StarReport {
 export const starReport = (child_id: number) => get<StarReport>('lab/star/report', { child_id });
 /** 学一学的微课（演示是手写示例，以后由大模型生成） */
 export const starLesson = (params: { child_id: number; course: string; node: string }) => get<import('@/utils/academyLessons').Lesson>('lab/star/lesson', params);
-/** 学完了（小检查答对），可以附带“想一想”的回答 */
-export const learnStar = (data: { child_id: number; course: string; node: string; thought?: string }) => post<GameProgress>('lab/star/learn', data);
+/** 学完了（小检查都答对了），可以附带“想一想”的回答；mastery 是第一次就答对的比例（0~100） */
+export const learnStar = (data: { child_id: number; course: string; node: string; thought?: string; mastery?: number }) => post<GameProgress>('lab/star/learn', data);
+
+// ---------------------------------------------------------------- 学一学：讲一讲（白板课，按年级段备一次反复用）
+type StarRef = { child_id: number; course: string; node: string };
+export const starTalk = (p: StarRef) => getQuiet<TalkState & { band: 'low' | 'mid' | 'high' }>('lab/star/talk', p);
+export const makeStarTalk = (p: StarRef & { regen?: boolean }) => post<{ status: 'done'; talk: Talk }>('lab/star/talk/make', p, { timeout: 60000 });
+export const askStarTalk = (p: StarRef & { question: string; context: string }) => post<{ answer: string }>('lab/star/talk/ask', p, { timeout: 60000 });
+/** 给白板播放器用的讲稿来源 */
+export const starTalkSource = (p: StarRef): TalkSource => ({
+  key: `star:${p.child_id}:${p.course}:${p.node}`,
+  load: () => starTalk(p),
+  make: (regen) => makeStarTalk(regen ? { ...p, regen } : p),
+  ask: (question, context) => askStarTalk({ ...p, question, context }),
+});
+
+// ---------------------------------------------------------------- 闯一闯：导师（情境挑战交了方案以后）
+export interface MentorReply {
+  /** 第一轮：肯定一处 + 三个看点 + 一个追问 */
+  praise?: string;
+  checks?: { knowledge: boolean; concrete: boolean; risk: boolean };
+  followup?: string;
+  /** 第二轮：收尾的话 */
+  wrap?: string;
+  /** 写得太敷衍：请孩子再写一次 */
+  retry: boolean;
+  /** 是大模型回的（false 是规则兜底） */
+  ai: boolean;
+}
+export const askMentor = (data: StarRef & { scene: string; task: string; plan: string; followup?: string; reply?: string }) => post<MentorReply>('lab/ai/mentor', data, LLM);
+
+// ---------------------------------------------------------------- 学习闭环：课后动手做、复习卡、综合任务、学习点评
+/** 课后动手做：说一句结果（photo 先用 uploadLabPhoto 传上去） */
+export const saveTryit = (data: StarRef & { text: string; photo?: string }) => post<GameProgress>('lab/star/tryit', data);
+
+export interface ReviewItem {
+  course: string;
+  node: string;
+  name: string;
+  /** 第几轮复习（间隔 2 / 7 / 21 / 60 天） */
+  step: number;
+  check: TalkCheck;
+}
+/** 今天该复习的（一天最多 5 张）；due 是一共该复习几颗，next_at 下一次有复习的时间 */
+export const reviewCards = (child_id: number) => getQuiet<{ items: ReviewItem[]; due: number; next_at: number; days: number[] }>('lab/review', { child_id });
+export const answerReview = (data: StarRef & { right: boolean }) => post<{ step: number; next_at: number }>('lab/review/answer', data);
+
+export interface ProjectBrief {
+  title: string;
+  scene: string;
+  goal: string;
+  /** 用到的知识星 id */
+  uses: string[];
+  steps: string[];
+  deliver: string;
+  /** 大模型设计的（false 是模板） */
+  ai: boolean;
+}
+export interface Project {
+  id: number;
+  course: string;
+  brief: ProjectBrief;
+  plan: string;
+  photo: string;
+  status: 0 | 1;
+  created_on: number;
+  done_on: number;
+}
+/** 综合任务：一门课点亮 need 颗星解锁 */
+export const labProject = (child_id: number, course: string) => getQuiet<{ lit: number; need: number; unlocked: boolean; project: Project | null }>('lab/project', { child_id, course });
+export const makeProject = (data: { child_id: number; course: string; again?: boolean }) => post<Project>('lab/project/make', data, LLM);
+export const askProjectMentor = (data: { child_id: number; id: number; plan: string; followup?: string; reply?: string }) => post<MentorReply>('lab/project/mentor', data, LLM);
+export const finishProject = (data: { child_id: number; id: number; plan: string; photo?: string }) => post<Project>('lab/project/done', data);
+
+export interface StarSummary {
+  content: { highlights: string[]; care: string[]; talk: string[]; next: string };
+  /** 大模型写的（false 是按规则写的） */
+  ai: boolean;
+  created_on: number;
+}
+/** 家长端：写一份新的学习点评 */
+export const makeStarSummary = (child_id: number) => post<StarSummary>('lab/star/summary', { child_id }, LLM);
 /** AI 按知识点生成一个情境挑战（演示是模板，以后接大模型） */
 export interface AiScenario {
   title: string;

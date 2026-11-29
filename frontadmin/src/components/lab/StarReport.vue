@@ -2,6 +2,38 @@
     <div class="report">
         <div v-if="loading && !data" class="muted">加载中…</div>
         <template v-else-if="data">
+            <!-- 学习点评：大模型按最近的记录写（没配模型按规则写） -->
+            <section class="sec summary">
+                <div class="s-head">
+                    <h3>🧑‍🏫 学习点评</h3>
+                    <span v-if="data.summary" class="muted">{{ formatTime(data.summary.created_on) }} · {{ data.summary.ai ? 'AI 根据最近的学习记录写的' : '按学习记录整理的' }}</span>
+                    <n-button size="small" :loading="summarizing" @click="summarize">{{ data.summary ? '重新写一份' : '写一份学习点评' }}</n-button>
+                </div>
+                <p v-if="!data.summary" class="muted">根据孩子最近的学习记录（掌握度、写的方案、和导师的问答、课后动手做），写一份点评：做得好的地方、需要陪伴的地方、今晚可以聊的话题。</p>
+                <div v-else class="s-body">
+                    <div v-if="data.summary.content.highlights.length">
+                        <b>✨ 做得好的</b>
+                        <ul>
+                            <li v-for="(x, i) in data.summary.content.highlights" :key="i">{{ x }}</li>
+                        </ul>
+                    </div>
+                    <div v-if="data.summary.content.care.length">
+                        <b>🤝 需要陪伴的</b>
+                        <ul>
+                            <li v-for="(x, i) in data.summary.content.care" :key="i">{{ x }}</li>
+                        </ul>
+                    </div>
+                    <div v-if="data.summary.content.talk.length">
+                        <b>💬 今晚可以聊</b>
+                        <ul>
+                            <li v-for="(x, i) in data.summary.content.talk" :key="i">{{ x }}</li>
+                        </ul>
+                    </div>
+                    <p v-if="data.summary.content.next" class="next">👉 {{ data.summary.content.next }}</p>
+                </div>
+                <p v-if="data.review && data.review.learned" class="muted review">🔁 学过 {{ data.review.learned }} 颗星，{{ data.review.due ? `有 ${data.review.due} 颗该复习了（星辰学院页面的“复习”）` : '复习都跟上了' }}。</p>
+            </section>
+
             <!-- 四门课：点亮了几颗、小星图 -->
             <div class="courses">
                 <div v-for="c in data.courses" :key="c.key" class="course" :style="{ '--c': c.color }">
@@ -19,6 +51,10 @@
                             <text y="70">{{ n.name }}</text>
                         </g>
                     </svg>
+                    <!-- 掌握度：小检查第一次就答对的比例，低的提醒家长陪孩子再看看 -->
+                    <div v-if="masteryOf(c).length" class="mastery" :aria-label="`${c.name}掌握度`">
+                        <span v-for="m in masteryOf(c)" :key="m.id" :class="{ weak: m.v < 60 }" :title="m.v < 60 ? '小检查第一次答错的比较多，可以陪孩子回顾一下' : '小检查第一次就答对的比例'">{{ m.name }} {{ m.v }}%</span>
+                    </div>
                 </div>
             </div>
 
@@ -34,6 +70,37 @@
                             <span class="muted">完成的挑战：{{ e.challenge }}</span>
                             <span v-if="e.team.length" class="team">👥 和 {{ e.team.join('、') }} 一起完成</span>
                             <blockquote v-if="e.thought">{{ e.thought }}</blockquote>
+                        </div>
+                    </li>
+                </ol>
+            </section>
+
+            <!-- 课后动手做 -->
+            <section v-if="data.tryits?.length" class="sec">
+                <h3>🛠️ 课后动手做</h3>
+                <div class="tryits">
+                    <div v-for="(t, i) in data.tryits" :key="i" class="tryit">
+                        <a v-if="t.photo" :href="t.photo" target="_blank" rel="noopener"><img :src="t.photo" :alt="`${t.name}的照片`" /></a>
+                        <div>
+                            <b>{{ courseOf(t.course)?.icon }} 「{{ t.name }}」</b>
+                            <span class="muted">{{ formatTime(t.at) }}</span>
+                            <p v-if="t.text">{{ t.text }}</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 综合任务 -->
+            <section v-if="data.projects?.length" class="sec">
+                <h3>🏗️ 综合任务</h3>
+                <ol class="events">
+                    <li v-for="(p, i) in data.projects" :key="i">
+                        <span class="e-when">{{ formatTime(p.done_on || p.at) }}</span>
+                        <div class="e-body">
+                            <b>{{ courseOf(p.course)?.icon }} {{ courseOf(p.course)?.name }} · {{ p.title }}</b>
+                            <span class="muted">{{ p.status === 1 ? '✓ 完成了' : '进行中' }}</span>
+                            <img v-if="p.photo" :src="p.photo" alt="做出来的样子" class="p-photo" />
+                            <blockquote v-if="p.plan">{{ p.plan }}</blockquote>
                         </div>
                     </li>
                 </ol>
@@ -71,7 +138,7 @@
 
 <script setup lang="ts">
 import { ref, watch } from 'vue';
-import { starReport, type StarReport } from '@/api/lab';
+import { makeStarSummary, starReport, type StarReport } from '@/api/lab';
 import { GRAPHS, courseOf, nodeState, type CourseKey } from '@/utils/academy';
 import { FLAG_TEXT, type ChatFlag } from '@/utils/chatSafe';
 import { formatTime } from '@/utils/format';
@@ -92,6 +159,20 @@ const load = async () => {
 watch(() => props.childId, load, { immediate: true });
 defineExpose({ load });
 
+const summarizing = ref(false);
+const summarize = async () => {
+    summarizing.value = true;
+    try {
+        const s = await makeStarSummary(props.childId);
+        if (data.value) data.value.summary = s;
+    } finally {
+        summarizing.value = false;
+    }
+};
+
+/** 学过的星的掌握度，按星图顺序 */
+const masteryOf = (c: StarReport['courses'][number]) =>
+    (GRAPHS[c.key as CourseKey] ?? []).filter((n) => c.mastery?.[n.id] !== undefined).map((n) => ({ id: n.id, name: n.name, v: c.mastery![n.id] }));
 const edgesOf = (key: string, lit: string[]) => {
     const nodes = GRAPHS[key as CourseKey];
     return nodes.flatMap((n) =>
@@ -186,6 +267,71 @@ const flaggedCount = (r: StarReport['rooms'][number]) => r.messages.filter((m) =
     margin: 0 0 10px;
     font-size: 15px;
 }
+.summary .s-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+.summary .s-head h3 {
+    margin: 0;
+}
+.summary .s-head .n-button {
+    margin-left: auto;
+}
+.s-body {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+}
+.s-body ul {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    line-height: 1.7;
+    font-size: 14px;
+}
+.s-body .next {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 14px;
+}
+.summary .review {
+    margin: 10px 0 0;
+    font-size: 13px;
+}
+.tryits {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 12px;
+}
+.tryit {
+    display: flex;
+    gap: 10px;
+    padding: 10px;
+    border-radius: 10px;
+    background: var(--sb-fill-2);
+}
+.tryit img {
+    width: 72px;
+    height: 72px;
+    object-fit: cover;
+    border-radius: 8px;
+}
+.tryit p {
+    margin: 4px 0 0;
+    font-size: 13px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+}
+.tryit .muted {
+    margin-left: 6px;
+    font-size: 12px;
+}
+.p-photo {
+    max-width: 200px;
+    border-radius: 8px;
+}
 .events {
     list-style: none;
     margin: 0;
@@ -219,6 +365,25 @@ blockquote {
     border-radius: 0 8px 8px 0;
     font-size: 13px;
     line-height: 1.7;
+    /* 方案 + 导师的追问 + 孩子的回答，一行一段 */
+    white-space: pre-wrap;
+}
+.mastery {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+.mastery span {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    background: var(--sb-fill-2);
+    color: var(--sb-text-2, #475569);
+}
+.mastery span.weak {
+    background: #fff4e6;
+    color: #d9480f;
 }
 .tip {
     margin: 0 0 8px;

@@ -172,7 +172,7 @@ const props = defineProps<{ el: TalkEl }>();
 const W = 400;
 const LABEL_W = 70;
 const PAD = 26;
-const PENS = ['#2f6fd6', '#e0533d', '#2a9d6f', '#8a5cd0'];
+const PENS = ['var(--tk-pen-0, #2f6fd6)', 'var(--tk-pen-1, #e0533d)', 'var(--tk-pen-2, #2a9d6f)', 'var(--tk-pen-3, #8a5cd0)'];
 
 // ---------------------------------------------------------------- 竖式
 const vt = computed(() => (props.el.t === 'vertical' && props.el.a && props.el.b && props.el.op && props.el.op !== '÷' ? vertical(props.el.op, props.el.a, props.el.b) : null));
@@ -381,7 +381,7 @@ const shape = computed(() => {
     overflow: visible;
 }
 .pen {
-    stroke: var(--pen, #2f6fd6);
+    stroke: var(--pen, var(--tk-blue, #2f6fd6));
     stroke-width: 3;
     stroke-linecap: round;
     stroke-linejoin: round;
@@ -389,34 +389,34 @@ const shape = computed(() => {
 }
 .pen.dash,
 .dash {
-    stroke: #e0533d;
+    stroke: var(--tk-red, #e0533d);
     stroke-width: 2;
     stroke-dasharray: 5 5;
 }
 .pen.solid {
-    stroke: #e0533d;
+    stroke: var(--tk-red, #e0533d);
     stroke-width: 2;
 }
 .pen.fill {
-    fill: var(--pen, #2f6fd6);
+    fill: var(--pen, var(--tk-blue, #2f6fd6));
 }
 .tick {
     stroke-width: 2.4;
 }
 .brace,
 .jump {
-    stroke: #e0533d;
+    stroke: var(--tk-red, #e0533d);
     stroke-width: 2.2;
     fill: none;
     stroke-linecap: round;
 }
 .axis {
-    stroke: #333;
+    stroke: var(--tk-ink, #333);
     stroke-width: 2;
     stroke-linecap: round;
 }
 .dot {
-    fill: #e0533d;
+    fill: var(--tk-red, #e0533d);
 }
 .lbl,
 .note,
@@ -424,10 +424,10 @@ const shape = computed(() => {
 .num {
     font-family: var(--talk-font);
     font-size: 16px;
-    fill: #2b2b2b;
+    fill: var(--tk-ink, #2b2b2b);
 }
 .note {
-    fill: #e0533d;
+    fill: var(--tk-red, #e0533d);
     font-size: 15px;
 }
 .num {
@@ -436,7 +436,7 @@ const shape = computed(() => {
 }
 .unit {
     font-size: 14px;
-    fill: #666;
+    fill: var(--tk-muted, #666);
 }
 /* 线条一笔画出来；虚线不做描线动画，只淡入 */
 .draw {
@@ -466,7 +466,7 @@ const shape = computed(() => {
 .shape figcaption {
     font-family: var(--talk-font);
     font-size: 15px;
-    color: #555;
+    color: var(--tk-ink-2, #555);
     text-align: center;
 }
 
@@ -484,22 +484,22 @@ const shape = computed(() => {
     justify-items: center;
 }
 .vt-row.line {
-    border-bottom: 2.5px solid #2b2b2b;
+    border-bottom: 2.5px solid var(--tk-ink, #2b2b2b);
     padding-bottom: 2px;
     margin-bottom: 4px;
 }
 .vt-row.result {
-    color: #2f6fd6;
+    color: var(--tk-blue, #2f6fd6);
 }
 .vt-row.carry {
     font-size: 15px;
     line-height: 1;
     height: 16px;
-    color: #e0533d;
+    color: var(--tk-red, #e0533d);
     transform: translateY(6px);
 }
 .vt-cell.op {
-    color: #e0533d;
+    color: var(--tk-red, #e0533d);
 }
 .ink {
     opacity: 0;
@@ -529,15 +529,15 @@ const shape = computed(() => {
     justify-items: center;
 }
 .dv-cell.q {
-    color: #2f6fd6;
+    color: var(--tk-blue, #2f6fd6);
 }
 .dv-cell.top {
-    border-top: 2.5px solid #2b2b2b;
+    border-top: 2.5px solid var(--tk-ink, #2b2b2b);
     width: 100%;
     text-align: center;
 }
 .dv-cell.line {
-    border-bottom: 2.5px solid #2b2b2b;
+    border-bottom: 2.5px solid var(--tk-ink, #2b2b2b);
     width: 100%;
     text-align: center;
 }
@@ -550,8 +550,8 @@ const shape = computed(() => {
     justify-self: end;
     width: 0.45em;
     height: 100%;
-    border-top: 2.5px solid #2b2b2b;
-    border-right: 2.5px solid #2b2b2b;
+    border-top: 2.5px solid var(--tk-ink, #2b2b2b);
+    border-right: 2.5px solid var(--tk-ink, #2b2b2b);
     border-radius: 0 0.5em 0 0 / 0 100% 0 0;
     transform: translateX(-1px);
 }
@@ -563,7 +563,7 @@ const shape = computed(() => {
     margin-top: 6px;
     font-family: var(--talk-font);
     font-size: 15px;
-    color: #555;
+    color: var(--tk-ink-2, #555);
 }
 
 /* 分数图 */
@@ -585,14 +585,14 @@ const shape = computed(() => {
     gap: 4px;
 }
 .piece {
-    fill: #fff;
-    stroke: #2b2b2b;
+    fill: var(--tk-paper, #fff);
+    stroke: var(--tk-ink, #2b2b2b);
     stroke-width: 2;
     opacity: 0;
     animation: fade 0.3s forwards;
 }
 .piece.on {
-    fill: rgba(240, 160, 40, 0.55);
+    fill: var(--tk-accent-a55, rgba(240, 160, 40, 0.55));
 }
 .frac-label {
     font-size: 20px;
@@ -600,12 +600,12 @@ const shape = computed(() => {
 
 /* 方格图 */
 .sq {
-    fill: #fff;
-    stroke: #9aa7bd;
+    fill: var(--tk-paper, #fff);
+    stroke: var(--tk-muted, #9aa7bd);
     stroke-width: 1.2;
 }
 .sq.on {
-    fill: rgba(47, 111, 214, 0.28);
+    fill: var(--tk-blue-a28, rgba(47, 111, 214, 0.28));
     opacity: 0;
     animation: fade 0.25s forwards;
 }
@@ -615,21 +615,21 @@ const shape = computed(() => {
     font-family: var(--talk-font);
     font-size: 17px;
     text-align: center;
-    color: #2b2b2b;
+    color: var(--tk-ink, #2b2b2b);
 }
 .gridline {
-    stroke: #e5e0d2;
+    stroke: var(--tk-line, #e5e0d2);
     stroke-width: 1;
 }
 .barplot {
-    fill: rgba(47, 111, 214, 0.7);
+    fill: var(--tk-blue-a70, rgba(47, 111, 214, 0.7));
     transform-box: fill-box;
     transform-origin: bottom;
     transform: scaleY(0);
     animation: grow 0.6s ease-out forwards;
 }
 .lineplot {
-    stroke: #2f6fd6;
+    stroke: var(--tk-blue, #2f6fd6);
     stroke-width: 2.5;
 }
 .lbl.small {
@@ -643,32 +643,32 @@ const shape = computed(() => {
 
 /* 钟面 */
 .face {
-    fill: #fff;
-    stroke: #2b2b2b;
+    fill: var(--tk-paper, #fff);
+    stroke: var(--tk-ink, #2b2b2b);
     stroke-width: 3;
 }
 .tick-m {
-    stroke: #888;
+    stroke: var(--tk-muted, #888);
     stroke-width: 1;
 }
 .tick-m.big {
-    stroke: #2b2b2b;
+    stroke: var(--tk-ink, #2b2b2b);
     stroke-width: 2.5;
 }
 .clock-num {
     font-family: 'Cambria Math', 'Times New Roman', serif;
     font-size: 15px;
-    fill: #2b2b2b;
+    fill: var(--tk-ink, #2b2b2b);
 }
 .hand {
     stroke-linecap: round;
 }
 .hand.hour {
-    stroke: #2b2b2b;
+    stroke: var(--tk-ink, #2b2b2b);
     stroke-width: 5;
 }
 .hand.minute {
-    stroke: #e0533d;
+    stroke: var(--tk-red, #e0533d);
     stroke-width: 3;
 }
 
@@ -684,7 +684,7 @@ const shape = computed(() => {
     place-items: center;
     font-family: var(--talk-font);
     font-weight: 700;
-    color: #3b3220;
+    color: var(--tk-ink, #3b3220);
 }
 .cash.coin {
     width: 46px;
@@ -694,13 +694,13 @@ const shape = computed(() => {
     border: 2px solid rgba(0, 0, 0, 0.15);
 }
 .coin.fen {
-    background: #e8e8e8;
+    background: var(--tk-paper-2, #e8e8e8);
 }
 .coin.jiao {
-    background: #f2d27a;
+    background: var(--tk-accent-line, #f2d27a);
 }
 .coin.yuan {
-    background: #d9dde3;
+    background: var(--tk-line, #d9dde3);
     width: 52px;
     height: 52px;
 }
@@ -710,22 +710,22 @@ const shape = computed(() => {
     border-radius: 6px;
     font-size: 15px;
     border: 2px solid rgba(0, 0, 0, 0.12);
-    background: #cfe8d4;
+    background: var(--tk-green-line, #cfe8d4);
 }
 .note.n5 {
-    background: #dccbe8;
+    background: var(--tk-purple-line, #dccbe8);
 }
 .note.n10 {
-    background: #c9d8ef;
+    background: var(--tk-blue-line, #c9d8ef);
 }
 .note.n20 {
-    background: #e6d3b8;
+    background: var(--tk-line, #e6d3b8);
 }
 .note.n50 {
-    background: #c3e3cc;
+    background: var(--tk-green-line, #c3e3cc);
 }
 .note.n100 {
-    background: #f1c4c0;
+    background: var(--tk-red-line, #f1c4c0);
 }
 @media (prefers-reduced-motion: reduce) {
     .piece,

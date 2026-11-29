@@ -204,7 +204,25 @@ type Talk struct {
 	Sections []TalkSection `json:"sections"`
 	// Homework 和这节课配套的作业题（口语交际没有）
 	Homework []TalkHW `json:"homework"`
-	BuiltOn  int64    `json:"built_on"`
+	// 以下星辰学院用：Checks 小检查题库（每个要点两三道，答错换一道同类的），Tryit 课后在家动手做
+	Checks  []TalkCheck `json:"checks,omitempty"`
+	Tryit   string      `json:"tryit,omitempty"`
+	BuiltOn int64       `json:"built_on"`
+}
+
+// TalkCheck 小检查的一道题
+//
+//	choice：options + answer（正确选项的原文）；judge：right；order：items 是正确顺序（前端打乱）；fill：answer 是可以接受的答案
+//	point 是考哪个要点（points 的下标），答错时换同一个要点的另一道
+type TalkCheck struct {
+	Type    string   `json:"type"`
+	Point   int      `json:"point"`
+	Stem    string   `json:"stem"`
+	Options []string `json:"options,omitempty"`
+	Answer  []string `json:"answer,omitempty"`
+	Right   bool     `json:"right,omitempty"`
+	Items   []string `json:"items,omitempty"`
+	Explain string   `json:"explain,omitempty"`
 }
 
 // TalkInput 备课用的材料
@@ -337,6 +355,11 @@ func inFlight(key string) bool {
 
 // MakeTalk 备课：已经在备的（别人刚点的）就等它备完；备好存进 course_talk 并在后台开始画图
 func MakeTalk(ctx context.Context, key string, in TalkInput, userID, childID int64) (*Talk, error) {
+	return MakeTalkWith(ctx, key, userID, childID, func(ctx context.Context) (*Talk, string, error) { return buildTalk(ctx, in, childID) })
+}
+
+// MakeTalkWith 同 MakeTalk，备课的方法由 build 给（星辰学院的讲一讲用自己的提示词）；讲稿一样存在 course_talk，按 key 区分
+func MakeTalkWith(ctx context.Context, key string, userID, childID int64, build func(context.Context) (*Talk, string, error)) (*Talk, error) {
 	makingMu.Lock()
 	if ch, ok := making[key]; ok {
 		makingMu.Unlock()
@@ -372,7 +395,7 @@ func MakeTalk(ctx context.Context, key string, in TalkInput, userID, childID int
 	if _, err := g.Model("course_talk").Ctx(ctx).Data(g.Map{"talk_key": key, "status": "working", "error": "", "created_by": userID, "created_on": now, "modified_on": now}).Save(); err != nil {
 		return nil, err
 	}
-	t, model, err := buildTalk(ctx, in, childID)
+	t, model, err := build(ctx)
 	if err != nil {
 		_, _ = g.Model("course_talk").Ctx(ctx).Where("talk_key", key).Data(g.Map{"status": "failed", "error": clip(err.Error(), 250), "modified_on": time.Now().Unix()}).Update()
 		return nil, err
@@ -393,18 +416,25 @@ func mustJSON(v any) string {
 
 // ---------------------------------------------------------------- 备课（调大模型）
 
-var talkSystem = `你是一位特别会讲课的小学老师，要把课本里的一课备成一节“白板课”：你一边讲（讲解词会用语音读出来），一边在白板上写板书、画图；讲到关键处停下来问孩子，孩子也可以随时举手提问。课后还要留几道配套的作业题。
+// talkHead 课本讲一讲：角色和 JSON 结构
+var talkHead = `你是一位特别会讲课的小学老师，要把课本里的一课备成一节“白板课”：你一边讲（讲解词会用语音读出来），一边在白板上写板书、画图；讲到关键处停下来问孩子，孩子也可以随时举手提问。课后还要留几道配套的作业题。
 
 只输出一个 JSON 对象：
 {"title":"这节课的标题","goal":"一句话：学完能做到什么","points":[{"title":"要点（短语）","detail":"一两句解释"}],"mistakes":["容易错的地方"],"sections":[{"title":"小节标题","steps":[{"say":"讲解词","show":[板书元素],"ask":提问（可省略）,"page":PDF页码（可省略）}]}],"homework":[作业题]}
 
 板书元素（每一步 0~3 个）只能是这几种：
-通用
+`
+
+// TalkElemsCommon 板书元素：通用的几种（星辰学院的讲一讲也用）
+var TalkElemsCommon = `通用
 {"t":"text","text":"板书文字","size":"title|big|normal|small","mark":["要用荧光笔划出的词"],"circle":["要圈出来的词"]}
 {"t":"table","head":["列名"],"rows":[["格子"]]}
 {"t":"flow","items":["起因","经过","结果"],"text":"说明"}  —— 方框加箭头：结构、顺序、关系
 {"t":"image","prompt":"画面描述","alt":"图注"}    —— 情境插图：整节课最多 2 张，只描述画面（人物、场景、物品、动作），不能要求画里出现文字、数字、算式
-数学
+`
+
+// TalkElemsMath 板书元素：数学（程序画图；星辰学院讲数量、数据时也用）
+var TalkElemsMath = `数学
 {"t":"calc","lines":["算式，一步一行"]}            —— 分数写成 3/4，乘除号用 × ÷
 {"t":"vertical","op":"+","a":"356","b":"127"}      —— 竖式：op 是 + - × ÷，两个整数（÷ 时 a 是被除数、b 是一两位数的除数），结果和每一步由程序算
 {"t":"bars","bars":[{"label":"小明","parts":3},{"label":"小红","parts":5}],"unit":"1份表示4个","braces":[{"bar":1,"from":3,"to":5,"text":"多8个"}]}
@@ -419,19 +449,31 @@ var talkSystem = `你是一位特别会讲课的小学老师，要把课本里�
 {"t":"chart","kind":"bar|line","title":"图名","labels":["一月","二月"],"values":[12,18],"unit":"人"}  —— 条形 / 折线统计图，最多 8 项
 {"t":"clock","time":"8:30","text":"8 时 30 分"}      —— 钟面
 {"t":"money","items":[{"value":"1元","count":2},{"value":"5角","count":1}],"text":"一共 2 元 5 角"}  —— 人民币：value 只能是 1分 2分 5分 1角 2角 5角 1元 2元 5元 10元 20元 50元 100元
-语文
+`
+
+// talkElemsChinese 板书元素：语文
+var talkElemsChinese = `语文
 {"t":"poem","title":"诗题","author":"作者","lines":["一句一行"]}
 {"t":"chars","items":[{"char":"晴","word":"晴天"}]}  —— 生字：田字格里写字、标拼音、能演示笔顺（拼音由程序注，不用写）；word 是课文里用到这个字的词；一次最多 6 个
-英语
+`
+
+// talkElemsEnglish 板书元素：英语
+var talkElemsEnglish = `英语
 {"t":"en","dialog":[{"speaker":"说话人","en":"英文原句","zh":"中文意思"}]}
 {"t":"words","items":[{"en":"apple","zh":"苹果","emoji":"🍎","ipa":"/ˈæpl/"}]}  —— 单词卡，点一下能听；最多 8 个
 {"t":"phonics","letters":"a","sound":"/æ/","words":["cat","bag","hat"]}  —— 字母组合和发音：words 里都要含有 letters，程序会把它标出来
+`
 
+// TalkAskSpec 讲到一半停下来提问的格式（星辰学院的讲一讲也用）
+var TalkAskSpec = `
 提问（ask）：讲完这一步停下来问孩子，三种：
 {"type":"choice","q":"问题","options":["选项","选项","选项"],"answer":"正确选项的原文","explain":"为什么"}
 {"type":"fill","q":"问题","answer":["可以接受的答案"],"explain":"为什么"}   —— 只用于答案是一个数或一两个词、能判断对错的；意思相同的说法都列进 answer（如“惊喜”“兴奋”）；开放性的问题（为什么、你觉得）一律用 say
 {"type":"say","q":"请孩子说一说的要求","sample":"参考说法","lang":"zh 或 en"}
+`
 
+// talkTail 课本讲一讲：作业题和上课要求（%s 是年级）
+var talkTail = `
 作业题（homework，4~6 道；口语交际给空数组）：
 {"type":"choice","stem":"题目","options":["选项","选项","选项"],"answer":"正确选项的原文","explain":"讲解"}
 {"type":"judge","stem":"判断这句话对不对","answer":true,"explain":"讲解"}
@@ -449,6 +491,9 @@ var talkSystem = `你是一位特别会讲课的小学老师，要把课本里�
 - 讲到课本某一页的内容时，用 page 标出那一页的 PDF 页码（材料里“【第 N 页】”的 N）。
 - points 是这一课的知识库：3~6 条，覆盖这一课全部重要知识，学完能拿它复习；mistakes 0~4 条。
 - 所有算式、答案必须正确：写之前自己验算一遍。`
+
+// talkSystem 课本讲一讲的系统提示词（拼起来和拆开前一字不差）
+var talkSystem = talkHead + TalkElemsCommon + TalkElemsMath + talkElemsChinese + talkElemsEnglish + TalkAskSpec + talkTail
 
 var talkSubjectRules = map[string]string{
 	"math": `数学：每个新知识都要配图讲道理——数量关系用线段图（bars），数的大小和加减用数轴（numberline），低年级多用实物（objects），图形用 shape，分数用 fraction，面积、周长和乘法的意义用方格图（grid），统计用 chart，认识钟表用 clock，认识人民币用 money，计算过程用 calc 或竖式（vertical，除法也能列竖式）。
@@ -717,6 +762,72 @@ func NormalizeTalk(raw map[string]any, in TalkInput, canDraw bool) *Talk {
 		}
 	}
 	return t
+}
+
+// NormalizeChecks 小检查题库：只留格式对的，最多 12 道；points 是要点个数（point 超出范围的算 0）
+func NormalizeChecks(raw any, points int) []TalkCheck {
+	out := []TalkCheck{}
+	list, _ := raw.([]any)
+	for _, x := range list {
+		m := jobj(x)
+		if m == nil || len(out) >= 12 {
+			continue
+		}
+		c := TalkCheck{Type: jstr(m, "type"), Stem: clip(firstNonEmpty(jstr(m, "stem"), jstr(m, "q")), 200), Explain: clip(jstr(m, "explain"), 200)}
+		if p, ok := jnum(m, "point"); ok && int(p) >= 0 && int(p) < points {
+			c.Point = int(p)
+		}
+		if c.Stem == "" {
+			continue
+		}
+		switch c.Type {
+		case "choice":
+			c.Options = jstrs(m["options"], 4, 60)
+			ans := jstr(m, "answer")
+			ok := false
+			for _, o := range c.Options {
+				ok = ok || o == ans
+			}
+			if !ok && ans != "" && len(c.Options) > 0 {
+				if i, isLetter := letterIdx[strings.ToUpper(ans[:1])]; isLetter && i < len(c.Options) && (len(ans) == 1 || strings.ContainsAny(ans[1:2], ".、．:： ")) {
+					ans, ok = c.Options[i], true
+				}
+			}
+			if len(c.Options) < 2 || !ok {
+				continue
+			}
+			c.Answer = []string{ans}
+		case "judge":
+			h := normHW(map[string]any{"type": "judge", "stem": c.Stem, "answer": m["answer"]})
+			if h == nil {
+				continue
+			}
+			c.Right = h.Answer[0] == "1"
+		case "order":
+			c.Items = jstrs(firstOf(m, "items", "answer"), 6, 40)
+			if len(c.Items) < 3 {
+				continue
+			}
+		case "fill":
+			c.Answer = jstrs(m["answer"], 6, 40)
+			if len(c.Answer) == 0 {
+				continue
+			}
+		default:
+			continue
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+func firstOf(m map[string]any, keys ...string) any {
+	for _, k := range keys {
+		if v, ok := m[k]; ok && v != nil {
+			return v
+		}
+	}
+	return nil
 }
 
 // normHW 作业题：答案换成练习题的格式（选择题是选项序号，判断题 1 / 0）
@@ -1288,7 +1399,7 @@ func ResumeTalkImages() {
 func AnswerHand(ctx context.Context, in TalkInput, t *Talk, context_, question string, childID int64) (string, error) {
 	sys := fmt.Sprintf(`你正在给%s的孩子上《%s》这节课（%s），孩子举手提了一个问题。
 用 1~4 句口语回答，不超过 120 字，不要用 Markdown、不要列表。先肯定孩子会提问；能引导孩子自己想的，先给一点提示再说答案；
-和这节课无关的问题简短回答后把话题拉回课堂；不确定的事情直说不确定，不要编。`, gradeText(in.Grade), firstNonEmpty(in.LessonTitle, in.UnitTitle), subjectLabel[in.Subject])
+和这节课无关的问题简短回答后把话题拉回课堂；不确定的事情直说不确定，不要编。`, gradeText(in.Grade), firstNonEmpty(in.LessonTitle, in.UnitTitle), firstNonEmpty(subjectLabel[in.Subject], in.BookTitle))
 	var b strings.Builder
 	if t != nil {
 		b.WriteString("这节课的要点：\n")

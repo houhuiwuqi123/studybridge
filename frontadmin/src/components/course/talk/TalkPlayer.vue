@@ -1,5 +1,5 @@
 <template>
-    <div class="talk" :style="{ '--talk-font': FONT }">
+    <div class="talk" :class="{ dark: theme === 'dark' }" :style="{ '--talk-font': FONT }">
         <!-- 顶栏：课题 + 上课方式 / 倍速 / 声音 / 要点 -->
         <div class="bar">
             <div class="bar-title">
@@ -113,7 +113,7 @@
                         </li>
                     </ul>
                     <div class="end-btns">
-                        <button v-if="homework" type="button" class="go" @click="$emit('homework')">✏️ 去做作业</button>
+                        <button v-if="homework" type="button" class="go" @click="$emit('homework')">{{ endLabel ?? '✏️ 去做作业' }}</button>
                         <button type="button" class="tool" @click="restart">↺ 从头再听</button>
                     </div>
                 </section>
@@ -130,7 +130,7 @@
                     </template>
                     <template v-else-if="making || state?.status === 'working'">
                         <n-spin size="small" />
-                        <p class="muted">老师正在备课，大约半分钟到两分钟。<br />可以先去「课本原页」看看，备好了回来就能上课。</p>
+                        <p class="muted">老师正在备课，大约半分钟到两分钟。<br />{{ waitTip ?? '可以先去「课本原页」看看，备好了回来就能上课。' }}</p>
                     </template>
                     <template v-else-if="!talk && state && !state.model_ready">
                         <p class="muted">还没有配置大模型，老师没法备课。<br />请管理员在「AI 模型管理」里添加并填好 API Key。</p>
@@ -212,7 +212,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useDialog, useMessage } from 'naive-ui';
 import TalkItem from './TalkItem.vue';
-import { askLessonTalk, lessonTalk, makeLessonTalk, type Talk, type TalkAsk, type TalkState, type TalkTarget } from '@/api/course';
+import { courseTalkSource, type Talk, type TalkAsk, type TalkSource, type TalkState, type TalkTarget } from '@/api/course';
 import { canRecognize, canSpeak, createRecognizer, prefetchSpeech, speak, stopSpeak, ttsStatus, type Recognizer, type SpeakOptions } from '@/utils/speech';
 import { listFamilyVoices, type FamilyVoice } from '@/api/tts';
 import { enMatch, fillRight, flatSteps, hasPendingImage, readMs, speechParts, type SpeechPart } from '@/utils/talk';
@@ -223,8 +223,27 @@ import { enMatch, fillRight, flatSteps, hasPendingImage, readMs, speechParts, ty
  *   互动 —— 讲到提问时停下来等孩子回答（选一选、填一填、说一说），答完再接着讲
  *   随时可以举手提问；点白板上讲过的地方，从那里接着讲
  */
-const props = defineProps<{ target: TalkTarget; title: string; subject: string; canEdit: boolean; hasPdf: boolean; homework: boolean }>();
-const emit = defineEmits<{ (e: 'homework'): void; (e: 'page', page: number): void }>();
+/**
+ * target：课本的一课；source：别的来源（星辰学院的一颗星），两个给一个
+ * homework：讲完有下一步（课本是去做作业，星辰学院是小检查）；endLabel / endSay 改按钮文字和老师最后那句话；waitTip 备课时的提示
+ * theme：dark 是星辰学院的深空白板（和探索舱一个风格，强调色跟着课程颜色 --c），默认是课本的米色白板
+ */
+const props = defineProps<{
+    target?: TalkTarget;
+    source?: TalkSource;
+    title: string;
+    subject: string;
+    canEdit: boolean;
+    hasPdf: boolean;
+    homework: boolean;
+    endLabel?: string;
+    endSay?: string;
+    waitTip?: string;
+    theme?: 'light' | 'dark';
+}>();
+const emit = defineEmits<{ (e: 'homework'): void; (e: 'page', page: number): void; (e: 'talk', talk: Talk | null): void; (e: 'finished'): void }>();
+const src = computed<TalkSource>(() => props.source ?? courseTalkSource(props.target!));
+const srcKey = () => src.value.key;
 const dialog = useDialog();
 const message = useMessage();
 
@@ -448,7 +467,7 @@ const playFrom = async (i: number) => {
     revealed.value = flat.value.length - 1;
     await nextTick();
     follow(true, 'end');
-    await narrate(props.homework ? '这节课就上到这里，去做作业练一练吧！' : '这节课就上到这里。', my, false);
+    await narrate(props.homework ? (props.endSay ?? '这节课就上到这里，去做作业练一练吧！') : '这节课就上到这里。', my, false);
 };
 /**
  * 停在提问上：互动——一直等孩子答完点“继续”；讲座——倒数 3 秒，公布答案后自己接着讲。
@@ -625,7 +644,6 @@ const openPage = (page: number) => {
 };
 
 // ---------------------------------------------------------------- 备课 / 读讲稿
-const target = () => ({ ...props.target });
 let pollTimer: number | undefined;
 const stopPoll = () => window.clearTimeout(pollTimer);
 /** 别人正在备课时、情境图还在画时：过一会儿再看看 */
@@ -633,9 +651,9 @@ const schedulePoll = (ms: number, tries: number) => {
     stopPoll();
     if (tries <= 0) return;
     pollTimer = window.setTimeout(async () => {
-        const key = JSON.stringify(props.target);
-        const st = await lessonTalk(target()).catch(() => null);
-        if (!st || key !== JSON.stringify(props.target)) return;
+        const key = srcKey();
+        const st = await src.value.load().catch(() => null);
+        if (!st || key !== srcKey()) return;
         state.value = st;
         if (st.status === 'working') schedulePoll(4000, tries - 1);
         else if (hasPendingImage(st.talk)) schedulePoll(10000, tries - 1);
@@ -661,10 +679,10 @@ const load = async () => {
     reset();
     state.value = null;
     loading.value = true;
-    const key = JSON.stringify(props.target);
+    const key = srcKey();
     try {
-        const st = await lessonTalk(target()).catch(() => null);
-        if (key !== JSON.stringify(props.target)) return;
+        const st = await src.value.load().catch(() => null);
+        if (key !== srcKey()) return;
         state.value = st;
         if (st?.status === 'working') schedulePoll(4000, 60);
         else if (hasPendingImage(st?.talk ?? null)) schedulePoll(10000, 30);
@@ -675,15 +693,15 @@ const load = async () => {
 
 const start = async () => {
     if (!talk.value) {
-        const key = JSON.stringify(props.target);
+        const key = srcKey();
         making.value = true;
         try {
-            const r = await makeLessonTalk(target());
-            if (key !== JSON.stringify(props.target)) return;
+            const r = await src.value.make();
+            if (key !== srcKey()) return;
             state.value = { ...(state.value ?? { error: '', model_ready: true, can_draw: false }), status: 'done', talk: r.talk };
             if (hasPendingImage(r.talk)) schedulePoll(10000, 30);
         } catch {
-            if (key === JSON.stringify(props.target)) await load();
+            if (key === srcKey()) await load();
             return;
         } finally {
             making.value = false;
@@ -695,14 +713,14 @@ const start = async () => {
 const regen = () =>
     dialog.warning({
         title: '让老师重新备课',
-        content: '会按课本内容重新备这节课（要调用一次大模型，大约半分钟到两分钟）。现在这一版会被替换掉。',
+        content: '会重新备这节课（要调用一次大模型，大约半分钟到两分钟）。现在这一版会被替换掉。',
         positiveText: '重新备课',
         negativeText: '取消',
         onPositiveClick: async () => {
             reset();
             making.value = true;
             try {
-                const r = await makeLessonTalk({ ...target(), regen: true });
+                const r = await src.value.make(true);
                 state.value = { ...(state.value ?? { error: '', model_ready: true, can_draw: false }), status: 'done', talk: r.talk };
                 if (hasPendingImage(r.talk)) schedulePoll(10000, 30);
             } catch {
@@ -735,7 +753,7 @@ const askTeacher = async () => {
     try {
         const f = flat.value[cur.value];
         const sec = f ? talk.value?.sections[f.sec].title : '';
-        const r = await askLessonTalk({ ...target(), question: q, context: [sec, f?.step.say].filter(Boolean).join('：') });
+        const r = await src.value.ask(q, [sec, f?.step.say].filter(Boolean).join('：'));
         handA.value = r.answer;
         (notes[cur.value] ??= []).push({ q, a: r.answer });
         stopAll();
@@ -898,7 +916,9 @@ const onKey = (e: KeyboardEvent) => {
 watch([() => talk.value?.built_on, teacherVoice, muted], () => warmLesson());
 
 // 换课就重新读讲稿（放在最后：load 里用到的状态都要先声明好）
-watch(() => JSON.stringify(props.target), load, { immediate: true });
+watch(() => srcKey(), load, { immediate: true });
+watch(talk, (t) => emit('talk', t), { immediate: true });
+watch(phase, (p) => p === 'done' && emit('finished'));
 
 let ro: ResizeObserver | null = null;
 onMounted(() => {
@@ -918,19 +938,69 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/* 白板的配色：样式里的颜色都写成 var(--tk-xxx, 原来的颜色)，板书组件 TalkItem / TalkFigure / TalkChars 也一样。
+   默认不定义这些变量，就是课本原来的米色白板；theme="dark" 定义一套深空配色（星辰学院，和探索舱一个风格，强调色跟着课程颜色 --c） */
+.talk.dark {
+    /* 按钮、输入框没写颜色的地方，用浏览器的深色默认色（浅色字） */
+    color-scheme: dark;
+    --tk-ink: #f1f5f9;
+    --tk-ink-2: #cbd5e1;
+    --tk-muted: #94a3b8;
+    --tk-red: #fb7185;
+    --tk-red-strong: #fda4af;
+    --tk-red-soft: rgba(251, 113, 133, 0.12);
+    --tk-red-line: rgba(251, 113, 133, 0.4);
+    --tk-blue: #7dd3fc;
+    --tk-blue-strong: #bae6fd;
+    --tk-blue-soft: rgba(125, 211, 252, 0.1);
+    --tk-blue-line: rgba(125, 211, 252, 0.35);
+    --tk-green: #6ee7b7;
+    --tk-green-strong: #a7f3d0;
+    --tk-green-soft: rgba(52, 211, 153, 0.12);
+    --tk-green-line: rgba(52, 211, 153, 0.4);
+    --tk-purple: #c4b5fd;
+    --tk-purple-line: rgba(196, 181, 253, 0.4);
+    --tk-accent: var(--c, #f59e0b);
+    --tk-accent-strong: color-mix(in srgb, var(--c, #f59e0b) 70%, #fff);
+    --tk-accent-soft: color-mix(in srgb, var(--c, #f59e0b) 12%, transparent);
+    --tk-accent-line: color-mix(in srgb, var(--c, #f59e0b) 45%, transparent);
+    --tk-board: #0c1236;
+    --tk-paper: #141b45;
+    --tk-paper-2: rgba(248, 250, 252, 0.06);
+    --tk-line: rgba(248, 250, 252, 0.14);
+    --tk-frame: color-mix(in srgb, var(--c, #f59e0b) 35%, rgba(248, 250, 252, 0.1));
+    --tk-on-accent: #0b1036;
+    --tk-shade: rgba(0, 0, 0, 0.35);
+    --tk-hi: color-mix(in srgb, var(--c, #f59e0b) 45%, transparent);
+    --tk-hi-soft: color-mix(in srgb, var(--c, #f59e0b) 14%, transparent);
+    --tk-board-glass: rgba(12, 18, 54, 0.7);
+    --tk-blue-a18: rgba(125, 211, 252, 0.2);
+    --tk-blue-a70: rgba(125, 211, 252, 0.7);
+    --tk-blue-a28: rgba(125, 211, 252, 0.3);
+    --tk-blue-a08: rgba(125, 211, 252, 0.08);
+    --tk-accent-a55: color-mix(in srgb, var(--c, #f59e0b) 55%, transparent);
+    --tk-accent-a30: color-mix(in srgb, var(--c, #f59e0b) 30%, transparent);
+    --tk-pen-0: #7dd3fc;
+    --tk-pen-1: #fb7185;
+    --tk-pen-2: #6ee7b7;
+    --tk-pen-3: #c4b5fd;
+    --tk-pen-4: #fcd34d;
+    --tk-pen-5: #f1f5f9;
+}
 .talk {
     display: flex;
     flex-direction: column;
     /* 页面上方还有书架、标签：让底部的播放按钮在一屏里看得到 */
     height: min(calc(100vh - 300px), 820px);
     min-height: 460px;
-    border: 1px solid var(--sb-border);
+    border: 1px solid var(--tk-frame, var(--sb-border));
     border-radius: var(--sb-radius-lg, 14px);
     overflow: hidden;
-    background: #fffdf6;
+    background: var(--tk-board, #fffdf6);
+    color: var(--tk-ink, inherit);
 }
 .muted {
-    color: #8a8270;
+    color: var(--tk-muted, #8a8270);
 }
 .small {
     font-size: 12px;
@@ -944,8 +1014,8 @@ onBeforeUnmount(() => {
     gap: 8px 14px;
     flex-wrap: wrap;
     padding: 8px 12px;
-    border-bottom: 1px solid #efe8d6;
-    background: #fffaf0;
+    border-bottom: 1px solid var(--tk-paper-2, #efe8d6);
+    background: var(--tk-board, #fffaf0);
 }
 .bar-title {
     display: flex;
@@ -959,7 +1029,7 @@ onBeforeUnmount(() => {
     white-space: nowrap;
 }
 .goal {
-    color: #8a8270;
+    color: var(--tk-muted, #8a8270);
     font-size: 13px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -974,29 +1044,29 @@ onBeforeUnmount(() => {
     display: inline-flex;
     padding: 2px;
     border-radius: 999px;
-    background: #f2ecdc;
+    background: var(--tk-paper-2, #f2ecdc);
 }
 .seg button {
     padding: 4px 12px;
     border: 0;
     border-radius: 999px;
     background: none;
-    color: #6b6352;
+    color: var(--tk-ink-2, #6b6352);
     font-size: 13px;
     cursor: pointer;
 }
 .seg button.on {
-    background: #fff;
-    color: #2b2b2b;
+    background: var(--tk-paper, #fff);
+    color: var(--tk-ink, #2b2b2b);
     font-weight: 600;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 .tool {
     padding: 5px 10px;
-    border: 1px solid #e6dcc4;
+    border: 1px solid var(--tk-line, #e6dcc4);
     border-radius: 999px;
-    background: #fff;
-    color: #4a4436;
+    background: var(--tk-paper, #fff);
+    color: var(--tk-ink-2, #4a4436);
     font-size: 13px;
     cursor: pointer;
 }
@@ -1005,8 +1075,8 @@ onBeforeUnmount(() => {
     cursor: default;
 }
 .tool.on {
-    border-color: var(--sb-primary, #f08c2e);
-    color: var(--sb-primary-strong, #c76b12);
+    border-color: var(--tk-accent, var(--sb-primary, #f08c2e));
+    color: var(--tk-accent-strong, var(--sb-primary-strong, #c76b12));
 }
 
 /* 白板 */
@@ -1016,8 +1086,8 @@ onBeforeUnmount(() => {
     overflow: hidden;
     touch-action: none;
     cursor: grab;
-    background-color: #fffdf6;
-    background-image: radial-gradient(#e7dfca 1.1px, transparent 1.2px);
+    background-color: var(--tk-board, #fffdf6);
+    background-image: radial-gradient(var(--tk-line, #e7dfca) 1.1px, transparent 1.2px);
     background-size: 22px 22px;
 }
 .view:active {
@@ -1048,8 +1118,8 @@ onBeforeUnmount(() => {
     font-family: var(--talk-font);
     font-size: 22px;
     font-weight: 700;
-    color: #2b2b2b;
-    background: linear-gradient(transparent 70%, rgba(47, 111, 214, 0.18) 70%) no-repeat left bottom / 100% 100%;
+    color: var(--tk-ink, #2b2b2b);
+    background: linear-gradient(transparent 70%, var(--tk-blue-a18, rgba(47, 111, 214, 0.18)) 70%) no-repeat left bottom / 100% 100%;
     justify-self: start;
     padding: 0 4px;
     animation: fade 0.6s ease-out;
@@ -1063,8 +1133,8 @@ onBeforeUnmount(() => {
     transition: background 0.4s;
 }
 .step.cur {
-    background: rgba(255, 224, 140, 0.22);
-    box-shadow: inset 3px 0 0 rgba(240, 160, 40, 0.55);
+    background: var(--tk-hi-soft, rgba(255, 224, 140, 0.22));
+    box-shadow: inset 3px 0 0 var(--tk-accent-a55, rgba(240, 160, 40, 0.55));
 }
 .step.jumpable {
     cursor: pointer;
@@ -1080,13 +1150,13 @@ onBeforeUnmount(() => {
     border: 0;
     border-radius: 6px;
     background: none;
-    color: #8a8270;
+    color: var(--tk-muted, #8a8270);
     font-size: 12px;
     cursor: pointer;
 }
 .page-link:hover {
     background: rgba(0, 0, 0, 0.05);
-    color: #4a4436;
+    color: var(--tk-ink-2, #4a4436);
 }
 @keyframes fade {
     from {
@@ -1100,16 +1170,16 @@ onBeforeUnmount(() => {
     gap: 8px;
     width: 100%;
     padding: 12px 14px;
-    border: 2px solid #f0c674;
+    border: 2px solid var(--tk-accent-line, #f0c674);
     border-radius: 14px;
-    background: #fffbea;
+    background: var(--tk-accent-soft, #fffbea);
     cursor: default;
     animation: fade 0.4s ease-out;
 }
 .ask-q {
     font-family: var(--talk-font);
     font-size: 18px;
-    color: #2b2b2b;
+    color: var(--tk-ink, #2b2b2b);
 }
 .opts {
     display: flex;
@@ -1118,25 +1188,25 @@ onBeforeUnmount(() => {
 }
 .opt {
     padding: 6px 14px;
-    border: 2px solid #e2d6b4;
+    border: 2px solid var(--tk-line, #e2d6b4);
     border-radius: 10px;
-    background: #fff;
+    background: var(--tk-paper, #fff);
     font-family: var(--talk-font);
     font-size: 17px;
     cursor: pointer;
 }
 .opt:not(:disabled):hover {
-    border-color: #f0a028;
+    border-color: var(--tk-accent, #f0a028);
 }
 .opt.right {
-    border-color: #2a9d6f;
-    background: #e8f7ef;
-    color: #1d7a55;
+    border-color: var(--tk-green, #2a9d6f);
+    background: var(--tk-green-soft, #e8f7ef);
+    color: var(--tk-green-strong, #1d7a55);
 }
 .opt.wrong {
-    border-color: #e0533d;
-    background: #fdeceb;
-    color: #b4402f;
+    border-color: var(--tk-red, #e0533d);
+    background: var(--tk-red-soft, #fdeceb);
+    color: var(--tk-red-strong, #b4402f);
     text-decoration: line-through;
 }
 .opt:disabled {
@@ -1154,34 +1224,34 @@ onBeforeUnmount(() => {
     flex: 1 1 140px;
     min-width: 0;
     padding: 6px 10px;
-    border: 2px solid #e2d6b4;
+    border: 2px solid var(--tk-line, #e2d6b4);
     border-radius: 10px;
-    background: #fff;
+    background: var(--tk-paper, #fff);
     font-family: var(--talk-font);
     font-size: 17px;
 }
 .mic {
     padding: 6px 12px;
-    border: 2px solid #9bb8e6;
+    border: 2px solid var(--tk-blue-line, #9bb8e6);
     border-radius: 999px;
-    background: #fff;
-    color: #2f6fd6;
+    background: var(--tk-paper, #fff);
+    color: var(--tk-blue, #2f6fd6);
     font-size: 14px;
     cursor: pointer;
 }
 .mic.on {
-    background: #2f6fd6;
-    color: #fff;
+    background: var(--tk-blue, #2f6fd6);
+    color: var(--tk-on-accent, #fff);
     animation: pulse 1.2s infinite;
 }
 @keyframes pulse {
     50% {
-        box-shadow: 0 0 0 6px rgba(47, 111, 214, 0.18);
+        box-shadow: 0 0 0 6px var(--tk-blue-a18, rgba(47, 111, 214, 0.18));
     }
 }
 .think {
     font-family: var(--talk-font);
-    color: #b07a10;
+    color: var(--tk-accent-strong, #b07a10);
     animation: pulse-t 1.2s infinite;
 }
 @keyframes pulse-t {
@@ -1196,8 +1266,8 @@ onBeforeUnmount(() => {
     height: 26px;
     margin-left: 4px;
     border-radius: 50%;
-    background: #f0a028;
-    color: #fff;
+    background: var(--tk-accent, #f0a028);
+    color: var(--tk-on-accent, #fff);
     font-size: 15px;
 }
 .check {
@@ -1205,9 +1275,9 @@ onBeforeUnmount(() => {
     gap: 8px;
     width: 100%;
     padding: 12px 14px;
-    border: 2px dashed #9bb8e6;
+    border: 2px dashed var(--tk-blue-line, #9bb8e6);
     border-radius: 14px;
-    background: #f3f7ff;
+    background: var(--tk-blue-soft, #f3f7ff);
     font-family: var(--talk-font);
     font-size: 17px;
     cursor: default;
@@ -1224,30 +1294,30 @@ onBeforeUnmount(() => {
     border-radius: 999px;
     font-size: 13px;
     font-weight: 600;
-    color: #fff;
-    background: #2f6fd6;
+    color: var(--tk-on-accent, #fff);
+    background: var(--tk-blue, #2f6fd6);
 }
 .turn-hint.lecture {
-    background: #f0a028;
+    background: var(--tk-accent, #f0a028);
 }
 .res {
     display: grid;
     gap: 2px;
     font-size: 14px;
-    color: #4a4436;
+    color: var(--tk-ink-2, #4a4436);
 }
 .res b {
     font-size: 15px;
 }
 .res.right b,
 .res.said b {
-    color: #1d7a55;
+    color: var(--tk-green-strong, #1d7a55);
 }
 .res.wrong {
-    color: #b4402f;
+    color: var(--tk-red-strong, #b4402f);
 }
 .sample {
-    color: #2f6fd6;
+    color: var(--tk-blue, #2f6fd6);
 }
 .match {
     display: flex;
@@ -1260,20 +1330,20 @@ onBeforeUnmount(() => {
 .match span {
     padding: 0 4px;
     border-radius: 4px;
-    color: #9a8f74;
-    background: #f3efe4;
+    color: var(--tk-muted, #9a8f74);
+    background: var(--tk-paper-2, #f3efe4);
 }
 .match span.ok {
-    color: #1d7a55;
-    background: #e8f7ef;
+    color: var(--tk-green-strong, #1d7a55);
+    background: var(--tk-green-soft, #e8f7ef);
 }
 .go {
     justify-self: start;
     padding: 7px 18px;
     border: 0;
     border-radius: 999px;
-    background: var(--sb-primary, #f08c2e);
-    color: #fff;
+    background: var(--tk-accent, var(--sb-primary, #f08c2e));
+    color: var(--tk-on-accent, #fff);
     font-size: 14px;
     font-weight: 600;
     cursor: pointer;
@@ -1290,7 +1360,7 @@ onBeforeUnmount(() => {
     padding: 0;
     border: 0;
     background: none;
-    color: #8a8270;
+    color: var(--tk-muted, #8a8270);
     font-size: 12px;
     text-decoration: underline;
     cursor: pointer;
@@ -1299,19 +1369,19 @@ onBeforeUnmount(() => {
     width: 100%;
     padding: 10px 12px;
     border-radius: 4px 14px 14px 14px;
-    background: #eaf2ff;
+    background: var(--tk-blue-soft, #eaf2ff);
     transform: rotate(-0.6deg);
     cursor: default;
 }
 .hq {
     font-size: 13px;
-    color: #4a5a7a;
+    color: var(--tk-ink-2, #4a5a7a);
 }
 .ha {
     margin-top: 4px;
     font-family: var(--talk-font);
     font-size: 16px;
-    color: #1f3f8a;
+    color: var(--tk-blue-strong, #1f3f8a);
 }
 
 /* 讲完了 */
@@ -1328,7 +1398,7 @@ onBeforeUnmount(() => {
 }
 .end-points li span {
     display: block;
-    color: #666;
+    color: var(--tk-muted, #666);
     font-size: 14px;
 }
 .end-btns {
@@ -1344,7 +1414,7 @@ onBeforeUnmount(() => {
     display: grid;
     place-items: center;
     padding: 16px;
-    background: rgba(255, 253, 246, 0.6);
+    background: var(--tk-board-glass, rgba(255, 253, 246, 0.6));
     cursor: default;
 }
 .cover-card {
@@ -1353,11 +1423,11 @@ onBeforeUnmount(() => {
     gap: 10px;
     max-width: 440px;
     padding: 28px 32px;
-    border: 1px solid #efe5cc;
+    border: 1px solid var(--tk-paper-2, #efe5cc);
     border-radius: 20px;
-    background: #fff;
+    background: var(--tk-paper, #fff);
     text-align: center;
-    box-shadow: 0 10px 30px rgba(120, 90, 30, 0.08);
+    box-shadow: 0 10px 30px var(--tk-shade, rgba(120, 90, 30, 0.08));
 }
 .cover-icon {
     font-size: 40px;
@@ -1375,19 +1445,19 @@ onBeforeUnmount(() => {
     font-size: 13px;
 }
 .err {
-    color: #b4402f;
+    color: var(--tk-red-strong, #b4402f);
     font-size: 13px;
 }
 .start {
     padding: 10px 30px;
     border: 0;
     border-radius: 999px;
-    background: var(--sb-primary, #f08c2e);
-    color: #fff;
+    background: var(--tk-accent, var(--sb-primary, #f08c2e));
+    color: var(--tk-on-accent, #fff);
     font-size: 17px;
     font-weight: 700;
     cursor: pointer;
-    box-shadow: 0 4px 12px rgba(240, 140, 46, 0.3);
+    box-shadow: 0 4px 12px var(--tk-accent-a30, rgba(240, 140, 46, 0.3));
 }
 .follow {
     position: absolute;
@@ -1395,9 +1465,9 @@ onBeforeUnmount(() => {
     bottom: 14px;
     transform: translateX(-50%);
     padding: 6px 14px;
-    border: 1px solid #e6dcc4;
+    border: 1px solid var(--tk-line, #e6dcc4);
     border-radius: 999px;
-    background: #fff;
+    background: var(--tk-paper, #fff);
     font-size: 13px;
     cursor: pointer;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
@@ -1410,11 +1480,11 @@ onBeforeUnmount(() => {
     align-items: center;
     gap: 2px;
     padding: 2px;
-    border: 1px solid #e6dcc4;
+    border: 1px solid var(--tk-line, #e6dcc4);
     border-radius: 999px;
-    background: #fff;
+    background: var(--tk-paper, #fff);
     font-size: 12px;
-    color: #6b6352;
+    color: var(--tk-ink-2, #6b6352);
 }
 .zoom button {
     width: 26px;
@@ -1439,10 +1509,10 @@ onBeforeUnmount(() => {
     width: min(320px, calc(100% - 20px));
     overflow: auto;
     padding: 14px 16px;
-    border: 1px solid #efe5cc;
+    border: 1px solid var(--tk-paper-2, #efe5cc);
     border-radius: 14px;
-    background: #fff;
-    box-shadow: -6px 0 20px rgba(120, 90, 30, 0.08);
+    background: var(--tk-paper, #fff);
+    box-shadow: -6px 0 20px var(--tk-shade, rgba(120, 90, 30, 0.08));
     cursor: default;
 }
 .kb-head {
@@ -1455,7 +1525,7 @@ onBeforeUnmount(() => {
     border: 0;
     background: none;
     cursor: pointer;
-    color: #8a8270;
+    color: var(--tk-muted, #8a8270);
 }
 .kb-list {
     display: grid;
@@ -1466,12 +1536,12 @@ onBeforeUnmount(() => {
 }
 .kb-list li span {
     display: block;
-    color: #666;
+    color: var(--tk-muted, #666);
     font-size: 13px;
     line-height: 1.6;
 }
 .kb-list.warn {
-    color: #8a4b12;
+    color: var(--tk-accent-strong, #8a4b12);
 }
 .kb-sub {
     margin: 14px 0 6px;
@@ -1499,9 +1569,9 @@ onBeforeUnmount(() => {
     display: grid;
     gap: 10px;
     padding: 14px;
-    border: 1px solid #d6e2f5;
+    border: 1px solid var(--tk-blue-line, #d6e2f5);
     border-radius: 16px;
-    background: #fff;
+    background: var(--tk-paper, #fff);
     box-shadow: 0 8px 28px rgba(30, 60, 120, 0.14);
     cursor: default;
 }
@@ -1517,7 +1587,7 @@ onBeforeUnmount(() => {
     flex: 1;
     resize: none;
     padding: 8px 10px;
-    border: 2px solid #d6e2f5;
+    border: 2px solid var(--tk-blue-line, #d6e2f5);
     border-radius: 10px;
     font: inherit;
     font-size: 15px;
@@ -1525,10 +1595,10 @@ onBeforeUnmount(() => {
 .hand-a {
     padding: 10px 12px;
     border-radius: 12px;
-    background: #eaf2ff;
+    background: var(--tk-blue-soft, #eaf2ff);
     font-family: var(--talk-font);
     font-size: 16px;
-    color: #1f3f8a;
+    color: var(--tk-blue-strong, #1f3f8a);
     line-height: 1.6;
 }
 .hand-btns {
@@ -1542,14 +1612,14 @@ onBeforeUnmount(() => {
     display: grid;
     gap: 6px;
     padding: 8px 12px 10px;
-    border-top: 1px solid #efe8d6;
-    background: #fffaf0;
+    border-top: 1px solid var(--tk-paper-2, #efe8d6);
+    background: var(--tk-board, #fffaf0);
 }
 .caption {
     min-height: 22px;
     text-align: center;
     font-size: 14px;
-    color: #4a4436;
+    color: var(--tk-ink-2, #4a4436);
     line-height: 1.6;
 }
 .ctrl-row {
@@ -1563,7 +1633,7 @@ onBeforeUnmount(() => {
     padding-right: 70px;
     text-align: right;
     font-size: 12px;
-    color: #8a8270;
+    color: var(--tk-muted, #8a8270);
     font-variant-numeric: tabular-nums;
 }
 .ctrl-mid {
@@ -1574,9 +1644,9 @@ onBeforeUnmount(() => {
 .round {
     width: 36px;
     height: 36px;
-    border: 1px solid #e6dcc4;
+    border: 1px solid var(--tk-line, #e6dcc4);
     border-radius: 50%;
-    background: #fff;
+    background: var(--tk-paper, #fff);
     font-size: 14px;
     cursor: pointer;
 }
@@ -1584,8 +1654,8 @@ onBeforeUnmount(() => {
     width: 46px;
     height: 46px;
     border: 0;
-    background: var(--sb-primary, #f08c2e);
-    color: #fff;
+    background: var(--tk-accent, var(--sb-primary, #f08c2e));
+    color: var(--tk-on-accent, #fff);
     font-size: 18px;
 }
 .round:disabled {
@@ -1594,10 +1664,10 @@ onBeforeUnmount(() => {
 }
 .hand-btn {
     padding: 7px 14px;
-    border: 1px solid #d6e2f5;
+    border: 1px solid var(--tk-blue-line, #d6e2f5);
     border-radius: 999px;
-    background: #fff;
-    color: #2f6fd6;
+    background: var(--tk-paper, #fff);
+    color: var(--tk-blue, #2f6fd6);
     font-size: 14px;
     cursor: pointer;
 }

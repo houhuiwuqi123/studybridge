@@ -48,6 +48,12 @@ func migrate(ctx context.Context) error {
 	// 老库补字段（建表语句只在新库生效）：已经有了就跳过
 	for _, c := range []struct{ table, column, ddl string }{
 		{"course_book_file", "sha256", "ADD COLUMN `sha256` CHAR(64) NOT NULL DEFAULT '' COMMENT '文件内容的 SHA-256：同一份电子课本只整理一次' AFTER `path`"},
+		{"lab_star", "mastery", "ADD COLUMN `mastery` TINYINT NOT NULL DEFAULT -1 COMMENT '小检查第一次就答对的比例（0~100），-1 没做过' AFTER `learned_on`"},
+		{"lab_star", "tryit", "ADD COLUMN `tryit` TEXT NULL COMMENT '课后动手做：孩子说的结果'"},
+		{"lab_star", "tryit_photo", "ADD COLUMN `tryit_photo` VARCHAR(255) NOT NULL DEFAULT '' COMMENT '课后动手做的照片'"},
+		{"lab_star", "tryit_on", "ADD COLUMN `tryit_on` INT UNSIGNED NOT NULL DEFAULT 0"},
+		{"lab_star", "review_on", "ADD COLUMN `review_on` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '下次复习的时间（0 还没排）'"},
+		{"lab_star", "review_step", "ADD COLUMN `review_step` TINYINT NOT NULL DEFAULT 0 COMMENT '复习到第几轮（间隔 2 / 7 / 21 / 60 天）'"},
 	} {
 		n, err := g.DB().GetCount(ctx, "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?", c.table, c.column)
 		if err != nil {

@@ -115,7 +115,7 @@ onBeforeUnmount(() => (writers.length = 0));
 .py {
     font-family: 'Segoe UI', 'Arial', sans-serif;
     font-size: 17px;
-    color: #2f6fd6;
+    color: var(--tk-blue, #2f6fd6);
     min-height: 22px;
 }
 .tzg {
@@ -130,12 +130,12 @@ onBeforeUnmount(() => (writers.length = 0));
     height: 100%;
 }
 .grid rect {
-    fill: #fff;
-    stroke: #e0533d;
+    fill: var(--tk-paper, #fff);
+    stroke: var(--tk-red, #e0533d);
     stroke-width: 2;
 }
 .grid line {
-    stroke: #e0533d;
+    stroke: var(--tk-red, #e0533d);
     stroke-width: 1;
     stroke-dasharray: 4 4;
     opacity: 0.6;
@@ -148,7 +148,7 @@ onBeforeUnmount(() => (writers.length = 0));
     font-family: 'KaiTi', 'STKaiti', '楷体', 'Kaiti SC', serif;
     font-size: 62px;
     line-height: 1;
-    color: #2b2b2b;
+    color: var(--tk-ink, #2b2b2b);
 }
 .writer {
     position: absolute;
@@ -157,11 +157,11 @@ onBeforeUnmount(() => (writers.length = 0));
 .word {
     font-family: var(--talk-font);
     font-size: 15px;
-    color: #555;
+    color: var(--tk-ink-2, #555);
 }
 .hint {
     font-size: 12px;
-    color: #9a8f74;
+    color: var(--tk-muted, #9a8f74);
 }
 .ink {
     opacity: 0;

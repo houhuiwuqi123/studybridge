@@ -22,8 +22,8 @@ func TestSplitSQL(t *testing.T) {
 			total++
 		}
 	}
-	if total != 62 {
-		t.Errorf("want 62 tables, got %d", total)
+	if total != 64 {
+		t.Errorf("want 64 tables, got %d", total)
 	}
 }
 

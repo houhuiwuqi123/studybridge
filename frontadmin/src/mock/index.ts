@@ -1946,6 +1946,19 @@ const routes: Record<string, Handler> = {
     D.labGames[child.id] = g;
     return structuredClone(g);
   },
+  // 演示：没有大模型备课，学一学直接看图文版；导师用简单的规则回一句
+  'GET lab/star/talk': (p, { user }) => {
+    childOr404(user, p.child_id);
+    return { status: 'none', talk: null, error: '', model_ready: false, can_draw: false, band: 'mid' };
+  },
+  'POST lab/ai/mentor': async (p, { user }) => {
+    childOr404(user, p.child_id);
+    await delay(600);
+    if (p.reply) return { wrap: '你又多想了一步，这就是工程师的样子！', retry: false, ai: false };
+    const plan = String(p.plan ?? '');
+    if (plan.trim().length < 6) return { praise: '先别急着交，你一定有自己的想法！', followup: '试着写“我会先……”', retry: true, ai: false };
+    return { praise: '你已经写出了自己的办法，很好！', checks: { knowledge: true, concrete: plan.length >= 30, risk: /如果|万一|可能/.test(plan) }, followup: '如果你的办法没成功，最可能是哪里出了问题？你会怎么改？', retry: false, ai: false };
+  },
   'POST lab/ai/scenario': async (p, { user }) => {
     childOr404(user, p.child_id);
     const node = GRAPHS[p.course as CourseKey]?.find((n) => n.id === p.node) ?? fail('没有这颗星');

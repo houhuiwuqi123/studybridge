@@ -131,7 +131,7 @@ const letterParts = (word: string, letters: string) => {
     if (i < word.length) out.push({ t: word.slice(i), hit: false });
     return out;
 };
-const PENS = ['#2f6fd6', '#e0533d', '#2a9d6f', '#8a5cd0', '#d98a00', '#2b2b2b'];
+const PENS = ['var(--tk-pen-0, #2f6fd6)', 'var(--tk-pen-1, #e0533d)', 'var(--tk-pen-2, #2a9d6f)', 'var(--tk-pen-3, #8a5cd0)', 'var(--tk-pen-4, #d98a00)', 'var(--tk-pen-5, #2b2b2b)'];
 
 /** 后端给的 /media/... 要接上接口地址（开发时网页和后端不在一个端口） */
 const mediaUrl = (u: string) => (/^https?:/.test(u) ? u : import.meta.env.VITE_API_BASE.replace(/\/$/, '') + u);
@@ -177,7 +177,7 @@ const segs = computed(() => {
 }
 .t-text {
     font-family: var(--talk-font);
-    color: #2b2b2b;
+    color: var(--tk-ink, #2b2b2b);
     line-height: 1.6;
     white-space: pre-wrap;
 }
@@ -193,11 +193,11 @@ const segs = computed(() => {
 }
 .size-small {
     font-size: 15px;
-    color: #555;
+    color: var(--tk-ink-2, #555);
 }
 /* 荧光笔：从左往右涂上去 */
 .hl {
-    background: linear-gradient(transparent 45%, rgba(255, 213, 0, 0.55) 45%, rgba(255, 213, 0, 0.55) 92%, transparent 92%) no-repeat;
+    background: linear-gradient(transparent 45%, var(--tk-hi, rgba(255, 213, 0, 0.55)) 45%, var(--tk-hi, rgba(255, 213, 0, 0.55)) 92%, transparent 92%) no-repeat;
     background-size: 0 100%;
     animation: hl 0.6s ease-out forwards;
 }
@@ -215,7 +215,7 @@ const segs = computed(() => {
     content: '';
     position: absolute;
     inset: -3px -7px;
-    border: 2px solid #e0533d;
+    border: 2px solid var(--tk-red, #e0533d);
     border-radius: 50%;
     transform: rotate(-3deg) scale(0.4);
     opacity: 0;
@@ -231,7 +231,7 @@ const segs = computed(() => {
 .t-calc {
     font-size: 22px;
     line-height: 1.7;
-    color: #2b2b2b;
+    color: var(--tk-ink, #2b2b2b);
 }
 .t-objects {
     margin: 0;
@@ -247,7 +247,7 @@ const segs = computed(() => {
     max-width: 150px;
     gap: 2px;
     padding: 6px 8px;
-    border: 2px dashed #9bb8e6;
+    border: 2px dashed var(--tk-blue-line, #9bb8e6);
     border-radius: 14px;
     font-size: 22px;
     line-height: 1.2;
@@ -258,7 +258,7 @@ const segs = computed(() => {
     margin-top: 6px;
     font-family: var(--talk-font);
     font-size: 15px;
-    color: #555;
+    color: var(--tk-ink-2, #555);
 }
 .t-table {
     border-collapse: collapse;
@@ -267,12 +267,12 @@ const segs = computed(() => {
 }
 .t-table th,
 .t-table td {
-    border: 1.5px solid #555;
+    border: 1.5px solid var(--tk-ink-2, #555);
     padding: 4px 12px;
     text-align: center;
 }
 .t-table th {
-    background: rgba(47, 111, 214, 0.08);
+    background: var(--tk-blue-a08, rgba(47, 111, 214, 0.08));
 }
 .flow-row {
     display: flex;
@@ -286,17 +286,17 @@ const segs = computed(() => {
     border-radius: 6px;
     font-family: var(--talk-font);
     font-size: 17px;
-    color: #2b2b2b;
-    background: #fff;
+    color: var(--tk-ink, #2b2b2b);
+    background: var(--tk-paper, #fff);
 }
 .arrow {
     font-size: 20px;
-    color: #555;
+    color: var(--tk-ink-2, #555);
 }
 .t-poem {
     font-family: var(--talk-font);
     text-align: center;
-    color: #2b2b2b;
+    color: var(--tk-ink, #2b2b2b);
 }
 .p-title {
     font-size: 24px;
@@ -304,7 +304,7 @@ const segs = computed(() => {
 }
 .p-author {
     font-size: 15px;
-    color: #666;
+    color: var(--tk-muted, #666);
     margin-bottom: 4px;
 }
 .p-line {
@@ -328,21 +328,21 @@ const segs = computed(() => {
     font: inherit;
 }
 .en-line:hover {
-    background: rgba(47, 111, 214, 0.07);
+    background: var(--tk-blue-a08, rgba(47, 111, 214, 0.07));
 }
 .en-line .en {
     font-family: 'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', var(--talk-font);
     font-size: 18px;
-    color: #1f3f8a;
+    color: var(--tk-blue-strong, #1f3f8a);
 }
 .en-line .en b {
-    color: #e0533d;
+    color: var(--tk-red, #e0533d);
     font-weight: 600;
 }
 .en-line .zh {
     font-family: var(--talk-font);
     font-size: 14px;
-    color: #777;
+    color: var(--tk-muted, #777);
 }
 .t-words {
     display: flex;
@@ -355,14 +355,14 @@ const segs = computed(() => {
     gap: 2px;
     min-width: 92px;
     padding: 8px 12px;
-    border: 2px solid #d6e2f5;
+    border: 2px solid var(--tk-blue-line, #d6e2f5);
     border-radius: 14px;
-    background: #fff;
+    background: var(--tk-paper, #fff);
     cursor: pointer;
     font: inherit;
 }
 .wcard:hover {
-    border-color: #2f6fd6;
+    border-color: var(--tk-blue, #2f6fd6);
 }
 .w-emoji {
     font-size: 30px;
@@ -371,17 +371,17 @@ const segs = computed(() => {
 .w-en {
     font-family: 'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', var(--talk-font);
     font-size: 19px;
-    color: #1f3f8a;
+    color: var(--tk-blue-strong, #1f3f8a);
 }
 .w-ipa {
     font-family: 'Segoe UI', 'Lucida Sans Unicode', sans-serif;
     font-size: 13px;
-    color: #777;
+    color: var(--tk-muted, #777);
 }
 .w-zh {
     font-family: var(--talk-font);
     font-size: 14px;
-    color: #555;
+    color: var(--tk-ink-2, #555);
 }
 .t-phonics {
     display: grid;
@@ -395,12 +395,12 @@ const segs = computed(() => {
 .ph-letters {
     font-family: 'Segoe Print', 'Comic Sans MS', var(--talk-font);
     font-size: 34px;
-    color: #e0533d;
+    color: var(--tk-red, #e0533d);
 }
 .ph-sound {
     font-family: 'Segoe UI', 'Lucida Sans Unicode', sans-serif;
     font-size: 20px;
-    color: #2f6fd6;
+    color: var(--tk-blue, #2f6fd6);
 }
 .ph-words {
     display: flex;
@@ -409,16 +409,16 @@ const segs = computed(() => {
 }
 .ph-word {
     padding: 4px 12px;
-    border: 2px solid #e6dcc4;
+    border: 2px solid var(--tk-line, #e6dcc4);
     border-radius: 10px;
-    background: #fff;
+    background: var(--tk-paper, #fff);
     font-family: 'Segoe Print', 'Comic Sans MS', var(--talk-font);
     font-size: 20px;
-    color: #2b2b2b;
+    color: var(--tk-ink, #2b2b2b);
     cursor: pointer;
 }
 .ph-word .hit {
-    color: #e0533d;
+    color: var(--tk-red, #e0533d);
     font-weight: 700;
     text-decoration: underline;
     text-underline-offset: 4px;
@@ -439,9 +439,9 @@ const segs = computed(() => {
     width: 100%;
     max-width: 380px;
     aspect-ratio: 3 / 2;
-    border: 2px dashed #d8cfb8;
+    border: 2px dashed var(--tk-line, #d8cfb8);
     border-radius: 10px;
-    color: #9a8f74;
+    color: var(--tk-muted, #9a8f74);
     font-size: 15px;
 }
 @media (prefers-reduced-motion: reduce) {

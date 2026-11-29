@@ -17,6 +17,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_TITLE="Study Bridges"
 BACKEND="$ROOT/backend"
 WEB="$ROOT/frontadmin"
+# 认自己的网页开发服务器：命令行里有本项目的 vite 路径（别的项目的 vite 也可能占着同一个端口，不能当成自己的，更不能停掉）
+WEB_KEY="$(basename "$ROOT").frontadmin.node_modules.vite"
 RUN="$ROOT/.run"
 WEB_PORT="${WEB_PORT:-5174}"
 VOICE="$ROOT/voice"
@@ -141,11 +143,14 @@ start_backend() {
 start_web() {
   local pid; pid=$(port_pid "$WEB_PORT")
   if [ -n "$pid" ]; then
-    if proc_cmd "$pid" | grep -q "vite"; then ok "网页开发服务器已经在运行（PID $pid）"; echo "$pid" > "$RUN/web.pid"; return 0; fi
-    bad "端口 $WEB_PORT 被别的程序占着（PID $pid），网页开发服务器没有启动"; return 1
+    if proc_cmd "$pid" | grep -qi "$WEB_KEY"; then ok "网页开发服务器已经在运行（PID $pid）"; echo "$pid" > "$RUN/web.pid"; return 0; fi
+    bad "端口 $WEB_PORT 被别的程序占着（PID $pid：$(proc_cmd "$pid" | cut -c1-120)），网页开发服务器没有启动；换个端口：WEB_PORT=5175 ./local.sh start"; return 1
   fi
   [ -d "$WEB/node_modules" ] || { echo "  安装网页依赖（第一次）…"; ( cd "$WEB" && nice -n 19 npm install --no-audit --no-fund ) || return 1; }
-  spawn web "$WEB" node node_modules/vite/bin/vite.js --port "$WEB_PORT" --strictPort >/dev/null
+  # vite 用绝对路径启动：命令行里带着本项目的路径，status / stop 才认得出是自己的
+  local vite="$WEB/node_modules/vite/bin/vite.js"
+  [ "$OS" = win ] && vite=$(cygpath -w "$vite")
+  spawn web "$WEB" node "$vite" --port "$WEB_PORT" --strictPort >/dev/null
   pid=$(tr -d '\r\n ' < "$RUN/web.pid" 2>/dev/null)
   for _ in $(seq 1 30); do
     if curl -fsS -m 2 -o /dev/null "http://localhost:$WEB_PORT/" 2>/dev/null; then ok "网页开发服务器已启动：http://localhost:$WEB_PORT/（PID $pid）"; return 0; fi
@@ -211,7 +216,7 @@ cmd_start() {
 
 cmd_stop() {
   echo "${C_B}停止 $APP_TITLE（本地开发）${C_0}"
-  stop_one web "$WEB_PORT" "vite"
+  stop_one web "$WEB_PORT" "$WEB_KEY"
   stop_one backend "$API_PORT" "studybridge"
   stop_one voice "$VOICE_PORT" "voice-server"
 }
@@ -235,7 +240,7 @@ cmd_status() {
   echo "        目录 $ROOT   配置 $(conf_file | sed "s#^$ROOT/##")"
   echo "$LINE"
   row "backend  ($EXE)" "$API_PORT" "studybridge"
-  row "frontend (vite)" "$WEB_PORT" "vite"
+  row "frontend (vite)" "$WEB_PORT" "$WEB_KEY"
   row "voice    (本地语音)" "$VOICE_PORT" "voice-server"
   echo "$LINE"
   local h

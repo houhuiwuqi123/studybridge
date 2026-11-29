@@ -13,6 +13,7 @@
                     <p class="motto">循此苦旅，直抵星辰</p>
                     <p class="vision">“循此苦旅，直抵星辰。” 致力于以第一性原理、系统博弈与硬核工程精神，重塑下一代探索者的思维边界。</p>
                     <p class="hint"><span aria-hidden="true">✦</span> 点一颗闪耀的星辰，开始探索</p>
+                    <button v-if="reviewDue > 0" type="button" class="lib-btn review-chip" @click="reviewOpen = true">🔁 今天有 {{ Math.min(reviewDue, 5) }} 张复习卡，几分钟就好</button>
                 </div>
                 <nav class="index" aria-label="四颗星辰">
                     <button
@@ -43,6 +44,14 @@
                         <button type="button" class="lib-btn" @click="openLib()">
                             <span aria-hidden="true">📚</span> 知识库
                             <small>{{ libRead.length }}/{{ libTotal }} 已读</small>
+                        </button>
+                        <button type="button" class="lib-btn" :class="{ hot: reviewDue > 0 }" @click="reviewOpen = true">
+                            <span aria-hidden="true">🔁</span> 复习
+                            <small>{{ reviewDue > 0 ? `${Math.min(reviewDue, 5)} 张待复习` : '今天没有' }}</small>
+                        </button>
+                        <button type="button" class="lib-btn" :class="{ dim: lit.length < PROJECT_UNLOCK }" @click="projectOpen = true">
+                            <span aria-hidden="true">🏗️</span> 综合任务
+                            <small>{{ lit.length >= PROJECT_UNLOCK ? '已解锁' : `点亮 ${lit.length}/${PROJECT_UNLOCK} 解锁` }}</small>
                         </button>
                     </div>
                     <span class="code">{{ course.code }} · {{ course.en }}</span>
@@ -129,6 +138,9 @@
             </template>
         </section>
 
+        <ReviewCards v-if="reviewOpen && family.currentId" :child-id="family.currentId" @close="closeReview" />
+        <ProjectPlayer v-if="projectOpen && course && family.currentId" :child-id="family.currentId" :course="course" @close="projectOpen = false" />
+
         <StarExplore
             v-if="explore && course"
             :course="course"
@@ -157,7 +169,9 @@ import OrbitScene from '@/components/lab/OrbitScene.vue';
 import StarExplore from '@/components/lab/StarExplore.vue';
 import TeamPlaza from '@/components/lab/TeamPlaza.vue';
 import StarLibrary from '@/components/lab/StarLibrary.vue';
-import { labGameProgress, labHall, saveLabGame, type GameProgress, type LabChallengeItem } from '@/api/lab';
+import ReviewCards from '@/components/lab/ReviewCards.vue';
+import ProjectPlayer from '@/components/lab/ProjectPlayer.vue';
+import { labGameProgress, labHall, reviewCards, saveLabGame, type GameProgress, type LabChallengeItem } from '@/api/lab';
 import { libEntries, libEntriesOfStar } from '@/utils/academyLibrary';
 import { useCurrentChild } from '@/utils/child';
 import { COURSES, GRAPHS, courseOf, deckOf, nodeState, type CourseKey, type KNode, type NodeState } from '@/utils/academy';
@@ -180,6 +194,22 @@ const load = async (id: number) => {
     const [r, g] = await Promise.all([labHall(id), labGameProgress(id)]);
     labs.value = r.list;
     games.value = g;
+    void loadReview(id);
+};
+
+// ---------------------------------------------------------------- 学习闭环：复习卡、综合任务
+/** 一门课点亮几颗星解锁综合任务（和后端 academy.ProjectUnlock 一样） */
+const PROJECT_UNLOCK = 4;
+const reviewDue = ref(0);
+const reviewOpen = ref(false);
+const projectOpen = ref(false);
+const loadReview = async (id: number) => {
+    const r = await reviewCards(id).catch(() => null);
+    reviewDue.value = r?.due ?? 0;
+};
+const closeReview = () => {
+    reviewOpen.value = false;
+    if (family.currentId) void loadReview(family.currentId);
 };
 const { family } = useCurrentChild(load);
 const me = computed(() => ({ name: family.current?.nickname || family.current?.name || '我', avatar: family.current?.avatar || '🙂' }));
@@ -556,6 +586,17 @@ watch(
     font-size: 11px;
     color: #cbd5e1;
     font-variant-numeric: tabular-nums;
+}
+.lib-btn.hot {
+    border-color: #fbbf24;
+    box-shadow: 0 0 14px rgba(251, 191, 36, 0.35);
+}
+.lib-btn.dim {
+    opacity: 0.7;
+}
+.review-chip {
+    --c: #fbbf24;
+    margin-top: 14px;
 }
 .lib-link {
     display: flex;

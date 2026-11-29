@@ -31,6 +31,13 @@ type starRow struct {
 	LitOn     int64  `json:"lit_on"`
 	Challenge string `json:"challenge"`
 	Thought   string `json:"thought"`
+	// Mastery 小检查第一次就答对的比例（0~100）；-1 没做过新的小检查
+	Mastery int `json:"mastery"`
+	// 课后动手做：说的结果、照片
+	Tryit      string `json:"tryit"`
+	TryitPhoto string `json:"tryit_photo"`
+	TryitOn    int64  `json:"tryit_on"`
+	ReviewOn   int64  `json:"review_on"`
 }
 
 func starsOf(ctx context.Context, childID int64) ([]starRow, error) {
@@ -67,7 +74,7 @@ func gameData(ctx context.Context, childID int64) (g.Map, error) {
 	return d, nil
 }
 
-// progressOf 与前端 GameProgress 一致：rover、trainbot、stars、learned、cleared、thoughts
+// progressOf 与前端 GameProgress 一致：rover、trainbot、stars、learned、cleared、thoughts、mastery、tryit
 func progressOf(ctx context.Context, childID int64) (g.Map, error) {
 	d, err := gameData(ctx, childID)
 	if err != nil {
@@ -78,7 +85,7 @@ func progressOf(ctx context.Context, childID int64) (g.Map, error) {
 		return nil, err
 	}
 	stars, learned := map[string][]string{}, map[string][]string{}
-	cleared, thoughts := map[string]string{}, map[string]string{}
+	cleared, thoughts, mastery, tryit := map[string]string{}, map[string]string{}, map[string]int{}, map[string]g.Map{}
 	for _, c := range academy.Get().Courses {
 		stars[c.Key], learned[c.Key] = []string{}, []string{}
 	}
@@ -96,8 +103,14 @@ func progressOf(ctx context.Context, childID int64) (g.Map, error) {
 		if r.Thought != "" {
 			thoughts[k] = r.Thought
 		}
+		if r.Mastery >= 0 && r.LearnedOn > 0 {
+			mastery[k] = r.Mastery
+		}
+		if r.TryitOn > 0 {
+			tryit[k] = g.Map{"text": r.Tryit, "photo": r.TryitPhoto, "at": r.TryitOn}
+		}
 	}
-	d["stars"], d["learned"], d["cleared"], d["thoughts"] = stars, learned, cleared, thoughts
+	d["stars"], d["learned"], d["cleared"], d["thoughts"], d["mastery"], d["tryit"] = stars, learned, cleared, thoughts, mastery, tryit
 	return d, nil
 }
 
@@ -243,7 +256,9 @@ func courseName(key string) string {
 	return key
 }
 
-// LabStarLearn POST lab/star/learn {child_id, course, node, thought?}：学完了（小检查答对）
+// LabStarLearn POST lab/star/learn {child_id, course, node, thought?, mastery?}：学完了（小检查都答对了）
+//
+//	mastery：小检查第一次就答对的比例（0~100），每次学完都记最新的一次
 func LabStarLearn(r *ghttp.Request) (any, error) {
 	ctx := r.Context()
 	c, err := account.ChildOr404(r, r.Get("child_id").Int64())
@@ -263,9 +278,12 @@ func LabStarLearn(r *ghttp.Request) (any, error) {
 		return nil, resp.Fail("先点亮和它相连的星")
 	}
 	now := time.Now().Unix()
-	data := g.Map{"child_id": c.Id, "course": course, "node": node, "learned_on": now}
+	data := g.Map{"child_id": c.Id, "course": course, "node": node, "learned_on": now, "review_on": academy.FirstReview(time.Now())}
 	if t := strings.TrimSpace(r.Get("thought").String()); t != "" {
 		data["thought"] = clipStr(t, 800)
+	}
+	if v := r.Get("mastery"); v != nil && v.String() != "" {
+		data["mastery"] = max(0, min(100, v.Int()))
 	}
 	// 已有记录：只补上 learned_on（不覆盖第一次学完的时间）和想法
 	exist, err := g.Model("lab_star").Ctx(ctx).Where("child_id", c.Id).Where("course", course).Where("node", node).One()
@@ -279,8 +297,15 @@ func LabStarLearn(r *ghttp.Request) (any, error) {
 		if exist["learned_on"].Int64() == 0 {
 			upd["learned_on"] = now
 		}
+		// 第一次学完才排复习；重新学一遍不打乱已经排好的复习
+		if exist["review_on"].Int64() == 0 {
+			upd["review_on"] = data["review_on"]
+		}
 		if v, ok := data["thought"]; ok {
 			upd["thought"] = v
+		}
+		if v, ok := data["mastery"]; ok {
+			upd["mastery"] = v
 		}
 		if len(upd) > 0 {
 			_, err = g.Model("lab_star").Ctx(ctx).Where("id", exist["id"].Int64()).Data(upd).Update()
@@ -442,10 +467,17 @@ func LabStarReport(r *ghttp.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	stars, learned := p["stars"].(map[string][]string), p["learned"].(map[string][]string)
+	stars, learned, mastery := p["stars"].(map[string][]string), p["learned"].(map[string][]string), p["mastery"].(map[string]int)
 	courses := []g.Map{}
 	for _, co := range academy.Get().Courses {
-		courses = append(courses, g.Map{"key": co.Key, "name": co.Name, "icon": co.Icon, "color": co.Color, "lit": stars[co.Key], "learned": learned[co.Key], "total": len(academy.Get().Graphs[co.Key])})
+		// 每颗学过的星的掌握度（小检查第一次就答对的比例），家长看哪颗还没吃透
+		m := g.Map{}
+		for _, n := range academy.Get().Graphs[co.Key] {
+			if v, ok := mastery[co.Key+":"+n.Id]; ok {
+				m[n.Id] = v
+			}
+		}
+		courses = append(courses, g.Map{"key": co.Key, "name": co.Name, "icon": co.Icon, "color": co.Color, "lit": stars[co.Key], "learned": learned[co.Key], "total": len(academy.Get().Graphs[co.Key]), "mastery": m})
 	}
 	evRows, err := g.Model("lab_star_event").Ctx(ctx).Where("child_id", c.Id).OrderDesc("id").Limit(200).All()
 	if err != nil {
@@ -456,6 +488,8 @@ func LabStarReport(r *ghttp.Request) (any, error) {
 		name := e["node"].String()
 		if n := academy.NodeOf(e["course"].String(), name); n != nil {
 			name = n.Name
+		} else if name == "project" {
+			name = "🏗️ 综合任务"
 		}
 		team := []string{}
 		_ = json.Unmarshal([]byte(e["team"].String()), &team)
@@ -483,7 +517,46 @@ func LabStarReport(r *ghttp.Request) (any, error) {
 		}
 		rooms = append(rooms, g.Map{"code": rr["code"].String(), "at": rr["created_on"].Int64(), "last_at": rr["last_on"].Int64(), "mates": names, "messages": list})
 	}
-	return g.Map{"courses": courses, "events": events, "rooms": rooms}, nil
+	// 课后动手做、综合任务、复习、最近一次学习点评
+	tryits := []g.Map{}
+	tRows, err := g.Model("lab_star").Ctx(ctx).Where("child_id", c.Id).WhereGT("tryit_on", 0).OrderDesc("tryit_on").Limit(50).All()
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range tRows {
+		name := t["node"].String()
+		if n := academy.NodeOf(t["course"].String(), name); n != nil {
+			name = n.Name
+		}
+		tryits = append(tryits, g.Map{"course": t["course"].String(), "node": t["node"].String(), "name": name, "text": t["tryit"].String(), "photo": t["tryit_photo"].String(), "at": t["tryit_on"].Int64()})
+	}
+	projects := []g.Map{}
+	pRows, err := g.Model("lab_project").Ctx(ctx).Where("child_id", c.Id).OrderDesc("id").Limit(20).All()
+	if err != nil {
+		return nil, err
+	}
+	for _, pr := range pRows {
+		projects = append(projects, g.Map{"course": pr["course"].String(), "title": pr["title"].String(), "status": pr["status"].Int(), "plan": pr["plan"].String(), "photo": pr["photo"].String(), "at": pr["created_on"].Int64(), "done_on": pr["done_on"].Int64()})
+	}
+	srows, err := starsOf(ctx, c.Id)
+	if err != nil {
+		return nil, err
+	}
+	overdue, learnedN := 0, 0
+	now := time.Now()
+	for _, s := range srows {
+		if s.LearnedOn > 0 {
+			learnedN++
+			if academy.ReviewDue(s.LearnedOn, s.ReviewOn, now) {
+				overdue++
+			}
+		}
+	}
+	summary, err := summaryOf(ctx, c.Id)
+	if err != nil {
+		return nil, err
+	}
+	return g.Map{"courses": courses, "events": events, "rooms": rooms, "tryits": tryits, "projects": projects, "review": g.Map{"due": overdue, "learned": learnedN}, "summary": summary}, nil
 }
 
 // LabRoomLog POST lab/room/log：演示模式专用（前端自己记聊天）；接了后端由 WebSocket 服务端记录，这里什么都不做

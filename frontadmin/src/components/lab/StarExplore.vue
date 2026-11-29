@@ -19,10 +19,38 @@
 
             <!-- ================================================================ ① 学一学 -->
             <section v-if="step === 'learn'" class="learn">
+                <div class="ltabs" role="tablist" aria-label="学一学">
+                    <button v-for="t in LEARN_TABS" :key="t.key" type="button" role="tab" :aria-selected="sub === t.key" :class="{ on: sub === t.key, ok: subOk(t.key) }" :disabled="!subOpen(t.key)" @click="sub = t.key">
+                        {{ t.icon }} {{ t.label }}
+                    </button>
+                    <button v-if="sub === 'lesson'" type="button" class="alt" @click="classic = !classic">{{ classic ? '🎙️ 听老师讲' : '📄 看图文版' }}</button>
+                </div>
+
+                <!-- 听老师讲：白板课（按年级段备一次，反复用） -->
+                <div v-if="sub === 'lesson' && !classic" class="talk-wrap">
+                    <TalkPlayer
+                        :source="talkSrc"
+                        theme="dark"
+                        :title="node.name"
+                        subject="academy"
+                        :can-edit="canEdit"
+                        :has-pdf="false"
+                        :homework="true"
+                        end-label="📝 去做小检查"
+                        end-say="这节课就讲到这里，去做个小检查吧！"
+                        wait-tip="也可以先点上面的「看图文版」读一读，备好了回来就能上课。"
+                        @talk="onTalk"
+                        @finished="heard = true"
+                        @homework="sub = 'check'"
+                    />
+                </div>
+
+                <!-- 图文版：以前的微课卡片（没配大模型时也能学） -->
+                <template v-else-if="sub === 'lesson'">
                 <div v-if="!lesson" class="wait"><span class="spinner" aria-hidden="true" />正在准备这颗星的微课…</div>
                 <template v-else>
                     <div class="pager" role="tablist" aria-label="微课">
-                        <button v-for="(p, i) in PAGES" :key="p.key" type="button" role="tab" :aria-selected="page === i" :class="{ on: page === i, ok: i < page || (p.key === 'quiz' && quizOk) }" :disabled="i > maxPage" @click="page = i">
+                        <button v-for="(p, i) in PAGES" :key="p.key" type="button" role="tab" :aria-selected="page === i" :class="{ on: page === i, ok: i < page }" @click="page = i">
                             {{ p.icon }} {{ p.label }}
                         </button>
                     </div>
@@ -86,41 +114,39 @@
                         </template>
 
                         <!-- 小检查：一题一题来，全部答对才算学完 -->
-                        <template v-else-if="curPage === 'quiz' && curQuiz">
-                            <span class="lk">小检查 · 第 {{ qi + 1 }} / {{ quizList.length }} 题</span>
-                            <p class="qq">{{ curQuiz.q }}</p>
-                            <div class="opts">
-                                <button
-                                    v-for="(o, i) in curQuiz.options"
-                                    :key="qi + '-' + i"
-                                    type="button"
-                                    class="opt"
-                                    :class="{ right: qDone && i === curQuiz.answer, wrong: wrongs.includes(i) }"
-                                    :disabled="qDone || wrongs.includes(i)"
-                                    @click="answer(i)"
-                                >
-                                    <i>{{ 'ABC'[i] }}</i>{{ o }}
-                                </button>
-                            </div>
-                            <p v-if="qDone" class="why ok">✓ {{ curQuiz.why }}</p>
-                            <p v-else-if="wrongs.length" class="why">再想想：回到「核心」看一看也可以</p>
-                            <n-button v-if="qDone && qi < quizList.length - 1" size="small" type="primary" ghost class="next-q" @click="nextQuiz">下一题 →</n-button>
-                            <p v-else-if="quizOk" class="why ok">🎉 全部答对了！</p>
-                        </template>
-
-                        <template v-else>
-                            <span class="lk">想一想</span>
-                            <p class="qq">{{ node.question }}</p>
-                            <n-input v-model:value="thought" type="textarea" :autosize="{ minRows: 3, maxRows: 6 }" placeholder="没有标准答案，写下你的想法（可以不写）" maxlength="500" />
-                        </template>
                     </article>
                     <div class="nav">
                         <n-button quaternary :disabled="page === 0" @click="page--">← 上一张</n-button>
                         <span class="muted">{{ page + 1 }} / {{ PAGES.length }}</span>
                         <n-button v-if="page < PAGES.length - 1" type="primary" :disabled="nextBlocked" @click="page++">下一张 →</n-button>
-                        <n-button v-else type="primary" :loading="busy" @click="finishLearn">学完了，去闯一闯 →</n-button>
+                        <n-button v-else type="primary" @click="(heard = true), (sub = 'check')">看完了，去小检查 →</n-button>
                     </div>
                 </template>
+                </template>
+
+                <!-- 小检查：答错换一道同类的，全部答对才算学完 -->
+                <article v-else-if="sub === 'check'" class="lcard">
+                    <StarCheck v-if="checks.length" :key="checkRound" :checks="checks" :points="checkPoints" @done="onChecked" />
+                    <div v-else class="wait"><span class="spinner" aria-hidden="true" />正在准备小检查…</div>
+                </article>
+
+                <!-- 想一想 + 课后动手做 -->
+                <article v-else class="lcard">
+                    <p v-if="checkedMastery !== null" class="why ok">{{ checkedMastery === 100 ? '🎉 小检查全部一次答对！' : `✓ 小检查完成，答错的题也弄懂了（一次答对 ${checkedMastery}%）` }}</p>
+                    <span class="lk">想一想</span>
+                    <p class="qq">{{ node.question }}</p>
+                    <n-input v-model:value="thought" type="textarea" :autosize="{ minRows: 3, maxRows: 6 }" placeholder="没有标准答案，写下你的想法（可以不写）" maxlength="500" />
+                    <TryitRecord v-if="tryitText && learned" :child-id="childId" :course="ck" :node="node.id" :text="tryitText" :saved="tryitSaved" @saved="emit('changed', $event)" />
+                    <div v-else-if="tryitText" class="tryit">
+                        <span class="lk">🛠️ 课后动手做</span>
+                        <p>{{ tryitText }}</p>
+                        <small class="muted">学完以后去做一做，做完回来记下结果（点亮页也能记）。</small>
+                    </div>
+                    <div class="nav">
+                        <n-button quaternary @click="(checkRound++), (sub = 'check')">↺ 再做一次小检查</n-button>
+                        <n-button type="primary" :loading="busy" @click="finishLearn">学完了，去闯一闯 →</n-button>
+                    </div>
+                </article>
             </section>
 
             <!-- ================================================================ ② 闯一闯 -->
@@ -206,11 +232,17 @@
                             <p class="task"><b>任务</b>{{ scenario.task }}</p>
                             <p class="task"><b>想一想</b>{{ scenario.question }}</p>
 
-                            <!-- 单人：写自己的办法 -->
-                            <template v-if="active.ch.type === 'ai'">
-                                <n-input v-model:value="plan" type="textarea" :autosize="{ minRows: 3, maxRows: 8 }" placeholder="写下你的办法：怎么做、为什么这样做…" maxlength="800" />
-                                <n-button type="primary" block :disabled="plan.trim().length < 6" :loading="busy" @click="complete(plan)">完成，点亮这颗星 ✦</n-button>
-                            </template>
+                            <!-- 单人：写自己的办法 → 导师肯定一处、追问一句 → 回应追问 → 点亮 -->
+                            <MentorChat
+                                v-if="active.ch.type === 'ai'"
+                                :key="activeKey ?? ''"
+                                :send="(b) => askMentor({ ...mentorBase(), ...b })"
+                                :ethics="ethicsCourse"
+                                :knowledge-label="`用上了「${node.name}」`"
+                                finish-label="点亮这颗星 ✦"
+                                :busy="busy"
+                                @finish="complete"
+                            />
 
                             <!-- 团队：认领角色 + 共享方案板 -->
                             <template v-else>
@@ -274,6 +306,7 @@
                 <h2>「{{ node.name }}」已点亮</h2>
                 <p v-if="clearedName" class="muted">完成的挑战：{{ clearedName }}</p>
                 <p v-if="thoughtSaved" class="saved">你的想法：{{ thoughtSaved }}</p>
+                <TryitRecord v-if="tryitText" class="done-tryit" :child-id="childId" :course="ck" :node="node.id" :text="tryitText" :saved="tryitSaved" @saved="emit('changed', $event)" />
                 <div class="done-actions">
                     <n-button type="primary" size="large" @click="emit('close')">回到星图，看看哪颗星亮了 →</n-button>
                     <n-button size="large" ghost @click="go('play')">再闯一张</n-button>
@@ -291,7 +324,14 @@ import { useMessage } from 'naive-ui';
 import TrainBot from './TrainBot.vue';
 import RoverGame from './RoverGame.vue';
 import LabPlayer from './LabPlayer.vue';
-import { aiScenario, labGameProgress, labHall, learnStar, lightStar, logRoom, starLesson, type AiScenario, type GameProgress, type LabChallengeItem } from '@/api/lab';
+import { aiScenario, labGameProgress, labHall, learnStar, lightStar, logRoom, starLesson, starTalk, starTalkSource, type AiScenario, type GameProgress, type LabChallengeItem } from '@/api/lab';
+import type { Talk, TalkCheck } from '@/api/course';
+import TalkPlayer from '@/components/course/talk/TalkPlayer.vue';
+import StarCheck from './StarCheck.vue';
+import MentorChat from './MentorChat.vue';
+import TryitRecord from './TryitRecord.vue';
+import { askMentor } from '@/api/lab';
+import { useUserStore } from '@/store/user';
 import { deckOf, TRAIN_PASS, type Card, type Course, type KNode } from '@/utils/academy';
 import type { Lesson, Quiz } from '@/utils/academyLessons';
 import { joinRoom, newRoomCode, type ChatMsg, type Peer, type Room, type RoomMeta } from '@/utils/collab';
@@ -301,7 +341,7 @@ import { celebrate } from '@/utils/celebrate';
 
 /**
  * 探索舱：一颗知识星的三步
- *   ① 学一学：情境 → 核心 → 动手 → 小检查（答对才算学完）→ 想一想
+ *   ① 学一学：听老师讲（白板课，按年级段备课；没备好时可以看图文版）→ 小检查（答错换一道同类的，全部答对才算学完，记下一次答对的比例）→ 想一想 + 课后动手做
  *   ② 闯一闯：一副情境挑战卡，随机抽（可以再抽一次）或者自己挑；可以独自，也可以组队（队伍号；组队只抽能一起做的卡，抽卡、开始、方案全队同步）
  *   ③ 点亮：学完 + 完成一张卡，这颗星才亮，和它相连的星跟着亮起来
  */
@@ -331,20 +371,52 @@ const go = (s: Step) => {
 const busy = ref(false);
 
 // ---------------------------------------------------------------- ① 学一学
+type Sub = 'lesson' | 'check' | 'think';
+const LEARN_TABS: { key: Sub; icon: string; label: string }[] = [
+    { key: 'lesson', icon: '🎙️', label: '听老师讲' },
+    { key: 'check', icon: '📝', label: '小检查' },
+    { key: 'think', icon: '💭', label: '想一想' },
+];
+const sub = ref<Sub>('lesson');
+/** 看图文版（老师还没备好课、没配大模型时） */
+const classic = ref(false);
+/** 讲一讲听完了（或图文版看完了） */
+const heard = ref(false);
+/** 这次做完小检查的掌握度（第一次就答对的比例），没做是 null */
+const checkedMastery = ref<number | null>(null);
+const checkRound = ref(0);
+const talk = ref<Talk | null>(null);
+const store = useUserStore();
+const canEdit = computed(() => !store.isChild());
+const talkSrc = computed(() => starTalkSource({ child_id: props.childId, course: ck.value, node: props.node.id }));
+const onTalk = (t: Talk | null) => {
+    if (t) talk.value = t;
+};
+const subOpen = (k: Sub) => k !== 'think' || checkedMastery.value !== null || learned.value;
+const subOk = (k: Sub) => (k === 'lesson' ? heard.value || learned.value : k === 'check' ? checkedMastery.value !== null || learned.value : learned.value);
+/** 小检查题库：老师备课时出的；没有就用图文版微课里的题 */
+const checks = computed<TalkCheck[]>(() => {
+    if ((talk.value?.checks?.length ?? 0) >= 3) return talk.value!.checks!;
+    return quizList.value.map((q, i) => ({ type: 'choice', point: i, stem: q.q, options: q.options, answer: [q.options[q.answer]], explain: q.why }));
+});
+const checkPoints = computed(() => ((talk.value?.checks?.length ?? 0) >= 3 ? talk.value!.points.map((p) => p.title) : []));
+const tryitText = computed(() => talk.value?.tryit || lesson.value?.tryit || '');
+const tryitSaved = computed(() => props.games?.tryit?.[`${ck.value}:${props.node.id}`]);
+const onChecked = (m: number) => {
+    checkedMastery.value = m;
+    sub.value = 'think';
+};
 const ALL_PAGES = [
     { key: 'hook', icon: '🌌', label: '情境' },
     { key: 'mission', icon: '🚀', label: '真实任务' },
     { key: 'points', icon: '💡', label: '核心' },
     { key: 'try', icon: '🛠️', label: '动手' },
-    { key: 'quiz', icon: '✅', label: '小检查' },
-    { key: 'think', icon: '💭', label: '想一想' },
 ] as const;
 const lesson = ref<Lesson | null>(null);
 /** 没有真实任务的微课（比如大模型生成的）就跳过那一页 */
 const PAGES = computed(() => ALL_PAGES.filter((p) => p.key !== 'mission' || !!lesson.value?.mission));
 const page = ref(0);
 const curPage = computed(() => PAGES.value[page.value]?.key ?? 'hook');
-const quizPage = computed(() => PAGES.value.findIndex((p) => p.key === 'quiz'));
 const tried = ref(false);
 /** 想一想：写下的想法（可以不写） */
 const thought = ref('');
@@ -353,39 +425,25 @@ const guess = ref<number | null>(null);
 // 关键词卡：翻过来的
 const flipped = ref<string[]>([]);
 const flip = (t: string) => (flipped.value = flipped.value.includes(t) ? flipped.value.filter((x) => x !== t) : [...flipped.value, t]);
-// 小检查：一题一题来
+// 图文版微课里的题：老师没备好课时当小检查的题库
 const quizList = computed<Quiz[]>(() => (lesson.value ? [lesson.value.quiz, ...(lesson.value.quizzes ?? [])] : []));
-const qi = ref(0);
-const solved = ref(0);
-const wrongs = ref<number[]>([]);
-const curQuiz = computed(() => quizList.value[qi.value]);
-const qDone = computed(() => solved.value > qi.value);
-const quizOk = computed(() => quizList.value.length > 0 && solved.value >= quizList.value.length);
-const answer = (i: number) => {
-    if (!curQuiz.value || qDone.value) return;
-    if (i === curQuiz.value.answer) solved.value = qi.value + 1;
-    else wrongs.value = [...wrongs.value, i];
-};
-const nextQuiz = () => {
-    qi.value++;
-    wrongs.value = [];
-};
-const maxPage = computed(() => (quizOk.value || learned.value ? PAGES.value.length - 1 : quizPage.value));
-/** 真实任务要先猜一下；小检查要全部答对，才能往下翻 */
-const nextBlocked = computed(() => (curPage.value === 'mission' && guess.value === null) || (page.value === quizPage.value && !quizOk.value && !learned.value));
+/** 真实任务要先猜一下才能往下翻 */
+const nextBlocked = computed(() => curPage.value === 'mission' && guess.value === null);
 const resetLearn = () => {
     page.value = 0;
     tried.value = false;
     guess.value = null;
     flipped.value = [];
-    qi.value = 0;
-    solved.value = 0;
-    wrongs.value = [];
+    sub.value = 'lesson';
+    classic.value = false;
+    heard.value = false;
+    checkedMastery.value = null;
+    talk.value = null;
 };
 const finishLearn = async () => {
     busy.value = true;
     try {
-        const g = await learnStar({ child_id: props.childId, course: ck.value, node: props.node.id, thought: thought.value.trim() || undefined });
+        const g = await learnStar({ child_id: props.childId, course: ck.value, node: props.node.id, thought: thought.value.trim() || undefined, mastery: checkedMastery.value ?? undefined });
         emit('changed', g);
         step.value = 'play';
         resetPlay();
@@ -408,7 +466,10 @@ const rerolls = ref(1);
 const activeKey = ref<string | null>(null);
 const active = computed(() => fullDeck.value.find((c) => c.key === activeKey.value) ?? null);
 const scenario = ref<AiScenario | null>(null);
-const plan = ref('');
+
+// ---------------------------------------------------------------- 导师（components/lab/MentorChat.vue）：交了方案先肯定一处、追问一句，孩子回应了追问才点亮（伦理课是“辩友”）
+const ethicsCourse = computed(() => ck.value === 'ethics');
+const mentorBase = () => ({ child_id: props.childId, course: ck.value, node: props.node.id, scene: scenario.value?.scene ?? '', task: scenario.value?.task ?? '' });
 let rollTimer = 0;
 
 /** 抽卡动画：高亮在卡之间跳，越跳越慢，停在抽中的那张 */
@@ -448,7 +509,6 @@ const start = async () => {
 const prepare = async () => {
     const c = active.value;
     if (!c) return;
-    plan.value = '';
     if (c.ch.type === 'lab') {
         labShow.value = true;
         return;
@@ -479,7 +539,6 @@ const resetPlay = () => {
     activeKey.value = null;
     scenario.value = null;
     rerolls.value = 1;
-    plan.value = '';
     myPlan.role = '';
     myPlan.text = '';
     plans.value = {};
@@ -695,6 +754,14 @@ const open = async () => {
             if (props.node.id === node) lesson.value = l;
         })
         .catch(() => undefined);
+    // 讲稿：备好了就拿到小检查题库；没配大模型、也没有备好的讲稿，直接看图文版
+    starTalk({ child_id: props.childId, course: ck.value, node })
+        .then((st) => {
+            if (props.node.id !== node || !st) return;
+            if (st.talk) talk.value = st.talk;
+            else if (!st.model_ready) classic.value = true;
+        })
+        .catch(() => undefined);
     if (pending && pending.node === node) {
         const s = pending;
         pending = null;
@@ -853,6 +920,62 @@ onBeforeUnmount(() => {
 }
 
 /* ① 学一学 */
+/* 学一学的三步：听老师讲 / 小检查 / 想一想 */
+.ltabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+.ltabs button {
+    padding: 7px 16px;
+    border-radius: 999px;
+    border: 1px solid rgba(248, 250, 252, 0.14);
+    background: transparent;
+    color: #94a3b8;
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+.ltabs button.ok {
+    color: #e2e8f0;
+}
+.ltabs button.on {
+    background: color-mix(in srgb, var(--c) 24%, transparent);
+    border-color: var(--c);
+    color: #fff;
+}
+.ltabs button:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+.ltabs .alt {
+    margin-left: auto;
+    font-size: 13px;
+    border-style: dashed;
+}
+/* 白板在深色的探索舱里：高度按窗口算，底部的播放按钮在一屏里 */
+.talk-wrap > :deep(.talk) {
+    height: min(calc(100vh - 200px), 680px);
+    min-height: 420px;
+}
+.tryit {
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1px dashed color-mix(in srgb, var(--c) 50%, transparent);
+    display: grid;
+    gap: 6px;
+}
+.tryit p {
+    margin: 0;
+    line-height: 1.7;
+    color: #e2e8f0;
+}
+.done-tryit {
+    width: min(560px, 100%);
+    text-align: left;
+}
 .pager {
     display: flex;
     flex-wrap: wrap;
@@ -1332,6 +1455,7 @@ onBeforeUnmount(() => {
     display: grid;
     gap: 12px;
 }
+
 .scene-text {
     margin: 0;
     font-size: 16px;

@@ -74,7 +74,11 @@
 - **朗读**（`service/tts`，接口 `GET tts/config`、`POST tts`、`tts/voice/list|upload|remove`）：默认 `auto` 优先用**本地语音服务**（仓库根目录 `voice/`，sherpa-onnx：Kokoro 朗读 + ZipVoice 克隆家人的声音，只听 127.0.0.1:8006，不连外部服务，见 `voice/README.md`）；也能接 Azure 语音（官方 REST + express-as 说话风格）或 OpenAI 兼容的 `/audio/speech`。合成结果按内容存到 `storage/media/tts`，同一句只合成一次；`POST tts` 带 `warm: true` 只排进后台队列（讲一讲打开时把整节课交过来）。家人的声音（`clone:<id>`，表 `tts_voice`，录音在 `storage/voices/<家庭>/`）只能用自己家录的。Azure / OpenAI 碰到 Key 不对、没余额、被限流时停 10 分钟（`tts/config` 返回 `engine: browser` 和 `down` 原因）。
 - **调用日志**：每次调用记到 `ai_log`（场景、孩子、用时、token、成败、请求和回复），模型管理页显示调用次数和最近错误。API Key 只在服务端使用，接口只返回掩码。
 - **星辰学院用到的地方**：
-  - `lab/star/lesson`：没有缓存和示例时，让模型现场生成这颗星的微课并缓存到 `lab_lesson`；
+  - `lab/star/talk/make`：给这颗星备一节白板课（`service/academy/talk.go`：提示词按四门课和年级段写，板书元素、提问格式和课本讲一讲共用；手写微课当备课素材；同时出小检查题库 `checks` 和课后动手做 `tryit`）。讲稿存在 `course_talk`，key 是 `a<版本>|课程:知识点|年级段`，同一年级段只备一次；`lab/star/talk/ask` 上课举手；
+  - `lab/ai/mentor`：情境挑战的导师 / 伦理课的辩友（`service/academy/mentor.go`）：第一轮肯定一处 + 三个看点 + 一个追问，第二轮收尾；敷衍的回答不调模型直接请孩子重写；没配模型或调用失败按关键词兜底；
+  - `lab/star/learn` 记掌握度：`lab_star.mastery`（小检查第一次就答对的比例，-1 没做过），第一次学完时排复习（`review_on` = 2 天后）；
+  - 学习闭环（`service/academy/loop.go`、`controller/lab_loop.go`）：`lab/star/tryit` 课后动手做（`lab_star.tryit*`）；`lab/review` / `lab/review/answer` 复习卡（间隔 2 / 7 / 21 / 60 天，答错 1 天后重来，一天最多 5 张；老记录没排过的学完满 2 天算到期）；`lab/project*` 综合任务（表 `lab_project`，一门课点亮 4 颗星解锁，`lab/project/make` 让模型按点亮的星设计、没模型用模板，`lab/project/mentor` 复用导师）；`lab/star/summary` 家长端学习点评（表 `lab_summary`，没模型按规则写）；
+  - `lab/star/lesson`：图文版微课，没有缓存和示例时让模型现场生成并缓存到 `lab_lesson`；
   - `lab/star/lesson/generate`：家长或管理员让模型重新生成；
   - `lab/ai/scenario`：情境挑战 / 团队任务，按孩子的年级和兴趣生成；没配置模型或调用失败时退回模板。
 

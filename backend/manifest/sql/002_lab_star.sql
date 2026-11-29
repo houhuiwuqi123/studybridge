@@ -9,9 +9,15 @@ CREATE TABLE IF NOT EXISTS `lab_star` (
   `course`     VARCHAR(16)     NOT NULL COMMENT 'ai / science / robot / ethics',
   `node`       VARCHAR(32)     NOT NULL COMMENT '知识点 id',
   `learned_on` INT UNSIGNED    NOT NULL DEFAULT 0 COMMENT '学完“学一学”（小检查答对）',
+  `mastery`    TINYINT         NOT NULL DEFAULT -1 COMMENT '小检查第一次就答对的比例（0~100），-1 没做过',
   `lit_on`     INT UNSIGNED    NOT NULL DEFAULT 0 COMMENT '点亮（学完 + 完成一张挑战卡）',
   `challenge`  VARCHAR(60)     NOT NULL DEFAULT '' COMMENT '点亮时完成的挑战',
   `thought`    TEXT            NULL     COMMENT '孩子写的想法 / 方案',
+  `tryit`       TEXT            NULL     COMMENT '课后动手做：孩子说的结果',
+  `tryit_photo` VARCHAR(255)    NOT NULL DEFAULT '' COMMENT '课后动手做的照片',
+  `tryit_on`    INT UNSIGNED    NOT NULL DEFAULT 0,
+  `review_on`   INT UNSIGNED    NOT NULL DEFAULT 0 COMMENT '下次复习的时间（0 还没排）',
+  `review_step` TINYINT         NOT NULL DEFAULT 0 COMMENT '复习到第几轮（间隔 2 / 7 / 21 / 60 天）',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_star` (`child_id`, `course`, `node`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='星辰学院：每个孩子每颗知识星的进度';

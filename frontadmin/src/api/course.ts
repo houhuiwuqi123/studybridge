@@ -438,7 +438,26 @@ export interface Talk {
   sections: { title: string; steps: TalkStep[] }[];
   /** 配套作业题（作业页出题时排在前面） */
   homework: { type: 'choice' | 'judge' | 'fill'; stem: string; options?: string[]; answer: string[]; explain?: string }[];
+  /** 星辰学院：小检查题库（每个要点两三道，答错换一道同类的） */
+  checks?: TalkCheck[];
+  /** 星辰学院：课后在家动手做 */
+  tryit?: string;
   built_on: number;
+}
+/**
+ * 小检查的一道题（星辰学院）
+ *   choice：answer[0] 是正确选项原文；judge：right；order：items 是正确顺序（显示时打乱）；fill：answer 是可以接受的答案
+ *   point：考的是第几个要点，答错时换同一个要点的另一道
+ */
+export interface TalkCheck {
+  type: 'choice' | 'judge' | 'order' | 'fill';
+  point: number;
+  stem: string;
+  options?: string[];
+  answer?: string[];
+  right?: boolean;
+  items?: string[];
+  explain?: string;
 }
 /** 汉字笔顺数据（hanzi-writer 的格式），一次最多 30 个字 */
 export const hanziStrokes = (chars: string) => get<{ chars: Record<string, { strokes: string[]; medians: number[][][] }> }>('hanzi', { c: chars });
@@ -461,3 +480,16 @@ export const lessonTalk = (p: TalkTarget) => getQuiet<TalkState>('course/lesson/
 export const makeLessonTalk = (p: TalkTarget & { regen?: boolean }) => post<{ status: 'done'; talk: Talk }>('course/lesson/talk/make', p, { timeout: 60000 });
 /** 上课时举手提问 */
 export const askLessonTalk = (p: TalkTarget & { question: string; context: string }) => post<{ answer: string }>('course/lesson/talk/ask', p, { timeout: 60000 });
+/** 讲一讲的讲稿从哪来：课本的一课，或者星辰学院的一颗星（key 变了就是换了一节课） */
+export interface TalkSource {
+  key: string;
+  load: () => Promise<TalkState | null>;
+  make: (regen?: boolean) => Promise<{ status: 'done'; talk: Talk }>;
+  ask: (question: string, context: string) => Promise<{ answer: string }>;
+}
+export const courseTalkSource = (t: TalkTarget): TalkSource => ({
+  key: 'course:' + JSON.stringify(t),
+  load: () => lessonTalk(t),
+  make: (regen) => makeLessonTalk(regen ? { ...t, regen } : t),
+  ask: (question, context) => askLessonTalk({ ...t, question, context }),
+});

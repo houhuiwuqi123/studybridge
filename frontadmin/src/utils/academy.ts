@@ -120,8 +120,8 @@ export const deckOf = (n: KNode): Card[] => [
       return { key: `c${i}`, ch, icon: ch.game === 'trainbot' ? '🤖' : '🛰️', kind: team ? '协作沙盒' : '游戏沙盒', team, goal };
     }
     if (ch.type === 'lab') return { key: `c${i}`, ch, icon: '🧪', kind: '情境挑战', team: false, goal: '达成挑战目标' };
-    return { key: `c${i}`, ch, icon: '✨', kind: 'AI 情境', team: false, goal: '写下你的解决办法' };
+    return { key: `c${i}`, ch, icon: '✨', kind: 'AI 情境', team: false, goal: '写下办法，回答导师的追问' };
   }),
-  { key: 'ai', ch: { type: 'ai', title: `${n.name}：AI 新情境` }, icon: '🎲', kind: 'AI 情境', team: false, goal: '写下你的解决办法' },
+  { key: 'ai', ch: { type: 'ai', title: `${n.name}：AI 新情境` }, icon: '🎲', kind: 'AI 情境', team: false, goal: '写下办法，回答导师的追问' },
   { key: 'ai-team', ch: { type: 'ai-team', title: `${n.name}：团队任务` }, icon: '👥', kind: 'AI 团队任务', team: true, goal: '每人认领一个角色，一起交出团队方案' },
 ];
