@@ -13,9 +13,10 @@
 #   ./deploy.sh check                                自检：本机 API、bootstrap 列表、端口、GeoIP 文件
 #   ./deploy.sh voice-setup                          安装本地语音服务（编译 Go 程序 + 约 600MB 模型）并注册 systemd 服务
 #
-# 推荐流程：在本地编译（./deploy.sh build，Linux 二进制会交叉编译出来），连同 frontadmin/dist 一起传到服务器，
-#          服务器上只跑 ./deploy.sh install。服务器上缺二进制或网页时 install 会自己编译（低优先级、限并发、限内存），
-#          加 --build 表示强制在服务器上重新编译。
+# 更新流程（在服务器上编译）：git pull 后 sudo ./deploy.sh install。服务器上要有 Go 1.25+ 和 Node 18+。
+#          install 会核对源码指纹（backend/studybridge.src、frontadmin/dist/.build-src，编译时写下）：
+#          后端或网页的源码有变化就在服务器上重新编译（低优先级、限并发、限内存），没变化就跳过；
+#          编译成功才替换产物并重启服务。加 --build 表示不管有没有变化都重新编译。
 #
 # 可以用环境变量覆盖：RUN_USER（运行用户，默认 studybridge）、GOARCH（默认 amd64）、BUILD_JOBS（编译并发，默认 CPU 一半、最多 2）、
 #                    BUILD_MEM（Go 编译内存上限，默认 768MiB）、WEB_MEM（网页构建 Node 内存上限 MB，默认 1024）、TYPECHECK=1（网页构建前做类型检查）
@@ -31,7 +32,7 @@ WEB="$ROOT/frontadmin"
 DIST="$WEB/dist"
 NEW_DIST="node_modules/.dist-new"                # 网页构建的临时目录（相对 frontadmin）
 OLD_DIST="node_modules/.dist-old"
-BIN="$BACKEND/studybridge"                       # Linux 二进制（本地交叉编译或服务器上编译）
+BIN="$BACKEND/studybridge"                       # Linux 二进制（install 时在服务器上编译）
 CONF_DIR="$BACKEND/manifest/config"
 CONF="$CONF_DIR/config.yaml"                     # 生产配置（不进 git）；没有时从 config.example.yaml 复制一份
 UNIT="/etc/systemd/system/$SERVICE.service"
@@ -74,17 +75,46 @@ api_port() {
   echo "${p:-8005}"
 }
 
+# ---------------------------------------------------------------- 源码指纹
+# 编译时把“用哪份源码编的”记下来（后端：backend/studybridge.src；网页：dist/.build-src），
+# install 时重新算一遍，对不上就说明 git pull 来了新代码而产物还是旧的，需要重新编译。
+# 按文件内容算（不看修改时间），.gitattributes 统一了 LF，Windows 本地和 Linux 服务器算出来一致。
+BIN_STAMP="$BIN.src"
+WEB_STAMP_NAME=".build-src"
+sha_cmd() { if command -v sha1sum >/dev/null 2>&1; then echo sha1sum; else echo "shasum -a 1"; fi; }
+tree_hash() {   # tree_hash 目录 find条件...（以 -print0 结尾）：目录下符合条件的文件（相对路径 + 内容）合成一个指纹
+  local dir="$1"; shift
+  local sha; sha=$(sha_cmd)
+  ( cd "$dir" && find . "$@" | LC_ALL=C sort -z | xargs -0 $sha | $sha | cut -c1-40 )
+}
+backend_src_hash() {   # Go 源码 + go.mod/go.sum + 编进二进制的 manifest（sql / data / hanzi；config 是运行时读的，不算）
+  echo "linux/${GOARCH:-amd64}:$(tree_hash "$BACKEND" \
+    \( -path ./storage -o -path ./logs -o -path ./seed -o -path ./manifest/config -o -name node_modules -o -name .git \) -prune \
+    -o -type f \( -name '*.go' -o -name go.mod -o -name go.sum -o -path './manifest/*' \) -print0)"
+}
+web_src_hash() {       # 网页源码 + 依赖清单 + 构建配置 + 生产环境变量（.env.local 是本机开发用的，生产构建里被 .env.production 盖掉，不算）
+  tree_hash "$WEB" \
+    \( -path ./node_modules -o -path ./dist -o -path ./scripts \) -prune \
+    -o -type f \( -path './src/*' -o -path './public/*' -o -name index.html -o -name package.json -o -name package-lock.json \
+                  -o -name 'vite.config.*' -o -name 'tsconfig*.json' -o -name .env -o -name .env.production -o -name .env.production.local \) -print0
+}
+# 产物和源码对得上返回 0；对不上（或没有指纹记录）返回 1
+backend_fresh() { [ -f "$BIN_STAMP" ] && [ "$(cat "$BIN_STAMP")" = "$(backend_src_hash)" ]; }
+web_fresh()     { [ -f "$DIST/$WEB_STAMP_NAME" ] && [ "$(cat "$DIST/$WEB_STAMP_NAME")" = "$(web_src_hash)" ]; }
+
 # ---------------------------------------------------------------- 编译
 build_backend() {
-  command -v go >/dev/null 2>&1 || die "没有找到 go（本地编译需要 Go 1.25+；服务器上不想装 Go 就在本地编译好再传上来）"
+  command -v go >/dev/null 2>&1 || die "没有找到 go（服务器上编译后端需要 Go 1.25+）"
   local jobs; jobs=$(build_jobs)
   local arch="${GOARCH:-amd64}"
+  local stamp; stamp=$(backend_src_hash)       # 编译前记下源码指纹：编译过程中源码再变，下次 install 还能发现
   info "编译后端（Linux/$arch，并发 $jobs，内存上限 ${BUILD_MEM:-768MiB}，低优先级）"
   ( cd "$BACKEND" && \
     CGO_ENABLED=0 GOOS=linux GOARCH="$arch" GOMAXPROCS="$jobs" GOMEMLIMIT="${BUILD_MEM:-768MiB}" GOGC=50 \
     low go build -p "$jobs" -trimpath -ldflags "-s -w" -o "$BIN.new" . )
   mv -f "$BIN.new" "$BIN"          # 先编到临时文件再替换：正在跑的服务不受影响，重启后用新的
   chmod 755 "$BIN" 2>/dev/null || true
+  echo "$stamp" > "$BIN_STAMP"
   ok "后端：$BIN（$(du -h "$BIN" | cut -f1)）"
 }
 
@@ -92,8 +122,12 @@ build_web() {
   command -v node >/dev/null 2>&1 || die "没有找到 node（网页构建需要 Node 18+）"
   local mem="${WEB_MEM:-1024}"
   info "构建网页（Node 内存上限 ${mem} MB，低优先级）"
+  local stamp; stamp=$(web_src_hash)
   cd "$WEB"
-  if [ ! -d node_modules ]; then
+  # 没装依赖，或 package.json / package-lock.json 比上次安装新（git pull 加了新依赖）：重新安装
+  if [ ! -d node_modules ] || [ package.json -nt node_modules/.package-lock.json ] || \
+     { [ -f package-lock.json ] && [ package-lock.json -nt node_modules/.package-lock.json ]; }; then
+    info "安装网页依赖（低优先级）"
     if [ -f package-lock.json ]; then low npm ci --no-audit --no-fund; else low npm install --no-audit --no-fund; fi
   fi
   export NODE_OPTIONS="--max-old-space-size=$mem"
@@ -102,6 +136,7 @@ build_web() {
   # 临时目录放在 node_modules 下：开发服务器不监视那里（被监视的目录在 Windows 上改不了名）
   rm -rf "$NEW_DIST"
   low node node_modules/vite/bin/vite.js build --mode production --outDir "$NEW_DIST" --emptyOutDir
+  echo "$stamp" > "$NEW_DIST/$WEB_STAMP_NAME"     # 指纹跟着 dist 一起换上去
   swap_dist
   cd "$ROOT"
   ok "网页：$DIST（$(du -sh "$DIST" | cut -f1)）"
@@ -465,17 +500,29 @@ cmd_install() {
   if grep -q 'CHANGE_ME' "$CONF"; then die "$CONF 里还有 CHANGE_ME，请先改成真实的数据库账号密码"; fi
   ok "配置：$CONF"
 
-  if [ "$force" = 1 ] || ! is_linux_binary; then
-    [ "$force" = 1 ] || warn "没有找到 Linux 二进制（建议在本地 ./deploy.sh build backend 后上传），在服务器上编译"
+  # 在服务器上编译：源码（git pull 之后）和现有产物对不上就重新编译；编译失败脚本就停下，正在跑的服务不受影响
+  info "检查后端和网页是不是用当前源码编译的"
+  if [ "$force" = 1 ]; then
+    build_backend
+  elif ! is_linux_binary; then
+    info "还没有后端二进制，编译"
+    build_backend
+  elif ! backend_fresh; then
+    info "后端源码有更新（现有二进制 $(date -r "$BIN" '+%F %T') 编译），重新编译"
     build_backend
   else
-    ok "后端二进制：$BIN（$(date -r "$BIN" '+%F %T') 编译）"
+    ok "后端二进制和源码一致，不用重新编译（$(date -r "$BIN" '+%F %T') 编译）"
   fi
-  if [ "$force" = 1 ] || [ ! -f "$DIST/index.html" ]; then
-    [ "$force" = 1 ] || warn "没有找到 frontadmin/dist（建议在本地 ./deploy.sh build web 后上传），在服务器上构建"
+  if [ "$force" = 1 ]; then
+    build_web
+  elif [ ! -f "$DIST/index.html" ]; then
+    info "还没有构建网页，构建"
+    build_web
+  elif ! web_fresh; then
+    info "网页源码有更新（现有 dist $(date -r "$DIST/index.html" '+%F %T') 构建），重新构建"
     build_web
   else
-    ok "网页：$DIST（$(date -r "$DIST/index.html" '+%F %T') 构建）"
+    ok "网页和源码一致，不用重新构建（$(date -r "$DIST/index.html" '+%F %T') 构建）"
   fi
 
   info "运行用户与目录权限"

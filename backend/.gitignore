@@ -8,6 +8,8 @@ manifest/config/config.local.yaml
 /studybridge
 studybridge-dev
 *.new
+# 二进制的源码指纹（编译时生成，install 用它判断要不要重新编译）
+/studybridge.src
 # 课程库快照（./deploy.sh build course 导出：电子课本 PDF 有版权、体积大，不进 git，部署时单独上传）
 seed/
 .course-tool
