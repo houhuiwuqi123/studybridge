@@ -17,12 +17,14 @@
 #          install 会核对源码指纹（backend/studybridge.src、frontadmin/dist/.build-src，编译时写下）：
 #          后端或网页的源码有变化就在服务器上重新编译，没变化就跳过；编译成功才替换产物并重启服务。
 #          加 --build 表示不管有没有变化都重新编译。
-#          编译在有硬上限的 cgroup 里跑（CPU、内存都封顶，见“编译时的资源上限”），不会把数据库和正在跑的服务挤垮。
+#          编译在有硬上限的 cgroup 里跑（CPU、内存都封顶，见“编译时的资源上限”），不会把数据库和正在跑的服务挤垮；
+#          2 核 4G 也能编完：内存紧时会暂停语音服务、必要时临时加 swap，每 30 秒报一次进度，单步超时自动中止。
 #
 # 可以用环境变量覆盖：RUN_USER（运行用户，默认 studybridge）、GOARCH（默认 amd64）、TYPECHECK=1（网页构建前做类型检查）
 #   编译资源：BUILD_JOBS（并发，默认 CPU 一半、最多 2）、BUILD_CPU（CPU 上限百分比，100 = 一个核；默认 并发×100，且不超过全部核的一半）、
-#            BUILD_MEM_MAX（内存硬上限 MB，默认 可用内存的 70%、最多 2048）、BUILD_MIN_FREE（看门狗底线 MB，没有 cgroup 时用）、
-#            BUILD_MEM（Go 软上限，如 800MiB）、WEB_MEM（Node 堆上限 MB）——后两个默认按 BUILD_MEM_MAX 算
+#            BUILD_MEM_MAX（内存上限 MB，默认按每步实测需要量算）、BUILD_RESERVE（至少留给系统的内存 MB，默认 400）、
+#            BUILD_TIMEOUT（每步最长秒数，默认 3600）、BUILD_KEEP_VOICE=1（内存紧也不暂停语音服务）、BUILD_TEMP_SWAP=0（不临时加 swap）、
+#            BUILD_MIN_FREE（看门狗底线 MB，没有 cgroup 时用）、BUILD_MEM（Go 软上限，如 800MiB）、WEB_MEM（Node 堆上限 MB）
 # =============================================================================
 set -euo pipefail
 
@@ -74,74 +76,68 @@ build_jobs() {
 }
 
 # ---------------------------------------------------------------- 编译时的资源上限
-# 编译（go build、npm ci、vite build、语音服务）都放进一个有硬上限的 cgroup 里跑（systemd-run --scope）：
-#   CPU：最多 BUILD_CPU%（默认 = 并发数 × 100%，且不超过全部核数的一半），调度权重最低，后端、数据库有活时让路；
-#   内存：最多 BUILD_MEM_MAX MB（默认：当前可用内存的 70%，至少给系统留 300MB，最多 2048MB）；
-#         用到 85% 开始回收、限速，到上限只中止编译本身，数据库和后端服务不受影响；swap 最多用上限的一半，免得整机陷进换页。
-#   磁盘 IO：权重最低 + ionice 空闲级。
-# 建不了 cgroup（没有 systemd、容器里没权限）时退回：低优先级 + 内存看门狗——整机可用内存低于 BUILD_MIN_FREE MB 就中止编译。
+# 目标：编译一定能做完，又不把服务器挤垮（2 核 4G 也行）。
+#   CPU：编译放进 cgroup（systemd-run --scope），最多 BUILD_CPU%（默认 = 并发数 × 100%，且不超过全部核数的一半：
+#        2 核机器最多用 1 核），另一半始终留给数据库和后端。
+#        不用“最低权重 / 空闲级 IO”：那样只要数据库、后端一忙，编译就分不到 CPU 和磁盘，看起来就是卡住不动。
+#   内存：按每一步实测要用的量给上限（mem_need）：上限 = min(整机可用 - 留给系统的 BUILD_RESERVE MB, 需要量 + 768)；
+#        超过上限只中止编译本身，数据库和服务不受影响。不设 MemoryHigh：它会把编译反复压慢，内存一紧就“卡住不动”。
+#        可用内存不够时依次：暂停本地语音服务（约 1.2GB，装完会重新启动）→ 临时加 swap 文件（编完删掉）→ 还不够就不开工。
+#   Go 编译器：不生成调试信息（反正 -s -w 会去掉），GOGC=50 + GOMEMLIMIT 让它勤回收：
+#        实测单个包编译峰值不到 200MB；链接会用到给它的软上限为止，给 675MiB 时实测约 400MB（不限时 1.3GB 以上）。
+#   不会无限挂着：每步最多 BUILD_TIMEOUT 秒（默认 3600）；每 30 秒打印一次进度（用时、编译占用内存、整机可用内存）。
+#   网络：连不上 proxy.golang.org / registry.npmjs.org 时这次自动换国内镜像（goproxy.cn / npmmirror）；自己设过的不动。
+# 建不了 cgroup（没有 systemd、容器里没权限）时退回：低优先级 + 内存看门狗（整机可用内存低于 BUILD_MIN_FREE MB 就中止编译）。
 # 编译失败或被中止时，产物不替换、服务不重启，正在跑的版本照常服务。
-LIMIT_READY=0; LIMIT_MODE=low; LIMIT_WATCH=0; SR_ARGS=(); CPU_QUOTA=0; MEM_CAP=0; AVAIL_MB=0; GO_SOFT=""; NODE_HEAP=0
+LIMIT_READY=0; LIMIT_MODE=low; LIMIT_WATCH=0; SR_BASE=(); SR_MEM=(); SR_USER=0; CPU_QUOTA=0
+MEM_CAP=0; MEM_BUDGET=0; GO_SOFT=""; NODE_HEAP=1024; VOICE_PAUSED=0; TMP_SWAP=""; BUILD_SEQ=0; LAST_PEAK=0; NET_READY=0
+GO_BUILD_FLAGS=(-trimpath "-gcflags=all=-dwarf=false")
 meminfo_mb() { awk -v k="$1:" '$1 == k { print int($2 / 1024); f = 1 } END { if (!f) print 0 }' /proc/meminfo 2>/dev/null || echo 0; }
+fmt_secs() { if [ "$1" -ge 60 ]; then echo "$(( $1 / 60 ))分$(( $1 % 60 ))秒"; else echo "$1秒"; fi; }
 
+# 每一步大约要多少内存（MB）：实测峰值再留点余量
+mem_need() {
+  case "$1" in
+    backend-cold) echo 1000 ;;   # 依赖要重新编译（第一次 / 升级依赖 / 升级 Go）：内存和热缓存差不多，只是要编 5 分钟左右
+    backend)      echo 900 ;;    # 依赖都在编译缓存里：只编项目代码 + 链接（约 400MB）
+    web)          echo 1100 ;;   # vite 8（rolldown）构建峰值约 850MB；npm ci 比这少
+    voice)        echo 1000 ;;
+    *)            echo 1024 ;;
+  esac
+}
+
+# CPU 上限，以及这台机器能不能用 cgroup 硬上限（只判断一次）
 plan_limits() {
   [ "$LIMIT_READY" = 1 ] && return 0
   LIMIT_READY=1
   local cpus jobs; cpus=$(cpu_count); jobs=$(build_jobs)
-  # CPU
   if [ -n "${BUILD_CPU:-}" ]; then CPU_QUOTA=$BUILD_CPU
   else
     local half=$(( cpus * 50 )); [ "$half" -lt 50 ] && half=50
     CPU_QUOTA=$(( jobs * 100 )); [ "$CPU_QUOTA" -gt "$half" ] && CPU_QUOTA=$half
   fi
-  # 内存：按现在实际可用的算（MemAvailable 已扣掉数据库、后端、语音服务正在用的）
-  is_linux && AVAIL_MB=$(meminfo_mb MemAvailable)
-  if [ -n "${BUILD_MEM_MAX:-}" ]; then MEM_CAP=$BUILD_MEM_MAX
-  elif [ "$AVAIL_MB" -gt 0 ]; then
-    MEM_CAP=$(( AVAIL_MB * 70 / 100 ))
-    [ $(( AVAIL_MB - MEM_CAP )) -lt 300 ] && MEM_CAP=$(( AVAIL_MB - 300 ))
-    [ "$MEM_CAP" -gt 2048 ] && MEM_CAP=2048
-    if [ "$MEM_CAP" -lt 600 ]; then
-      die "服务器现在只有 ${AVAIL_MB}MB 可用内存，留够系统用的之后不到 600MB，编译大概率会失败。
-      可以：加 swap（fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile）、停掉暂时不用的程序，
-      或者明确给个上限硬编：BUILD_MEM_MAX=600 sudo ./deploy.sh install"
-    fi
-  else MEM_CAP=1536; fi
-  # 进程自己的软上限：Go 到这里就加紧回收，Node 的 JS 堆到这里就回收 / 报错，都比 cgroup 硬上限低，尽量不走到被强行中止
-  GO_SOFT="${BUILD_MEM:-$(( MEM_CAP * 60 / 100 ))MiB}"
-  NODE_HEAP=${WEB_MEM:-$(( MEM_CAP * 65 / 100 ))}
-  [ "$NODE_HEAP" -lt 384 ] && NODE_HEAP=384
-  [ "$NODE_HEAP" -gt 2048 ] && NODE_HEAP=2048
-
-  # 硬上限：先试 cgroup v2 的完整设置，再试老 systemd（cgroup v1）的写法；试的时候真的建一个 scope 跑 true
   if is_linux && command -v systemd-run >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
-    local scope=(--scope --quiet); [ "$(id -u)" -eq 0 ] || scope+=(--user)
-    local high=$(( MEM_CAP * 85 / 100 )) swap=$(( MEM_CAP / 2 ))
-    local v2=("${scope[@]}" --collect -p "CPUQuota=${CPU_QUOTA}%" -p CPUWeight=1 -p IOWeight=10
-              -p "MemoryHigh=${high}M" -p "MemoryMax=${MEM_CAP}M" -p "MemorySwapMax=${swap}M")
-    local v1=("${scope[@]}" -p "CPUQuota=${CPU_QUOTA}%" -p CPUShares=2 -p "MemoryLimit=${MEM_CAP}M")
+    local scope=(--scope --quiet); [ "$(id -u)" -eq 0 ] || { scope+=(--user); SR_USER=1; }
     if [ -f /sys/fs/cgroup/cgroup.controllers ]; then
-      # cgroup v2：在 scope 里读回 memory.max，确认上限真的生效了（内存控制器没开时 systemd 不报错，但等于没限）
-      local got
-      got=$(systemd-run "${v2[@]}" sh -c 'cat "/sys/fs/cgroup$(sed -n "s/^0:://p" /proc/self/cgroup)/memory.max"' 2>/dev/null || true)
-      if [ "$got" = "$(( MEM_CAP * 1024 * 1024 ))" ]; then SR_ARGS=("${v2[@]}"); LIMIT_MODE=cgroup; fi
-    elif systemd-run "${v2[@]}" true >/dev/null 2>&1; then SR_ARGS=("${v2[@]}"); LIMIT_MODE=cgroup; LIMIT_WATCH=1
-    elif systemd-run "${v1[@]}" true >/dev/null 2>&1; then SR_ARGS=("${v1[@]}"); LIMIT_MODE=cgroup; LIMIT_WATCH=1
+      # cgroup v2：真建一个 scope，在里面读回 memory.max，确认上限真的生效（内存控制器没开时 systemd 不报错，但等于没限）
+      local got base
+      base=("${scope[@]}" --collect -p "CPUQuota=${CPU_QUOTA}%" -p CPUWeight=50 -p IOWeight=50)
+      got=$(systemd-run "${base[@]}" -p MemoryMax=256M sh -c 'cat "/sys/fs/cgroup$(sed -n "s/^0:://p" /proc/self/cgroup)/memory.max"' 2>/dev/null || true)
+      if [ "$got" = 268435456 ]; then SR_BASE=("${base[@]}"); LIMIT_MODE=cgroup2; fi
+    else
+      local base=("${scope[@]}" -p "CPUQuota=${CPU_QUOTA}%" -p CPUShares=512)
+      if systemd-run "${base[@]}" -p MemoryLimit=256M true >/dev/null 2>&1; then SR_BASE=("${base[@]}"); LIMIT_MODE=cgroup1; LIMIT_WATCH=1; fi
     fi
   fi
-  # 没有（或没法确认）cgroup 硬上限的 Linux：加内存看门狗
-  if [ "$LIMIT_MODE" != cgroup ] && is_linux && [ "$AVAIL_MB" -gt 0 ] && command -v setsid >/dev/null 2>&1; then LIMIT_WATCH=1; fi
-
+  if [ "$LIMIT_MODE" = low ] && is_linux && [ "$(meminfo_mb MemTotal)" -gt 0 ]; then LIMIT_WATCH=1; fi
   local how
   case "$LIMIT_MODE/$LIMIT_WATCH" in
-    cgroup/0) how="cgroup 硬上限" ;;
-    cgroup/1) how="cgroup 上限 + 内存看门狗" ;;
-    low/1)    how="${C_WARN}建不了 cgroup${C_0}，用低优先级 + 内存看门狗（可用内存低于 $(min_free_mb)MB 就中止编译）" ;;
-    *)        how="${C_WARN}没有硬上限${C_0}，只降低优先级" ;;
+    cgroup2/0) how="cgroup 硬上限" ;;
+    cgroup1/1) how="cgroup 上限（老版本 systemd）+ 内存看门狗" ;;
+    low/1)     how="${C_WARN}建不了 cgroup${C_0}：低优先级 + 内存看门狗（整机可用内存低于 $(min_free_mb)MB 就中止编译）" ;;
+    *)         how="${C_WARN}没有硬上限${C_0}，只降低优先级" ;;
   esac
-  local avail=""; [ "$AVAIL_MB" -gt 0 ] && avail="（现在可用 ${AVAIL_MB}MB）"
-  info "编译资源上限：CPU ${CPU_QUOTA}%（共 ${cpus} 核，并发 ${jobs}），内存 ${MEM_CAP}MB${avail}，Node 堆 ${NODE_HEAP}MB；$how"
-  [ "$MEM_CAP" -lt 1024 ] && warn "内存上限不到 1GB，网页构建可能不够用；被中止的话加 swap 后再来，或在业务低峰时编译"
+  info "编译资源：CPU 最多 ${CPU_QUOTA}%（共 ${cpus} 核，并发 ${jobs}），每步最长 $(fmt_secs "${BUILD_TIMEOUT:-3600}")；$how"
   return 0
 }
 
@@ -150,57 +146,189 @@ min_free_mb() {   # 看门狗的底线：默认整机内存的 5%，至少 200MB
   echo "${BUILD_MIN_FREE:-$t}"
 }
 
-# limited 命令...：在资源上限里跑编译命令（命令必须是程序，不能是 shell 函数）
+# ensure_memory 步骤：按这一步要用的内存定上限；不够就先腾内存，实在不够就不开工
+ensure_memory() {
+  plan_limits
+  local step="$1" need; need=$(mem_need "$step")
+  if ! is_linux; then
+    MEM_CAP=${BUILD_MEM_MAX:-$(( need + 768 ))}; MEM_BUDGET=$MEM_CAP; SR_MEM=(); set_soft_limits "$need"; return 0
+  fi
+  local reserve=${BUILD_RESERVE:-400} avail cap swap_free
+  avail=$(meminfo_mb MemAvailable); cap=$(( avail - reserve ))
+  if [ -z "${BUILD_MEM_MAX:-}" ] && [ "$cap" -lt "$need" ] && pause_voice; then
+    avail=$(meminfo_mb MemAvailable); cap=$(( avail - reserve ))
+  fi
+  swap_free=$(meminfo_mb SwapFree)
+  if [ -z "${BUILD_MEM_MAX:-}" ] && [ $(( cap + swap_free )) -lt "$need" ] && add_temp_swap $(( need - cap - swap_free )); then
+    swap_free=$(meminfo_mb SwapFree)
+  fi
+  if [ -n "${BUILD_MEM_MAX:-}" ]; then
+    MEM_CAP=$BUILD_MEM_MAX
+  else
+    if [ $(( cap + swap_free )) -lt "$need" ]; then
+      die "内存不够编译：这一步约需 ${need}MB，整机可用 ${avail}MB（留给系统 ${reserve}MB）、swap 可用 ${swap_free}MB。
+      正在跑的服务没有动。可以：停掉暂时不用的程序；或加 swap（fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile）；
+      确实要硬编就自己给上限：BUILD_MEM_MAX=${need} sudo ./deploy.sh install"
+    fi
+    MEM_CAP=$(( need + 768 )); [ "$MEM_CAP" -gt "$cap" ] && MEM_CAP=$cap
+    [ "$MEM_CAP" -lt 256 ] && MEM_CAP=256
+  fi
+  # 内存不够的部分用 swap 补（只有缺的那部分，至少 256MB）；编译能用的总量 = 内存上限 + swap 额度
+  local swap_allow=$(( need - MEM_CAP )); [ "$swap_allow" -lt 256 ] && swap_allow=256
+  [ "$swap_allow" -gt "$swap_free" ] && swap_allow=$swap_free
+  MEM_BUDGET=$(( MEM_CAP + swap_allow ))
+  case "$LIMIT_MODE" in
+    cgroup2) SR_MEM=(-p "MemoryMax=${MEM_CAP}M" -p "MemorySwapMax=${swap_allow}M") ;;
+    cgroup1) SR_MEM=(-p "MemoryLimit=${MEM_CAP}M") ;;
+    *)       SR_MEM=() ;;
+  esac
+  set_soft_limits "$need"
+  local extra=""; [ "$swap_allow" -gt 0 ] && extra=" + swap ${swap_allow}MB"
+  info "内存：这一步约需 ${need}MB，上限 ${MEM_CAP}MB${extra}（整机可用 ${avail}MB，swap 剩 ${swap_free}MB）"
+}
+
+# 进程自己的软上限：按“需要量”和“能给的总量”里小的那个算，比硬上限低，尽量自己回收而不是被强行中止
+set_soft_limits() {
+  local need="$1" base; base=$need; [ "$MEM_BUDGET" -gt 0 ] && [ "$MEM_BUDGET" -lt "$base" ] && base=$MEM_BUDGET
+  GO_SOFT="${BUILD_MEM:-$(( base * 75 / 100 ))MiB}"
+  NODE_HEAP=${WEB_MEM:-$(( base - 300 ))}
+  [ "$NODE_HEAP" -lt 512 ] && NODE_HEAP=512
+  [ "$NODE_HEAP" -gt 2048 ] && NODE_HEAP=2048
+  return 0
+}
+
+# 内存紧时先把本地语音服务停一下（两个模型约 1.2GB），装完由 start_voice_service / 退出清理重新启动
+pause_voice() {
+  [ "${BUILD_KEEP_VOICE:-0}" = 1 ] && return 1
+  [ "$VOICE_PAUSED" = 1 ] && return 1
+  [ "$(id -u)" -eq 0 ] && command -v systemctl >/dev/null 2>&1 || return 1
+  systemctl is-active --quiet "$VOICE_SERVICE" 2>/dev/null || return 1
+  warn "内存紧：先暂停本地语音服务（约 1.2GB）腾给编译，装完会重新启动；这期间朗读用浏览器语音（不想暂停：BUILD_KEEP_VOICE=1）"
+  systemctl stop "$VOICE_SERVICE" || return 1
+  VOICE_PAUSED=1; sleep 2
+}
+resume_voice() {
+  [ "$VOICE_PAUSED" = 1 ] || return 0
+  VOICE_PAUSED=0
+  if systemctl start "$VOICE_SERVICE" >/dev/null 2>&1; then ok "已恢复 $VOICE_SERVICE"; else warn "$VOICE_SERVICE 没能重新启动：sudo systemctl start $VOICE_SERVICE"; fi
+}
+
+# 内存 + 现有 swap 还不够时，临时加一个 swap 文件（编译完删掉）；BUILD_TEMP_SWAP=0 关掉
+add_temp_swap() {
+  [ "${BUILD_TEMP_SWAP:-1}" = 1 ] && [ -z "$TMP_SWAP" ] || return 1
+  [ "$(id -u)" -eq 0 ] && command -v mkswap >/dev/null 2>&1 && command -v swapon >/dev/null 2>&1 || return 1
+  local mb=$(( ($1 + 256 + 511) / 512 * 512 )); [ "$mb" -lt 1024 ] && mb=1024
+  local f=/var/tmp/studybridge-build.swap free
+  free=$(df -Pm /var/tmp 2>/dev/null | awk 'NR == 2 { print $4 }')
+  if [ "${free:-0}" -lt $(( mb + 1024 )) ]; then warn "磁盘只剩 ${free:-?}MB，不够临时加 ${mb}MB swap"; return 1; fi
+  info "内存不够，临时加 ${mb}MB swap 文件 $f（编译完自动删掉）"
+  local how
+  for how in fallocate dd; do      # 有的文件系统不能用 fallocate 出来的文件做 swap，失败了用 dd 再来一次
+    rm -f "$f"
+    if [ "$how" = fallocate ]; then fallocate -l "${mb}M" "$f" 2>/dev/null || continue
+    else dd if=/dev/zero of="$f" bs=1M count="$mb" status=none 2>/dev/null || continue; fi
+    chmod 600 "$f"
+    if mkswap "$f" >/dev/null 2>&1 && swapon "$f" 2>/dev/null; then TMP_SWAP=$f; return 0; fi
+  done
+  rm -f "$f"; warn "临时 swap 加不上（文件系统不支持？）"; return 1
+}
+remove_temp_swap() {
+  [ -n "$TMP_SWAP" ] || return 0
+  swapoff "$TMP_SWAP" 2>/dev/null || true
+  rm -f "$TMP_SWAP"; ok "已删除临时 swap 文件"; TMP_SWAP=""
+}
+
+# 退出时（正常结束、出错、Ctrl-C）收尾：删临时 swap、恢复被暂停的语音服务
+build_cleanup() { remove_temp_swap; resume_voice; }
+
+# 连不上官方源时，这次改用国内镜像（只在没自己设置过时）
+pick_mirrors() {
+  [ "$NET_READY" = 1 ] && return 0
+  NET_READY=1
+  command -v curl >/dev/null 2>&1 || return 0
+  if [ -z "${GOPROXY:-}" ] && command -v go >/dev/null 2>&1 && [ "$(go env GOPROXY 2>/dev/null)" = "https://proxy.golang.org,direct" ] && \
+     ! curl -fsS -m 8 -o /dev/null https://proxy.golang.org/golang.org/x/text/@v/list 2>/dev/null; then
+    export GOPROXY=https://goproxy.cn,direct
+    warn "连不上 proxy.golang.org，这次用国内镜像 GOPROXY=$GOPROXY"
+  fi
+  if [ -z "${npm_config_registry:-}${NPM_CONFIG_REGISTRY:-}" ] && command -v npm >/dev/null 2>&1 && \
+     npm config get registry 2>/dev/null | grep -qx 'https://registry.npmjs.org/\?' && \
+     ! curl -fsS -m 8 -o /dev/null https://registry.npmjs.org/vue/latest 2>/dev/null; then
+    export npm_config_registry=https://registry.npmmirror.com/
+    warn "连不上 registry.npmjs.org，这次用国内镜像 $npm_config_registry"
+  fi
+  return 0
+}
+
+# limited 命令...：在资源上限里跑编译命令（命令必须是程序，不能是 shell 函数；先调 ensure_memory 定内存上限）
 limited() {
   plan_limits
   local jobs; jobs=$(build_jobs)
-  local cmd=(env GOMAXPROCS="$jobs" UV_THREADPOOL_SIZE="$jobs" RAYON_NUM_THREADS="$jobs" nice -n 19)
-  command -v ionice >/dev/null 2>&1 && cmd+=(ionice -c3)
-  [ "$LIMIT_MODE" = cgroup ] && cmd=(systemd-run "${SR_ARGS[@]}" "${cmd[@]}")
+  BUILD_SEQ=$(( BUILD_SEQ + 1 ))
+  local unit="studybridge-build-$$-$BUILD_SEQ"
+  local cmd=(env GOMAXPROCS="$jobs" UV_THREADPOOL_SIZE="$jobs" RAYON_NUM_THREADS="$jobs" nice -n 10)
+  command -v ionice >/dev/null 2>&1 && cmd+=(ionice -c2 -n7)
+  command -v timeout >/dev/null 2>&1 && cmd+=(timeout -k 30 "${BUILD_TIMEOUT:-3600}")
+  case "$LIMIT_MODE" in cgroup*) cmd=(systemd-run --unit="$unit" "${SR_BASE[@]}" ${SR_MEM[@]+"${SR_MEM[@]}"} "${cmd[@]}") ;; esac
   local rc=0
-  if [ "$LIMIT_WATCH" = 1 ]; then run_watched "${cmd[@]}" "$@" || rc=$?; else "${cmd[@]}" "$@" || rc=$?; fi
-  case "$rc" in
-    0) return 0 ;;
-    137) bad "编译用的内存到了上限 ${MEM_CAP}MB，被系统中止（服务器上其它程序不受影响）。加 swap 或调大 BUILD_MEM_MAX 后再来" ;;
-    99)  bad "整机可用内存低于 $(min_free_mb)MB，看门狗中止了编译（服务器上其它程序不受影响）。加 swap 或在业务低峰时再来" ;;
-  esac
+  supervise "$unit" "${cmd[@]}" "$@" || rc=$?
+  [ "$rc" = 0 ] && return 0
+  if [ "$rc" = 99 ]; then
+    bad "整机可用内存低于 $(min_free_mb)MB，看门狗中止了编译（服务器上其它程序不受影响）。加 swap 或在业务低峰时再来"
+  elif [ "$rc" = 124 ]; then
+    bad "超过 $(fmt_secs "${BUILD_TIMEOUT:-3600}") 还没编完，已中止。看上面最后的输出停在哪一步：下载依赖慢可以设 GOPROXY / npm registry 镜像，机器太忙就换个时间，或 BUILD_TIMEOUT 调大"
+  elif [ "$MEM_BUDGET" -gt 0 ] && [ $(( LAST_PEAK * 100 )) -ge $(( MEM_CAP * 90 )) ]; then
+    bad "编译用的内存到了上限（${LAST_PEAK}MB / ${MEM_CAP}MB），被中止（服务器上其它程序不受影响）。加 swap、或用 BUILD_MEM_MAX 调大上限后再来"
+  fi
   return "$rc"
 }
 
-# 看门狗：命令放进单独的进程组跑，每秒看一次整机可用内存，低于底线就整组中止（返回 99）
-run_watched() {
-  local floor; floor=$(min_free_mb)
-  setsid "$@" &
-  local pid=$! killed=0 rc=0
-  trap 'kill -TERM -- "-'"$pid"'" 2>/dev/null' INT TERM      # Ctrl-C 也把整组编译进程带走
+unit_mem_mb() {   # cgroup 里编译当前占用的内存（MB）；拿不到就 0
+  case "$LIMIT_MODE" in cgroup*) ;; *) echo 0; return ;; esac
+  local v; v=$(systemctl $([ "$SR_USER" = 1 ] && echo --user) show -p MemoryCurrent --value "$1.scope" 2>/dev/null || true)
+  case "$v" in ''|*[!0-9]*) echo 0 ;; *) echo $(( v / 1048576 )) ;; esac
+}
+
+# 中止整组编译进程：timeout 自己是进程组组长，向整组发信号；cgroup 里再用 systemctl kill 兜底
+stop_tree() {
+  local pid="$1" unit="$2" i
+  kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
+  for i in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$pid" 2>/dev/null || return 0; sleep 1; done
+  kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
+  case "$LIMIT_MODE" in cgroup*) systemctl $([ "$SR_USER" = 1 ] && echo --user) kill --signal=KILL "$unit.scope" 2>/dev/null || true ;; esac
+}
+
+# 跑编译命令：后台执行，每秒看一次（看门狗），每 30 秒报一次进度；Ctrl-C 时把整组编译进程一起停掉
+supervise() {
+  local unit="$1"; shift
+  local floor=0; [ "$LIMIT_WATCH" = 1 ] && floor=$(min_free_mb)
+  "$@" &
+  local pid=$! rc=0 killed=0 t=0 peak=0 cur=0
+  trap 'stop_tree '"$pid"' '"$unit"'' INT TERM
   while kill -0 "$pid" 2>/dev/null; do
-    if [ "$(meminfo_mb MemAvailable)" -lt "$floor" ]; then
-      killed=1
-      kill -TERM -- "-$pid" 2>/dev/null; sleep 3; kill -KILL -- "-$pid" 2>/dev/null
-      break
+    sleep 1; t=$(( t + 1 ))
+    if [ "$floor" -gt 0 ] && [ "$(meminfo_mb MemAvailable)" -lt "$floor" ]; then killed=1; stop_tree "$pid" "$unit"; break; fi
+    if [ $(( t % 5 )) -eq 0 ]; then cur=$(unit_mem_mb "$unit"); [ "$cur" -gt "$peak" ] && peak=$cur; fi
+    if [ $(( t % 30 )) -eq 0 ]; then
+      local used=""; [ "$cur" -gt 0 ] && used="，编译占用内存 ${cur}MB / 上限 ${MEM_CAP}MB"
+      local free=""; is_linux && free="，整机可用内存 $(meminfo_mb MemAvailable)MB"
+      echo "  ${C_DIM}… 还在编译，已用 $(fmt_secs "$t")${used}${free}${C_0}"
     fi
-    sleep 1
   done
   wait "$pid" || rc=$?
   trap - INT TERM
+  LAST_PEAK=$peak
   [ "$killed" = 1 ] && return 99
   return "$rc"
 }
 
-# 同一时间只允许一个编译 / 安装：两个一起跑资源上限就翻倍了
+# 同一时间只允许一个编译 / 安装（两个一起跑，资源上限就翻倍了）；顺便登记退出时的收尾
 take_lock() {
+  trap build_cleanup EXIT
   command -v flock >/dev/null 2>&1 || return 0
   local f="${TMPDIR:-/tmp}/studybridge-deploy.lock"
   exec 9>"$f"
   flock -n 9 || die "另一个 deploy.sh 正在编译 / 安装（锁文件 $f），等它结束再运行"
-}
-
-# 配置里的端口（server.address，如 ":8005"）
-conf_file() { if [ -f "$CONF" ]; then echo "$CONF"; else echo "$CONF_DIR/config.example.yaml"; fi; }
-api_port() {
-  local p
-  p=$(sed -n '/^server:/,/^[^[:space:]#]/p' "$(conf_file)" | grep -m1 -E '^[[:space:]]+address:' | sed -E 's/.*:([0-9]+)["'\'']?[[:space:]]*$/\1/')
-  echo "${p:-8005}"
 }
 
 # ---------------------------------------------------------------- 源码指纹
@@ -236,11 +364,20 @@ build_backend() {
   local jobs; jobs=$(build_jobs)
   local arch="${GOARCH:-amd64}"
   local stamp; stamp=$(backend_src_hash)       # 编译前记下源码指纹：编译过程中源码再变，下次 install 还能发现
-  plan_limits
-  info "编译后端（Linux/$arch，并发 $jobs，Go 软上限 $GO_SOFT）"
+  info "编译后端（Linux/$arch，并发 $jobs）"
+  plan_limits; pick_mirrors
+  # 依赖包要不要重新编译（第一次编译 / 升级了依赖或 Go）：要的话编译时间长得多；只改了项目代码时依赖都在编译缓存里
+  local step=backend stale
+  if stale=$(cd "$BACKEND" && CGO_ENABLED=0 GOOS=linux GOARCH="$arch" nice -n 10 go list -deps "${GO_BUILD_FLAGS[@]}" \
+              -f '{{if and .Stale .Module}}{{if not .Module.Main}}{{.ImportPath}}{{end}}{{end}}' .); then   # 要下载依赖时 go 会打印 go: downloading
+    if [ -n "$stale" ]; then step=backend-cold; info "有 $(echo "$stale" | wc -l) 个依赖包要编译（之后会进编译缓存，下次就快了）"; fi
+  else
+    step=backend-cold
+  fi
+  ensure_memory "$step"
   ( cd "$BACKEND" && \
     CGO_ENABLED=0 GOOS=linux GOARCH="$arch" GOMEMLIMIT="$GO_SOFT" GOGC=50 \
-    limited go build -p "$jobs" -trimpath -ldflags "-s -w" -o "$BIN.new" . )
+    limited go build -p "$jobs" "${GO_BUILD_FLAGS[@]}" -ldflags "-s -w" -o "$BIN.new" . )
   mv -f "$BIN.new" "$BIN"          # 先编到临时文件再替换：正在跑的服务不受影响，重启后用新的
   chmod 755 "$BIN" 2>/dev/null || true
   echo "$stamp" > "$BIN_STAMP"
@@ -250,8 +387,9 @@ build_backend() {
 build_web() {
   command -v node >/dev/null 2>&1 || die "没有找到 node（网页构建需要 Node 18+）"
   local stamp; stamp=$(web_src_hash)
-  plan_limits
-  info "构建网页（Node 堆上限 ${NODE_HEAP}MB）"
+  info "构建网页"
+  plan_limits; pick_mirrors
+  ensure_memory web
   export NODE_OPTIONS="--max-old-space-size=$NODE_HEAP"
   cd "$WEB"
   # 没装依赖，或 package.json / package-lock.json 比上次安装新（git pull 加了新依赖）：重新安装
@@ -313,7 +451,7 @@ build_course() {
   local tool="$BACKEND/.course-tool"
   case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) tool="$tool.exe" ;; esac
   # 编本机能运行的版本（不要沿用交叉编译 Linux 的 GOOS / GOARCH）
-  plan_limits
+  ensure_memory backend-cold
   ( cd "$BACKEND" && GOOS= GOARCH= CGO_ENABLED=0 GOMEMLIMIT="$GO_SOFT" limited go build -p "$(build_jobs)" -o "$tool" . ) || die "编译导出工具失败"
   if ! ( cd "$BACKEND" && low "$tool" course export "$SEED_DIR" ); then
     rm -f "$tool"; die "导出课程库失败，看上面的错误"
@@ -556,7 +694,7 @@ start_voice_service() {
   fi
   if voice_stale; then
     info "voice/ 的代码更新了，重新编译语音服务"
-    plan_limits
+    pick_mirrors; ensure_memory voice
     if GOMEMLIMIT="$GO_SOFT" limited bash "$VOICE/setup.sh"; then chmod -R a+rX "$VOICE/bin"; else warn "语音服务编译失败，先继续用旧的程序"; fi
   fi
   write_voice_unit
@@ -564,12 +702,15 @@ start_voice_service() {
   systemctl enable "$VOICE_SERVICE" >/dev/null 2>&1
   if systemctl is-active --quiet "$VOICE_SERVICE"; then systemctl restart "$VOICE_SERVICE"; ok "已重启 $VOICE_SERVICE"
   else systemctl start "$VOICE_SERVICE"; ok "已启动 $VOICE_SERVICE"; fi
+  VOICE_PAUSED=0      # 编译时为腾内存暂停过的话，到这里已经重新启动了
 }
 
 cmd_voice_setup() {
   need_systemd; need_root voice-setup; take_lock
   info "安装本地语音服务"
-  plan_limits; GOMEMLIMIT="$GO_SOFT" limited bash "$VOICE/setup.sh"
+  pick_mirrors; ensure_memory voice
+  # 这一步还要下载约 600MB 模型（GitHub 慢时很久），时限放宽到 4 小时
+  BUILD_TIMEOUT="${BUILD_TIMEOUT:-14400}" GOMEMLIMIT="$GO_SOFT" limited bash "$VOICE/setup.sh"
   chmod -R a+rX "$VOICE/bin" "$VOICE/models"
   start_voice_service
 }
@@ -658,6 +799,8 @@ cmd_install() {
   else
     ok "网页和源码一致，不用重新构建（$(date -r "$DIST/index.html" '+%F %T') 构建）"
   fi
+
+  remove_temp_swap   # 编译用的临时 swap 到这里就用不着了
 
   info "运行用户与目录权限"
   if ! id "$RUN_USER" >/dev/null 2>&1; then

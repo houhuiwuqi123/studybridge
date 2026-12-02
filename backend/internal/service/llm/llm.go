@@ -1,5 +1,5 @@
 // Package llm 大模型网关：一个入口 Chat，按配置的模型路由到
-//   - Anthropic Claude（官方 Go SDK，anthropic.go）
+//   - Anthropic Claude（直接用 net/http 调 Messages API，anthropic.go）
 //   - OpenAI 兼容接口：DeepSeek、OpenAI ChatGPT、通义千问、其他兼容服务（openai.go）
 //
 // 每次调用记到 ai_log（场景、孩子、用时、token、成败），并更新模型的调用次数 / 最近错误

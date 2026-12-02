@@ -3,16 +3,12 @@ package llm
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"sort"
 	"strings"
 	"time"
-
-	"github.com/anthropics/anthropic-sdk-go/v2"
-	"github.com/anthropics/anthropic-sdk-go/v2/option"
 )
 
 // ModelOption 模型管理里下拉框的一项
@@ -21,7 +17,7 @@ type ModelOption struct {
 	Label string `json:"label"`
 }
 
-// ListModels 向厂商读这个 API Key 能用的模型：Claude 用官方 SDK（Models API），其余走 OpenAI 兼容的 GET {地址}/models
+// ListModels 向厂商读这个 API Key 能用的模型：Claude 用 Models API（anthropic.go），其余走 OpenAI 兼容的 GET {地址}/models
 func ListModels(ctx context.Context, p *Provider) ([]ModelOption, error) {
 	if strings.TrimSpace(p.ApiKey) == "" {
 		return nil, fmt.Errorf("先填写 API Key 才能读取可用的模型")
@@ -34,24 +30,9 @@ func ListModels(ctx context.Context, p *Provider) ([]ModelOption, error) {
 	}
 	var out []ModelOption
 	if p.Vendor == "anthropic" {
-		opts := []option.RequestOption{option.WithAPIKey(p.ApiKey), option.WithMaxRetries(1)}
-		if base != "" && base != "https://api.anthropic.com" {
-			opts = append(opts, option.WithBaseURL(base))
-		}
-		client := anthropic.NewClient(opts...)
-		pager := client.Models.ListAutoPaging(ctx, anthropic.ModelListParams{})
-		for pager.Next() {
-			m := pager.Current()
-			label := m.ID
-			if m.DisplayName != "" && m.DisplayName != m.ID {
-				label = m.DisplayName + "（" + m.ID + "）"
-			}
-			out = append(out, ModelOption{m.ID, label})
-		}
-		if err := pager.Err(); err != nil {
-			return nil, friendly(err)
-		}
-		return out, nil
+		q := *p
+		q.BaseUrl = base // 地址不合法时退回官方地址
+		return anthropicModels(ctx, &q)
 	}
 	if base == "" {
 		base = defaultBase[p.Vendor]
@@ -88,12 +69,4 @@ func ListModels(ctx context.Context, p *Provider) ([]ModelOption, error) {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Value < out[j].Value })
 	return out, nil
-}
-
-func friendly(err error) error {
-	var ae *anthropic.Error
-	if errors.As(err, &ae) && (ae.StatusCode == http.StatusUnauthorized || ae.StatusCode == http.StatusForbidden) {
-		return fmt.Errorf("API Key 不对或没有权限（HTTP %d）", ae.StatusCode)
-	}
-	return fmt.Errorf("读取模型列表失败：%v", err)
 }

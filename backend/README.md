@@ -63,7 +63,8 @@
 
 在后台「AI 模型管理」里添加模型、填 API Key、设默认，「测试连接」会真的调一次。
 
-- **Claude**：用 Anthropic 官方 Go SDK（`anthropic-sdk-go/v2`）调 Messages API。
+- **Claude**：直接用 `net/http` 调 Messages API / Models API（`internal/service/llm/anthropic.go`），请求格式、版本头、重试规则和官方 Go SDK 一致。
+  不用官方 SDK 是因为它的主包有 7MB 源码，编译峰值约 2.4GB 内存，2 核 4G 的服务器上编不动；去掉后编译最多约 1GB，二进制也小了 9MB。
   - 推荐模型 `claude-opus-5-5`；
   - 思考深度固定为 medium；
   - Claude Opus 5.5 / Sonnet 5.5 / Fable 5.x 打开了服务端拒答回退（`fallbacks: "default"`）：安全分类器拒答时，同一次调用里自动换一个模型重答；被最终拒答时返回“模型拒绝回答”。
