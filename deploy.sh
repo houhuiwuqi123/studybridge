@@ -331,6 +331,14 @@ take_lock() {
   flock -n 9 || die "另一个 deploy.sh 正在编译 / 安装（锁文件 $f），等它结束再运行"
 }
 
+# 配置里的端口（server.address，如 ":8005"）
+conf_file() { if [ -f "$CONF" ]; then echo "$CONF"; else echo "$CONF_DIR/config.example.yaml"; fi; }
+api_port() {
+  local p
+  p=$(sed -n '/^server:/,/^[^[:space:]#]/p' "$(conf_file)" | grep -m1 -E '^[[:space:]]+address:' | sed -E 's/.*:([0-9]+)["'\'']?[[:space:]]*$/\1/')
+  echo "${p:-8005}"
+}
+
 # ---------------------------------------------------------------- 源码指纹
 # 编译时把“用哪份源码编的”记下来（后端：backend/studybridge.src；网页：dist/.build-src），
 # install 时重新算一遍，对不上就说明 git pull 来了新代码而产物还是旧的，需要重新编译。
