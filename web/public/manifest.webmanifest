@@ -1,0 +1,10 @@
+{
+  "name": "我的小书房",
+  "short_name": "小书房",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#f3e6cf",
+  "theme_color": "#f3e6cf",
+  "icons": [{ "src": "logo.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

@@ -41,10 +41,22 @@ func Auth(r *ghttp.Request) {
 		resp.Write(r, nil, resp.Expired("请先登录"))
 		return
 	}
-	uid, err := token.Parse(r.Context(), raw)
+	uid, device, err := token.ParseFull(r.Context(), raw)
 	if err != nil {
 		resp.Write(r, nil, resp.Expired("登录已过期，请重新登录"))
 		return
+	}
+	// 孩子端设备凭证：核对没被家长吊销
+	if device != "" {
+		ok, err := account.DeviceActive(r.Context(), device)
+		if err != nil {
+			resp.Write(r, nil, err)
+			return
+		}
+		if !ok {
+			resp.Write(r, nil, resp.Expired("这台设备已经解除绑定，请爸爸妈妈重新设置"))
+			return
+		}
 	}
 	s, err := account.Load(r.Context(), uid)
 	if err != nil {

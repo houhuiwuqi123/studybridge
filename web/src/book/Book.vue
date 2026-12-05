@@ -1,0 +1,456 @@
+<template>
+    <div ref="stageRef" class="stage" @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointercancel="onUp">
+        <div class="world" :style="{ transform: `translate(-50%, -50%) scale(${scale})` }">
+            <div class="book" :class="{ dragging }" :style="bookStyle">
+                <!-- 硬封面板：书页四周露出来的一圈 -->
+                <div v-show="!closed || opening" class="board left" :style="{ backgroundColor: coverColor }" />
+                <div class="board right" :style="{ backgroundColor: coverColor }" />
+                <div class="block right" />
+                <div v-show="!closed || opening" class="block left" />
+
+                <div v-show="!closed || opening" class="page left">
+                    <PageFace v-if="leftSpec" :spec="leftSpec.spec" side="left" :flat-items="leftSpec.items" :flat="!!flip" />
+                </div>
+                <div class="page right">
+                    <PageFace v-if="rightSpec" :spec="rightSpec.spec" side="right" :flat-items="rightSpec.items" :flat="!!flip" />
+                </div>
+
+                <PopLayer v-if="cur && !flip && !closed" :items="cur.items ?? []" :f="fold" />
+
+                <!-- 翻动的那一张纸 -->
+                <!-- 翻动的那一张纸：切成竖条一条挂一条，翻的时候纸会弯（3D 翻书） -->
+                <div v-if="flip && leafFaces" ref="leafRef" class="leaf" :class="flip.dir === 1 ? 'fwd' : 'bwd'">
+                    <LeafStrip :i="0" :n="LEAF_STRIPS" :dir="flip.dir" :front="leafFaces.front" :back="leafFaces.back" />
+                </div>
+
+                <!-- 封面：合着时盖在右页上，点一下翻开 -->
+                <div v-if="!coverGone" class="cover" :style="{ transform: `translateZ(3px) rotateY(${coverAngle}deg)` }" data-hit="1" @click="closed && !opening && emit('open')">
+                    <div class="cover-face front" :style="{ backgroundColor: coverColor }"><slot name="cover" /></div>
+                    <div class="cover-face back" />
+                </div>
+            </div>
+        </div>
+    </div>
+</template>
+
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue';
+import PageFace from './pages/PageFace.vue';
+import LeafStrip from './LeafStrip.vue';
+import PopLayer from './items/PopLayer.vue';
+import { loadAssets, spreadAssets } from './assets';
+import { provideBook } from './context';
+import { DIR_VIEW } from './views';
+import { PAGE_W, type Dir, type PageSpec, type PopItem, type Spread, type View } from './types';
+
+/**
+ * 立体书：一本放在桌上的书（CSS 3D）。
+ *   open(第一跨页)：翻开封面，纸片一个个立起来
+ *   go(下一跨页, 1 / -1)：纸片先倒下 → 翻一张纸 → 新的纸片立起来
+ *   setView：转书 / 换角度（观察物体）；能不能用手拖着转由跨页的 free 决定
+ */
+const props = withDefaults(defineProps<{ coverColor?: string }>(), { coverColor: '#e8604c' });
+const emit = defineEmits<{ open: []; tap: [item: PopItem]; swipe: [dir: 1 | -1]; view: [v: View] }>();
+
+const DEFAULT_VIEW: View = { pitch: 30, yaw: 0 };
+const closed = ref(true);
+const opening = ref(false);
+const coverGone = ref(false);
+const coverAngle = ref(0);
+const cur = shallowRef<Spread | null>(null);
+const flip = shallowRef<{ dir: 1 | -1; next: Spread } | null>(null);
+const fold = ref(0);
+const view = reactive<View>({ ...DEFAULT_VIEW });
+const vals = reactive<Record<string, number>>({});
+const opened = reactive<Record<string, boolean>>({});
+const focus = ref<string[]>([]);
+const busy = ref(false);
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const half = (s: Spread | null | undefined, side: 'left' | 'right'): PopItem[] => (s?.items ?? []).filter((it) => (side === 'left' ? it.x < PAGE_W : it.x >= PAGE_W));
+const face = (s: Spread | null | undefined, side: 'left' | 'right', withItems: boolean): { spec: PageSpec; items?: PopItem[] } | null =>
+    s ? { spec: s[side], items: withItems ? half(s, side) : undefined } : null;
+
+// 下面静止的两页：翻页时一边是旧的、一边是新的（新旧的纸片都平躺着画在纸上）
+const leftSpec = computed(() => (flip.value ? (flip.value.dir === 1 ? face(cur.value, 'left', true) : face(flip.value.next, 'left', true)) : face(cur.value, 'left', false)));
+const rightSpec = computed(() => (flip.value ? (flip.value.dir === 1 ? face(flip.value.next, 'right', true) : face(cur.value, 'right', true)) : face(cur.value, 'right', false)));
+const leafFaces = computed(() => {
+    const f = flip.value;
+    if (!f) return null;
+    return f.dir === 1
+        ? { front: face(cur.value, 'right', true)!, back: face(f.next, 'left', true)! }
+        : { front: face(cur.value, 'left', true)!, back: face(f.next, 'right', true)! };
+});
+
+// ---------------------------------------------------------------- 镜头
+const scale = ref(1);
+const fit = () => {
+    scale.value = Math.min(window.innerWidth / 1290, window.innerHeight / 930);
+};
+const dragging = ref(false);
+const bookStyle = computed(() => {
+    const [px, py] = view.pivot ?? [600, 400];
+    const z = view.zoom ?? 1;
+    // 合着时书往左挪半本，封面在正中间；立起来的纸片往上长，书稍微往下放一点
+    const shiftX = closed.value && !opening.value ? -PAGE_W / 2 : 0;
+    const dy = view.pitch * 0.9;
+    return {
+        transformOrigin: `${px}px ${py}px`,
+        transform: `translate3d(${600 - px + shiftX}px, ${400 - py + dy}px, 0) scale3d(${z}, ${z}, ${z}) rotateX(${view.pitch}deg) rotateZ(${view.yaw}deg)`,
+    };
+});
+
+function setView(v: View | Dir) {
+    const t = typeof v === 'string' ? { ...DIR_VIEW[v], pivot: cur.value?.view?.pivot, zoom: cur.value?.view?.zoom } : v;
+    // 转书走近路（不要从 170° 绕一大圈转到 -170°）
+    let yaw = t.yaw;
+    while (yaw - view.yaw > 180) yaw -= 360;
+    while (yaw - view.yaw < -180) yaw += 360;
+    Object.assign(view, { pitch: t.pitch, yaw, pivot: t.pivot, zoom: t.zoom });
+    emit('view', { ...view });
+}
+
+// ---------------------------------------------------------------- 翻开、翻页
+function resetState(s: Spread) {
+    for (const k of Object.keys(vals)) delete vals[k];
+    for (const k of Object.keys(opened)) delete opened[k];
+    focus.value = [];
+    for (const it of s.items ?? []) if ((it.kind === 'wheel' || it.kind === 'pull') && it.id) vals[it.id] = 0;
+    resetActors();
+}
+
+async function prepare(s: Spread) {
+    // 素材最多等 2.5 秒，取不到先用白纸片顶着
+    await Promise.race([loadAssets(spreadAssets(s)), sleep(2500)]);
+}
+
+async function open(first: Spread) {
+    if (!closed.value || opening.value) return;
+    opening.value = true;
+    await prepare(first);
+    cur.value = first;
+    resetState(first);
+    await nextTick();
+    coverAngle.value = -180;
+    setView(first.view ?? DEFAULT_VIEW);
+    await sleep(1000);
+    closed.value = false;
+    opening.value = false;
+    coverGone.value = true;
+    await sleep(80);
+    fold.value = 1;
+}
+
+const leafRef = ref<HTMLElement | null>(null);
+const LEAF_STRIPS = 12;
+/**
+ * 翻一页：书脊那条转 a0，后面每条再多转 bend；bend 中间最大、两头为 0，纸就像被手捏着边翻过去一样先拱起来再落平。
+ * 中间那条的角度 = 0 → 180（缓入缓出），整张纸的阴影跟着弯曲程度变
+ */
+function turnLeaf(el: HTMLElement, dir: 1 | -1) {
+    const T = 1150;
+    const n = LEAF_STRIPS;
+    const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    return new Promise<void>((resolve) => {
+        const t0 = performance.now();
+        const frame = (now: number) => {
+            const t = Math.min(1, (now - t0) / T);
+            const mid = 180 * ease(t);
+            const bend = Math.sin(Math.PI * t) * 5.5;
+            const a0 = Math.max(0, Math.min(180 - (n - 1) * bend, mid - ((n - 1) * bend) / 2));
+            const sign = dir === 1 ? -1 : 1;
+            el.style.setProperty('--a0', `${sign * a0}deg`);
+            el.style.setProperty('--bend', `${sign * bend}deg`);
+            el.style.setProperty('--shade', String(Math.sin(Math.PI * t) * 0.45));
+            if (t < 1) requestAnimationFrame(frame);
+            else resolve();
+        };
+        requestAnimationFrame(frame);
+    });
+}
+async function go(next: Spread, dir: 1 | -1 = 1) {
+    if (busy.value || closed.value) return;
+    busy.value = true;
+    try {
+        const ready = prepare(next);
+        if (cur.value?.items?.length) {
+            fold.value = 0;
+            await sleep(450);
+        }
+        await ready;
+        flip.value = { dir, next };
+        setView(next.view ?? DEFAULT_VIEW);
+        await nextTick();
+        if (leafRef.value) await turnLeaf(leafRef.value, dir);
+        cur.value = next;
+        resetState(next);
+        flip.value = null;
+        await sleep(60);
+        fold.value = 1;
+        await sleep(300);
+    } finally {
+        busy.value = false;
+    }
+}
+
+/** 换掉当前跨页的内容但不翻页（比如同一页里换个单元） */
+function replace(s: Spread) {
+    cur.value = s;
+}
+
+// 讲座模式替孩子拧转盘：慢慢转过去
+function tweenVal(id: string, to: number, ms = 900) {
+    const from = vals[id] ?? 0;
+    const t0 = performance.now();
+    return new Promise<void>((resolve) => {
+        const step = (t: number) => {
+            const k = Math.min(1, (t - t0) / ms);
+            const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+            vals[id] = from + (to - from) * e;
+            if (k < 1) requestAnimationFrame(step);
+            else resolve();
+        };
+        requestAnimationFrame(step);
+    });
+}
+
+// ---------------------------------------------------------------- 讲故事：角色走动、出场退场、跳、说话
+const moves = reactive<Record<string, { dx: number; dy: number; ms: number }>>({});
+const shown = reactive<Record<string, boolean>>({});
+const talk = ref('');
+const actorEl = (id: string) => stageRef.value?.querySelector<HTMLElement>(`.pops:not(.flat) [data-actor="${CSS.escape(id)}"] > .gait`) ?? null;
+const baseOf = (id: string) => cur.value?.items?.find((x) => x.id === id);
+
+/** 角色从 from 走到 to（页面坐标；不写 from 就从现在的位置出发） */
+async function move(id: string, to?: [number, number], from?: [number, number], ms = 1400, walk = false) {
+    const it = baseOf(id);
+    if (!it) return;
+    if (from) {
+        moves[id] = { dx: from[0] - it.x, dy: from[1] - it.y, ms: 0 };
+        await nextTick();
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    }
+    const target = to ?? [it.x, it.y];
+    moves[id] = { dx: target[0] - it.x, dy: target[1] - it.y, ms };
+    if (walk) {
+        const steps = Math.max(1, Math.round(ms / 340));
+        actorEl(id)?.animate([{ transform: 'translateZ(0)' }, { transform: 'translateZ(16px)' }, { transform: 'translateZ(0)' }], { duration: ms / steps, iterations: steps, easing: 'ease-in-out' });
+    }
+    await sleep(ms);
+}
+async function show(id: string, on: boolean) {
+    shown[id] = on;
+    await sleep(on ? 650 : 450);
+}
+async function hop(id: string) {
+    const a = actorEl(id)?.animate(
+        [{ transform: 'translateZ(0)' }, { transform: 'translateZ(46px)', offset: 0.4 }, { transform: 'translateZ(0)', offset: 0.75 }, { transform: 'translateZ(8px)', offset: 0.88 }, { transform: 'translateZ(0)' }],
+        { duration: 650, easing: 'ease-out' },
+    );
+    await (a?.finished.catch(() => undefined) ?? sleep(650));
+}
+function setTalk(id: string) {
+    talk.value = id;
+}
+/** 回到这一页刚翻开的样子（重讲、往回跳步时） */
+function resetActors() {
+    for (const k of Object.keys(moves)) delete moves[k];
+    for (const k of Object.keys(shown)) delete shown[k];
+    talk.value = '';
+}
+/** 一下子摆到位（往回跳步时把前面几步的动作直接摆好） */
+function placeNow(id: string, to: [number, number]) {
+    const it = baseOf(id);
+    if (it) moves[id] = { dx: to[0] - it.x, dy: to[1] - it.y, ms: 0 };
+}
+
+provideBook({
+    fold,
+    vals,
+    opened,
+    focus,
+    moves,
+    shown,
+    talk,
+    setVal: (id, v) => {
+        vals[id] = v;
+    },
+    toggle: (id) => {
+        opened[id] = !opened[id];
+        const it = cur.value?.items?.find((x) => x.id === id);
+        if (it) emit('tap', it);
+    },
+    tap: (it) => emit('tap', it),
+});
+
+// ---------------------------------------------------------------- 手势：能转的跨页拖着转书，不能转的左右滑翻页
+const stageRef = ref<HTMLElement | null>(null);
+let start: { x: number; y: number; pitch: number; yaw: number; id: number } | null = null;
+function onDown(e: PointerEvent) {
+    if (closed.value || busy.value || (e.target as HTMLElement).closest('[data-hit]')) return;
+    start = { x: e.clientX, y: e.clientY, pitch: view.pitch, yaw: view.yaw, id: e.pointerId };
+    if (cur.value?.free) {
+        dragging.value = true;
+        stageRef.value?.setPointerCapture(e.pointerId);
+    }
+}
+function onMove(e: PointerEvent) {
+    if (!start || !dragging.value || !cur.value?.free) return;
+    const f = cur.value.free;
+    const [y0, y1] = f.yaw ?? [-30, 30];
+    const [p0, p1] = f.pitch ?? [10, 80];
+    view.yaw = Math.max(y0, Math.min(y1, start.yaw + (e.clientX - start.x) * 0.35));
+    view.pitch = Math.max(p0, Math.min(p1, start.pitch - (e.clientY - start.y) * 0.3));
+    emit('view', { ...view });
+}
+function onUp(e: PointerEvent) {
+    if (!start) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (dragging.value) {
+        dragging.value = false;
+        if (cur.value?.free?.spring) setView(cur.value.view ?? DEFAULT_VIEW);
+    } else if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        // 往左滑 = 往后翻
+        emit('swipe', dx < 0 ? 1 : -1);
+    }
+    start = null;
+}
+
+onMounted(() => {
+    fit();
+    window.addEventListener('resize', fit);
+});
+onBeforeUnmount(() => window.removeEventListener('resize', fit));
+
+defineExpose({ open, go, replace, setView, tweenVal, move, show, hop, setTalk, resetActors, placeNow, shown, view, vals, opened, focus, busy, cur, closed });
+void props;
+</script>
+
+<style scoped>
+.stage {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    touch-action: none;
+    background:
+        radial-gradient(ellipse at 50% 45%, rgba(255, 250, 238, 0.65), transparent 65%),
+        radial-gradient(ellipse at 50% 120%, rgba(120, 80, 40, 0.25), transparent 60%),
+        var(--table) var(--grain);
+}
+.world {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 1200px;
+    height: 800px;
+    perspective: 2600px;
+    perspective-origin: 50% 35%;
+}
+.book {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+    transition:
+        transform 0.9s cubic-bezier(0.45, 0.05, 0.25, 1),
+        transform-origin 0.9s cubic-bezier(0.45, 0.05, 0.25, 1);
+}
+.book.dragging {
+    transition: none;
+}
+.board {
+    position: absolute;
+    top: -16px;
+    height: 832px;
+    width: 616px;
+    background-image: var(--grain);
+    transform: translateZ(-6px);
+    box-shadow: 0 30px 50px rgba(70, 45, 20, 0.35);
+}
+.board.left {
+    left: -16px;
+    border-radius: 18px 4px 4px 18px;
+}
+.board.right {
+    left: 600px;
+    border-radius: 4px 18px 18px 4px;
+}
+/* 书页的厚度：一层层纸边 */
+.block {
+    position: absolute;
+    top: 3px;
+    height: 800px;
+    width: 600px;
+    transform: translateZ(-3px);
+    background: repeating-linear-gradient(to bottom, #efe3cc 0 2px, #e2d2b4 2px 3px);
+}
+.block.left {
+    left: -4px;
+    border-radius: 14px 0 0 14px;
+}
+.block.right {
+    left: 604px;
+    border-radius: 0 14px 14px 0;
+}
+.page {
+    position: absolute;
+    top: 0;
+    width: 600px;
+    height: 800px;
+}
+.page.left {
+    left: 0;
+}
+.page.right {
+    left: 600px;
+}
+.leaf {
+    position: absolute;
+    top: 0;
+    width: 600px;
+    height: 800px;
+    transform-style: preserve-3d;
+    transform: translateZ(2px);
+    --a0: 0deg;
+    --bend: 0deg;
+    --shade: 0;
+}
+.leaf.fwd {
+    left: 600px;
+}
+.leaf.bwd {
+    left: 0;
+}
+.cover {
+    position: absolute;
+    left: 600px;
+    top: -16px;
+    width: 616px;
+    height: 832px;
+    transform-origin: 0 50%;
+    transform-style: preserve-3d;
+    transition: transform 1s cubic-bezier(0.45, 0.05, 0.25, 1);
+    cursor: pointer;
+}
+.cover-face {
+    position: absolute;
+    inset: 0;
+    border-radius: 4px 18px 18px 4px;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    background-image: var(--grain);
+    box-shadow: inset 0 0 0 8px rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+}
+.cover-face.back {
+    transform: rotateY(180deg);
+    border-radius: 18px 4px 4px 18px;
+    background-color: #f3e2c4;
+    background-image:
+        radial-gradient(circle at 20px 20px, rgba(232, 96, 76, 0.18) 4px, transparent 5px),
+        var(--grain);
+    background-size:
+        40px 40px,
+        auto;
+}
+</style>

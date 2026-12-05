@@ -93,6 +93,7 @@ func health(r *ghttp.Request) (any, error) {
 		add("故事", "story", false)
 		add("历史大事", "history_event", false)
 		add("工坊挑战", "lab_challenge", false)
+		add("素材库", "asset", false)
 	}
 	status := "ok"
 	if !ok {

@@ -1,0 +1,751 @@
+import * as THREE from 'three';
+import { SLOTS, styleOf, type Dyn, type Slot } from './catalog';
+import { canvasTex, label } from './kit';
+import { FLOORS, HALF, HOUSES, WALLS, YARDS, type Layout } from './layout';
+import { Ambience } from './ambience';
+import { PetActor } from './PetActor';
+import { buildHouse, buildPetHouse, buildYard, GROUND } from './yard';
+
+/**
+ * 3D 书屋场景（three.js），铺满整个屏幕：左边是剖开的房子（看得到屋里），右边是院子，院子里有学习助手的小屋。
+ *   平时：点家具 → onPick；点助手 → onPet（点一下 / 双击戳一戳 / 按住拎起来 / 来回摸）；拖空白处小幅转动，双指 / 滚轮缩放
+ *   装扮：点家具 / 墙 / 地板 / 房子 / 院子，onSelect 告诉界面选的是什么（只换款式，不挪位置）
+ */
+
+const WALL_H = 5.6;
+const YAW0 = Math.PI / 4;
+/** 镜头对着的地方：房子和院子的中间 */
+const TARGET = new THREE.Vector3(4.2, 0.6, -0.4);
+
+export type Pick = { kind: 'slot'; id: string } | { kind: 'wall' | 'floor' | 'house' | 'yard' | 'pet' };
+export type PetEvent =
+  | { type: 'tap' | 'poke'; part: 'head' | 'belly' | 'foot' }
+  | { type: 'grab'; caught: boolean }
+  | { type: 'drop'; fling: boolean }
+  | { type: 'land'; bounces: number }
+  | { type: 'pat' };
+
+interface Node {
+  slot: Slot;
+  style: string;
+  night: boolean;
+  obj: THREE.Group;
+  tag?: THREE.Sprite;
+  light?: THREE.PointLight;
+}
+
+export interface SceneEvents {
+  onPick?: (slot: Slot) => void;
+  onSelect?: (p: Pick | null) => void;
+  onPet?: (e: PetEvent) => void;
+  /** 平时点到助手以外的地方（界面用来收起助手的菜单） */
+  onTapOther?: () => void;
+  /** 每画一帧（界面跟着更新气泡位置） */
+  onFrame?: () => void;
+}
+
+export class RoomScene {
+  readonly renderer: THREE.WebGLRenderer;
+  private scene = new THREE.Scene();
+  private camera: THREE.OrthographicCamera;
+  private host: HTMLElement;
+  private ev: SceneEvents;
+  private nodes = new Map<string, Node>();
+  private shell = new THREE.Group();
+  private house: THREE.Group | null = null;
+  private yard: THREE.Group | null = null;
+  private petHouse: THREE.Group | null = null;
+  private floorMat = new THREE.MeshStandardMaterial({ roughness: 0.85 });
+  private wallMat = new THREE.MeshStandardMaterial({ roughness: 0.95 });
+  private outerMat = new THREE.MeshStandardMaterial({ roughness: 0.9, color: '#f6e7cf' });
+  private hemi = new THREE.HemisphereLight(0xffffff, 0xd9c6a5, 1.1);
+  private sun = new THREE.DirectionalLight(0xffffff, 1.6);
+  private layout: Layout | null = null;
+  private dyn: Dyn = { badges: [], works: [], night: false };
+  private petName = '小智';
+  private yaw = YAW0;
+  private yawTarget = YAW0;
+  private zoom = 1;
+  private raf = 0;
+  private clock = new THREE.Clock();
+  private last = 0;
+  private ro: ResizeObserver;
+  private ray = new THREE.Raycaster();
+  private decorating = false;
+  private selected: Pick | null = null;
+  private ring: THREE.Mesh;
+  private pointers = new Map<number, { x: number; y: number }>();
+  private down: { x: number; y: number; t: number; hit: Hit | null; yaw: number; moved: boolean; pinch: number; zoom: number; holdTimer: number; rub: number[]; lastX: number } | null = null;
+  private hoverTag: string | null = null;
+  private hoverAt = 0;
+  /** 拎着助手时最近的地面位置（算松手速度，快就甩出去） */
+  private trail: { x: number; z: number; sx: number; sy: number; t: number }[] = [];
+  private reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  /** 外面的天：天空、太阳月亮、云、落叶雪花、萤火虫 */
+  private amb = new Ambience(TARGET, this.reduced);
+  pet: PetActor | null = null;
+  private petTapAt = 0;
+  private petTapTimer = 0;
+  private hoverRub: { x: number; dir: number; turns: number; t: number } = { x: 0, dir: 0, turns: 0, t: 0 };
+
+  constructor(host: HTMLElement, ev: SceneEvents = {}) {
+    this.host = host;
+    this.ev = ev;
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    host.appendChild(this.renderer.domElement);
+    this.renderer.domElement.style.touchAction = 'none';
+
+    this.camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 300);
+    this.scene.add(this.hemi, this.sun, this.sun.target, this.shell, this.amb.group);
+    this.amb.setPixelRatio(this.renderer.getPixelRatio());
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    const sc = this.sun.shadow.camera;
+    sc.left = sc.bottom = -15;
+    sc.right = sc.top = 15;
+    sc.near = 1;
+    sc.far = 60;
+    this.sun.shadow.bias = -0.0008;
+    this.sun.shadow.normalBias = 0.03;
+    this.sun.target.position.copy(TARGET);
+    this.buildShell();
+
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.05, 40), new THREE.MeshBasicMaterial({ color: 0xffb703, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
+    this.ring.visible = false;
+    this.ring.renderOrder = 9;
+    this.scene.add(this.ring);
+
+    const el = this.renderer.domElement;
+    el.addEventListener('pointerdown', this.onDown);
+    el.addEventListener('pointermove', this.onMove);
+    el.addEventListener('pointerup', this.onUp);
+    el.addEventListener('pointercancel', this.onUp);
+    el.addEventListener('wheel', this.onWheel, { passive: false });
+    this.ro = new ResizeObserver(() => this.resize());
+    this.ro.observe(host);
+    this.resize();
+    this.loop();
+  }
+
+  // ---------------------------------------------------------------- 房间：地板、两面墙（里面贴墙纸，外面是房子外墙）
+  private buildShell() {
+    const edge = (c: string) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 });
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(HALF * 2 + 0.3, 0.3, HALF * 2 + 0.3), [edge('#c99a62'), edge('#c99a62'), this.floorMat, edge('#b8864f'), edge('#d9aa70'), edge('#b8864f')]);
+    floor.position.set(0, -0.15, 0);
+    floor.receiveShadow = true;
+    floor.userData.part = 'floor';
+    const top = edge('#fffaf0');
+    const back = new THREE.Mesh(new THREE.BoxGeometry(HALF * 2 + 0.3, WALL_H, 0.3), [this.outerMat, this.outerMat, top, this.outerMat, this.wallMat, this.outerMat]);
+    back.position.set(0, WALL_H / 2 - 0.3, -HALF - 0.15);
+    back.receiveShadow = true;
+    back.castShadow = true;
+    back.userData.part = 'wall';
+    const left = new THREE.Mesh(new THREE.BoxGeometry(0.3, WALL_H, HALF * 2 + 0.6), [this.wallMat, this.outerMat, top, this.outerMat, this.outerMat, this.outerMat]);
+    left.position.set(-HALF - 0.15, WALL_H / 2 - 0.3, -0.15);
+    left.receiveShadow = true;
+    left.castShadow = true;
+    left.userData.part = 'wall';
+    const skirtMat = edge('#fffaf0');
+    const s1 = new THREE.Mesh(new THREE.BoxGeometry(HALF * 2, 0.25, 0.06), skirtMat);
+    s1.position.set(0, 0.125, -HALF + 0.03);
+    const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.25, HALF * 2), skirtMat);
+    s2.position.set(-HALF + 0.03, 0.125, 0);
+    s1.userData.part = s2.userData.part = 'wall';
+    this.shell.add(floor, back, left, s1, s2);
+  }
+
+  // ---------------------------------------------------------------- 款式
+  setLayout(l: Layout) {
+    const prev = this.layout;
+    this.layout = { ...l, styles: { ...l.styles } };
+    if (!prev || prev.wall !== l.wall) {
+      const t = WALLS.find((w) => w.id === l.wall) ?? WALLS[0];
+      this.wallMat.map?.dispose();
+      this.wallMat.map = canvasTex(256, 256, t.draw, [3, 2.2]);
+      this.wallMat.needsUpdate = true;
+    }
+    if (!prev || prev.floor !== l.floor) {
+      const t = FLOORS.find((w) => w.id === l.floor) ?? FLOORS[0];
+      this.floorMat.map?.dispose();
+      this.floorMat.map = canvasTex(256, 256, t.draw, [2.5, 2.5]);
+      this.floorMat.needsUpdate = true;
+    }
+    if (!prev || prev.house !== l.house) this.rebuildHouse();
+    if (!prev || prev.yard !== l.yard) {
+      if (this.yard) this.disposeObj(this.yard);
+      this.yard = buildYard(YARDS.find((y) => y.id === l.yard) ?? YARDS[0]);
+      this.yard.traverse((o) => ((o as THREE.Mesh).isMesh && ((o as THREE.Mesh).receiveShadow = true), (o as THREE.Mesh).isMesh && !o.userData.ground && ((o as THREE.Mesh).castShadow = true)));
+      this.scene.add(this.yard);
+    }
+    this.dyn.night = l.light === 'night';
+    this.applyLight();
+    this.amb.set(l.light, YARDS.find((y) => y.id === l.yard) ?? YARDS[0]);
+    for (const slot of SLOTS) {
+      const style = styleOf(slot, l.styles[slot.id]).id;
+      const n = this.nodes.get(slot.id);
+      // 夜里会变样子的（窗外、台灯、星星灯）切换昼夜时也要重搭
+      const nightDep = !!slot.glow || slot.id === 'window';
+      if (n && n.style === style && (!nightDep || n.night === this.dyn.night)) continue;
+      if (n) this.removeNode(slot.id);
+      this.addNode(slot, style);
+    }
+    this.updateRing();
+  }
+
+  private rebuildHouse() {
+    const h = HOUSES.find((x) => x.id === this.layout?.house) ?? HOUSES[0];
+    this.outerMat.color.set(h.outer);
+    if (this.house) this.disposeObj(this.house);
+    if (this.petHouse) this.disposeObj(this.petHouse);
+    this.house = buildHouse(h);
+    this.petHouse = buildPetHouse(h, this.petName);
+    for (const g of [this.house, this.petHouse])
+      g.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) m.castShadow = m.receiveShadow = true;
+      });
+    this.scene.add(this.house, this.petHouse);
+  }
+
+  /** 勋章 / 作品变了：重搭荣誉墙和作品架 */
+  setDyn(d: Partial<Dyn>) {
+    Object.assign(this.dyn, d);
+    for (const id of ['honor', 'works']) {
+      const n = this.nodes.get(id);
+      if (!n) continue;
+      this.removeNode(id);
+      this.addNode(n.slot, n.style);
+    }
+  }
+
+  private addNode(slot: Slot, style: string) {
+    const obj = styleOf(slot, style).build(this.dyn);
+    obj.traverse((o) => {
+      o.userData.slot = slot.id;
+      const m = o as THREE.Mesh;
+      if (m.isMesh) {
+        m.castShadow = slot.place !== 'flat';
+        m.receiveShadow = true;
+      }
+    });
+    const n: Node = { slot, style, night: this.dyn.night, obj };
+    if (slot.label) {
+      n.tag = label(slot.label);
+      n.tag.userData.base = new THREE.Vector2(n.tag.scale.x, n.tag.scale.y);
+      n.tag.visible = !this.decorating;
+      this.scene.add(n.tag);
+    }
+    if (slot.glow) {
+      n.light = new THREE.PointLight(slot.glow.color, 0, 7, 1.6);
+      n.light.position.y = slot.glow.y;
+      obj.add(n.light);
+    }
+    this.scene.add(obj);
+    this.nodes.set(slot.id, n);
+    this.place(n);
+    this.applyGlow(n);
+  }
+
+  private removeNode(id: string) {
+    const n = this.nodes.get(id);
+    if (!n) return;
+    if (n.tag) {
+      this.scene.remove(n.tag);
+      n.tag.material.map?.dispose();
+      n.tag.material.dispose();
+    }
+    this.disposeObj(n.obj);
+    this.nodes.delete(id);
+  }
+
+  private disposeObj(o: THREE.Object3D) {
+    o.removeFromParent();
+    o.traverse((x) => {
+      const m = x as THREE.Mesh;
+      if (!m.isMesh && !(x as THREE.Sprite).isSprite) return;
+      // 精灵（Sprite）共用同一份几何体，只释放材质和贴图
+      if (m.isMesh) m.geometry.dispose();
+      (Array.isArray(m.material) ? m.material : [m.material]).forEach((mt) => {
+        (mt as THREE.MeshStandardMaterial).map?.dispose();
+        mt.dispose();
+      });
+    });
+  }
+
+  private place(n: Node) {
+    const { slot, obj } = n;
+    if (slot.place === 'wall') {
+      const y = slot.y ?? 3;
+      if (slot.wall === 'left') {
+        obj.position.set(-HALF, y, slot.z);
+        obj.rotation.set(0, Math.PI / 2, 0);
+      } else {
+        obj.position.set(slot.x, y, -HALF);
+        obj.rotation.set(0, 0, 0);
+      }
+    } else {
+      obj.position.set(slot.x, slot.place === 'flat' ? 0.005 : 0, slot.z);
+      obj.rotation.set(0, ((slot.rot ?? 0) * Math.PI) / 2, 0);
+    }
+    if (n.tag) {
+      const top = new THREE.Box3().setFromObject(obj).max.y;
+      if (slot.place === 'wall' && slot.wall === 'left') n.tag.position.set(obj.position.x + 0.3, top + 0.4, obj.position.z);
+      else n.tag.position.set(obj.position.x, Math.min(top + 0.55, WALL_H + 0.2), obj.position.z + (slot.place === 'wall' ? 0.3 : 0));
+    }
+  }
+
+  // ---------------------------------------------------------------- 助手
+  /** 放助手进院子（形象、名字） */
+  /** 换助手：kind 是毛绒形象，image 是家长上传的自定义形象（有就做成纸片立牌） */
+  setPet(kind: string, name: string, image = '') {
+    if (name !== this.petName) {
+      this.petName = name;
+      if (this.layout) this.rebuildHouse();
+    }
+    if (this.pet) {
+      this.pet.setKind(kind);
+      this.pet.setImage(image);
+      return;
+    }
+    try {
+      this.pet = new PetActor(kind);
+      this.pet.addTo(this.scene);
+      this.pet.setImage(image);
+      this.pet.setLight(this.layout?.light ?? 'day');
+      this.pet.onLand = (l) => {
+        if (!l.caught) this.ev.onPet?.({ type: 'land', bounces: l.bounces });
+      };
+    } catch (e) {
+      console.warn('[pet]', (e as Error).message);
+      this.pet = null;
+    }
+  }
+
+  /** 助手头顶在屏幕上的位置（像素，相对画布左上角）；在小屋里时返回小屋 */
+  petScreen() {
+    if (!this.pet) return null;
+    const v = this.pet.inside ? new THREE.Vector3(11.6, GROUND + 3.0, -3.8) : this.pet.headWorld();
+    v.project(this.camera);
+    const r = this.renderer.domElement;
+    return { x: ((v.x + 1) / 2) * r.clientWidth, y: ((1 - v.y) / 2) * r.clientHeight, inside: this.pet.inside };
+  }
+
+  // ---------------------------------------------------------------- 灯光
+  private applyLight() {
+    const mode = this.layout?.light ?? 'day';
+    const T = TARGET;
+    if (mode === 'day') {
+      this.hemi.color.set(0xffffff);
+      this.hemi.groundColor.set(0xd9c6a5);
+      this.hemi.intensity = 1.15;
+      this.sun.color.set(0xfff4e0);
+      this.sun.intensity = 1.7;
+      this.sun.position.set(T.x + 6, 16, T.z + 10);
+    } else if (mode === 'dusk') {
+      this.hemi.color.set(0xffd2a8);
+      this.hemi.groundColor.set(0xa47a5a);
+      this.hemi.intensity = 0.9;
+      this.sun.color.set(0xff9a5a);
+      this.sun.intensity = 1.5;
+      this.sun.position.set(T.x + 14, 7, T.z + 4);
+    } else {
+      this.hemi.color.set(0x7a86c9);
+      this.hemi.groundColor.set(0x2c2a44);
+      this.hemi.intensity = 0.55;
+      this.sun.color.set(0x8fa2ff);
+      this.sun.intensity = 0.35;
+      this.sun.position.set(T.x + 4, 14, T.z + 10);
+    }
+    this.nodes.forEach((n) => this.applyGlow(n));
+    this.pet?.setLight(mode);
+    // 助手小屋的窗户夜里亮
+    this.petHouse?.traverse((o) => {
+      if (o.userData.petWindow) ((o as THREE.Mesh).material as THREE.MeshStandardMaterial).emissiveIntensity = mode === 'night' ? 1 : 0;
+    });
+  }
+
+  private applyGlow(n: Node) {
+    if (!n.light || !n.slot.glow) return;
+    const mode = this.layout?.light ?? 'day';
+    n.light.intensity = mode === 'night' ? n.slot.glow.intensity * 2.2 : mode === 'dusk' ? n.slot.glow.intensity * 0.8 : 0;
+  }
+
+  // ---------------------------------------------------------------- 装扮：选中谁
+  setDecorating(on: boolean) {
+    this.decorating = on;
+    this.nodes.forEach((n) => n.tag && (n.tag.visible = !on));
+    if (!on) this.select(null);
+    this.yawTarget = YAW0;
+  }
+
+  select(p: Pick | null) {
+    this.selected = p;
+    this.updateRing();
+    this.ev.onSelect?.(p);
+  }
+
+  private updateRing() {
+    const p = this.selected;
+    const n = p?.kind === 'slot' ? this.nodes.get(p.id) : null;
+    if (!n) {
+      this.ring.visible = false;
+      return;
+    }
+    const s = n.slot;
+    this.ring.visible = true;
+    if (s.place === 'wall') {
+      this.ring.scale.setScalar(Math.max(s.w, s.h ?? 1) * 0.55);
+      if (s.wall === 'left') {
+        this.ring.position.set(-HALF + 0.05, n.obj.position.y, n.obj.position.z);
+        this.ring.rotation.set(0, Math.PI / 2, 0);
+      } else {
+        this.ring.position.set(n.obj.position.x, n.obj.position.y, -HALF + 0.05);
+        this.ring.rotation.set(0, 0, 0);
+      }
+    } else {
+      const odd = (s.rot ?? 0) % 2 === 1;
+      this.ring.scale.setScalar(Math.max(odd ? s.d : s.w, odd ? s.w : s.d) * 0.55 + 0.1);
+      this.ring.position.set(n.obj.position.x, 0.03, n.obj.position.z);
+      this.ring.rotation.set(-Math.PI / 2, 0, 0);
+    }
+  }
+
+  // ---------------------------------------------------------------- 镜头：房子和院子铺满屏幕
+  private resize() {
+    const w = this.host.clientWidth || 1;
+    const h = this.host.clientHeight || 1;
+    this.renderer.setSize(w, h, false);
+    this.renderer.domElement.style.width = `${w}px`;
+    this.renderer.domElement.style.height = `${h}px`;
+    const aspect = w / h;
+    // 房子 + 院子在屏幕上大约 22 宽、17 高（墙角最高，院子前角最低，所以中心往上挪一点）：
+    // 哪边紧按哪边算；地面铺得很大，四周不会露底
+    // 左边屋檐伸得最远（屏幕上约 -12.9），院子右后角约 +10.8：水平中心往左挪 1、半宽至少 12.2
+    const view = Math.max(9, 12.2 / aspect);
+    const up = 1.2;
+    const left = -1;
+    this.camera.left = -view * aspect + left;
+    this.camera.right = view * aspect + left;
+    this.camera.top = view + up;
+    this.camera.bottom = -view + up;
+    this.camera.updateProjectionMatrix();
+  }
+
+  private placeCamera() {
+    const r = 40;
+    const pitch = 0.62;
+    this.camera.position.set(TARGET.x + Math.sin(this.yaw) * Math.cos(pitch) * r, TARGET.y + Math.sin(pitch) * r, TARGET.z + Math.cos(this.yaw) * Math.cos(pitch) * r);
+    this.camera.lookAt(TARGET);
+    this.camera.zoom = this.zoom;
+    this.camera.updateProjectionMatrix();
+  }
+
+  private loop = () => {
+    this.raf = requestAnimationFrame(this.loop);
+    if (document.hidden) return;
+    const t = this.clock.getElapsedTime();
+    const dt = Math.min(0.1, t - this.last);
+    this.last = t;
+    this.yaw += (this.yawTarget - this.yaw) * 0.12;
+    if (!this.down && this.yawTarget !== YAW0 && !this.decorating) this.yawTarget += (YAW0 - this.yawTarget) * 0.01;
+    this.placeCamera();
+    this.nodes.forEach((n) => {
+      n.obj.children.forEach((c) => {
+        if (c.userData.bob !== undefined) c.position.y = 1.5 + (c.userData.bob % 2) * 0.2 + Math.sin(t * 2 + c.userData.bob) * 0.08;
+      });
+      n.obj.traverse((c) => {
+        if (c.userData.spin) c.rotation.y = t * 0.6;
+      });
+      if (n.tag) {
+        const base = n.tag.userData.base as THREE.Vector2;
+        const k = this.hoverTag === n.slot.id ? 1.15 : 1;
+        n.tag.scale.set(base.x * k, base.y * k, 1);
+        n.tag.center.set(0.5, 0.5 + Math.sin(t * 2 + n.obj.position.x) * 0.06);
+      }
+    });
+    if (this.pet) this.pet.update(dt);
+    this.amb.update(dt, t);
+    if (this.ring.visible) (this.ring.material as THREE.MeshBasicMaterial).opacity = 0.6 + Math.sin(t * 5) * 0.3;
+    this.renderer.render(this.scene, this.camera);
+    this.ev.onFrame?.();
+  };
+
+  // ---------------------------------------------------------------- 手势
+  private ndc(e: { clientX: number; clientY: number }) {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  }
+
+  /** 点到了什么：家具的名字牌 / 家具 / 助手 / 墙 / 地板 / 房子 / 院子 */
+  private hit(e: { clientX: number; clientY: number }): Hit | null {
+    this.ray.setFromCamera(this.ndc(e), this.camera);
+    const tags = [...this.nodes.values()].filter((n) => n.tag?.visible).map((n) => n.tag!) as THREE.Object3D[];
+    const tagHit = this.ray.intersectObjects(tags, false)[0];
+    if (tagHit) for (const n of this.nodes.values()) if (n.tag === tagHit.object) return { pick: { kind: 'slot', id: n.slot.id }, point: tagHit.point };
+    const objs: THREE.Object3D[] = [...[...this.nodes.values()].map((n) => n.obj), this.shell];
+    if (this.pet && !this.pet.inside) objs.push(this.pet.group);
+    if (this.house) objs.push(this.house);
+    if (this.petHouse) objs.push(this.petHouse);
+    if (this.yard) objs.push(this.yard);
+    const hits = this.ray.intersectObjects(objs, true);
+    for (const h of hits) {
+      const o = h.object;
+      if (this.pet?.owns(o)) return { pick: { kind: 'pet' }, point: h.point };
+      const sid = o.userData.slot as string | undefined;
+      if (sid) {
+        // 平时地毯不挡上面的东西
+        if (this.nodes.get(sid)?.slot.place === 'flat' && !this.decorating && hits.some((x) => this.pet?.owns(x.object) || (x.object.userData.slot && this.nodes.get(x.object.userData.slot)?.slot.place !== 'flat'))) continue;
+        return { pick: { kind: 'slot', id: sid }, point: h.point };
+      }
+      const part = o.userData.part as string | undefined;
+      if (part === 'pethouse') return { pick: { kind: 'pet' }, point: h.point, house: true };
+      if (part === 'wall' || part === 'floor' || part === 'house' || part === 'yard') return { pick: { kind: part }, point: h.point };
+    }
+    return null;
+  }
+
+  /** 指针落在外面地面上的哪一点 */
+  private onGround(e: { clientX: number; clientY: number }) {
+    this.ray.setFromCamera(this.ndc(e), this.camera);
+    const p = new THREE.Vector3();
+    return this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -GROUND), p) ? p : null;
+  }
+
+  private canvasXY(e: { clientX: number; clientY: number }) {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  private onDown = (e: PointerEvent) => {
+    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+    if (this.pointers.size === 2) {
+      const [a, b] = [...this.pointers.values()];
+      if (this.down) {
+        clearTimeout(this.down.holdTimer);
+        this.down.pinch = Math.hypot(a.x - b.x, a.y - b.y);
+        this.down.zoom = this.zoom;
+        this.down.hit = null;
+        this.down.moved = true;
+      }
+      return;
+    }
+    const hit = this.hit(e);
+    const g = this.onGround(e);
+    if (g) this.pet?.setFollowPoint(g.x, g.z);
+    const d = { x: e.clientX, y: e.clientY, t: performance.now(), hit, yaw: this.yawTarget, moved: false, pinch: 0, zoom: this.zoom, holdTimer: 0, rub: [] as number[], lastX: e.clientX };
+    // 按住助手不动一小会儿 → 拎起来；飞在空中时一按就接住
+    if (hit?.pick.kind === 'pet' && !hit.house && this.pet && !this.decorating) {
+      const take = () => {
+        const r = this.pet?.grab();
+        if (!r || !this.pet) return;
+        const xy = this.canvasXY(e);
+        this.pet.dragTo(this.pet.where().x, this.pet.where().z, xy.x, xy.y);
+        this.trail = [];
+        this.ev.onPet?.({ type: 'grab', caught: r === 'caught' });
+      };
+      if (this.pet.flying) take();
+      else
+        d.holdTimer = window.setTimeout(() => {
+          if (this.down === d && !d.moved) take();
+        }, 380);
+    }
+    this.down = d;
+  };
+
+  private onMove = (e: PointerEvent) => {
+    if (this.pointers.has(e.pointerId)) this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const g = this.onGround(e);
+    if (g) this.pet?.setFollowPoint(g.x, g.z);
+    this.updateLook(e);
+    const d = this.down;
+    if (!d) {
+      if (e.pointerType === 'mouse' && performance.now() - this.hoverAt > 50) {
+        this.hoverAt = performance.now();
+        const h = this.hit(e);
+        const slot = h?.pick.kind === 'slot' ? this.nodes.get(h.pick.id)?.slot : null;
+        this.hoverTag = slot?.feature ? slot.id : null;
+        this.renderer.domElement.style.cursor = (slot && (slot.feature || this.decorating)) || h?.pick.kind === 'pet' ? 'pointer' : 'grab';
+        // 鼠标在助手身上来回摸
+        if (h?.pick.kind === 'pet' && !h.house) this.rub(e.clientX);
+      }
+      return;
+    }
+    if (this.pointers.size === 2 && d.pinch) {
+      const [a, b] = [...this.pointers.values()];
+      this.zoom = Math.max(0.85, Math.min(2.4, (d.zoom * Math.hypot(a.x - b.x, a.y - b.y)) / d.pinch));
+      return;
+    }
+    // 拎着助手
+    if (this.pet?.held) {
+      if (g) {
+        const xy = this.canvasXY(e);
+        this.pet.dragTo(g.x, g.z, xy.x, xy.y);
+        const t = performance.now();
+        this.trail = [...this.trail.filter((p) => t - p.t < 200), { x: g.x, z: g.z, sx: e.clientX, sy: e.clientY, t }];
+      }
+      return;
+    }
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    if (Math.hypot(dx, dy) > 8) {
+      if (!d.moved) clearTimeout(d.holdTimer);
+      d.moved = true;
+    }
+    if (!d.moved) return;
+    // 手指在助手身上来回划 → 摸摸
+    if (d.hit?.pick.kind === 'pet' && !d.hit.house) {
+      this.rub(e.clientX);
+      return;
+    }
+    this.yawTarget = Math.max(YAW0 - 0.35, Math.min(YAW0 + 0.35, d.yaw - dx * 0.003));
+  };
+
+  /** 来回摸：方向变 3 次算摸了一下 */
+  private rub(x: number) {
+    const r = this.hoverRub;
+    const now = performance.now();
+    if (now - r.t > 900) {
+      r.turns = 0;
+      r.dir = 0;
+    }
+    r.t = now;
+    const dx = x - r.x;
+    if (Math.abs(dx) < 6) return;
+    const dir = Math.sign(dx);
+    if (r.dir && dir !== r.dir) r.turns++;
+    r.dir = dir;
+    r.x = x;
+    if (r.turns >= 3) {
+      r.turns = 0;
+      this.ev.onPet?.({ type: 'pat' });
+    }
+  }
+
+  private updateLook(e: PointerEvent) {
+    if (!this.pet) return;
+    const s = this.petScreen();
+    if (!s) return;
+    const xy = this.canvasXY(e);
+    const r = this.renderer.domElement;
+    this.pet.look = { x: Math.max(-1, Math.min(1, ((xy.x - s.x) / r.clientWidth) * 3)), y: Math.max(-1, Math.min(1, ((xy.y - s.y) / r.clientHeight) * 3)) };
+  }
+
+  private onUp = (e: PointerEvent) => {
+    this.pointers.delete(e.pointerId);
+    const d = this.down;
+    if (this.pointers.size > 0) return;
+    this.down = null;
+    if (!d) return;
+    clearTimeout(d.holdTimer);
+    if (this.pet?.held) {
+      const t = performance.now();
+      const recent = this.trail.filter((p) => t - p.t < 120);
+      let vx = 0;
+      let vz = 0;
+      let fast = false;
+      if (!this.reduced && recent.length >= 2) {
+        const a = recent[0];
+        const b = recent[recent.length - 1];
+        const ms = Math.max(16, b.t - a.t);
+        vx = ((b.x - a.x) / ms) * 1000;
+        vz = ((b.z - a.z) / ms) * 1000;
+        // 手指在屏幕上的速度（像素 / 毫秒），门槛和 frontadmin 一样
+        fast = Math.hypot(b.sx - a.sx, b.sy - a.sy) / ms > 0.9;
+      }
+      this.trail = [];
+      this.ev.onPet?.({ type: 'drop', fling: this.pet.drop(vx, vz, fast) === 'fling' });
+      return;
+    }
+    if (d.moved) return;
+    const hit = d.hit;
+    if (this.decorating) {
+      if (!hit) return this.select(null);
+      if (hit.pick.kind === 'pet') return this.select(hit.house ? { kind: 'house' } : null);
+      return this.select(hit.pick);
+    }
+    if (!hit || hit.pick.kind !== 'pet') this.ev.onTapOther?.();
+    if (!hit) return;
+    if (hit.pick.kind === 'slot') {
+      const n = this.nodes.get(hit.pick.id);
+      if (n) {
+        this.bounce(n.obj);
+        this.ev.onPick?.(n.slot);
+      }
+    } else if (hit.pick.kind === 'pet' && this.pet) {
+      // 点小屋 = 叫它出来；点它：单击 / 双击戳一戳
+      if (hit.house) {
+        if (this.pet.inside) this.ev.onPet?.({ type: 'tap', part: 'head' });
+        return;
+      }
+      const part = this.pet.partAt(hit.point.y);
+      const now = performance.now();
+      if (now - this.petTapAt < 320) {
+        clearTimeout(this.petTapTimer);
+        this.petTapAt = 0;
+        this.ev.onPet?.({ type: 'poke', part });
+      } else {
+        this.petTapAt = now;
+        this.petTapTimer = window.setTimeout(() => this.ev.onPet?.({ type: 'tap', part }), 320);
+      }
+    }
+  };
+
+  private onWheel = (e: WheelEvent) => {
+    e.preventDefault();
+    this.zoom = Math.max(0.85, Math.min(2.4, this.zoom * (e.deltaY > 0 ? 0.92 : 1.08)));
+  };
+
+  /** 点到的家具弹一下 */
+  private bounce(o: THREE.Object3D) {
+    const start = performance.now();
+    const base = o.scale.clone();
+    const step = () => {
+      const k = (performance.now() - start) / 380;
+      if (k >= 1) return void o.scale.copy(base);
+      const s = 1 + Math.sin(k * Math.PI) * 0.08;
+      o.scale.set(base.x * (2 - s), base.y * s, base.z * (2 - s));
+      requestAnimationFrame(step);
+    };
+    step();
+  }
+
+  dispose() {
+    cancelAnimationFrame(this.raf);
+    clearTimeout(this.petTapTimer);
+    if (this.down) clearTimeout(this.down.holdTimer);
+    this.ro.disconnect();
+    const el = this.renderer.domElement;
+    el.removeEventListener('pointerdown', this.onDown);
+    el.removeEventListener('pointermove', this.onMove);
+    el.removeEventListener('pointerup', this.onUp);
+    el.removeEventListener('pointercancel', this.onUp);
+    el.removeEventListener('wheel', this.onWheel);
+    [...this.nodes.keys()].forEach((k) => this.removeNode(k));
+    this.pet?.dispose();
+    this.pet = null;
+    this.amb.dispose();
+    for (const g of [this.house, this.petHouse, this.yard, this.shell, this.ring]) if (g) this.disposeObj(g);
+    for (const m of [this.floorMat, this.wallMat, this.outerMat]) {
+      m.map?.dispose();
+      m.dispose();
+    }
+    this.renderer.dispose();
+    // 马上交还 WebGL 上下文（Safari 同时能开的上下文很少，来回进出书屋会用完）
+    this.renderer.forceContextLoss();
+    el.remove();
+  }
+}
+
+interface Hit {
+  pick: Pick;
+  point: THREE.Vector3;
+  /** 点到的是助手的小屋 */
+  house?: boolean;
+}

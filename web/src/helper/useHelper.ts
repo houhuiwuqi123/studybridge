@@ -1,0 +1,484 @@
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { useTutorStore } from '@/store/tutor';
+import { useKidStore } from '@/store/kid';
+import { todayTasks } from '@/api/study';
+import { petSound, type PetSound } from '@/utils/petSound';
+import { canSpeak, speak, stopSpeak } from '@/utils/speech';
+import { DRAG_LINES, FEED_LINES, FULL_LINES, HUNGRY_LINES, LAND_LINES, MOODS, NO_SNACK_LINES, PAT_LINES, PLAY_LINES, SLEEP_PLAY_LINES, TIRED_LINES, lineOf, moodOf, nextGap, pickAction, type Action } from '@/utils/assistant';
+import { FOODS, OUTFITS, TOYS, feedPet, flushPets, gamePet, levelOf, loadPet, patPet, petTitle, playPet, rewardPet, savePet, syncPet, tickPet, unlockedAt, wearPet, type OutfitItem, type OutfitSlot } from '@/utils/pet';
+import { CATCH_LINES, DIZZY_LINES, FACTS, FLING_LINES, FOLLOW_END_LINES, FOLLOW_LINES, LOCKED_LINES, OUTFIT_LINES, OUTFIT_OFF_LINES, POKE_BELLY_LINES, POKE_FOOT_LINES, POKE_HEAD_LINES, POKE_MUCH_LINES, RIDDLE_RIGHT_LINES, RIDDLE_WRONG_LINES, RPS, RPS_DRAW_LINES, RPS_LOSE_LINES, RPS_WIN_LINES, makeRiddle, rpsResult, type RpsKey } from '@/utils/petFun';
+import type { RoomScene, PetEvent } from '@/room/RoomScene';
+
+/**
+ * 学习助手的“大脑”：从 frontadmin/src/components/tutor/TutorWidget.vue 搬来（心情、养成、互动、小游戏、自己做动作和说话），
+ * 区别只在“身体”：frontadmin 里它在网页上到处走、能甩出去；孩子端它住在院子里（RoomScene 的 PetActor），只在院子和自己的小屋里活动。
+ *   点一下 → 互动菜单；双击 → 戳一戳；按住 → 拎起来放到院子别处；来回摸 → 摸摸头
+ *   犯困（晚上）时自己回小屋睡觉，点小屋叫它出来
+ */
+export function useHelper(getScene: () => RoomScene | null) {
+  const tutor = useTutorStore();
+  const kid = useKidStore();
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  const rand = <T>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
+  const actor = () => getScene()?.pet ?? null;
+
+  // ---------------------------------------------------------------- 声音
+  const sfx = (name: PetSound) => {
+    if (tutor.muted || !tutor.config.sfx_enabled) return;
+    petSound(name, tutor.config.sfx_volume, tutor.config.avatar);
+  };
+  const voice = (text: string) => {
+    const c = tutor.config;
+    if (tutor.muted || !canSpeak || !c.tts_enabled || !c.speak_bubbles) return;
+    const plain = text.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}～~]/gu, '').trim();
+    if (plain) speak(plain, { voice: c.tts_voice, rate: c.tts_rate, pitch: c.tts_pitch });
+  };
+  const toggleMute = () => {
+    tutor.muted = !tutor.muted;
+    if (tutor.muted) stopSpeak();
+    else petSound('pop', tutor.config.sfx_volume, tutor.config.avatar);
+  };
+
+  // ---------------------------------------------------------------- 心情
+  const progress = reactive({ done: 0, total: 0 });
+  const now = ref(new Date());
+  let lastActive = Date.now();
+  let celebratedAt = 0;
+  const markActive = () => (lastActive = Date.now());
+  const loadProgress = async () => {
+    if (!kid.bound) return;
+    try {
+      const r = await todayTasks(kid.childId);
+      const all = [...r.main, ...r.side];
+      progress.total = all.length;
+      progress.done = all.filter((t) => t.status === 2).length;
+      rewardNewTasks(progress.done);
+    } catch {
+      /* 没有任务也没关系 */
+    }
+  };
+  /**
+   * 完成任务奖励零食：只由孩子端发（frontadmin 做完任务只庆祝，不发零食）。
+   * 每次拿到今天的任务时，和养成数据里记下的“今天已奖励过的完成数”（pet.tasks）比，多完成几个就奖励几个；
+   * 这个记录跟着养成数据同步到服务器，几台设备不会重复发。第一次（没有记录）只记下不奖励
+   */
+  const rewardNewTasks = (done: number) => {
+    const today = new Date().toLocaleDateString('sv');
+    const last = pet.tasks;
+    if (last && last.day === today && last.done >= done) return;
+    const n = !last ? 0 : last.day === today ? done - last.done : done;
+    pet.tasks = { day: today, done };
+    if (n <= 0) return void savePet(petId(), pet);
+    celebratedAt = Date.now();
+    now.value = new Date();
+    gain(() => {
+      for (let i = 0; i < Math.min(n, 5); i++) rewardPet(pet);
+    });
+    sfx('win');
+    react({ key: 'jump', prop: '🎉' }, `你又完成了 ${n} 个任务，真棒！奖励我 ${Math.min(n, 5)} 个零食～`, 4000);
+  };
+  const mood = computed(() =>
+    moodOf({
+      done: progress.done,
+      total: progress.total,
+      hour: now.value.getHours() + now.value.getMinutes() / 60,
+      idleSec: (now.value.getTime() - lastActive) / 1000,
+      sinceCelebrate: celebratedAt ? (now.value.getTime() - celebratedAt) / 1000 : Infinity,
+      strictness: tutor.config.strictness ?? 1,
+      canScold: kid.bound,
+    }),
+  );
+  const mode = computed(() => MOODS[mood.value].mode);
+  const held = ref(false);
+  const petted = ref(false);
+  const exprTemp = ref<'' | 'laugh' | 'love' | 'dizzy'>('');
+  let exprTimer = 0;
+  const showExpr = (e: 'laugh' | 'love' | 'dizzy', ms = 1800) => {
+    exprTemp.value = e;
+    window.clearTimeout(exprTimer);
+    exprTimer = window.setTimeout(() => (exprTemp.value = ''), ms);
+  };
+  const expr = computed(() => (held.value ? '' : exprTemp.value || (petted.value ? 'love' : '')));
+  const action = ref<Action | null>(null);
+  const face = computed(() => (held.value ? 'worried' : petted.value || action.value?.key === 'eat' ? 'happy' : mood.value));
+  // 把表情、动作交给身体
+  watch([face, expr, petted, action], () => actor()?.setPose({ mood: face.value, expr: expr.value, petted: petted.value, action: action.value?.key ?? '' }), { immediate: true });
+
+  // ---------------------------------------------------------------- 养成：饱食 / 心情 / 成长（每个孩子一份，没绑定的设备存本机）
+  const petId = () => kid.childId || 0;
+  const pet = reactive(loadPet(petId()));
+  const lv = computed(() => levelOf(pet.exp));
+  const syncNow = async () => {
+    const id = petId();
+    const next = await syncPet(id);
+    if (next && id === petId()) Object.assign(pet, next);
+  };
+  watch(
+    () => JSON.stringify(pet.outfit),
+    () => actor()?.setOutfit(pet.outfit),
+    { immediate: true },
+  );
+  let levelTimer = 0;
+  const gain = (change: () => void) => {
+    const before = lv.value.level;
+    change();
+    savePet(petId(), pet);
+    if (lv.value.level > before) {
+      const level = lv.value.level;
+      const items = unlockedAt(level).map((o) => o.emoji).join('');
+      window.clearTimeout(levelTimer);
+      levelTimer = window.setTimeout(() => react({ key: 'jump', prop: '🎉' }, `我升到 Lv.${level} 啦，现在是「${petTitle(level)}」！${items ? `解锁了新装扮 ${items}` : ''}`, 5000), 1900);
+    }
+  };
+
+  // ---------------------------------------------------------------- 菜单、聊天
+  const menu = ref(false);
+  const chat = ref(false);
+  const view = ref<'main' | 'wardrobe' | 'rps' | 'riddle'>('main');
+  const openMenu = () => {
+    stopFollow();
+    menu.value = true;
+    sfx('pop');
+    view.value = 'main';
+    bubble.value = '';
+    Object.assign(pet, tickPet(pet));
+  };
+  const openChat = () => {
+    menu.value = false;
+    chat.value = true;
+    bubble.value = '';
+  };
+
+  const pat = () => {
+    if (held.value || chat.value) return;
+    petted.value = true;
+    window.clearTimeout(pettedTimer);
+    pettedTimer = window.setTimeout(() => (petted.value = false), 1600);
+    hearts.value++;
+    if (Date.now() - lastPat > 10000) {
+      lastPat = Date.now();
+      sfx('purr');
+      gain(() => patPet(pet));
+      say(rand(PAT_LINES), 2500);
+    }
+  };
+  let pettedTimer = 0;
+  let lastPat = 0;
+  /** 冒爱心的次数（界面用它播一次爱心动画） */
+  const hearts = ref(0);
+
+  const feed = () => {
+    if (pet.snacks <= 0) {
+      sfx('no');
+      return say(rand(NO_SNACK_LINES), 4000);
+    }
+    if (pet.satiety >= 95) return say(rand(FULL_LINES), 3000);
+    sfx('munch');
+    gain(() => feedPet(pet));
+    react({ key: 'eat', prop: rand(FOODS) }, rand(FEED_LINES));
+  };
+  let lastPlay = 0;
+  const play = () => {
+    if (mood.value === 'sleepy') return say(rand(SLEEP_PLAY_LINES), 3000);
+    if (Date.now() - lastPlay < 20000) return say(rand(TIRED_LINES), 2500);
+    lastPlay = Date.now();
+    sfx('boing');
+    gain(() => playPet(pet));
+    react({ key: 'play', prop: rand(TOYS) }, rand(PLAY_LINES));
+  };
+  /** 跟我走：跟着手指在院子里走一会儿（出不了院子） */
+  let followTimer = 0;
+  const follow = () => {
+    if (mood.value === 'sleepy') return say(rand(SLEEP_PLAY_LINES), 3000);
+    menu.value = false;
+    actor()?.follow(20000);
+    say(rand(FOLLOW_LINES), 2500);
+    window.clearTimeout(followTimer);
+    // 自然走完 20 秒才说“不跟了”；中途被打开菜单、拎起来打断的不说
+    followTimer = window.setTimeout(() => say(rand(FOLLOW_END_LINES), 2500), 20000);
+  };
+  const stopFollow = () => {
+    window.clearTimeout(followTimer);
+    actor()?.stopFollow();
+  };
+
+  // ---------------------------------------------------------------- 装扮
+  const outfitsOf = (slot: OutfitSlot) => OUTFITS.filter((o) => o.slot === slot);
+  const wear = (o: OutfitItem) => {
+    if (o.level > lv.value.level) return say(rand(LOCKED_LINES).replace('{n}', String(o.level)), 3500);
+    const on = pet.outfit[o.slot] !== o.key;
+    sfx('pop');
+    gain(() => wearPet(pet, o));
+    react({ key: on ? 'spin' : 'wiggle' }, rand(on ? OUTFIT_LINES : OUTFIT_OFF_LINES), 2200);
+  };
+
+  // ---------------------------------------------------------------- 小游戏
+  const rps = reactive({ me: '', pet: '', text: '', win: 0, lose: 0 });
+  const throwRps = (key: RpsKey) => {
+    const mine = RPS.find((r) => r.key === key)!;
+    const its = rand(RPS);
+    rps.me = mine.emoji;
+    rps.pet = its.emoji;
+    const r = rpsResult(key, its.key);
+    if (r === 1) {
+      rps.win++;
+      sfx('win');
+      rps.text = '你赢了！';
+      showExpr('laugh');
+      react({ key: 'wave', prop: '👏' }, rand(RPS_WIN_LINES));
+    } else if (r === -1) {
+      rps.lose++;
+      sfx('giggle');
+      rps.text = `${tutor.config.name}赢了！`;
+      react({ key: 'jump', prop: '🎉' }, rand(RPS_LOSE_LINES));
+    } else {
+      rps.text = '平手！';
+      react({ key: 'wiggle' }, rand(RPS_DRAW_LINES));
+    }
+    gain(() => gamePet(pet));
+  };
+  const riddle = reactive({ q: '', a: '', hint: '', options: [] as string[], wrong: [] as string[], done: false });
+  const nextRiddle = () => Object.assign(riddle, makeRiddle(riddle.q), { wrong: [], done: false });
+  const openRiddle = () => {
+    if (!riddle.q || riddle.done) nextRiddle();
+    view.value = 'riddle';
+  };
+  const guess = (o: string) => {
+    if (o === riddle.a) {
+      riddle.done = true;
+      sfx('win');
+      showExpr('love', 2200);
+      react({ key: 'jump', prop: '🎉' }, rand(RIDDLE_RIGHT_LINES));
+      gain(() => gamePet(pet));
+    } else {
+      riddle.wrong.push(o);
+      sfx('no');
+      react({ key: 'wiggle' }, rand(RIDDLE_WRONG_LINES));
+    }
+  };
+  const tell = () => {
+    menu.value = false;
+    react({ key: 'heart', prop: '💡' }, `你知道吗？${rand(FACTS)}`, 12000);
+  };
+
+  // ---------------------------------------------------------------- 动作与气泡
+  const bubble = ref('');
+  /** 正在做的小动作带的小道具（🎾、🍎……） */
+  const prop = ref('');
+  let bubbleTimer = 0;
+  let actTimer = 0;
+  let loopTimer = 0;
+  const say = (text: string, ms = 5000) => {
+    bubble.value = text;
+    window.clearTimeout(bubbleTimer);
+    bubbleTimer = window.setTimeout(() => (bubble.value = ''), ms);
+  };
+  const doAction = (a: Action) => {
+    if (reduced) return;
+    action.value = a;
+    prop.value = a.prop ?? '';
+    window.clearTimeout(actTimer);
+    actTimer = window.setTimeout(() => {
+      action.value = null;
+      prop.value = '';
+    }, 1800);
+  };
+  const react = (a: Action, text: string, ms = 2800) => {
+    actor()?.inside && actor()?.comeOut();
+    doAction(a);
+    say(text, ms);
+    voice(text);
+  };
+  let count = 0;
+  /** 自己做一个动作；每两个动作说一句话（督促时每次都说） */
+  const act = (force = false) => {
+    const a = actor();
+    if (chat.value || menu.value || held.value || a?.following || a?.inside || document.visibilityState !== 'visible') return;
+    if (!tutor.config.antics && !force) return;
+    doAction(pickAction(mood.value));
+    count++;
+    if (force || mode.value === 'strict' || count % 2 === 0) {
+      if (!force && mode.value === 'playful' && pet.satiety < 30 && Math.random() < 0.6) return say(rand(HUNGRY_LINES));
+      const name = kid.child?.nickname || kid.child?.name || '小朋友';
+      say(lineOf(mood.value, { name, left: progress.total - progress.done, done: progress.done }));
+    }
+  };
+  /** 一会儿做个动作、一会儿在院子里走走；犯困了回小屋睡，醒了出来 */
+  const loop = () => {
+    window.clearTimeout(loopTimer);
+    loopTimer = window.setTimeout(() => {
+      now.value = new Date();
+      const a = actor();
+      if (a && !menu.value && !chat.value && !held.value && !a.following) {
+        if (mood.value === 'sleepy') {
+          if (!a.inside && !a.busy) a.goHome(() => a.setSleeping(true));
+        } else if (a.inside) a.comeOut();
+        else if (tutor.config.antics && !reduced && mode.value === 'playful' && Math.random() < 0.45 && !a.busy) a.wander();
+        else act();
+      }
+      loop();
+    }, nextGap(tutor.config.strictness ?? 1, mode.value));
+  };
+  watch(mood, (m, old) => old && m !== old && act(m === 'worried' || m === 'proud'));
+
+  // ---------------------------------------------------------------- 身体那边来的事件
+  let pokes: number[] = [];
+  const onPet = (e: PetEvent) => {
+    markActive();
+    const a = actor();
+    if (e.type === 'grab') {
+      held.value = true;
+      menu.value = false;
+      window.clearTimeout(followTimer);
+      // 飞在空中被接住
+      if (e.caught) return say(rand(CATCH_LINES), 1500);
+      sfx('squeak');
+      return say(rand(DRAG_LINES), 2000);
+    }
+    if (e.type === 'drop') {
+      held.value = false;
+      if (e.fling) {
+        sfx('whee');
+        return say(rand(FLING_LINES), 1200);
+      }
+      sfx('boing');
+      showExpr('laugh', 1200);
+      return say(rand(LAND_LINES), 1500);
+    }
+    if (e.type === 'land') {
+      // 甩出去落地：撞过篱笆就转晕
+      if (e.bounces) {
+        sfx('dizzy');
+        showExpr('dizzy', 3200);
+        doAction({ key: 'spin', prop: '💫' });
+        return say(rand(DIZZY_LINES), 3200);
+      }
+      sfx('boing');
+      return say(rand(LAND_LINES), 1500);
+    }
+    if (e.type === 'pat') return pat();
+    if (a?.inside) {
+      // 点小屋：叫醒它
+      a.setSleeping(false);
+      a.comeOut(() => react({ key: 'wave', prop: '👋' }, mood.value === 'sleepy' ? '呼……被你叫醒啦，早点睡哦～' : '我来啦！'));
+      return;
+    }
+    if (e.type === 'tap') return menu.value ? (menu.value = false) : openMenu();
+    if (e.type !== 'poke') return;
+    // 戳一戳：头、肚子、脚反应不一样；戳太多会转晕
+    menu.value = false;
+    const t = Date.now();
+    pokes = [...pokes.filter((x) => t - x < 8000), t];
+    if (pokes.length >= 4) {
+      pokes = [];
+      sfx('dizzy');
+      showExpr('dizzy', 2600);
+      return react({ key: 'spin', prop: '💫' }, rand(POKE_MUCH_LINES));
+    }
+    sfx(e.part === 'foot' ? 'boing' : 'giggle');
+    if (e.part === 'head') {
+      showExpr('laugh');
+      react({ key: 'wiggle' }, rand(POKE_HEAD_LINES));
+    } else if (e.part === 'belly') {
+      showExpr('laugh', 2200);
+      react({ key: 'wiggle' }, rand(POKE_BELLY_LINES));
+    } else react({ key: 'jump' }, rand(POKE_FOOT_LINES));
+  };
+
+  /** 庆祝一下（sb-celebrate 事件）；零食只按完成的任务发，所以这里重新拿一次今天的任务，多完成了才奖励 */
+  const celebrate = () => {
+    celebratedAt = Date.now();
+    now.value = new Date();
+    sfx('win');
+    loadProgress().then(() => act(true));
+  };
+
+  let clockTimer = 0;
+  let progressTimer = 0;
+  const ACTIVE = ['pointerdown', 'keydown', 'wheel'] as const;
+  let startTimer = 0;
+  const onPageHide = () => flushPets();
+  // 断网时玩的记录先存本机，联网后再同步
+  const onOnline = () => void syncNow();
+  onMounted(() => {
+    ACTIVE.forEach((e) => window.addEventListener(e, markActive, { passive: true }));
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('sb-celebrate', celebrate);
+    void syncNow().then(loadProgress);
+    startTimer = window.setTimeout(() => act(), 2500);
+    loop();
+    clockTimer = window.setInterval(() => {
+      now.value = new Date();
+      Object.assign(pet, tickPet(pet));
+    }, 20000);
+    progressTimer = window.setInterval(loadProgress, 90000);
+  });
+  watch(
+    () => kid.childId,
+    () => {
+      Object.assign(pet, loadPet(petId()));
+      void syncNow().then(loadProgress);
+    },
+  );
+  onBeforeUnmount(() => {
+    flushPets();
+    ACTIVE.forEach((e) => window.removeEventListener(e, markActive));
+    window.removeEventListener('pagehide', onPageHide);
+    window.removeEventListener('online', onOnline);
+    window.removeEventListener('sb-celebrate', celebrate);
+    [bubbleTimer, actTimer, loopTimer, pettedTimer, exprTimer, followTimer, levelTimer, startTimer].forEach((t) => window.clearTimeout(t));
+    stopSpeak();
+    window.clearInterval(clockTimer);
+    window.clearInterval(progressTimer);
+  });
+
+  /** 身体刚放进院子 / 换了形象：把现在的表情和装扮同步过去 */
+  const attach = () => {
+    const a = actor();
+    if (!a) return;
+    a.setOutfit(pet.outfit);
+    a.setPose({ mood: face.value, expr: expr.value, petted: petted.value, action: action.value?.key ?? '' });
+  };
+
+  return {
+    reduced,
+    tutor,
+    pet,
+    lv,
+    mood,
+    mode,
+    menu,
+    chat,
+    view,
+    bubble,
+    prop,
+    hearts,
+    rps,
+    riddle,
+    MOODS,
+    RPS,
+    petTitle,
+    outfitsOf,
+    toggleMute,
+    openMenu,
+    openChat,
+    feed,
+    play,
+    pat,
+    follow,
+    wear,
+    throwRps,
+    openRiddle,
+    nextRiddle,
+    guess,
+    tell,
+    say,
+    react,
+    onPet,
+    attach,
+    celebrate,
+  };
+}
+
+export type Helper = ReturnType<typeof useHelper>;

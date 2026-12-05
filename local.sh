@@ -2,7 +2,7 @@
 # =============================================================================
 # Study Bridges · 本地开发脚本（Windows Git Bash / Linux / macOS）
 #
-#   ./local.sh start      启动后端（:8005）和网页开发服务器（:5174）；后端代码改过会先重新编译
+#   ./local.sh start      启动后端（:8005）、管理后台网页（:5174）和孩子端网页（:5190）；后端代码改过会先重新编译
 #   ./local.sh stop       停止
 #   ./local.sh restart    重启（改了 Go 代码后用它：自动重新编译）
 #   ./local.sh status     状态 + 端口 + 接口自检
@@ -21,6 +21,10 @@ WEB="$ROOT/frontadmin"
 WEB_KEY="$(basename "$ROOT").frontadmin.node_modules.vite"
 RUN="$ROOT/.run"
 WEB_PORT="${WEB_PORT:-5174}"
+# 孩子端（我的小书房，web/）
+KID="$ROOT/web"
+KID_KEY="$(basename "$ROOT").web.node_modules.vite"
+KID_PORT="${KID_PORT:-5190}"
 VOICE="$ROOT/voice"
 VOICE_PORT="${VOICE_PORT:-8006}"
 LINE="----------------------------------------------------------------------------------------"
@@ -140,27 +144,30 @@ start_backend() {
   return 1
 }
 
-start_web() {
-  local pid; pid=$(port_pid "$WEB_PORT")
+start_vite() {   # start_vite <名字> <目录> <端口> <命令行关键字> <叫什么> <换端口的变量名>
+  local name="$1" dir="$2" port="$3" key="$4" label="$5" var="$6" pid
+  pid=$(port_pid "$port")
   if [ -n "$pid" ]; then
-    if proc_cmd "$pid" | grep -qi "$WEB_KEY"; then ok "网页开发服务器已经在运行（PID $pid）"; echo "$pid" > "$RUN/web.pid"; return 0; fi
-    bad "端口 $WEB_PORT 被别的程序占着（PID $pid：$(proc_cmd "$pid" | cut -c1-120)），网页开发服务器没有启动；换个端口：WEB_PORT=5175 ./local.sh start"; return 1
+    if proc_cmd "$pid" | grep -qi "$key"; then ok "$label已经在运行（PID $pid）"; echo "$pid" > "$RUN/$name.pid"; return 0; fi
+    bad "端口 $port 被别的程序占着（PID $pid：$(proc_cmd "$pid" | cut -c1-120)），$label没有启动；换个端口：$var=$((port + 1)) ./local.sh start"; return 1
   fi
-  [ -d "$WEB/node_modules" ] || { echo "  安装网页依赖（第一次）…"; ( cd "$WEB" && nice -n 19 npm install --no-audit --no-fund ) || return 1; }
+  [ -d "$dir/node_modules" ] || { echo "  安装$label的依赖（第一次）…"; ( cd "$dir" && nice -n 19 npm install --no-audit --no-fund ) || return 1; }
   # vite 用绝对路径启动：命令行里带着本项目的路径，status / stop 才认得出是自己的
-  local vite="$WEB/node_modules/vite/bin/vite.js"
+  local vite="$dir/node_modules/vite/bin/vite.js"
   [ "$OS" = win ] && vite=$(cygpath -w "$vite")
-  spawn web "$WEB" node "$vite" --port "$WEB_PORT" --strictPort >/dev/null
-  pid=$(tr -d '\r\n ' < "$RUN/web.pid" 2>/dev/null)
+  spawn "$name" "$dir" node "$vite" --port "$port" --strictPort >/dev/null
+  pid=$(tr -d '\r\n ' < "$RUN/$name.pid" 2>/dev/null)
   for _ in $(seq 1 30); do
-    if curl -fsS -m 2 -o /dev/null "http://localhost:$WEB_PORT/" 2>/dev/null; then ok "网页开发服务器已启动：http://localhost:$WEB_PORT/（PID $pid）"; return 0; fi
+    if curl -fsS -m 2 -o /dev/null "http://localhost:$port/" 2>/dev/null; then ok "$label已启动：http://localhost:$port/（PID $pid）"; return 0; fi
     alive "$pid" || break
     sleep 1
   done
-  bad "网页开发服务器没有起来，最后几行日志："
-  tail -15 "$RUN/web.out.log" "$RUN/web.err.log" "$RUN/web.log" 2>/dev/null | sed 's/^/      /'
+  bad "$label没有起来，最后几行日志："
+  tail -15 "$RUN/$name.out.log" "$RUN/$name.err.log" "$RUN/$name.log" 2>/dev/null | sed 's/^/      /'
   return 1
 }
+start_web() { start_vite web "$WEB" "$WEB_PORT" "$WEB_KEY" "管理后台网页" WEB_PORT; }
+start_kid() { start_vite kid "$KID" "$KID_PORT" "$KID_KEY" "孩子端网页" KID_PORT; }
 
 # ---------------------------------------------------------------- 本地语音服务（voice/ 的 Go 程序，可选：没装就用浏览器语音）
 VOICE_EXE="voice-server"; [ "$OS" = win ] && VOICE_EXE="voice-server.exe"
@@ -211,11 +218,13 @@ cmd_start() {
   start_voice
   start_backend || rc=1
   start_web || rc=1
+  start_kid || rc=1
   echo; cmd_status; return $rc
 }
 
 cmd_stop() {
   echo "${C_B}停止 $APP_TITLE（本地开发）${C_0}"
+  stop_one kid "$KID_PORT" "$KID_KEY"
   stop_one web "$WEB_PORT" "$WEB_KEY"
   stop_one backend "$API_PORT" "studybridge"
   stop_one voice "$VOICE_PORT" "voice-server"
@@ -241,6 +250,7 @@ cmd_status() {
   echo "$LINE"
   row "backend  ($EXE)" "$API_PORT" "studybridge"
   row "frontend (vite)" "$WEB_PORT" "$WEB_KEY"
+  row "kid web  (vite)" "$KID_PORT" "$KID_KEY"
   row "voice    (本地语音)" "$VOICE_PORT" "voice-server"
   echo "$LINE"
   local h
@@ -254,9 +264,9 @@ cmd_status() {
   else
     echo "        接口：http://127.0.0.1:$API_PORT/admin/health → ${C_DIM}连不上${C_0}"
   fi
-  echo "        网页：http://localhost:$WEB_PORT/"
+  echo "        网页：http://localhost:$WEB_PORT/（管理后台）  http://localhost:$KID_PORT/（孩子端 · 我的小书房）"
   voice_ready || echo "        语音：${C_DIM}本地语音服务没安装（./local.sh voice-setup），朗读用浏览器语音${C_0}"
-  echo "        日志：.run/backend*.log、.run/web*.log、.run/voice*.log，框架日志 backend/logs"
+  echo "        日志：.run/backend*.log、.run/web*.log、.run/kid*.log、.run/voice*.log，框架日志 backend/logs"
 }
 
 case "${1:-}" in

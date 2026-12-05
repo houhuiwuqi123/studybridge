@@ -14,6 +14,7 @@ import (
 	"studybridge/internal/library/resp"
 	"studybridge/internal/middleware"
 	"studybridge/internal/service/account"
+	"studybridge/internal/service/asset"
 	"studybridge/internal/service/course"
 	"studybridge/internal/service/story"
 	"studybridge/internal/service/video"
@@ -26,6 +27,9 @@ func Run(ctx context.Context) error {
 			return err
 		}
 		if err := seed(ctx); err != nil {
+			return err
+		}
+		if err := asset.Sync(ctx); err != nil {
 			return err
 		}
 	}
@@ -53,6 +57,7 @@ func Run(ctx context.Context) error {
 		group.Middleware(middleware.CORS)
 		group.POST("/auth/login", resp.H(c.Login))
 		group.GET("/health", resp.H(health))
+		group.GET("/asset/pick", resp.H(c.AssetPick))
 
 		group.Group("/", func(group *ghttp.RouterGroup) {
 			group.Middleware(middleware.Auth)
@@ -61,6 +66,14 @@ func Run(ctx context.Context) error {
 			group.GET("/auth/routers", resp.H(c.Routers))
 			group.POST("/auth/profile", resp.H(c.Profile))
 			group.POST("/auth/password", resp.H(c.Password))
+			// 孩子端设备（记住孩子）
+			group.POST("/auth/device/bind", resp.H(c.DeviceBind))
+			group.GET("/auth/device/list", resp.H(c.DeviceList))
+			group.POST("/auth/device/revoke", resp.H(c.DeviceRevoke))
+			// 孩子端：我的小书屋
+			group.GET("/kid/room", resp.H(c.KidRoom))
+			group.POST("/kid/room/save", resp.H(c.KidRoomSave))
+			group.POST("/kid/room/reset", resp.H(c.KidRoomReset))
 			// 家庭
 			group.GET("/family/child/options", resp.H(c.ChildOptions))
 			group.GET("/family/child/list", resp.H(c.ChildList))
@@ -134,6 +147,14 @@ func Run(ctx context.Context) error {
 			group.POST("/course/lesson/talk/make", resp.H(resp.Async(c.CourseLessonTalkMake)))
 			group.POST("/course/lesson/talk/ask", resp.H(resp.Async(c.CourseLessonTalkAsk)))
 			group.GET("/hanzi", resp.H(c.Hanzi))
+			// 素材库（纸片素材，孩子端立体书等通用）
+			group.GET("/asset/categories", resp.H(c.AssetCategories))
+			group.GET("/asset/list", resp.H(c.AssetList))
+			group.POST("/asset/save", resp.H(c.AssetSave))
+			group.POST("/asset/status", resp.H(c.AssetStatus))
+			group.POST("/asset/restore", resp.H(c.AssetRestore))
+			group.POST("/asset/remove", resp.H(c.AssetRemove))
+			group.POST("/asset/upload", resp.H(c.AssetUpload))
 			// 语音合成（朗读）
 			group.GET("/tts/config", resp.H(c.TtsConfig))
 			group.POST("/tts", resp.H(c.TtsSpeak))

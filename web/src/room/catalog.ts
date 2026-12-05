@@ -1,0 +1,542 @@
+import * as THREE from 'three';
+import { ball, block, canvasTex, cone, cyl, emojiTex, FONT, group, mat, plane, rbox, torus } from './kit';
+
+/**
+ * 书屋里的家具：每件家具的位置是固定的（一个“位子”），装扮时只换款式。
+ *   place：floor 放地上、wall 挂墙上、flat 平铺地上（地毯）
+ *   feature：点了进哪个功能；styles：可以换的款式（unlock = 累计学习积分达到多少解锁，0 一开始就有）
+ *   build 返回的模型：底面中心在原点，正面朝 +z；全部用代码搭（原创造型）
+ */
+
+export type Feature = 'textbook' | 'story' | 'academy' | 'video' | 'words' | 'honor' | 'works';
+
+export interface Dyn {
+  /** 已经得到的勋章（emoji） */
+  badges: string[];
+  /** 星辰学院的作品名 */
+  works: string[];
+  night: boolean;
+}
+
+export interface StyleDef {
+  id: string;
+  name: string;
+  /** 抽屉里显示的色块 */
+  swatch: string;
+  unlock: number;
+  build: (dyn: Dyn) => THREE.Group;
+}
+
+export interface Slot {
+  id: string;
+  name: string;
+  emoji: string;
+  place: 'floor' | 'wall' | 'flat';
+  /** 位置：地上的 (x, z)；墙上的沿墙位置（back 用 x，left 用 z） */
+  x: number;
+  z: number;
+  rot?: number;
+  wall?: 'back' | 'left';
+  /** 挂墙的东西中心离地多高 */
+  y?: number;
+  w: number;
+  d: number;
+  h?: number;
+  feature?: Feature;
+  label?: string;
+  /** 夜里会亮 */
+  glow?: { color: number; intensity: number; y: number };
+  styles: StyleDef[];
+}
+
+const BOOK_COLORS = ['#e8604c', '#4a90d9', '#5bb36a', '#f5c542', '#8e6cc9', '#3fb5a8', '#f29bb2', '#2c3e66'];
+const pick = (i: number) => BOOK_COLORS[i % BOOK_COLORS.length];
+const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+
+function books(n: number, x0: number, y: number, z: number, maxW: number, hMin = 0.42, seed = 1) {
+  const g = new THREE.Group();
+  let x = x0;
+  for (let i = 0; i < n && x < x0 + maxW; i++) {
+    const w = 0.09 + ((i * 37 + seed * 11) % 5) * 0.02;
+    const h = hMin + ((i * 53 + seed * 7) % 4) * 0.06;
+    g.add(block(w, h, 0.42, pick(i + seed), x + w / 2, y, z, 0.015));
+    x += w + 0.01;
+  }
+  return g;
+}
+
+// ---------------------------------------------------------------- 学习用的家具（参数化，换颜色就是换款式）
+function desk(top: string, body: string, drawer: string, knob: string) {
+  return () =>
+    group(
+      block(2.4, 0.12, 1.2, top, 0, 1.0, 0, 0.04),
+      block(0.12, 1.0, 0.12, body, -1.08, 0, -0.48),
+      block(0.12, 1.0, 0.12, body, -1.08, 0, 0.48),
+      block(0.9, 0.98, 1.0, body, 0.66, 0, 0),
+      block(0.76, 0.36, 0.06, drawer, 0.66, 0.52, 0.5),
+      block(0.76, 0.36, 0.06, drawer, 0.66, 0.1, 0.5),
+      block(0.2, 0.05, 0.05, knob, 0.66, 0.68, 0.54),
+      block(0.2, 0.05, 0.05, knob, 0.66, 0.26, 0.54),
+      block(0.7, 0.1, 0.5, '#e8604c', -0.6, 1.12, 0.05),
+      block(0.64, 0.1, 0.46, '#4a90d9', -0.58, 1.22, 0.04),
+      block(0.6, 0.1, 0.44, '#5bb36a', -0.62, 1.32, 0.06),
+      cyl(0.12, 0.1, 0.26, '#8e6cc9', 0.0, 1.12, -0.25),
+      cyl(0.02, 0.02, 0.32, '#f5c542', -0.03, 1.2, -0.25),
+      cyl(0.02, 0.02, 0.3, '#e85d4a', 0.04, 1.2, -0.22),
+      cyl(0.18, 0.2, 0.05, '#2c3e66', 0.8, 1.12, -0.3),
+      cyl(0.03, 0.03, 0.6, '#2c3e66', 0.8, 1.15, -0.3),
+      cone(0.24, 0.26, '#f5c542', 0.8, 1.66, -0.22),
+    );
+}
+
+function bookshelf(frame: string, inner: string, board: string, rainbow = false) {
+  return () => {
+    const g = group(block(2, 3.0, 0.8, frame, 0, 0, 0, 0.05), block(1.8, 2.8, 0.7, inner, 0, 0.1, 0.08, 0.02), block(1.8, 0.08, 0.72, board, 0, 1.0, 0.06, 0.01), block(1.8, 0.08, 0.72, board, 0, 1.95, 0.06, 0.01));
+    if (rainbow) ['#e85d4a', '#f5a742', '#f5c542', '#5bb36a', '#4a90d9', '#8e6cc9'].forEach((c, i) => g.add(block(0.04, 3.0, 0.82, c, -1.0 + i * 0.4, 0, 0, 0.01)));
+    g.add(books(14, -0.88, 0.12, 0.1, 1.7, 0.6, 1), books(12, -0.88, 1.08, 0.1, 1.2, 0.58, 3), books(10, -0.88, 2.03, 0.1, 1.1, 0.55, 5));
+    g.add(ball(0.24, '#4a90d9', 0.6, 1.36, 0.1), cyl(0.12, 0.16, 0.12, '#2c3e66', 0.6, 1.03, 0.1), ball(0.2, '#f5c542', 0.55, 2.3, 0.1));
+    return g;
+  };
+}
+
+function telescope(tubeColor: string, legColor: string, ring: string) {
+  return () => {
+    const g = new THREE.Group();
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      const leg = cyl(0.035, 0.035, 1.5, legColor);
+      leg.position.set(Math.cos(a) * 0.32, 0, Math.sin(a) * 0.32);
+      leg.rotation.set(Math.sin(a) * 0.22, 0, -Math.cos(a) * 0.22);
+      g.add(leg);
+    }
+    g.add(ball(0.1, '#2c3e66', 0, 1.45, 0));
+    const tube = group(cyl(0.13, 0.17, 1.5, tubeColor, 0, -0.75, 0), cyl(0.19, 0.19, 0.2, '#2c3e66', 0, 0.62, 0), cyl(0.09, 0.09, 0.22, '#2c3e66', 0, -0.92, 0), torus(0.15, 0.03, ring, 0, 0.1, 0));
+    tube.rotation.x = -0.9;
+    tube.position.set(0, 1.55, 0);
+    g.add(tube);
+    return g;
+  };
+}
+
+function tv(cabinet: string, body: string, screenA: string) {
+  return () => {
+    const screen = canvasTex(256, 180, (ctx, w, h) => {
+      const gr = ctx.createLinearGradient(0, 0, 0, h);
+      gr.addColorStop(0, screenA);
+      gr.addColorStop(1, '#2c3e66');
+      ctx.fillStyle = gr;
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.moveTo(w / 2 - 26, h / 2 - 34);
+      ctx.lineTo(w / 2 + 36, h / 2);
+      ctx.lineTo(w / 2 - 26, h / 2 + 34);
+      ctx.fill();
+    });
+    return group(
+      block(1.8, 0.6, 0.9, cabinet, 0, 0, 0),
+      block(0.5, 0.06, 0.04, '#7a4a2a', 0, 0.3, 0.46),
+      block(1.5, 1.05, 0.7, body, 0, 0.62, 0, 0.12),
+      plane(1.0, 0.72, new THREE.MeshStandardMaterial({ map: screen, emissive: 0xffffff, emissiveMap: screen, emissiveIntensity: 0.55 }), -0.15, 1.14, 0.355),
+      ball(0.07, '#f5c542', 0.55, 1.3, 0.36),
+      ball(0.07, '#e85d4a', 0.55, 1.08, 0.36),
+      cyl(0.015, 0.015, 0.6, '#2c3e66', -0.2, 1.62, 0),
+      cyl(0.015, 0.015, 0.6, '#2c3e66', 0.2, 1.62, 0),
+    );
+  };
+}
+
+function chest(box: string, lidColor: string, band: string) {
+  return () => {
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1.4, 16, 1, false, 0, Math.PI), mat(lidColor));
+    lid.rotation.set(0, Math.PI / 2, Math.PI / 2);
+    lid.position.set(0, 0.7, 0);
+    lid.castShadow = true;
+    const g = group(block(1.4, 0.7, 0.9, box, 0, 0, 0, 0.04), lid, block(0.14, 0.72, 0.92, band, -0.4, 0, 0, 0.02), block(0.14, 0.72, 0.92, band, 0.4, 0, 0, 0.02), block(0.22, 0.26, 0.06, band, 0, 0.42, 0.45));
+    ['A', 'B', 'C'].forEach((ch, i) => {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex(ch, 96), transparent: true }));
+      sp.scale.set(0.42, 0.42, 1);
+      sp.position.set(-0.4 + i * 0.4, 1.5 + (i % 2) * 0.2, 0);
+      sp.userData.bob = i;
+      g.add(sp);
+    });
+    return g;
+  };
+}
+
+/** 墙上的荣誉墙：贴着勋章 */
+function honorBoard(frame: string, bg: string, ink: string, dots: string) {
+  return (dyn: Dyn) => {
+    const W = 2.3;
+    const H = 1.7;
+    const icons = dyn.badges.slice(0, 12);
+    const tex = canvasTex(512, 380, (ctx, w, h) => {
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = dots;
+      for (let i = 0; i < 260; i++) ctx.fillRect((i * 97) % w, (i * 61) % h, 3, 3);
+      ctx.font = `800 34px ${FONT}`;
+      ctx.fillStyle = ink;
+      ctx.textAlign = 'center';
+      ctx.fillText(icons.length ? '我的勋章' : '得到勋章会挂在这里', w / 2, 46);
+      icons.forEach((ic, i) => {
+        const cx = 52 + (i % 6) * 82;
+        const cy = 120 + Math.floor(i / 6) * 120;
+        ctx.fillStyle = '#e85d4a';
+        ctx.fillRect(cx - 10, cy - 52, 20, 30);
+        ctx.fillStyle = '#ffd96a';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = `44px ${EMOJI_FONT}`;
+        ctx.fillText(ic, cx, cy + 16);
+      });
+    });
+    return group(rbox(W + 0.16, H + 0.16, 0.08, frame, 0, 0, 0.04), plane(W, H, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }), 0, 0, 0.085));
+  };
+}
+
+/** 墙上的作品架：一排小画框 */
+function worksShelf(board: string, frame: string) {
+  return (dyn: Dyn) => {
+    const g = new THREE.Group();
+    g.add(rbox(2.3, 0.1, 0.42, board, 0, -0.62, 0.21));
+    const list = dyn.works.length ? dyn.works.slice(0, 4) : ['我的第一件作品'];
+    list.forEach((t, i) => {
+      const tex = canvasTex(256, 300, (ctx, w) => {
+        ctx.fillStyle = '#fffaf0';
+        ctx.fillRect(0, 0, w, 300);
+        ctx.fillStyle = pick(i + 2);
+        ctx.fillRect(18, 18, w - 36, 170);
+        ctx.font = `90px ${EMOJI_FONT}`;
+        ctx.textAlign = 'center';
+        ctx.fillText(['🚀', '🤖', '🔭', '💡'][i % 4], w / 2, 135);
+        ctx.fillStyle = '#3b2f2a';
+        ctx.font = `700 30px ${FONT}`;
+        ctx.fillText(t.length > 7 ? t.slice(0, 7) + '…' : t, w / 2, 250);
+      });
+      const f = group(rbox(0.5, 0.6, 0.05, frame, 0, 0, 0), plane(0.42, 0.5, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }), 0, 0, 0.03));
+      f.position.set(-0.85 + i * 0.57, -0.27, 0.2);
+      f.rotation.x = -0.12;
+      g.add(f);
+    });
+    return g;
+  };
+}
+
+// ---------------------------------------------------------------- 其他家具
+function windowFrame(curtain: string, frame: string) {
+  return (dyn: Dyn) => {
+    const sky = canvasTex(256, 256, (ctx, w, h) => {
+      const gr = ctx.createLinearGradient(0, 0, 0, h);
+      gr.addColorStop(0, dyn.night ? '#1d2b55' : '#8fd0ff');
+      gr.addColorStop(1, dyn.night ? '#3c5288' : '#d9f1ff');
+      ctx.fillStyle = gr;
+      ctx.fillRect(0, 0, w, h);
+      if (dyn.night) {
+        ctx.fillStyle = '#fbe7a0';
+        ctx.beginPath();
+        ctx.arc(180, 70, 26, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#1d2b55';
+        ctx.beginPath();
+        ctx.arc(192, 60, 24, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff6c8';
+        for (let i = 0; i < 18; i++) ctx.fillRect((i * 71) % w, (i * 43) % 150, 3, 3);
+      } else {
+        ctx.fillStyle = '#fff';
+        for (const [x, y] of [
+          [60, 70],
+          [170, 120],
+        ]) {
+          ctx.beginPath();
+          ctx.arc(x, y, 22, 0, Math.PI * 2);
+          ctx.arc(x + 26, y - 8, 26, 0, Math.PI * 2);
+          ctx.arc(x + 52, y, 20, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.fillStyle = '#5bb36a';
+      ctx.beginPath();
+      ctx.ellipse(70, 270, 140, 70, 0, 0, Math.PI * 2);
+      ctx.ellipse(220, 280, 120, 60, 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    const glass = new THREE.MeshStandardMaterial({ map: sky, emissive: 0xffffff, emissiveMap: sky, emissiveIntensity: dyn.night ? 0.5 : 0.85 });
+    return group(
+      rbox(2.2, 2.2, 0.12, frame, 0, 0, 0.06),
+      plane(1.9, 1.9, glass, 0, 0, 0.125),
+      rbox(0.08, 1.9, 0.06, frame, 0, 0, 0.15),
+      rbox(1.9, 0.08, 0.06, frame, 0, 0, 0.15),
+      rbox(2.4, 0.14, 0.3, '#c98a55', 0, -1.14, 0.15),
+      rbox(0.5, 2.5, 0.08, curtain, -1.25, 0.05, 0.2, 0.04),
+      rbox(0.5, 2.5, 0.08, curtain, 1.25, 0.05, 0.2, 0.04),
+    );
+  };
+}
+
+function bed(frame: string, blanket: string, dotsColor: string) {
+  return () =>
+    group(
+      block(2, 0.5, 3, frame, 0, 0, 0),
+      block(2, 1.3, 0.16, frame, 0, 0, -1.42, 0.06),
+      block(1.9, 0.3, 2.8, '#fffaf0', 0, 0.5, 0.05, 0.1),
+      block(1.0, 0.22, 0.55, '#ffffff', 0, 0.8, -1.0, 0.1),
+      block(1.95, 0.24, 1.9, blanket, 0, 0.62, 0.48, 0.1),
+      ball(0.08, dotsColor, -0.4, 0.88, 0.3),
+      ball(0.06, dotsColor, 0.3, 0.88, 0.8),
+      ball(0.07, dotsColor, 0.5, 0.88, 0.1),
+    );
+}
+
+function chair(seat: string, leg: string) {
+  return () =>
+    group(
+      block(0.8, 0.1, 0.8, seat, 0, 0.6, 0, 0.04),
+      block(0.8, 0.8, 0.1, seat, 0, 0.62, -0.35, 0.04),
+      ...[
+        [-0.32, -0.32],
+        [0.32, -0.32],
+        [-0.32, 0.32],
+        [0.32, 0.32],
+      ].map(([x, z]) => block(0.08, 0.6, 0.08, leg, x, 0, z, 0.02)),
+    );
+}
+
+function beanbag(color: string) {
+  return () => {
+    const b = ball(0.62, color, 0, 0.42, 0, 18);
+    b.scale.set(1, 0.65, 1);
+    const back = ball(0.5, color, 0, 0.75, -0.3, 18);
+    back.scale.set(1, 0.9, 0.6);
+    return group(b, back);
+  };
+}
+
+const rugRound = (a: string, b: string, c: string) => () => group(cyl(1.5, 1.5, 0.03, a, 0, 0, 0, 40), cyl(1.15, 1.15, 0.035, b, 0, 0, 0, 40), cyl(0.7, 0.7, 0.04, c, 0, 0, 0, 32));
+const rugSquare = (a: string, b: string) => () => group(block(3, 0.03, 2.4, a, 0, 0, 0, 0.01), block(2.6, 0.035, 2.0, b, 0, 0, 0, 0.01), block(2.2, 0.04, 1.6, a, 0, 0, 0, 0.01));
+
+const plant = () => group(cyl(0.3, 0.22, 0.5, '#e85d4a', 0, 0, 0), ball(0.42, '#5bb36a', 0, 0.9, 0, 10), ball(0.3, '#4a9e58', 0.22, 1.2, 0.05, 10), ball(0.26, '#6cc47a', -0.2, 1.25, -0.05, 10));
+const cactus = () => group(cyl(0.3, 0.24, 0.45, '#f5a742', 0, 0, 0), cyl(0.2, 0.2, 0.9, '#5bb36a', 0, 0.45, 0, 12), ball(0.2, '#5bb36a', 0, 1.35, 0, 12), cyl(0.09, 0.09, 0.35, '#5bb36a', 0.27, 0.8, 0, 8), ball(0.08, '#f29bb2', 0, 1.56, 0));
+
+function globe() {
+  const map = canvasTex(256, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#4a90d9';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#5bb36a';
+    for (const [x, y, a, b] of [
+      [40, 40, 30, 22],
+      [120, 50, 40, 30],
+      [190, 70, 26, 20],
+      [90, 95, 18, 14],
+    ]) {
+      ctx.beginPath();
+      ctx.ellipse(x, y, a, b, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+  const earth = new THREE.Mesh(new THREE.SphereGeometry(0.34, 24, 18), new THREE.MeshStandardMaterial({ map, roughness: 0.7 }));
+  earth.position.y = 0.95;
+  earth.rotation.z = 0.4;
+  earth.castShadow = true;
+  earth.userData.spin = true;
+  return group(cyl(0.22, 0.26, 0.08, '#c98a55', 0, 0, 0), cyl(0.03, 0.03, 0.55, '#c98a55', 0, 0.05, 0), earth, torus(0.4, 0.02, '#f5c542', 0, 0.95, 0));
+}
+
+function rocket() {
+  const g = group(cyl(0.3, 0.3, 1.4, '#fffaf0', 0, 0.35, 0, 20), cone(0.3, 0.55, '#e85d4a', 0, 1.75, 0, 20), ball(0.13, '#4a90d9', 0, 1.3, 0.27));
+  for (let i = 0; i < 3; i++) {
+    const p = group(block(0.06, 0.5, 0.36, '#e85d4a', 0, 0.2, 0.3, 0.02));
+    p.rotation.y = (i / 3) * Math.PI * 2;
+    g.add(p);
+  }
+  g.add(cone(0.2, 0.35, '#f5a742', 0, 0.0, 0));
+  g.scale.setScalar(0.8);
+  return g;
+}
+
+const lamp = (shade: string, pole: string) => (dyn: Dyn) => group(cyl(0.3, 0.32, 0.08, pole, 0, 0, 0), cyl(0.04, 0.04, 2.1, pole, 0, 0.05, 0), cone(0.42, 0.5, dyn.night ? '#ffe7a0' : shade, 0, 2.05, 0));
+
+function starLamp(dyn: Dyn) {
+  const shape = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? 0.16 : 0.38;
+    const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+    if (i === 0) shape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    else shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  const star = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.14, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2 }), mat('#ffd84a', { emissive: '#ffcc33', emissiveIntensity: dyn.night ? 0.9 : 0.15 }));
+  star.rotation.z = Math.PI;
+  star.position.set(0, 1.25, -0.07);
+  star.castShadow = true;
+  return group(cyl(0.22, 0.26, 0.12, '#8e6cc9', 0, 0, 0), cyl(0.03, 0.03, 0.85, '#8e6cc9', 0, 0.1, 0), star);
+}
+
+function clock(rim: string) {
+  return () => {
+    const face = canvasTex(200, 200, (ctx, w, h) => {
+      ctx.fillStyle = '#fffaf0';
+      ctx.beginPath();
+      ctx.arc(w / 2, h / 2, 96, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#2c3e66';
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        ctx.fillRect(w / 2 + Math.sin(a) * 78 - 4, h / 2 - Math.cos(a) * 78 - 4, 8, 8);
+      }
+      ctx.strokeStyle = '#2c3e66';
+      ctx.lineWidth = 9;
+      ctx.lineCap = 'round';
+      const d = new Date();
+      const hr = ((d.getHours() % 12) + d.getMinutes() / 60) * (Math.PI / 6);
+      const mn = d.getMinutes() * (Math.PI / 30);
+      ctx.beginPath();
+      ctx.moveTo(w / 2, h / 2);
+      ctx.lineTo(w / 2 + Math.sin(hr) * 44, h / 2 - Math.cos(hr) * 44);
+      ctx.moveTo(w / 2, h / 2);
+      ctx.lineTo(w / 2 + Math.sin(mn) * 66, h / 2 - Math.cos(mn) * 66);
+      ctx.stroke();
+    });
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.4, 32), new THREE.MeshStandardMaterial({ map: face, roughness: 0.9 }));
+    disc.position.z = 0.1;
+    const r = cyl(0.45, 0.45, 0.08, rim, 0, 0, 0, 32);
+    r.rotation.x = Math.PI / 2;
+    r.position.set(0, 0, 0.05);
+    return group(r, disc);
+  };
+}
+
+function poster() {
+  const tex = canvasTex(240, 320, (ctx, w, h) => {
+    ctx.fillStyle = '#2c3e66';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#fff6c8';
+    for (let i = 0; i < 40; i++) ctx.fillRect((i * 53) % w, (i * 97) % h, 3, 3);
+    ctx.fillStyle = '#f5c542';
+    ctx.beginPath();
+    ctx.arc(150, 110, 40, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#f29bb2';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.ellipse(150, 110, 70, 18, -0.3, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.font = `800 30px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('向着星辰', w / 2, 270);
+  });
+  return group(rbox(1.0, 1.3, 0.04, '#fffaf0', 0, 0, 0.02), plane(0.9, 1.2, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }), 0, 0, 0.045));
+}
+
+// 地毯上的玩具
+const toyBall = () => group(ball(0.32, '#e85d4a', 0, 0.32, 0, 20), torus(0.32, 0.03, '#fffaf0', 0, 0.32, 0));
+function teddy() {
+  const c = '#c98a55';
+  const body = ball(0.3, c, 0, 0.32, 0);
+  body.scale.set(1, 1.1, 0.9);
+  return group(body, ball(0.24, c, 0, 0.82, 0.02), ball(0.09, c, -0.17, 1.02, 0), ball(0.09, c, 0.17, 1.02, 0), ball(0.1, '#e0b47c', 0, 0.78, 0.2), ball(0.03, '#2c3e66', -0.08, 0.88, 0.21), ball(0.03, '#2c3e66', 0.08, 0.88, 0.21), ball(0.12, '#e85d4a', 0, 0.55, 0.22));
+}
+function dino() {
+  const c = '#5bb36a';
+  const body = ball(0.38, c, 0, 0.55, 0);
+  body.scale.set(1.4, 0.9, 0.9);
+  const neck = cyl(0.12, 0.17, 0.7, c, 0.4, 0.6, 0);
+  neck.rotation.z = -0.5;
+  const tail = cone(0.18, 0.8, c, -0.6, 0.35, 0);
+  tail.rotation.z = Math.PI / 2 + 0.3;
+  const g = group(body, neck, ball(0.18, c, 0.72, 1.22, 0), tail, ball(0.03, '#2c3e66', 0.82, 1.28, 0.12));
+  for (const [x, z] of [
+    [-0.25, -0.18],
+    [0.25, -0.18],
+    [-0.25, 0.18],
+    [0.25, 0.18],
+  ])
+    g.add(cyl(0.08, 0.09, 0.35, c, x, 0, z));
+  [-0.2, 0, 0.2].forEach((x) => g.add(cone(0.07, 0.16, '#f5c542', x, 0.85, 0)));
+  g.scale.setScalar(0.8);
+  return g;
+}
+function castle() {
+  const g = group(block(1.0, 0.8, 1.0, '#f29bb2', 0, 0, 0, 0.03), block(0.3, 0.4, 0.06, '#8e6cc9', 0, 0, 0.51, 0.02));
+  [
+    [-0.5, -0.5],
+    [0.5, -0.5],
+    [-0.5, 0.5],
+    [0.5, 0.5],
+  ].forEach(([x, z], i) => g.add(cyl(0.2, 0.2, 1.1, '#fbd3df', x, 0, z), cone(0.26, 0.4, pick(i), x, 1.1, z)));
+  g.scale.setScalar(0.75);
+  return g;
+}
+
+const S = (id: string, name: string, swatch: string, unlock: number, build: (dyn: Dyn) => THREE.Group): StyleDef => ({ id, name, swatch, unlock, build });
+
+/** 书屋里的家具位子（位置固定），房间 10 × 10：后墙 z = -5，左墙 x = -5 */
+export const SLOTS: Slot[] = [
+  {
+    id: 'desk', name: '书桌', emoji: '📚', place: 'floor', x: -2.4, z: -4.2, w: 2.4, d: 1.2, feature: 'textbook', label: '我的课本', glow: { color: 0xffd98a, intensity: 1.6, y: 1.9 },
+    styles: [S('oak', '原木书桌', '#d99a62', 0, desk('#d99a62', '#a86c3d', '#e0a875', '#7a4a2a')), S('white', '白色书桌', '#f4efe6', 0, desk('#fbf7f0', '#e3dccf', '#f4efe6', '#9a8a7a')), S('pink', '粉色书桌', '#f6b6c8', 40, desk('#f9c9d6', '#e893ab', '#fbd8e2', '#b8556f')), S('space', '太空书桌', '#4a6fd9', 120, desk('#5b80e6', '#2c3e66', '#3a55a8', '#f5c542'))],
+  },
+  {
+    id: 'seat', name: '椅子', emoji: '🪑', place: 'floor', x: -2.6, z: -3.0, rot: 2, w: 0.9, d: 0.9,
+    styles: [S('green', '绿色小椅子', '#5bb36a', 0, chair('#5bb36a', '#3f8a4c')), S('yellow', '黄色小椅子', '#f5c542', 0, chair('#f5c542', '#c99a1f')), S('beanbag', '懒人沙发', '#f5a742', 50, beanbag('#f5a742')), S('beanbag2', '紫色懒人沙发', '#8e6cc9', 90, beanbag('#8e6cc9'))],
+  },
+  {
+    id: 'bookshelf', name: '书架', emoji: '📖', place: 'floor', x: 3.6, z: -4.45, w: 2, d: 0.8, feature: 'story', label: '故事馆',
+    styles: [S('oak', '原木书架', '#a86c3d', 0, bookshelf('#a86c3d', '#7a4a2a', '#c98a55')), S('white', '白色书架', '#f4efe6', 0, bookshelf('#f4efe6', '#d9cfbf', '#fbf7f0')), S('rainbow', '彩虹书架', '#f5a742', 60, bookshelf('#fffaf0', '#e9e1d2', '#fbf7f0', true))],
+  },
+  {
+    id: 'telescope', name: '望远镜', emoji: '🔭', place: 'floor', x: 1.6, z: -3.8, w: 1.2, d: 1.2, feature: 'academy', label: '星辰学院',
+    styles: [S('blue', '蓝色望远镜', '#4a90d9', 0, telescope('#4a90d9', '#7a4a2a', '#f5c542')), S('red', '红色望远镜', '#e85d4a', 30, telescope('#e85d4a', '#2c3e66', '#fffaf0')), S('gold', '金色望远镜', '#f5c542', 150, telescope('#f5c542', '#2c3e66', '#e85d4a'))],
+  },
+  {
+    id: 'tv', name: '电视机', emoji: '📺', place: 'floor', x: -4.3, z: -1.0, rot: 1, w: 1.8, d: 0.9, feature: 'video', label: '视频库',
+    styles: [S('teal', '青绿电视', '#3fb5a8', 0, tv('#c98a55', '#3fb5a8', '#5b8bd6')), S('yellow', '黄色电视', '#f5c542', 30, tv('#fffaf0', '#f5c542', '#5bb36a')), S('retro', '复古电视', '#8b5a3c', 80, tv('#7a4a2a', '#a86c3d', '#e8604c'))],
+  },
+  {
+    id: 'chest', name: '单词宝箱', emoji: '🗝️', place: 'floor', x: 2.6, z: 2.6, rot: 3, w: 1.4, d: 0.9, feature: 'words', label: '单词宝箱',
+    styles: [S('wood', '木头宝箱', '#a86c3d', 0, chest('#a86c3d', '#c98a55', '#f5c542')), S('pirate', '海盗宝箱', '#5a3a26', 50, chest('#5a3a26', '#7a4a2a', '#e0b13a')), S('candy', '糖果宝箱', '#f29bb2', 100, chest('#f7c6d5', '#f29bb2', '#ffffff'))],
+  },
+  {
+    id: 'honor', name: '荣誉墙', emoji: '🏅', place: 'wall', wall: 'back', x: -2.6, z: 0, y: 3.2, w: 2.4, d: 0.2, h: 1.8, feature: 'honor', label: '荣誉墙',
+    styles: [S('cork', '软木板', '#e0b47c', 0, honorBoard('#a86c3d', '#e0b47c', '#7a4a2a', 'rgba(160,110,60,0.35)')), S('chalk', '小黑板', '#2f4a3a', 40, honorBoard('#c98a55', '#2f4a3a', '#fffaf0', 'rgba(255,255,255,0.06)')), S('sky', '天蓝板', '#bfe0fa', 90, honorBoard('#fffaf0', '#bfe0fa', '#2c3e66', 'rgba(255,255,255,0.4)'))],
+  },
+  {
+    id: 'works', name: '作品架', emoji: '🖼️', place: 'wall', wall: 'left', x: 0, z: 1.8, y: 3.0, w: 2.4, d: 0.45, h: 1.4, feature: 'works', label: '我的作品',
+    styles: [S('oak', '原木作品架', '#c98a55', 0, worksShelf('#c98a55', '#7a4a2a')), S('white', '白色作品架', '#f4efe6', 0, worksShelf('#f4efe6', '#9a8a7a'))],
+  },
+  {
+    id: 'window', name: '窗户', emoji: '🪟', place: 'wall', wall: 'back', x: 0.6, z: 0, y: 3.0, w: 2.2, d: 0.2, h: 2.2,
+    styles: [S('red', '红窗帘', '#e8604c', 0, windowFrame('#e8604c', '#fffaf0')), S('blue', '蓝窗帘', '#4a90d9', 0, windowFrame('#4a90d9', '#fffaf0')), S('yellow', '黄窗帘', '#f5c542', 20, windowFrame('#f5c542', '#c98a55')), S('purple', '紫窗帘', '#8e6cc9', 70, windowFrame('#8e6cc9', '#fffaf0'))],
+  },
+  {
+    id: 'clock', name: '墙上挂的', emoji: '🕰️', place: 'wall', wall: 'back', x: 2.9, z: 0, y: 4.2, w: 1.0, d: 0.12, h: 1.0,
+    styles: [S('clock', '黄色挂钟', '#f5c542', 0, clock('#f5c542')), S('clock2', '红色挂钟', '#e85d4a', 0, clock('#e85d4a')), S('poster', '星空海报', '#2c3e66', 100, poster)],
+  },
+  {
+    id: 'bed', name: '小床', emoji: '🛏️', place: 'floor', x: 3.7, z: -0.8, rot: 3, w: 2, d: 3,
+    styles: [S('blue', '蓝被子', '#4a90d9', 0, bed('#c98a55', '#4a90d9', '#f5c542')), S('pink', '粉被子', '#f29bb2', 0, bed('#fffaf0', '#f29bb2', '#ffffff')), S('green', '绿被子', '#5bb36a', 20, bed('#a86c3d', '#5bb36a', '#fffaf0')), S('stars', '星空被子', '#2c3e66', 100, bed('#2c3e66', '#3a55a8', '#f5c542'))],
+  },
+  {
+    id: 'rug', name: '地毯', emoji: '🟣', place: 'flat', x: 0.4, z: 0.6, w: 3, d: 3,
+    styles: [S('round', '紫色圆地毯', '#8e6cc9', 0, rugRound('#f29bb2', '#8e6cc9', '#f5c542')), S('sea', '海蓝圆地毯', '#4a90d9', 0, rugRound('#bfe0fa', '#4a90d9', '#fffaf0')), S('square', '草绿方地毯', '#9fd39a', 60, rugSquare('#9fd39a', '#cfeec8'))],
+  },
+  {
+    id: 'corner', name: '角落', emoji: '🪴', place: 'floor', x: -4.4, z: -4.4, w: 0.8, d: 0.8,
+    styles: [S('plant', '盆栽', '#5bb36a', 0, plant), S('cactus', '仙人掌', '#6cc47a', 0, cactus), S('globe', '地球仪', '#4a90d9', 80, globe), S('rocket', '火箭模型', '#e85d4a', 200, rocket)],
+  },
+  {
+    id: 'lamp', name: '灯', emoji: '💡', place: 'floor', x: -4.3, z: 2.0, w: 0.8, d: 0.8, glow: { color: 0xffd98a, intensity: 2.2, y: 2.3 },
+    styles: [S('yellow', '黄色落地灯', '#f5c542', 0, lamp('#f5c542', '#2c3e66')), S('mint', '薄荷落地灯', '#9fe0c8', 0, lamp('#9fe0c8', '#5a6b8a')), S('star', '星星夜灯', '#ffd84a', 150, starLamp)],
+  },
+  {
+    id: 'toy', name: '玩具', emoji: '🧸', place: 'floor', x: 1.0, z: 1.0, rot: 3, w: 0.9, d: 0.9,
+    styles: [S('ball', '皮球', '#e85d4a', 0, toyBall), S('teddy', '小熊玩偶', '#c98a55', 120, teddy), S('dino', '小恐龙', '#5bb36a', 300, dino), S('castle', '积木城堡', '#f29bb2', 500, castle)],
+  },
+];
+
+export const SLOT_MAP: Record<string, Slot> = Object.fromEntries(SLOTS.map((s) => [s.id, s]));
+
+/** 这个位子现在用的款式（没选过 / 选的不存在就用第一个） */
+export const styleOf = (slot: Slot, id?: string) => slot.styles.find((s) => s.id === id) ?? slot.styles[0];

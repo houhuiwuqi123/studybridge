@@ -165,7 +165,7 @@ import {
     pickAction,
     type Action,
 } from '@/utils/assistant';
-import { FOODS, OUTFITS, OUTFIT_SLOTS, TOYS, feedPet, gamePet, flushPets, levelOf, loadPet, patPet, petTitle, playPet, rewardPet, savePet, syncPet, tickPet, unlockedAt, wearPet, type OutfitItem, type OutfitSlot } from '@/utils/pet';
+import { FOODS, OUTFITS, OUTFIT_SLOTS, TOYS, feedPet, gamePet, flushPets, levelOf, loadPet, patPet, petTitle, playPet, savePet, syncPet, tickPet, unlockedAt, wearPet, type OutfitItem, type OutfitSlot } from '@/utils/pet';
 import {
     CATCH_LINES,
     DIZZY_LINES,
@@ -602,7 +602,7 @@ const face = computed(() => (dragging.value ? 'worried' : petted.value || action
 const onCelebrate = () => {
     celebratedAt = Date.now();
     now.value = new Date();
-    gain(() => rewardPet(pet));
+    // 完成任务的零食只由孩子端的小书屋发（按今天的完成数，换设备也不重复），这里只庆祝
     sfx('win');
     loadProgress().then(() => act(true));
 };

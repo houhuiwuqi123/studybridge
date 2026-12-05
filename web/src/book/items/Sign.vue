@@ -1,0 +1,68 @@
+<template>
+    <div class="sign" :class="{ hit: hittable, focus: isFocus }" :style="style" :data-hit="hittable ? 1 : undefined" @click="hittable && book.tap(item)">
+        <div class="board" :style="{ backgroundColor: item.color || '#fffaf0', color: item.color ? '#fff' : 'var(--ink)' }">{{ item.text }}</div>
+        <i class="stick" />
+    </div>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue';
+import { useBook } from '../context';
+import type { SignItem } from '../types';
+
+/** 立起来的小牌子：底边中点在 (x, y) */
+const props = defineProps<{ item: SignItem; index: number; flat?: boolean; f: number }>();
+const book = useBook();
+const hittable = computed(() => !props.flat && !!(props.item.go || props.item.say));
+const isFocus = computed(() => !!props.item.id && book.focus.value.includes(props.item.id));
+const w = computed(() => props.item.w ?? Math.max(90, props.item.text.length * 26 + 30));
+const style = computed(() => ({
+    left: `${props.item.x - w.value / 2}px`,
+    top: `${props.item.y - 92}px`,
+    width: `${w.value}px`,
+    transform: `rotateZ(${props.item.rot ?? 0}deg) rotateX(${-90 * props.f}deg)`,
+    transition: props.flat ? 'none' : undefined,
+    transitionDelay: props.flat ? undefined : `${props.f ? props.index * 70 : 0}ms`,
+}));
+</script>
+
+<style scoped>
+.sign {
+    position: absolute;
+    height: 92px;
+    transform-origin: 50% 100%;
+    transition: transform 0.6s cubic-bezier(0.3, 1.45, 0.5, 1);
+    pointer-events: none;
+}
+.board {
+    height: 52px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    font-size: 22px;
+    font-weight: 800;
+    background-image: var(--grain);
+    box-shadow:
+        0 2px 0 rgba(0, 0, 0, 0.12),
+        0 3px 8px rgba(60, 40, 20, 0.22);
+}
+.stick {
+    display: block;
+    width: 8px;
+    height: 40px;
+    margin: 0 auto;
+    background: var(--wood);
+}
+.hit .board {
+    pointer-events: auto;
+    cursor: pointer;
+}
+.focus .board {
+    animation: glow 1.1s ease-in-out infinite;
+}
+@keyframes glow {
+    50% {
+        box-shadow: 0 0 0 4px rgba(255, 196, 60, 0.9);
+    }
+}
+</style>

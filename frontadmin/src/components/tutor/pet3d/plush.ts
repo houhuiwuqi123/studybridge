@@ -24,6 +24,8 @@ export interface PetPose {
   /** 屏幕上的位置，用来算拖动速度 */
   x: number;
   y: number;
+  /** 不按 dir 侧身：放进别的 3D 场景时由外面转整个身体（孩子端院子里），这里固定朝前 */
+  noTurn?: boolean;
 }
 
 interface Spec {
@@ -81,6 +83,7 @@ uniform vec3 uColor;
 uniform vec3 uPatchColor;
 uniform vec3 uPatchDir;
 uniform float uPatchCos;
+uniform vec3 uTint;
 varying vec3 vObj;
 varying vec3 vN;
 varying vec3 vView;
@@ -108,6 +111,7 @@ void main() {
   col *= 0.9 + 0.1 * clamp(vN.y * 0.5 + 0.6, 0.0, 1.0);
   float rim = pow(1.0 - max(dot(vN, vView), 0.0), 2.4);
   col += vec3(rim * 0.14);
+  col *= uTint;
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
 }`;
@@ -146,7 +150,7 @@ interface FurOpts {
   geometry?: THREE.BufferGeometry;
 }
 /** 一个毛绒零件：返回的组里是一层层的壳 */
-function furPart(o: FurOpts, sway: { value: THREE.Vector3 }): THREE.Group {
+function furPart(o: FurOpts, sway: { value: THREE.Vector3 }, tint: { value: THREE.Color }): THREE.Group {
   const g = new THREE.Group();
   const shells = o.len > 0 ? Math.max(5, Math.round((o.shells ?? 14) * SHELL_Q)) : 1;
   const geo = o.geometry ?? SPHERE;
@@ -163,6 +167,7 @@ function furPart(o: FurOpts, sway: { value: THREE.Vector3 }): THREE.Group {
         uPatchDir: { value: new THREE.Vector3(...(o.patchDir ?? [0, 0, 1])) },
         uPatchCos: { value: o.patch === undefined ? 2 : (o.patchCos ?? 0.6) },
         uSway: sway,
+        uTint: tint,
       },
     });
     g.add(new THREE.Mesh(geo, mat));
@@ -320,10 +325,12 @@ export const OUTFIT_SLOT_OF: Record<string, Slot> = { bow: 'hat', cap: 'hat', fl
 const damp = (cur: number, target: number, k: number, dt: number) => cur + (target - cur) * (1 - Math.exp(-k * dt));
 
 export class PlushPet {
-  private renderer: THREE.WebGLRenderer;
+  private renderer: THREE.WebGLRenderer | null = null;
   private scene = new THREE.Scene();
   private camera: THREE.PerspectiveCamera;
   private root = new THREE.Group();
+  /** 整只宠物（身体 + 脚下影子）：嵌进别的场景时把它 add 进去，再每帧调 tick(dt) */
+  readonly holder = new THREE.Group();
   /** 甩出去时整个身体绕中心翻滚：flipG 在身体中心，inner 把内容放回原位 */
   private flipG = new THREE.Group();
   private inner = new THREE.Group();
@@ -338,6 +345,8 @@ export class PlushPet {
   /** 最近一次有动静的时刻：之后一小段时间按“活动”帧率画，其余时间按“待机”帧率画 */
   private wake = 0;
   private sway = { value: new THREE.Vector3() };
+  /** 毛发自己算光照，不受场景灯光影响：放进别的场景时由外面按昼夜调暗（默认白色 = 不变） */
+  private tint = { value: new THREE.Color(1, 1, 1) };
   // 关节
   private bodyG = new THREE.Group();
   private headG = new THREE.Group();
@@ -373,19 +382,25 @@ export class PlushPet {
   private spin = 0;
   private cur = { armLz: 0.35, armRz: -0.35, armLx: 0, armRx: 0, headX: 0, headY: 0, headZ: 0, rootY: 0, rootZ: 0, squash: 1, eyeOpen: 1, mouth: 0, blush: 0, footL: 0, footR: 0, tail: 0, ear: 0 };
 
+  /** canvas 传 null：不自己画，只搭模型（holder）给别的场景用，动画靠外面每帧调 tick */
   constructor(
-    private canvas: HTMLCanvasElement,
+    private canvas: HTMLCanvasElement | null,
     kind: string,
   ) {
-    this.lite = isSoftwareGL();
-    this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: !this.lite, powerPreference: 'low-power' });
-    this.renderer.setClearColor(0x000000, 0);
+    this.lite = canvas ? isSoftwareGL() : false;
+    if (canvas) {
+      this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: !this.lite, powerPreference: 'low-power' });
+      this.renderer.setClearColor(0x000000, 0);
+    }
     this.camera = new THREE.PerspectiveCamera(20, 1, 1, 40);
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xd8cfc4, 1.9));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-    sun.position.set(2, 5, 4);
-    this.scene.add(sun);
-    this.scene.add(this.root);
+    if (canvas) {
+      this.scene.add(new THREE.HemisphereLight(0xffffff, 0xd8cfc4, 1.9));
+      const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+      sun.position.set(2, 5, 4);
+      this.scene.add(sun);
+    }
+    this.holder.add(this.root);
+    this.scene.add(this.holder);
     // 脚下的影子
     const c = document.createElement('canvas');
     c.width = c.height = 64;
@@ -398,12 +413,13 @@ export class PlushPet {
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
     this.shadow.rotation.x = -Math.PI / 2;
     this.shadow.position.y = 0.01;
-    this.scene.add(this.shadow);
+    this.holder.add(this.shadow);
     this.setKind(kind);
     this.resize();
   }
 
   resize() {
+    if (!this.renderer || !this.canvas) return;
     const w = this.canvas.clientWidth || 120;
     const h = this.canvas.clientHeight || 144;
     // 省电模式关掉了抗锯齿，改用 1.5 倍分辨率再缩小显示，边缘和毛更柔和
@@ -415,6 +431,11 @@ export class PlushPet {
     this.camera.position.set(0, 2.75, dist);
     this.camera.lookAt(0, 2.12, 0);
     this.camera.updateProjectionMatrix();
+  }
+
+  /** 毛发整体色调（孩子端院子里傍晚 / 夜里调暗） */
+  setTint(color: THREE.ColorRepresentation) {
+    this.tint.value.set(color);
   }
 
   setKind(kind: string) {
@@ -450,7 +471,7 @@ export class PlushPet {
     this.blush = [];
     this.outfitG = {};
     const sway = this.sway;
-    const fur = (o: Omit<FurOpts, 'len'> & { len?: number }) => furPart({ len: s.fur, ...o }, sway);
+    const fur = (o: Omit<FurOpts, 'len'> & { len?: number }) => furPart({ len: s.fur, ...o }, sway, this.tint);
     const robot = s.fur === 0;
 
     // 身体
@@ -724,7 +745,7 @@ export class PlushPet {
       const dt = Math.min(0.3, (now - this.last) / 1000);
       this.last = now;
       this.update(dt);
-      this.renderer.render(this.scene, this.camera);
+      this.renderer?.render(this.scene, this.camera);
     };
     this.raf = requestAnimationFrame(loop);
   }
@@ -735,12 +756,17 @@ export class PlushPet {
   /** 只画一帧（减少动画时用） */
   renderOnce() {
     this.update(0.016);
-    this.renderer.render(this.scene, this.camera);
+    this.renderer?.render(this.scene, this.camera);
+  }
+  /** 嵌进别的场景时：外面每帧调一次 */
+  tick(dt: number) {
+    this.update(Math.min(0.1, dt));
   }
   dispose() {
     this.stop();
-    this.disposeTree(this.scene);
-    this.renderer.dispose();
+    this.disposeTree(this.holder);
+    this.holder.removeFromParent();
+    this.renderer?.dispose();
   }
 
   private update(dt: number) {
@@ -815,7 +841,7 @@ export class PlushPet {
     }
     if (p.walking) {
       const w = t * 11;
-      facing = p.dir === 'right' ? 0.75 : -0.75;
+      facing = p.noTurn ? 0 : p.dir === 'right' ? 0.75 : -0.75;
       footL = Math.max(0, Math.sin(w));
       footR = Math.max(0, -Math.sin(w));
       rootZ = Math.sin(w) * 0.09;

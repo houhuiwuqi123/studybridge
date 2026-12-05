@@ -1,0 +1,287 @@
+<template>
+    <div class="lesson-ui">
+        <!-- 提问卡 -->
+        <transition name="pop">
+            <div v-if="st.ask" class="ask" data-hit="1">
+                <p class="q">{{ st.ask.q }}</p>
+                <div class="opts">
+                    <button
+                        v-for="(o, i) in st.ask.options"
+                        :key="i"
+                        class="opt"
+                        :class="{ right: (st.revealed || st.picked === st.ask.answer) && i === st.ask.answer, wrong: st.picked === i && i !== st.ask.answer }"
+                        @click="runner.pick(i)"
+                    >
+                        <span class="no">{{ i + 1 }}</span>
+                        <div v-if="'asset' in o" class="pic"><PaperImg :asset="o.asset" /></div>
+                        <ViewsGrid v-else-if="'views' in o" :cubes="o.views.cubes" :dir="o.views.dir" :cell="22" />
+                        <span v-if="o.text" class="txt">{{ o.text }}</span>
+                    </button>
+                </div>
+                <p v-if="st.countdown && st.mode === 'lecture'" class="count">{{ st.countdown }} 秒后公布答案</p>
+            </div>
+        </transition>
+
+        <!-- 动手任务 -->
+        <transition name="pop">
+            <div v-if="st.task && st.mode === 'interactive'" class="task" data-hit="1">
+                <span class="hand">👆</span>
+                <b>{{ st.task.hint }}</b>
+                <button class="paper-btn ghost small" @click="runner.help()">帮我做</button>
+            </div>
+        </transition>
+
+        <!-- 一页讲完 -->
+        <transition name="pop">
+            <div v-if="st.phase === 'end' && st.mode === 'interactive'" class="end" data-hit="1">
+                <button class="paper-btn" @click="runner.replay()">↺ 再讲一遍</button>
+                <button class="paper-btn primary" @click="runner.nextSpread()">翻到下一页 ▶</button>
+            </div>
+        </transition>
+
+        <!-- 字幕 + 控制 -->
+        <div class="bar" data-hit="1">
+            <div class="say">
+                <span class="who">{{ avatar }}</span>
+                <span class="text">{{ st.praise && st.phase !== 'say' ? st.praise : st.say || '……' }}</span>
+            </div>
+            <div class="ctrl">
+                <button class="icon" title="上一步" @click="runner.prevStep()">⏮</button>
+                <button class="icon big" :title="st.playing ? '暂停' : '继续'" @click="st.playing ? runner.pause() : runner.resume()">{{ st.playing ? '⏸' : '▶' }}</button>
+                <button class="icon" title="下一步" @click="runner.nextStep()">⏭</button>
+                <div class="mode">
+                    <button :class="{ on: st.mode === 'interactive' }" @click="runner.setMode('interactive')">互动</button>
+                    <button :class="{ on: st.mode === 'lecture' }" @click="runner.setMode('lecture')">讲座</button>
+                </div>
+                <button class="icon" :title="st.muted ? '打开声音' : '静音'" @click="runner.toggleMute()">{{ st.muted ? '🔇' : '🔊' }}</button>
+            </div>
+        </div>
+    </div>
+</template>
+
+<script setup lang="ts">
+import PaperImg from '../items/PaperImg.vue';
+import ViewsGrid from '../pages/ViewsGrid.vue';
+import type { Runner } from './runner';
+
+/** 讲课时屏幕下方的纸条：字幕、上一步 / 暂停 / 下一步、互动 / 讲座、静音；上面浮着提问卡和动手任务 */
+const props = defineProps<{ runner: Runner; avatar: string }>();
+const st = props.runner.st;
+</script>
+
+<style scoped>
+.lesson-ui {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    pointer-events: none;
+    z-index: 20;
+}
+.lesson-ui > * {
+    pointer-events: auto;
+}
+.bar {
+    width: min(920px, 94vw);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px 10px 16px;
+    border-radius: 16px;
+    background: var(--paper) var(--grain);
+    box-shadow:
+        0 3px 0 var(--paper-edge),
+        0 10px 24px rgba(70, 45, 20, 0.22);
+}
+.say {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+.who {
+    font-size: 30px;
+}
+.text {
+    font-size: 19px;
+    line-height: 1.5;
+    font-weight: 600;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.ctrl {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.icon {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 12px;
+    background: #f3e8d3;
+    font-size: 18px;
+    cursor: pointer;
+}
+.icon.big {
+    width: 52px;
+    height: 52px;
+    background: var(--red);
+    color: #fff;
+    font-size: 22px;
+}
+.mode {
+    display: flex;
+    padding: 3px;
+    border-radius: 12px;
+    background: #f3e8d3;
+}
+.mode button {
+    height: 38px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.mode button.on {
+    background: #fff;
+    color: var(--red);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+.ask {
+    width: min(760px, 92vw);
+    padding: 18px 20px;
+    border-radius: 18px;
+    background: #fffaf0 var(--grain);
+    box-shadow:
+        0 4px 0 var(--paper-edge),
+        0 16px 36px rgba(70, 45, 20, 0.28);
+    text-align: center;
+}
+.q {
+    margin: 0 0 14px;
+    font-size: 22px;
+    font-weight: 800;
+}
+.opts {
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+.opt {
+    position: relative;
+    min-width: 120px;
+    min-height: 90px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 3px solid transparent;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 3px 0 var(--paper-edge);
+    font-size: 20px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.opt.right {
+    border-color: var(--green);
+    background: #e7f6e9;
+}
+.opt.wrong {
+    border-color: var(--red);
+    animation: shake 0.4s;
+}
+.no {
+    position: absolute;
+    left: 8px;
+    top: 6px;
+    font-size: 14px;
+    color: var(--ink-2);
+}
+.pic {
+    width: 110px;
+    height: 90px;
+    display: grid;
+    place-items: center;
+}
+.pic :deep(.paper-img) {
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 90px;
+}
+.count {
+    margin: 12px 0 0;
+    color: var(--ink-2);
+}
+.task,
+.end {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    border-radius: 14px;
+    background: #fff4c9 var(--grain);
+    box-shadow: 0 3px 0 #eedc9a;
+    font-size: 18px;
+}
+.end {
+    background: transparent;
+    box-shadow: none;
+}
+.hand {
+    font-size: 26px;
+    animation: tap 1s ease-in-out infinite;
+}
+.small {
+    min-height: 36px;
+    font-size: 15px;
+    color: var(--ink-2);
+}
+.pop-enter-active,
+.pop-leave-active {
+    transition:
+        opacity 0.25s,
+        transform 0.35s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.pop-enter-from,
+.pop-leave-to {
+    opacity: 0;
+    transform: translateY(20px) scale(0.96);
+}
+@keyframes shake {
+    25% {
+        transform: translateX(-6px);
+    }
+    75% {
+        transform: translateX(6px);
+    }
+}
+@keyframes tap {
+    50% {
+        transform: translateY(-5px);
+    }
+}
+@media (max-width: 760px) {
+    .text {
+        font-size: 16px;
+    }
+    .mode button {
+        padding: 0 8px;
+    }
+}
+</style>

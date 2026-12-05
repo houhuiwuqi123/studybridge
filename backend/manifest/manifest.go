@@ -17,3 +17,8 @@ var Data embed.FS
 //
 //go:embed hanzi/strokes.jsonl.gz
 var Strokes []byte
+
+// Assets 内置素材（素材库）：index.json 列出名字 / 分类 / 标签，每个素材一个 <key>.svg；启动时同步进 asset 表
+//
+//go:embed assets/*.json assets/*.svg
+var Assets embed.FS

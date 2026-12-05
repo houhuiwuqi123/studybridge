@@ -1,0 +1,517 @@
+import * as THREE from 'three';
+import { PlushPet, type PetPose } from '@/components/tutor/pet3d/plush';
+import { GROUND, PET_DOOR, PET_HOUSE, PET_INSIDE, YARD } from './yard';
+
+/**
+ * 学习助手住在院子里：用 frontadmin 的 3D 毛绒形象（PlushPet，嵌进书屋场景里画）。
+ * 只在院子和自己的小屋里活动：自己溜达、回小屋睡觉、出门；可以被拎起来放到院子别处、甩出去（撞到篱笆弹回来）；
+ * “跟我走”时跟着手指。不管怎么动都出不了院子、不穿过小屋的墙。
+ * 表情、心情、小动作由外面的“大脑”（helper/useHelper）通过 setPose 设置；走路、被拎、飞这些由这里管
+ */
+
+const HEIGHT = 1.35;
+const SPEED = 1.5;
+/** 身体半径：离篱笆、小屋墙至少这么远，免得身体嵌进去 */
+const BODY = 0.45;
+const GRAVITY = 22;
+
+type Point = { x: number; z: number };
+export type Landing = { bounces: number; caught: boolean };
+
+export class PetActor {
+  readonly group = new THREE.Group();
+  private pet: PlushPet;
+  private body = new THREE.Group();
+  private pos = new THREE.Vector2(9.4, 1.6);
+  private heading = Math.PI / 4;
+  private route: Point[] = [];
+  private onArrive: (() => void) | null = null;
+  private lift = 0;
+  private liftTarget = 0;
+  private zzz: THREE.Sprite;
+  /** 外面（大脑）设的姿势：心情、表情、动作、被摸 */
+  private brain: Partial<PetPose> = {};
+  held = false;
+  inside = false;
+  following = false;
+  private followUntil = 0;
+  private followPt: Point | null = null;
+  /** 被甩出去：水平速度（单位 / 秒）、竖直速度、撞了几次篱笆 */
+  private fly: { vx: number; vz: number; vy: number; bounces: number } | null = null;
+  /** 落地（或在空中被接住）时告诉外面 */
+  onLand: ((l: Landing) => void) | null = null;
+  private screen = { x: 0, y: 0 };
+  look = { x: 0, y: 0 };
+  height = HEIGHT;
+  /** 家长上传的自定义形象：做成一张纸片立牌，代替毛绒模型 */
+  private card: THREE.Group | null = null;
+  private cardUrl = '';
+  private cardT = 0;
+
+  constructor(kind: string) {
+    this.pet = new PlushPet(null, kind);
+    this.group.add(this.body);
+    this.body.add(this.pet.holder);
+    this.fit();
+    this.zzz = new THREE.Sprite(new THREE.SpriteMaterial({ map: zzzTex(), transparent: true, depthTest: false }));
+    this.zzz.scale.set(0.9, 0.6, 1);
+    this.zzz.position.set(PET_HOUSE.x + 0.6, GROUND + 3.0, PET_HOUSE.z + 0.4);
+    this.zzz.visible = false;
+    this.zzz.renderOrder = 11;
+    this.place();
+  }
+
+  /** 加到场景里（Zzz 也一起） */
+  addTo(scene: THREE.Scene) {
+    scene.add(this.group, this.zzz);
+  }
+
+  setKind(kind: string) {
+    this.pet.setKind(kind);
+    this.fit();
+  }
+
+  /**
+   * 自定义形象（图片地址；空 = 用毛绒模型）：图片贴在一张有奶油色纸边的立牌上，底下一个小纸托，
+   * 总是正对镜头；走路时一蹦一蹦，被摸时左右晃。图片加载不了就还是毛绒模型
+   */
+  setImage(url: string) {
+    if (url === this.cardUrl) return;
+    this.cardUrl = url;
+    this.dropCard();
+    if (!url) return;
+    const loader = new THREE.TextureLoader();
+    loader.setCrossOrigin('anonymous');
+    loader.load(
+      url,
+      (tex) => {
+        if (url !== this.cardUrl) return void tex.dispose();
+        tex.colorSpace = THREE.SRGBColorSpace;
+        const img = tex.image as { width: number; height: number };
+        this.card = buildCard(tex, img.width / Math.max(1, img.height));
+        this.body.add(this.card);
+        this.pet.holder.visible = false;
+      },
+      undefined,
+      () => console.warn('[pet] 自定义形象加载失败，先用毛绒模型', url),
+    );
+  }
+  private dropCard() {
+    if (!this.card) return;
+    this.card.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.geometry.dispose();
+      for (const mat of [m.material].flat() as THREE.MeshStandardMaterial[]) {
+        mat.map?.dispose();
+        mat.dispose();
+      }
+    });
+    this.card.removeFromParent();
+    this.card = null;
+    this.pet.holder.visible = true;
+  }
+  setOutfit(o: Parameters<PlushPet['setOutfit']>[0]) {
+    this.pet.setOutfit(o);
+    this.markShadows();
+  }
+  setPose(p: Partial<PetPose>) {
+    Object.assign(this.brain, p);
+  }
+  /** 毛发不受场景灯光影响，按昼夜调暗 */
+  setLight(mode: 'day' | 'dusk' | 'night') {
+    this.pet.setTint(mode === 'night' ? 0x8a93c8 : mode === 'dusk' ? 0xf0c8a8 : 0xffffff);
+  }
+
+  /** 缩放到院子里的大小（大约到书桌那么高） */
+  private fit() {
+    this.pet.holder.scale.setScalar(1);
+    this.pet.holder.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    this.pet.holder.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && m.geometry.type !== 'PlaneGeometry') box.expandByObject(m);
+    });
+    const h = box.isEmpty() ? 3.6 : box.max.y - box.min.y;
+    this.pet.holder.scale.setScalar(HEIGHT / Math.max(0.5, h));
+    this.height = HEIGHT;
+    this.markShadows();
+  }
+
+  /**
+   * 影子：场景里有真的阴影，PlushPet 自带的那块假影子（贴在脚下的平面）藏起来，免得两层影子、被拎起来时影子也跟着飞；
+   * 毛发一层层的壳只让最里面一层投影
+   */
+  private markShadows() {
+    this.pet.holder.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      if (m.geometry.type === 'PlaneGeometry' && m.parent === this.pet.holder) {
+        m.visible = false;
+        return;
+      }
+      const shell = (m.material as THREE.ShaderMaterial).uniforms?.uShell?.value as number | undefined;
+      m.castShadow = shell === undefined || shell === 0;
+    });
+  }
+
+  // ---------------------------------------------------------------- 走动
+  get busy() {
+    return this.route.length > 0 || this.held || this.following || !!this.fly;
+  }
+  get flying() {
+    return !!this.fly;
+  }
+
+  /** 在院子里随便走到一个地方 */
+  wander() {
+    if (this.held || this.following || this.fly) return false;
+    if (this.inside) return this.comeOut(), true;
+    this.walk([randomSpot(this.where())]);
+    return true;
+  }
+
+  /** 回小屋（睡觉 / 躲起来）：在小屋旁边的话先走到门前，再进门 */
+  goHome(then?: () => void) {
+    if (this.inside) return then?.();
+    this.following = false;
+    const front = PET_HOUSE.z1 + BODY + 0.3;
+    const route: Point[] = [];
+    if (this.pos.y < front) route.push({ x: this.pos.x, z: front });
+    route.push(PET_DOOR, PET_INSIDE);
+    this.walk(route, () => {
+      this.inside = true;
+      this.group.visible = false;
+      then?.();
+    });
+  }
+
+  comeOut(then?: () => void) {
+    if (!this.inside) return then?.();
+    this.inside = false;
+    this.group.visible = true;
+    this.zzz.visible = false;
+    this.pos.set(PET_INSIDE.x, PET_INSIDE.z);
+    this.walk([PET_DOOR, randomSpot(PET_DOOR)], then);
+  }
+
+  setSleeping(on: boolean) {
+    this.zzz.visible = on && this.inside;
+  }
+
+  follow(ms: number) {
+    if (this.inside) this.comeOut();
+    this.following = true;
+    this.followUntil = performance.now() + ms;
+    this.route = [];
+  }
+  stopFollow() {
+    this.following = false;
+  }
+  /** 手指 / 鼠标在地面上的位置（“跟我走”跟着它，出不了院子） */
+  setFollowPoint(x: number, z: number) {
+    this.followPt = clampYard(x, z);
+  }
+
+  private walk(route: Point[], then?: () => void) {
+    this.route = route.map((p) => ({ ...p }));
+    this.onArrive = then ?? null;
+  }
+
+  // ---------------------------------------------------------------- 拎起来、甩出去
+  /** 拎起来；在空中被抓住算“接住了”。返回 false = 拎不起来（在小屋里） */
+  grab(): false | 'held' | 'caught' {
+    if (this.inside) return false;
+    const caught = !!this.fly;
+    if (this.fly) {
+      this.fly = null;
+      this.onLand?.({ bounces: 0, caught: true });
+    }
+    this.held = true;
+    this.route = [];
+    this.following = false;
+    this.liftTarget = 0.9;
+    return caught ? 'caught' : 'held';
+  }
+  /** 拎着时跟着手指（地面上的点，限制在院子里） */
+  dragTo(x: number, z: number, sx: number, sy: number) {
+    const p = clampYard(x, z, this.where());
+    this.pos.set(p.x, p.z);
+    this.screen = { x: sx, y: sy };
+  }
+  /** 松手：手指甩得够快（fast，由场景按屏幕速度判断）就带着地面速度（单位 / 秒）甩出去，否则放下 */
+  drop(vx = 0, vz = 0, fast = false): 'fling' | 'drop' {
+    this.held = false;
+    const sp = Math.hypot(vx, vz);
+    if (!fast || sp < 0.5) {
+      this.liftTarget = 0;
+      return 'drop';
+    }
+    // 速度封顶，免得一下子飞过整个院子
+    const k = Math.min(1, 11 / sp);
+    this.fly = { vx: vx * k, vz: vz * k, vy: 6 + Math.min(4, sp * 0.25), bounces: 0 };
+    this.liftTarget = this.lift;
+    return 'fling';
+  }
+
+  private stepFly(dt: number) {
+    const f = this.fly!;
+    let x = this.pos.x + f.vx * dt;
+    let z = this.pos.y + f.vz * dt;
+    // 撞到篱笆弹回来
+    const x0 = YARD.x0 + BODY;
+    const x1 = YARD.x1 - BODY;
+    const z0 = YARD.z0 + BODY;
+    const z1 = YARD.z1 - BODY;
+    if (x < x0 || x > x1) {
+      f.vx = -f.vx * 0.65;
+      x = Math.min(Math.max(x0, x), x1);
+      f.bounces++;
+    }
+    if (z < z0 || z > z1) {
+      f.vz = -f.vz * 0.65;
+      z = Math.min(Math.max(z0, z), z1);
+      f.bounces++;
+    }
+    // 撞到小屋也弹回来
+    const c = clampYard(x, z, this.where());
+    if (c.x !== x || c.z !== z) {
+      if (Math.abs(c.x - x) > 1e-6) f.vx = -f.vx * 0.65;
+      if (Math.abs(c.z - z) > 1e-6) f.vz = -f.vz * 0.65;
+      f.bounces++;
+      x = c.x;
+      z = c.z;
+    }
+    this.pos.set(x, z);
+    if (Math.abs(f.vx) + Math.abs(f.vz) > 0.1) this.heading = turn(this.heading, Math.atan2(f.vx, f.vz), dt * 6);
+    f.vy -= GRAVITY * dt;
+    this.lift += f.vy * dt;
+    if (this.lift <= 0) {
+      // 落地弹一下，弹不起来就停下
+      this.lift = 0;
+      if (f.vy < -4) {
+        f.vy = -f.vy * 0.35;
+        f.vx *= 0.6;
+        f.vz *= 0.6;
+      } else {
+        const bounces = f.bounces;
+        this.fly = null;
+        this.liftTarget = 0;
+        this.onLand?.({ bounces, caught: false });
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- 每帧
+  update(dt: number) {
+    let walking = false;
+    const now = performance.now();
+    if (this.fly) {
+      this.stepFly(dt);
+    } else if (this.following) {
+      if (now > this.followUntil) this.following = false;
+      else if (this.followPt) {
+        // 站在手指旁边一点
+        const t = clampYard(this.followPt.x - 0.7, this.followPt.z + 0.3);
+        walking = this.stepTo(t, dt, 0.25);
+        // 绕着小屋走，不穿墙
+        const c = clampYard(this.pos.x, this.pos.y, this.where());
+        this.pos.set(c.x, c.z);
+      }
+    } else if (this.route.length && !this.held) {
+      const moving = this.stepTo(this.route[0], dt, 0.06);
+      walking = moving;
+      if (!moving) {
+        this.route.shift();
+        if (!this.route.length) {
+          const cb = this.onArrive;
+          this.onArrive = null;
+          cb?.();
+        }
+      }
+    }
+    if (!walking && !this.held && !this.fly) {
+      // 停下来就慢慢转向镜头
+      this.heading = turn(this.heading, Math.PI / 4, dt * 3);
+    }
+    if (!this.fly) this.lift += (this.liftTarget - this.lift) * Math.min(1, dt * 12);
+    this.place();
+    this.pet.setPose({
+      ...this.brain,
+      walking,
+      held: this.held,
+      flying: !!this.fly,
+      noTurn: true,
+      look: this.look,
+      x: this.screen.x,
+      y: this.screen.y,
+      dir: 'right',
+    });
+    this.pet.tick(dt);
+    if (this.card) this.poseCard(dt, walking);
+  }
+
+  /** 立牌的动作：正对镜头（抵消身体朝向），走路蹦、被摸晃、被拎起来歪着、高兴时跳一下 */
+  private poseCard(dt: number, walking: boolean) {
+    this.cardT += dt;
+    const t = this.cardT;
+    const c = this.card!;
+    const b = this.brain;
+    // 转圈（晕了、跳舞）时整张转，平时正对镜头
+    c.rotation.y = Math.PI / 4 - this.heading + (b.action === 'spin' || b.action === 'dance' ? t * 8 : 0);
+    const hop = walking ? Math.abs(Math.sin(t * 9)) * 0.14 : b.action === 'jump' || b.action === 'play' ? Math.abs(Math.sin(t * 6)) * 0.3 : 0;
+    c.position.y = hop;
+    const sway = this.held || this.fly ? Math.sin(t * 7) * 0.25 : b.petted || b.action === 'wiggle' ? Math.sin(t * 12) * 0.12 : walking ? Math.sin(t * 9) * 0.06 : Math.sin(t * 1.6) * 0.02;
+    c.rotation.z = sway;
+  }
+
+  private stepTo(t: Point, dt: number, near: number) {
+    const dx = t.x - this.pos.x;
+    const dz = t.z - this.pos.y;
+    const d = Math.hypot(dx, dz);
+    if (d < near) return false;
+    const step = Math.min(d, SPEED * dt);
+    this.pos.x += (dx / d) * step;
+    this.pos.y += (dz / d) * step;
+    this.heading = turn(this.heading, Math.atan2(dx, dz), dt * 10);
+    return true;
+  }
+
+  private place() {
+    this.group.position.set(this.pos.x, GROUND + this.lift, this.pos.y);
+    this.body.rotation.y = this.heading;
+  }
+
+  /** 头顶在屏幕上的位置（气泡跟着它） */
+  headWorld() {
+    return new THREE.Vector3(this.pos.x, GROUND + this.lift + this.height + 0.25, this.pos.y);
+  }
+  where() {
+    return { x: this.pos.x, z: this.pos.y };
+  }
+
+  /** 这个物体是不是助手身上的（包括后来戴上的装扮） */
+  owns(o: THREE.Object3D | null) {
+    for (; o; o = o.parent) if (o === this.group) return true;
+    return false;
+  }
+
+  /** 点到哪：头 / 肚子 / 脚 */
+  partAt(y: number): 'head' | 'belly' | 'foot' {
+    const k = (y - (GROUND + this.lift)) / this.height;
+    return k > 0.56 ? 'head' : k > 0.16 ? 'belly' : 'foot';
+  }
+
+  dispose() {
+    this.dropCard();
+    this.pet.dispose();
+    this.zzz.material.map?.dispose();
+    this.zzz.material.dispose();
+    this.group.removeFromParent();
+    this.zzz.removeFromParent();
+  }
+}
+
+/** 纸片立牌：图片 + 奶油色纸边 + 白色背面 + 底下的三角纸托；高度和毛绒模型一样 */
+function buildCard(tex: THREE.Texture, aspect: number) {
+  const g = new THREE.Group();
+  const h = HEIGHT * 0.92;
+  const w = h * Math.max(0.6, Math.min(1.4, aspect));
+  const edge = 0.08;
+  const paper = new THREE.MeshStandardMaterial({ color: 0xfff6e2, roughness: 0.95 });
+  // 纸板（带一点厚度），正面是奶油色纸边
+  const board = new THREE.Mesh(new THREE.BoxGeometry(w + edge * 2, h + edge * 2, 0.04), paper);
+  board.position.y = h / 2 + edge + 0.12;
+  board.castShadow = true;
+  g.add(board);
+  const pic = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, transparent: true, alphaTest: 0.05 }));
+  pic.position.set(0, board.position.y, 0.021);
+  g.add(pic);
+  // 纸托：两片斜着撑在后面
+  const foot = new THREE.Mesh(new THREE.BoxGeometry(w * 0.5, 0.04, 0.5), new THREE.MeshStandardMaterial({ color: 0xe8d6b0, roughness: 1 }));
+  foot.position.set(0, 0.06, -0.12);
+  foot.castShadow = true;
+  g.add(foot);
+  const prop = new THREE.Mesh(new THREE.BoxGeometry(0.06, h * 0.55, 0.03), paper);
+  prop.position.set(0, h * 0.3, -0.18);
+  prop.rotation.x = 0.35;
+  g.add(prop);
+  return g;
+}
+
+function turn(a: number, b: number, k: number) {
+  let d = b - a;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return a + d * Math.min(1, k);
+}
+
+/**
+ * 限制在院子里（离篱笆一个身体半径），并且不进到小屋的墙里（小屋四周外扩一个身体半径）。
+ * 给了 from（上一刻在哪）时，推回 from 所在的那一侧，拖动时不会一下子从小屋左边跳到右边
+ */
+export function clampYard(x: number, z: number, from?: Point): Point {
+  let cx = Math.max(YARD.x0 + BODY, Math.min(YARD.x1 - BODY, x));
+  let cz = Math.max(YARD.z0 + BODY, Math.min(YARD.z1 - BODY, z));
+  const H = { x0: PET_HOUSE.x0 - BODY, x1: PET_HOUSE.x1 + BODY, z0: PET_HOUSE.z0 - BODY, z1: PET_HOUSE.z1 + BODY };
+  const inHouse = (p: Point) => p.x > H.x0 && p.x < H.x1 && p.z > H.z0 && p.z < H.z1;
+  if (inHouse({ x: cx, z: cz })) {
+    const front = { x: cx, z: H.z1 };
+    const left = { x: H.x0, z: cz };
+    const right = { x: H.x1, z: cz };
+    let pick: Point;
+    if (from && !inHouse(from)) {
+      // 从外面来的：推回它原来在的那一侧
+      pick = from.z >= H.z1 ? front : from.x <= H.x0 ? left : from.x >= H.x1 ? right : front;
+    } else {
+      const d = [H.z1 - cz, cx - H.x0, H.x1 - cx];
+      pick = [front, left, right][d.indexOf(Math.min(...d))];
+    }
+    cx = Math.max(YARD.x0 + BODY, Math.min(YARD.x1 - BODY, pick.x));
+    cz = pick.z;
+  }
+  return { x: cx, z: cz };
+}
+
+/** 院子里随便一个地方；从 from 直着走过去不能穿过小屋 */
+function randomSpot(from: Point): Point {
+  const H = { x0: PET_HOUSE.x0 - BODY, x1: PET_HOUSE.x1 + BODY, z0: PET_HOUSE.z0 - BODY, z1: PET_HOUSE.z1 + BODY };
+  const blocked = (p: Point) => {
+    for (let k = 1; k <= 16; k++) {
+      const x = from.x + ((p.x - from.x) * k) / 16;
+      const z = from.z + ((p.z - from.z) * k) / 16;
+      if (x > H.x0 && x < H.x1 && z > H.z0 && z < H.z1) return true;
+    }
+    return false;
+  };
+  for (let i = 0; i < 40; i++) {
+    const x = YARD.x0 + Math.random() * (YARD.x1 - YARD.x0);
+    const z = YARD.z0 + Math.random() * (YARD.z1 - YARD.z0);
+    const p = clampYard(x, z);
+    if (p.x === x && p.z === z && !blocked(p)) return p;
+  }
+  // 小屋正前方的空地，从哪儿都走得过去
+  return { x: PET_DOOR.x - 2, z: PET_DOOR.z + 2.5 };
+}
+
+function zzzTex() {
+  const c = document.createElement('canvas');
+  c.width = 180;
+  c.height = 120;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#2c3e66';
+  ctx.lineWidth = 6;
+  ctx.font = '900 54px sans-serif';
+  [
+    ['Z', 20, 100],
+    ['z', 80, 70],
+    ['z', 130, 42],
+  ].forEach(([t, x, y]) => {
+    ctx.strokeText(String(t), Number(x), Number(y));
+    ctx.fillText(String(t), Number(x), Number(y));
+  });
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}

@@ -1,0 +1,246 @@
+/**
+ * 立体书的“页面脚本”：一跨页 = 左页 + 右页（平铺的印刷内容）+ 立在书上的纸片机关（items）。
+ * 坐标都是跨页坐标：整个跨页 1200 × 800，左页 x 0~600、右页 600~1200，y 从上（远处）到下（近处）。
+ * 纸片立起来的高度方向叫 z。
+ *
+ * 课本讲课的脚本（PopLesson）以后由大模型按这个格式写，播放器（Book + LessonBar）负责演出来；
+ * 素材按 key 引用后端素材库（asset 表），大模型只挑素材、摆位置、选机关。
+ */
+import type { Component } from 'vue';
+
+export const SPREAD_W = 1200;
+export const SPREAD_H = 800;
+export const PAGE_W = 600;
+
+/** 看书的角度：pitch 0 = 从正上方往下看，越大越接近平视；yaw = 把书在桌上转多少度（正数顺时针） */
+export interface View {
+  pitch: number;
+  yaw: number;
+  /** 绕哪个点转（跨页坐标），默认跨页中心 */
+  pivot?: [number, number];
+  /** 放大倍数，默认 1 */
+  zoom?: number;
+}
+
+/** 方向：观察物体用。front = 从书的近处往远处看（孩子平时看书的方向） */
+export type Dir = 'front' | 'back' | 'left' | 'right' | 'top';
+
+/** 印在纸上的内容 */
+export type Print =
+  | { t: 'title'; text: string; sub?: string }
+  | { t: 'text'; text: string; size?: 'big' | 'normal' | 'small' }
+  | { t: 'tip'; text: string }
+  | { t: 'list'; items: string[] }
+  | { t: 'img'; asset: string; w: number; label?: string }
+  /** 页眉小字：大写、加字距，像图版编号（“AI-01 · PLATE 02”） */
+  | { t: 'kicker'; text: string; color?: string }
+  /** 关键词卡：词、英文、一句话解释 */
+  | { t: 'cards'; items: { term: string; en?: string; def: string }[] }
+  /** 便签卡：图标 + 小标题 + 正文（谁在做这件事、真实任务的背景……） */
+  | { t: 'note'; icon?: string; title: string; text: string; color?: string }
+  /** 小正方体从某个方向看到的形状（自动算） */
+  | { t: 'views'; cubes: number[][]; dir: Dir; label?: string; cell?: number; color?: string };
+
+export interface PageSpec {
+  /** 纸的颜色 */
+  bg?: string;
+  prints?: Print[];
+  /** 需要交互的页（书架、目录……）用组件 */
+  component?: Component;
+  props?: Record<string, unknown>;
+}
+
+interface ItemBase {
+  id?: string;
+  x: number;
+  y: number;
+  /** 跳到哪一章（房间里的东西） */
+  go?: string;
+  /** 点一下读出来的话 */
+  say?: string;
+  /** 名字牌（立在纸片前面） */
+  label?: string;
+  /** 一开始藏着，讲故事时再出场（act show） */
+  hidden?: boolean;
+}
+
+/** 立起来的纸片：底边中点在 (x, y)，翻开书时从平躺立起来 */
+export interface StandItem extends ItemBase {
+  kind: 'stand';
+  asset: string;
+  w: number;
+  /** 不填按素材的宽高比 */
+  h?: number;
+  /** 朝向：转多少度（0 面朝近处） */
+  rot?: number;
+  /** 离书页多高（贴在墙上的东西） */
+  lift?: number;
+  /** 立起来的角度，默认 90（完全立直）；墙可以稍微往后仰 */
+  angle?: number;
+}
+
+/** 平铺在书页上的纸片（地毯、地图……） */
+export interface FlatItem extends ItemBase {
+  kind: 'flat';
+  asset: string;
+  w: number;
+  h?: number;
+  rot?: number;
+}
+
+/** 立体盒子：底面中心在 (x, y)，w 左右宽、d 前后深、h 高；每个面一张素材 */
+export interface BoxItem extends ItemBase {
+  kind: 'box';
+  w: number;
+  d: number;
+  h: number;
+  faces: Partial<Record<'front' | 'back' | 'left' | 'right' | 'top', string>>;
+  rot?: number;
+  color?: string;
+}
+
+/** 小正方体搭成的形状：cubes 是 [x, y, z] 格子坐标（x 向右、y 向近处、z 向上），底面中心在 (x, y) */
+export interface BlocksItem extends ItemBase {
+  kind: 'blocks';
+  size: number;
+  cubes: number[][];
+  /** 拉条 / 转盘可以换形状：第几个 */
+  variants?: number[][][];
+  color?: string;
+  rot?: number;
+}
+
+/** 翻盖：盖着的一张小纸片，掀开看到下面印的内容 */
+export interface FlapItem extends ItemBase {
+  kind: 'flap';
+  w: number;
+  h: number;
+  cover: string;
+  color?: string;
+  under: Print;
+}
+
+/** 转盘：拖着转；drives 带动别的纸片一起转（id 是那个纸片的 id） */
+export interface WheelItem extends ItemBase {
+  kind: 'wheel';
+  r: number;
+  drives?: string;
+  /** 转盘边上的刻度字 */
+  marks?: string[];
+  color?: string;
+}
+
+/** 拉条：沿 x 方向拉，停在第几格；drives 让那个纸片换成第几个形状（blocks.variants） */
+export interface PullItem extends ItemBase {
+  kind: 'pull';
+  len: number;
+  stops: string[];
+  drives?: string;
+  color?: string;
+}
+
+/** 立起来的卡片：墙、背景板、书的封面……纯色 + 花纹，可以写字 */
+export interface PanelItem extends ItemBase {
+  kind: 'panel';
+  w: number;
+  h: number;
+  color: string;
+  pattern?: 'dots' | 'stripes' | 'stars' | 'plain';
+  /** 卡片上的字：第一行大字，后面小字 */
+  lines?: string[];
+  emoji?: string;
+  rot?: number;
+  angle?: number;
+}
+
+/** 立起来的小牌子（写字） */
+export interface SignItem extends ItemBase {
+  kind: 'sign';
+  text: string;
+  w?: number;
+  color?: string;
+  rot?: number;
+}
+
+export type PopItem = StandItem | PanelItem | FlatItem | BoxItem | BlocksItem | FlapItem | WheelItem | PullItem | SignItem;
+
+/** 一跨页 */
+export interface Spread {
+  key: string;
+  /** 顶上书签显示的名字 */
+  title: string;
+  left: PageSpec;
+  right: PageSpec;
+  items?: PopItem[];
+  view?: View;
+  /** 能不能拖动转书：范围和松手后是否弹回 */
+  free?: { yaw?: [number, number]; pitch?: [number, number]; spring?: boolean };
+}
+
+// ---------------------------------------------------------------- 讲课脚本
+
+/** 讲到这一步时自动做的动作（讲座模式下也用来替孩子完成任务） */
+/**
+ * 讲到这一步时书上发生的事（按顺序一个接一个演，和朗读同时进行）：
+ *   open / close 翻盖；set 转盘 / 拉条；view 换角度
+ *   move 角色走过去 / 车开过去：to 走到哪（页面坐标），from 从哪里出发（不写就是现在的位置），walk 一跳一跳地走（人、动物）
+ *   show / hide 出场 / 退场；hop 跳一下；wait 停一会儿
+ */
+export type PopAct =
+  | { id: string; op: 'open' | 'close' }
+  | { id: string; op: 'set'; value: number }
+  | { op: 'view'; view: Dir | View }
+  | { op: 'move'; id: string; to?: [number, number]; from?: [number, number]; ms?: number; walk?: boolean }
+  | { op: 'show' | 'hide' | 'hop'; id: string }
+  | { op: 'wait'; ms: number };
+
+/** 互动模式下请孩子动手做的事 */
+export type PopTask =
+  | { type: 'view'; dir: Dir; hint: string }
+  | { type: 'open'; id: string; hint: string }
+  | { type: 'set'; id: string; value: number; hint: string }
+  | { type: 'tap'; id: string; hint: string };
+
+/** 停下来问孩子：选项可以是字，也可以是小正方体的形状图 */
+export interface PopAsk {
+  q: string;
+  options: ({ text: string } | { views: { cubes: number[][]; dir: Dir }; text?: string } | { asset: string; text?: string })[];
+  answer: number;
+  explain: string;
+}
+
+export interface PopStep {
+  say: string;
+  /** 一闪一闪提醒孩子看哪几个纸片 */
+  focus?: string[];
+  view?: Dir | View;
+  acts?: PopAct[];
+  /** 这句话是谁说的：这个角色说话时晃动、头上冒气泡（旁白不写） */
+  who?: string;
+  task?: PopTask;
+  ask?: PopAsk;
+}
+
+export interface LessonSpread extends Omit<Spread, 'key' | 'title'> {
+  title: string;
+  steps: PopStep[];
+}
+
+export interface PopHomework {
+  type: 'choice' | 'judge';
+  stem: string;
+  options?: string[];
+  /** choice：正确选项序号；judge：1 对 0 错 */
+  answer: number;
+  explain?: string;
+  views?: { cubes: number[][]; dir: Dir }[];
+}
+
+export interface PopLesson {
+  key: string;
+  subject: string;
+  title: string;
+  goal: string;
+  spreads: LessonSpread[];
+  homework: PopHomework[];
+}
