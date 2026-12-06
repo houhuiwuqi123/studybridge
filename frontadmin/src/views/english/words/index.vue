@@ -109,7 +109,7 @@
 
                         <!-- 读音：跟读打分 -->
                         <div v-if="cur.mark !== 'meaning'" class="rv-read">
-                            <n-button round :type="listening ? 'error' : 'primary'" :disabled="!canRecognize" @click="toggleListen">{{ listening ? '⏹ 读完了' : '🎙 跟我读' }}</n-button>
+                            <n-button round :type="listening ? 'error' : 'primary'" :disabled="leading" @click="toggleListen">{{ listening ? '⏹ 读完了' : leading ? '🔊 听我读…' : tapToListen && readyFor === cur.word ? '🎙 开始读' : '🎙 跟我读' }}</n-button>
                             <span v-if="readScore !== null" class="read-score" :class="{ good: readScore >= 70 }">{{ readScore >= 70 ? `👍 读得很好（${readScore}）` : `💪 再试一次（${readScore}）` }}</span>
                             <span v-else-if="!canRecognize" class="muted">浏览器不支持语音识别，可以读给爸爸妈妈听</span>
                         </div>
@@ -160,7 +160,11 @@ const route = useRoute();
 const router = useRouter();
 const message = useMessage();
 const dialog = useDialog();
-const say = (w: string) => speak(w, { lang: 'en-US', rate: 0.85 });
+// 别的朗读（大喇叭、换词自动读）会打断“跟我读”：打断就等于取消跟读，不能读完接着开麦
+const say = (w: string) => {
+    cancelLead();
+    speak(w, { lang: 'en-US', rate: 0.85 });
+};
 
 const FILTERS = [
     { label: '全部', value: 'all' },
@@ -277,6 +281,7 @@ const startReview = async () => {
 const prepare = () => {
     shown.value = false;
     readScore.value = null;
+    stopListen(); // 换词了：上一个词的“跟我读”不再接着听
     // 不会读的词先读给孩子听
     if (cur.value && cur.value.mark !== 'meaning') window.setTimeout(() => cur.value && say(cur.value.word), 300);
 };
@@ -307,33 +312,84 @@ const closeReview = async () => {
 const listening = ref(false);
 let rec: Recognizer | null = null;
 let heard = '';
+/** 跟我读：先把单词读给孩子听，读完再开始听孩子读（同时录音和放声音在 iPad 上会互相打断） */
+const leading = ref(false);
+let leadSeq = 0;
+let leadTimer = 0;
+/**
+ * iPad 上读完以后自己开麦，不在孩子的点击里，Safari 可能不让：那就改成读完让孩子再点一下“🎙 开始读”，
+ * 记住以后（这次打开页面里）都这样
+ */
+const tapToListen = ref(false);
+const cancelLead = () => {
+    leadSeq++;
+    leading.value = false;
+    window.clearTimeout(leadTimer);
+};
 const toggleListen = () => {
     if (listening.value) {
         rec?.stop();
         return;
     }
-    heard = '';
     const word = cur.value.word;
-    rec = createRecognizer(
+    // 已经听过一遍、等着孩子点“开始读”：这一下就是开麦
+    if (tapToListen.value && readyFor.value === word) return startListen(word, true);
+    cancelLead();
+    const my = leadSeq;
+    leading.value = true;
+    const done = () => {
+        if (my !== leadSeq) return;
+        cancelLead();
+        // 不支持语音识别：读给孩子听就够了，让孩子跟着读给爸爸妈妈听
+        if (!canRecognize || cur.value?.word !== word) return;
+        if (tapToListen.value) readyFor.value = word;
+        else startListen(word, false);
+    };
+    speak(word, { lang: 'en-US', rate: 0.85, onEnd: done });
+    // Safari 偶尔不报读完：按单词长短等一会儿就当读完了，按钮别一直灰着
+    leadTimer = window.setTimeout(done, Math.max(2500, word.length * 300));
+};
+/** 听过一遍、等着点“开始读”的那个词 */
+const readyFor = ref('');
+const startListen = (word: string, tapped: boolean) => {
+    readyFor.value = '';
+    heard = '';
+    const me = createRecognizer(
         {
-            onText: (t) => (heard = t),
+            onText: (t) => rec === me && (heard = t),
             onEnd: () => {
+                // 已经换词 / 停掉了（abort 也会回调这里）：旧词的分数别写到新词上
+                if (rec !== me) return;
+                rec = null;
                 listening.value = false;
                 if (heard) readScore.value = compareRead(word, heard, 'en-US').score;
             },
             onError: (msg) => {
+                if (rec !== me) return;
                 listening.value = false;
+                // 自己开麦被拦了：改成孩子点一下再开
+                if (!tapped && !tapToListen.value) {
+                    tapToListen.value = true;
+                    readyFor.value = word;
+                    return message.info('听完了，点「🎙 开始读」跟着读一遍');
+                }
                 message.warning(msg);
             },
         },
         'en-US',
     );
-    if (!rec) return;
+    rec = me;
+    if (!me) return;
     listening.value = true;
-    rec.start();
+    me.start();
 };
 const stopListen = () => {
-    rec?.abort();
+    cancelLead();
+    readyFor.value = '';
+    heard = '';
+    const r = rec;
+    rec = null;
+    r?.abort();
     listening.value = false;
 };
 onBeforeUnmount(() => {

@@ -4,7 +4,7 @@
 #
 #   ./deploy.sh build [all|backend|web|frontadmin|course]
 #                                                    编译（默认 all；web 和 frontadmin 是同一个：网页 = 后台 frontadmin + 孩子端 web）
-#                                                    孩子端构建进后台产物的 kid/ 子目录：后台同一个网址加 /kid/ 打开，不用改 Nginx
+#                                                    孩子端构建进后台产物的 kid/ 子目录（后台网址加 /kid/），同时换上 web/dist（孩子端单独的站点读这里）
 #                                                    course：把本机的课程库（教材 + 电子课本 PDF + 整理好的学习页）导出到 backend/seed/course
 #   ./deploy.sh install [--build] [--course]         安装：二进制、网页、systemd 服务；服务在运行就重启
 #                                                    默认不处理课程库；加 --course 用 backend/seed/course 替换服务器上的平台课程库
@@ -371,7 +371,7 @@ web_src_hash() {       # 后台和孩子端合在一起：任何一边改了都�
 # 产物和源码对得上返回 0；对不上（或没有指纹记录）返回 1
 backend_fresh() { [ -f "$BIN_STAMP" ] && [ "$(cat "$BIN_STAMP")" = "$(backend_src_hash)" ]; }
 web_fresh()     {   # 孩子端目录在、产物里却没有 kid/（比如被手动删了）也算不新
-  [ -f "$DIST/$WEB_STAMP_NAME" ] && [ "$(cat "$DIST/$WEB_STAMP_NAME")" = "$(web_src_hash)" ] && { [ ! -d "$KID" ] || [ -f "$DIST/$KID_DIR/index.html" ]; }
+  [ -f "$DIST/$WEB_STAMP_NAME" ] && [ "$(cat "$DIST/$WEB_STAMP_NAME")" = "$(web_src_hash)" ] &&     { [ ! -d "$KID" ] || { [ -f "$DIST/$KID_DIR/version.json" ] && cmp -s "$DIST/$KID_DIR/version.json" "$KID/dist/version.json"; }; }
 }
 
 # ---------------------------------------------------------------- 编译
@@ -441,8 +441,19 @@ build_kid() {
     fi
     limited node node_modules/vite/bin/vite.js build --mode production --outDir "$out" --emptyOutDir )
   [ -f "$out/index.html" ] || die "孩子端构建完没有 index.html"
+  # 孩子端单独的站点（Nginx 指到 web/dist，和在 web 目录 npm run build 一样）：也换成这次构建的
+  local kd="$KID/dist" ktmp="$KID/node_modules/.dist-new"
+  rm -rf "$ktmp" "$kd.old"
+  cp -r "$out" "$ktmp"
+  if [ -d "$kd" ]; then mv "$kd" "$kd.old" 2>/dev/null || rm -rf "$kd"; fi
+  if mv "$ktmp" "$kd" 2>/dev/null || { mkdir -p "$kd" && cp -r "$ktmp"/. "$kd"/ && rm -rf "$ktmp"; }; then
+    rm -rf "$kd.old"
+  else
+    rm -rf "$kd"; [ -d "$kd.old" ] && mv "$kd.old" "$kd"
+    die "替换 $kd 失败，已恢复原来的"
+  fi
   # 版本号：孩子端打开时拿它和自己比，不一样就自动换成新版本（iPad 缓存了旧页面也能换上）
-  ok "孩子端：版本 $(sed 's/[^0-9]//g' "$out/version.json" 2>/dev/null)（网址 /$KID_DIR/）"
+  ok "孩子端：版本 $(sed 's/[^0-9]//g' "$out/version.json" 2>/dev/null)（$kd，以及后台网址 /$KID_DIR/）"
 }
 
 # 用新构建的 .dist-new 换掉 dist：mv 失败（Windows 上刚写完的目录常被杀毒 / 索引短暂占用）就重试，再不行改成复制；
@@ -528,6 +539,8 @@ nginx_dump() {   # 缓存一次
 # 网页目录的几种写法：原样、解析掉软链接后的真实路径
 dist_paths() {
   echo "$DIST"
+  # 孩子端单独的站点（Nginx 指到 web/dist）
+  [ -d "$KID" ] && echo "$KID/dist"
   local real; real=$(readlink -f "$DIST" 2>/dev/null || true)
   [ -n "$real" ] && [ "$real" != "$DIST" ] && echo "$real"
   return 0
@@ -832,7 +845,7 @@ cmd_install() {
     build_web
   else
     ok "网页和源码一致，不用重新构建（$(date -r "$DIST/index.html" '+%F %T') 构建）"
-    if [ -f "$DIST/$KID_DIR/version.json" ]; then ok "孩子端：版本 $(sed 's/[^0-9]//g' "$DIST/$KID_DIR/version.json")（网址 /$KID_DIR/）"; fi
+    if [ -f "$KID/dist/version.json" ]; then ok "孩子端：版本 $(sed 's/[^0-9]//g' "$KID/dist/version.json")（$KID/dist）"; fi
   fi
 
   remove_temp_swap   # 编译用的临时 swap 到这里就用不着了
@@ -923,7 +936,7 @@ cmd_status() {
     echo "        前端：${C_WARN}还没有构建${C_0}（./deploy.sh build web）"
   fi
   if [ -d "$KID" ]; then
-    if [ -f "$DIST/$KID_DIR/index.html" ]; then echo "        孩子端：$DIST/$KID_DIR（版本 $(sed 's/[^0-9]//g' "$DIST/$KID_DIR/version.json" 2>/dev/null)，网址 /$KID_DIR/）"
+    if [ -f "$KID/dist/index.html" ]; then echo "        孩子端：$KID/dist（版本 $(sed 's/[^0-9]//g' "$KID/dist/version.json" 2>/dev/null)；后台网址 /$KID_DIR/ 版本 $(sed 's/[^0-9]//g' "$DIST/$KID_DIR/version.json" 2>/dev/null)）"
     else echo "        孩子端：${C_WARN}还没有构建${C_0}（sudo ./deploy.sh install --build）"; fi
   fi
   if [ -f "$VOICE_UNIT" ]; then echo "        语音：本地语音服务（journalctl -u $VOICE_SERVICE 看日志）"

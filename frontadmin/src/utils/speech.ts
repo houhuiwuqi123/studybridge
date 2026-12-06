@@ -104,11 +104,23 @@ const plain = (s: string) =>
 /** 合成得比较自然的语音：Edge 浏览器联网时提供的 Online (Natural) 系列、Chrome 的 Google 语音；其余是系统自带的老式语音 */
 export const isNaturalVoice = (v: SpeechSynthesisVoice) => /natural|neural|online|google/i.test(v.name);
 /** 优先顺序（靠前的优先） */
-const ZH_ORDER = [/xiaoyi/i, /xiaoxiao/i, /yunxia/i, /yunxi(?!a)/i, /yunjian/i, /yunyang/i, /google/i];
+const ZH_ORDER = [/xiaoyi/i, /xiaoxiao/i, /yunxia/i, /yunxi(?!a)/i, /yunjian/i, /yunyang/i, /google/i, /lili/i, /tingting/i, /yu-?shu/i, /li-?mu/i];
+/**
+ * iPad / iPhone / Mac 上的苹果语音：高级（premium）、增强（enhanced）版比默认的压缩版自然很多；
+ * 还有一批“趣味”语音（Eddy、Flo、Grandma、Zarvox……）特别像机器人，排到最后，别默认用上
+ */
+const NOVELTY = /(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|junior|kathy|fred|ralph)/i;
+const appleRank = (v: SpeechSynthesisVoice) => {
+  const id = `${v.voiceURI} ${v.name}`;
+  if (NOVELTY.test(v.name)) return 400;
+  if (/premium|高级/i.test(id)) return -60;
+  if (/enhanced|增强/i.test(id)) return -40;
+  return 0;
+};
 const zhRank = (v: SpeechSynthesisVoice) => {
   const i = ZH_ORDER.findIndex((re) => re.test(v.name));
   // 自然的在前；普通话在方言、粤语、台湾口音前面
-  return (isNaturalVoice(v) ? 0 : 100) + (/zh[-_]CN/i.test(v.lang) && !/liaoning|shaanxi|dialect/i.test(v.name + v.lang) ? 0 : 50) + (i < 0 ? 20 : i);
+  return appleRank(v) + (isNaturalVoice(v) ? 0 : 100) + (/zh[-_]CN/i.test(v.lang) && !/liaoning|shaanxi|dialect/i.test(v.name + v.lang) ? 0 : 50) + (i < 0 ? 20 : i);
 };
 /** 中文语音，最合适的排在前面 */
 export function zhVoices(): SpeechSynthesisVoice[] {
@@ -165,8 +177,14 @@ function enVoices(): SpeechSynthesisVoice[] {
   return speechSynthesis
     .getVoices()
     .filter((v) => /^en/i.test(v.lang))
-    // 美式在前；同样口音里真人感的在前
-    .sort((a, b) => Number(/en-US/i.test(b.lang)) - Number(/en-US/i.test(a.lang)) || Number(isNaturalVoice(b)) - Number(isNaturalVoice(a)));
+    // 苹果的趣味语音最后、高级 / 增强版在前；美式在前；同样口音里真人感的在前；苹果上 Samantha 最自然
+    .sort(
+      (a, b) =>
+        appleRank(a) - appleRank(b) ||
+        Number(/en-US/i.test(b.lang)) - Number(/en-US/i.test(a.lang)) ||
+        Number(isNaturalVoice(b)) - Number(isNaturalVoice(a)) ||
+        Number(/samantha|ava|allison/i.test(b.name)) - Number(/samantha|ava|allison/i.test(a.name)),
+    );
 }
 
 /** 语音列表异步加载，加载完成后回调 */
@@ -209,7 +227,9 @@ function browserSpeakNow(text: string, opts: SpeakOptions, done?: () => void) {
     const u = new SpeechSynthesisUtterance(t);
     u.lang = lang;
     u.rate = (opts.rate ?? 1) * (opts.playbackRate ?? 1);
-    u.pitch = opts.pitch ?? 1.1;
+    // 系统自带的老式语音（iPad 上就是）硬调音调会很“机器人”：只调一点点；真人感的语音照设置调
+    const pitch = opts.pitch ?? 1;
+    u.pitch = voice && isNaturalVoice(voice) ? pitch : 1 + (pitch - 1) * 0.3;
     if (voice) u.voice = voice;
     if (i === parts.length - 1) u.onend = () => done?.();
     // 被打断（cancel）时每一句都会报错：只回调一次由调用方保证

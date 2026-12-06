@@ -10,7 +10,7 @@
             <p class="who">{{ kid.child?.nickname || kid.child?.name }}</p>
             <p class="sub">打开就会直接进 TA 的小书屋。</p>
             <button class="paper-btn primary go" @click="router.replace('/')">回到书屋</button>
-            <button class="paper-btn" @click="step = 'login'">换一个孩子</button>
+            <button class="paper-btn" @click="step = 'login'">换绑账号</button>
             <button class="paper-btn ghost" @click="unbind">解除绑定</button>
         </div>
 

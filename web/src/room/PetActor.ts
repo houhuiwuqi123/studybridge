@@ -269,6 +269,13 @@ export class PetActor {
     this.walk([randomSpot(ROOM_DOOR_OUT)], then);
   }
 
+  /** 在屋里走一段路（自己玩、去捣蛋）；不在屋里、被拎着、正走着就不走 */
+  roomWalk(route: Point[], then?: () => void) {
+    if (!this.inRoom || this.held || this.busy) return false;
+    this.walk(route, then);
+    return true;
+  }
+
   follow(ms: number) {
     if (this.roomBound) return;
     if (this.inside) this.comeOut();

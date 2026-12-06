@@ -23,11 +23,11 @@
                     <button v-for="t in LEARN_TABS" :key="t.key" type="button" role="tab" :aria-selected="sub === t.key" :class="{ on: sub === t.key, ok: subOk(t.key) }" :disabled="!subOpen(t.key)" @click="sub = t.key">
                         {{ t.icon }} {{ t.label }}
                     </button>
-                    <button v-if="sub === 'lesson'" type="button" class="alt" @click="classic = !classic">{{ classic ? '🎙️ 听老师讲' : '📄 看图文版' }}</button>
+                    <button v-if="sub === 'lesson' && !popLesson" type="button" class="alt" @click="classic = !classic">{{ classic ? '🎙️ 听老师讲' : '📄 看图文版' }}</button>
                 </div>
 
-                <!-- 孩子端（web/）：听老师讲换成立体书课，讲完回来做小检查 -->
-                <div v-if="sub === 'lesson' && !classic && popLesson" class="pop-wrap">
+                <!-- 孩子端（web/）：讲知识只用立体书（翻页讲故事），课备好就自动翻开；讲完回来做小检查；中途合上书可以再翻开 -->
+                <div v-if="sub === 'lesson' && popLesson" class="pop-wrap">
                     <div class="pop-card">
                         <div class="pop-book" aria-hidden="true">📖</div>
                         <div class="pop-text">
@@ -432,13 +432,32 @@ const lesson = ref<Lesson | null>(null);
 const popFailed = ref(false);
 /** 孩子端提供：用立体书讲这颗星（讲完返回 true）；后台里没有，照旧用白板课 */
 const popLesson = inject<((course: string, node: KNode, lesson: Lesson) => Promise<boolean>) | null>('sb-pop-lesson', null);
+const popOpen = ref(false);
 async function openPop() {
-    if (!popLesson || !lesson.value) return;
-    if (await popLesson(ck.value, props.node, lesson.value)) {
-        heard.value = true;
-        sub.value = 'check';
+    if (!popLesson || !lesson.value || popOpen.value) return;
+    popOpen.value = true;
+    const id = props.node.id;
+    try {
+        if ((await popLesson(ck.value, props.node, lesson.value)) && props.node.id === id) {
+            heard.value = true;
+            sub.value = 'check';
+        }
+    } finally {
+        popOpen.value = false;
     }
 }
+/** 孩子端：进到“听老师讲”、课也备好了，就直接翻开书（每颗星自动翻开一次；中途合上了就停在“翻开书”那里，不再自己弹出来） */
+let autoOpened = '';
+watch(
+    () => [step.value, sub.value, lesson.value, props.node.id] as const,
+    ([st, sb, l, id]) => {
+        const key = `${ck.value}:${id}`;
+        if (!popLesson || st !== 'learn' || sb !== 'lesson' || !l || heard.value || autoOpened === key) return;
+        autoOpened = key;
+        void openPop();
+    },
+    { immediate: true },
+);
 /** 没有真实任务的微课（比如大模型生成的）就跳过那一页 */
 const PAGES = computed(() => ALL_PAGES.filter((p) => p.key !== 'mission' || !!lesson.value?.mission));
 const page = ref(0);

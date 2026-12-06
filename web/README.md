@@ -37,4 +37,4 @@ cd web && npm run build       # 生产构建到 web/dist（接口地址同域名
 
 ## 部署
 
-`deploy.sh install` 构建后台时会接着构建孩子端，放进后台产物的 `kid/` 子目录（`frontadmin/dist/kid/`），用后台同一个网址加 `/kid/` 打开，不用改 Nginx。孩子端复用 frontadmin 的源码和依赖，所以要先装好 frontadmin 的依赖（脚本里先构建后台就是这个顺序）。
+`deploy.sh install` 构建后台时会接着构建孩子端，同时放到两个地方：`web/dist`（孩子端单独的站点，Nginx 指到这里，和在 web 目录 `npm run build` 的结果一样）和后台产物的 `kid/` 子目录（`frontadmin/dist/kid/`，用后台同一个网址加 `/kid/` 也能打开）。孩子端打开时比对 `version.json`，部署了新版本会自动重新打开。孩子端复用 frontadmin 的源码和依赖，所以要先装好 frontadmin 的依赖（脚本里先构建后台就是这个顺序）。

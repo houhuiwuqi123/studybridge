@@ -1,7 +1,7 @@
 import { SLOT_MAP, SLOTS } from './catalog';
 
 /**
- * 书屋的样子：家具位置固定，装扮只换款式——每件家具的款式、墙纸、地板、房子外观、院子、灯光。
+ * 书屋的样子：每件家具的款式和位置（长按挪）、墙纸和地板的花样 + 颜色、房子外观（院子、灯光跟着季节和时间，不存）。
  * 存法：本机 localStorage 一份（没绑定设备也能装扮），绑定了孩子再同步到后端 kid/room（谁新用谁）
  */
 
@@ -12,6 +12,9 @@ export interface Layout {
   v: 2;
   wall: string;
   floor: string;
+  /** 墙纸 / 地板换的颜色（'' = 花样自己的颜色） */
+  wallColor: string;
+  floorColor: string;
   /** 房子外观（屋顶、外墙、地基） */
   house: string;
   /** 院子（地面、树、篱笆） */
@@ -37,8 +40,29 @@ export interface Theme {
   unlock: number;
   /** 色块（选择器里显示） */
   swatch: string;
-  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
+  draw: Draw;
+  /** 换成别的颜色时怎么画（同一个花样，底色换成 c） */
+  paint: (c: string) => Draw;
 }
+type Draw = (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
+
+/** 把颜色调亮（amt > 0）或调暗（amt < 0） */
+export function tone(hex: string, amt: number) {
+  const n = parseInt(hex.slice(1), 16);
+  const f = (v: number) => Math.round(amt >= 0 ? v + (255 - v) * amt : v * (1 + amt));
+  const [r, g, b] = [f((n >> 16) & 255), f((n >> 8) & 255), f(n & 255)];
+  return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
+}
+/** 花纹的颜色：一般比底色亮一点（深色底亮得多些）；底色已经很浅（奶白之类）就调暗一点，不然看不出花纹 */
+const dark = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  return ((n >> 16) & 255) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11 < 110;
+};
+const light = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  return ((n >> 16) & 255) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11 > 220;
+};
+const accent = (c: string, amt = 0.3) => (dark(c) ? tone(c, amt) : light(c) ? tone(c, -0.08) : tone(c, amt * 0.6));
 
 const stripes = (a: string, b: string, n = 8) => (ctx: CanvasRenderingContext2D, w: number, h: number) => {
   ctx.fillStyle = a;
@@ -70,13 +94,28 @@ const stars = (a: string, b: string) => (ctx: CanvasRenderingContext2D, w: numbe
 };
 
 export const WALLS: Theme[] = [
-  { id: 'lilac', name: '薰衣草圆点', unlock: 0, swatch: '#c9b3ea', draw: dots('#cdb8ee', '#dccbf5') },
-  { id: 'cream', name: '奶油条纹', unlock: 0, swatch: '#f6e3c0', draw: stripes('#f6e3c0', '#fbeed6') },
-  { id: 'mint', name: '薄荷绿', unlock: 0, swatch: '#bfe8d5', draw: plain('#bfe8d5') },
-  { id: 'sky', name: '天空蓝条纹', unlock: 30, swatch: '#a9d4f5', draw: stripes('#a9d4f5', '#bfe0fa', 10) },
-  { id: 'peach', name: '蜜桃圆点', unlock: 60, swatch: '#fbc6b3', draw: dots('#fbc6b3', '#fdd9cc') },
-  { id: 'space', name: '星空', unlock: 150, swatch: '#2c3e66', draw: stars('#2c3e66', '#fbe7a0') },
+  { id: 'lilac', name: '小圆点', unlock: 0, swatch: '#c9b3ea', draw: dots('#cdb8ee', '#dccbf5'), paint: (c) => dots(c, accent(c)) },
+  { id: 'cream', name: '宽条纹', unlock: 0, swatch: '#f6e3c0', draw: stripes('#f6e3c0', '#fbeed6'), paint: (c) => stripes(c, accent(c)) },
+  { id: 'mint', name: '纯色', unlock: 0, swatch: '#bfe8d5', draw: plain('#bfe8d5'), paint: (c) => plain(c) },
+  { id: 'sky', name: '细条纹', unlock: 30, swatch: '#a9d4f5', draw: stripes('#a9d4f5', '#bfe0fa', 10), paint: (c) => stripes(c, accent(c), 10) },
+  { id: 'peach', name: '蜜桃圆点', unlock: 60, swatch: '#fbc6b3', draw: dots('#fbc6b3', '#fdd9cc'), paint: (c) => dots(c, accent(c, 0.4)) },
+  { id: 'space', name: '星星', unlock: 150, swatch: '#2c3e66', draw: stars('#2c3e66', '#fbe7a0'), paint: (c) => stars(c, dark(c) ? '#fbe7a0' : tone(c, -0.35)) },
 ];
+/** 墙纸能换的颜色 */
+export const WALL_COLORS: Paint[] = [
+  { id: '#f7efe2', name: '奶白' },
+  { id: '#f9cfd8', name: '樱花粉' },
+  { id: '#f8e6a0', name: '柠檬黄' },
+  { id: '#bfe8d5', name: '薄荷绿' },
+  { id: '#b9dcf7', name: '天空蓝' },
+  { id: '#d4c4f0', name: '薰衣草' },
+  { id: '#f7b9a4', name: '珊瑚橙' },
+  { id: '#2c3e66', name: '夜空蓝' },
+];
+export interface Paint {
+  id: string;
+  name: string;
+}
 
 const planks = (a: string, b: string) => (ctx: CanvasRenderingContext2D, w: number, h: number) => {
   ctx.fillStyle = a;
@@ -94,11 +133,21 @@ const tiles = (a: string, b: string) => (ctx: CanvasRenderingContext2D, w: numbe
 };
 
 export const FLOORS: Theme[] = [
-  { id: 'oak', name: '原木地板', unlock: 0, swatch: '#e6c08a', draw: planks('#e6c08a', '#d3a96f') },
-  { id: 'walnut', name: '胡桃木', unlock: 0, swatch: '#b07a4f', draw: planks('#b98459', '#9f6b43') },
-  { id: 'check', name: '棋盘格', unlock: 40, swatch: '#f3ead8', draw: tiles('#f3ead8', '#d9c9a8') },
-  { id: 'grass', name: '草地地毯', unlock: 90, swatch: '#9fd39a', draw: dots('#9fd39a', '#b6e0b0') },
-  { id: 'candy', name: '糖果格', unlock: 180, swatch: '#f7c6d5', draw: tiles('#f7c6d5', '#c8e4f7') },
+  { id: 'oak', name: '木地板', unlock: 0, swatch: '#e6c08a', draw: planks('#e6c08a', '#d3a96f'), paint: (c) => planks(c, tone(c, -0.12)) },
+  { id: 'walnut', name: '深木地板', unlock: 0, swatch: '#b07a4f', draw: planks('#b98459', '#9f6b43'), paint: (c) => planks(tone(c, -0.15), tone(c, -0.3)) },
+  { id: 'check', name: '棋盘格', unlock: 40, swatch: '#f3ead8', draw: tiles('#f3ead8', '#d9c9a8'), paint: (c) => tiles(c, tone(c, -0.15)) },
+  { id: 'grass', name: '圆点地毯', unlock: 90, swatch: '#9fd39a', draw: dots('#9fd39a', '#b6e0b0'), paint: (c) => dots(c, accent(c)) },
+  { id: 'candy', name: '糖果格', unlock: 180, swatch: '#f7c6d5', draw: tiles('#f7c6d5', '#c8e4f7'), paint: (c) => tiles(c, tone(c, 0.45)) },
+];
+/** 地板能换的颜色 */
+export const FLOOR_COLORS: Paint[] = [
+  { id: '#e6c08a', name: '原木' },
+  { id: '#efe3cc', name: '白橡' },
+  { id: '#a7744b', name: '胡桃' },
+  { id: '#b5523b', name: '樱桃红' },
+  { id: '#d8d4cc', name: '浅灰' },
+  { id: '#8fc9b5', name: '青绿' },
+  { id: '#f2c1cf', name: '粉色' },
 ];
 
 /** 房子外观：外墙、屋顶、地基、门框的颜色 */
@@ -152,7 +201,7 @@ export const LIGHTS: { id: Layout['light']; name: string; emoji: string }[] = [
 
 /** 第一次打开的书屋：每件家具用第一个款式 */
 export function defaultLayout(): Layout {
-  return { v: 2, wall: 'lilac', floor: 'oak', house: 'cream', yard: 'spring', light: 'day', styles: {}, pos: {} };
+  return { v: 2, wall: 'lilac', floor: 'oak', wallColor: '', floorColor: '', house: 'cream', yard: 'spring', light: 'day', styles: {}, pos: {} };
 }
 
 const pickId = <T extends { id: string }>(list: T[], id: unknown, def: string) => (list.some((t) => t.id === id) ? (id as string) : def);
@@ -175,6 +224,8 @@ export function normalize(l: Partial<Layout> | null | undefined): Layout {
     v: 2,
     wall: pickId(WALLS, l.wall, d.wall),
     floor: pickId(FLOORS, l.floor, d.floor),
+    wallColor: pickId(WALL_COLORS, l.wallColor, ''),
+    floorColor: pickId(FLOOR_COLORS, l.floorColor, ''),
     house: pickId(HOUSES, l.house, d.house),
     yard: pickId(YARDS, l.yard, d.yard),
     light: pickId(LIGHTS, l.light, d.light) as Layout['light'],

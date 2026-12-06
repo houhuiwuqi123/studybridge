@@ -347,13 +347,50 @@ export function useHelper(getScene: () => RoomScene | null) {
       const a = actor();
       if (a && !menu.value && !chat.value && !held.value && !a.following) {
         if (mood.value === 'sleepy') {
-          if (!a.inside && !a.busy) a.goHome(() => a.setSleeping(true));
+          // 屋里犯困：回不了小屋，就打哈欠、说犯困的话（不乱跑）
+          if (a.inRoom) act();
+          else if (!a.inside && !a.busy) a.goHome(() => a.setSleeping(true));
         } else if (a.inside) a.comeOut();
+        else if (a.inRoom) roomPlay();
         else if (tutor.config.antics && !reduced && mode.value === 'playful' && Math.random() < 0.45 && !a.busy) a.wander();
         else act();
       }
       loop();
     }, nextGap(tutor.config.strictness ?? 1, mode.value));
+  };
+  /**
+   * 在屋里：走走、在地毯上玩一会儿；孩子很久没理它（无聊了）就去碰碰家具捣个蛋。
+   * 督促模式（严格）不乱跑，只做动作说话；关了“小动作”或系统要求减少动画也不跑
+   */
+  const ROOM_PLAY_LINES = ['我在地毯上转个圈～', '看我跳得高不高！', '这里软软的，好舒服～', '嘿哈！我在练功夫！'];
+  const MISCHIEF_LINES = ['嘿嘿，我把{x}碰了一下～', '{x}，看招！', '咦？{x}怎么晃起来了，不是我干的哦～', '偷偷戳一下{x}……嘘！', '我来帮{x}挠挠痒！'];
+  const roomPlay = () => {
+    const a = actor();
+    const sc = getScene();
+    if (!a || !sc || a.busy || !tutor.config.antics || reduced || mode.value !== 'playful') return act();
+    const idle = (Date.now() - lastActive) / 1000;
+    const r = Math.random();
+    // 越无聊越想捣蛋：半分钟没人理就有机会，两分钟以上一半的时候都在捣蛋
+    const naughty = idle > 30 && r < Math.min(0.5, 0.15 + idle / 300);
+    if (naughty) {
+      const ok = sc.petRoam('mischief', (slot) => {
+        if (!slot) return;
+        sfx('boing');
+        doAction({ key: 'wiggle', prop: '😜' });
+        say(rand(MISCHIEF_LINES).replace('{x}', slot.name), 3200);
+      });
+      if (ok) return;
+    }
+    if (r < 0.75) {
+      const play = r < 0.45;
+      const ok = sc.petRoam(play ? 'play' : 'walk', () => {
+        if (!play) return;
+        doAction({ key: Math.random() < 0.5 ? 'spin' : 'jump', prop: '✨' });
+        if (Math.random() < 0.5) say(rand(ROOM_PLAY_LINES), 2600);
+      });
+      if (ok) return;
+    }
+    act();
   };
   watch(mood, (m, old) => old && m !== old && act(m === 'worried' || m === 'proud'));
 

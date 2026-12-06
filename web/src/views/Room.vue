@@ -17,22 +17,16 @@
             </div>
         </div>
 
-        <!-- 顶上：我是谁、积分；右边装扮 / 设置 -->
-        <div v-if="!decorating" class="hud">
-            <!-- 不写“xx的小书屋”：只留头像和积分 -->
-            <div class="me">
-                <span class="av">{{ kid.child?.avatar || '🏠' }}</span>
-                <small v-if="kid.bound">⭐ {{ kid.points }}</small>
-            </div>
+        <!-- 顶上只留右边的登录 / 设置（左上角什么都不放；换款式点家具、墙、地板，长按房子换外观） -->
+        <div class="hud">
             <div class="actions">
-                <button v-if="!no3d" class="pill primary" @click="startDecor">🎨 装扮书屋</button>
                 <!-- 体验账号也显示“登录”：请家长登录，把这台设备设置给自己的孩子 -->
                 <button class="pill" :title="kid.token && !kid.guest ? '这台设备' : '登录'" @click="router.push('/setup')">{{ kid.token && !kid.guest ? '⚙️' : '🔑 登录' }}</button>
             </div>
         </div>
 
         <!-- 助手头顶的气泡：每帧跟着它在院子里的位置 -->
-        <div v-show="!decorating && !no3d" ref="anchor" class="anchor">
+        <div v-show="!no3d" ref="anchor" class="anchor">
             <transition name="bubble">
                 <div v-if="h.bubble.value" class="bubble" @click="h.menu.value || h.openMenu()">
                     <span v-if="h.prop.value" class="prop">{{ h.prop.value }}</span>{{ h.bubble.value }}
@@ -42,10 +36,10 @@
         </div>
 
         <!-- 没有 3D 时助手只剩气泡和菜单入口 -->
-        <button v-if="no3d && !decorating" class="pill helper-btn" @click="h.openMenu()">🐾 {{ h.tutor.config.name }}</button>
+        <button v-if="no3d" class="pill helper-btn" @click="h.openMenu()">🐾 {{ h.tutor.config.name }}</button>
         <div v-if="no3d && h.bubble.value" class="bubble flat-bubble">{{ h.bubble.value }}</div>
 
-        <div v-if="!decorating" class="menu-dock">
+        <div class="menu-dock">
             <HelperMenu :h="h" />
         </div>
 
@@ -55,8 +49,7 @@
             </div>
         </transition>
 
-        <DecorPanel v-if="decorating" :points="kid.points" @done="endDecor" @reset="resetLayout" />
-        <StylePicker v-if="picker" :key="pickerKey" :pick="picker.pick" :at="picker.at" :layout="layout" :points="kid.points" @style="setStyle" @change="setTheme" @close="closePicker" />
+        <StylePicker v-if="picker" :key="pickerKey" :pick="picker.pick" :at="picker.at" :layout="layout" :points="kid.points" @style="setStyle" @change="setTheme" @unmove="unmove" @reset="resetLayout" @close="closePicker" />
 
         <!-- 点了书桌上的便签：一张任务条，几秒后进今天的任务（点它马上进） -->
         <transition name="strip">
@@ -99,7 +92,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, toRaw, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import DecorPanel from '@/room/DecorPanel.vue';
 import StylePicker from '@/room/StylePicker.vue';
 import HelperMenu from '@/helper/HelperMenu.vue';
 import HelperChat from '@/helper/HelperChat.vue';
@@ -119,7 +111,8 @@ import { useKidStore } from '@/store/kid';
  *         在屋里点院子 / 侧滑后退 / Esc 出门
  *   院子和学习助手的小屋：在院子里和助手玩（喂食、玩、摸头、装扮、猜拳、猜谜、聊天……从 frontadmin 搬来）；助手可以跟着进出房子
  *   白天黑夜、春夏秋冬跟着设备时间（room/clock.ts）
- *   「装扮书屋」：只换款式——每件家具、墙纸、地板、房子外观；学习积分攒够了解锁新款式
+ *   换款式（没有单独的装扮模式）：屋里点摆设 / 墙 / 地板，有功能的家具长按不挪松手，外面长按房子；学习积分攒够了解锁新款式
+ *   挪位置：屋里长按家具拖着走
  */
 
 const kid = useKidStore();
@@ -151,8 +144,6 @@ watch(
         if (route.path !== '/') return;
         const on = q === '1';
         if (on === inside.value) return;
-        // 装扮时侧滑后退：先结束装扮再出门
-        if (!on && decorating.value) endDecor();
         if (!on) pushedIn = false;
         scene.value?.setInside(on);
     },
@@ -161,7 +152,6 @@ const host = ref<HTMLElement | null>(null);
 const anchor = ref<HTMLElement | null>(null);
 const scene = shallowRef<RoomScene | null>(null);
 const layout = reactive<Layout>(defaultLayout());
-const decorating = ref(false);
 const card = ref<{ title: string; empty: string; rows: { icon: string; name: string; sub: string }[] } | null>(null);
 const no3d = ref(false);
 /** 进屋了（平时在外面看房子，点房子进去） */
@@ -186,7 +176,7 @@ function follow() {
     const w = window.innerWidth;
     const half = Math.min(170, w * 0.42);
     // 菜单开着（在左下角）：气泡左边不进菜单；屏幕太窄放不下就算了（气泡在菜单上面一层）
-    const menuRight = h.menu.value && !decorating.value ? Math.min(380, w * 0.92) + 22 : 0;
+    const menuRight = h.menu.value ? Math.min(380, w * 0.92) + 22 : 0;
     const lo = menuRight && menuRight + half * 2 <= w ? menuRight + half : half;
     const x = Math.max(lo, Math.min(w - half, p.x));
     const y = Math.max(140, p.y);
@@ -208,7 +198,8 @@ function onKey(e: KeyboardEvent) {
     if (e.key !== 'Escape') return;
     if (h.chat.value) h.chat.value = false;
     else if (h.menu.value) h.menu.value = false;
-    else if (inside.value && !decorating.value) scene.value?.setInside(false);
+    else if (picker.value) picker.value = null;
+    else if (inside.value) scene.value?.setInside(false);
 }
 function setupPet() {
     const c = h.tutor.config;
@@ -341,25 +332,21 @@ async function loadLayout(reapply: boolean) {
     }
 }
 
-// ---------------------------------------------------------------- 装扮：只换款式
-function startDecor() {
-    decorating.value = true;
-    h.menu.value = false;
-    h.chat.value = false;
-    scene.value?.setDecorating(true);
-}
-function endDecor() {
-    decorating.value = false;
-    scene.value?.setDecorating(false);
-    picker.value = null;
-    h.react({ key: 'jump', prop: '✨' }, '哇，书屋变漂亮了！');
-}
+// ---------------------------------------------------------------- 换款式（没有单独的“装扮”模式：点摆设 / 墙 / 地板，长按家具松手，长按房子）
 function setStyle(slot: string, id: string) {
     layout.styles = { ...layout.styles, [slot]: id };
     changed();
 }
-function setTheme(kind: 'wall' | 'floor' | 'house', id: string) {
+function setTheme(kind: 'wall' | 'floor' | 'house' | 'wallColor' | 'floorColor', id: string) {
     layout[kind] = id;
+    changed();
+}
+/** 挪过的家具放回默认位置 */
+function unmove(slot: string) {
+    const pos = { ...layout.pos };
+    delete pos[slot];
+    layout.pos = pos;
+    picker.value = null;
     changed();
 }
 // ---------------------------------------------------------------- 换款式的小弹框（点哪件就在它旁边弹出）
@@ -377,7 +364,6 @@ function openPicker(p: Pick | null, at?: At) {
 }
 function closePicker() {
     picker.value = null;
-    if (decorating.value) scene.value?.select(null);
 }
 
 // ---------------------------------------------------------------- 书桌上的便签：今日任务条
@@ -542,37 +528,16 @@ onBeforeUnmount(() => {
     top: max(12px, env(safe-area-inset-top));
     padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
     display: flex;
-    justify-content: space-between;
+    justify-content: flex-end;
     align-items: flex-start;
     pointer-events: none;
     z-index: 20;
 }
-.me,
 .actions {
     pointer-events: auto;
     display: flex;
     align-items: center;
     gap: 10px;
-}
-.me {
-    padding: 6px 18px 6px 6px;
-    border-radius: 999px;
-    background: rgba(255, 250, 240, 0.92);
-    box-shadow: 0 6px 18px rgba(70, 45, 20, 0.18);
-}
-.me .av {
-    width: 48px;
-    height: 48px;
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    background: #ffe7a6;
-    font-size: 28px;
-}
-.me small {
-    color: #b7791f;
-    font-size: 16px;
-    font-weight: 800;
 }
 /* 便签点开的任务条：像一张贴在屏幕上的纸条 */
 .task-strip {
