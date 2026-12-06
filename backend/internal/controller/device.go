@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
@@ -31,10 +30,7 @@ type deviceRow struct {
 	Revoked   int    `json:"revoked"`
 }
 
-// DeviceBind POST auth/device/bind：child_id、name（设备名）；返回孩子账号的长期凭证。
-// 凭证签给孩子自己的账号（家长账号的凭证不放在孩子的设备上），孩子还没有账号就自动建一个
-
-// autoChildAccount 给孩子自动建账号（账号名 kid<孩子id>-<随机>，随机密码），写回 family_child.sys_user_id
+// autoChildAccount 给孩子自动建账号（账号名 kid<孩子id>-<随机>，体验孩子是 guest<id>-<随机>；随机密码），写回 family_child.sys_user_id
 func autoChildAccount(ctx context.Context, c *account.Child) (int64, error) {
 	b := make([]byte, 18)
 	_, _ = rand.Read(b)
@@ -42,7 +38,11 @@ func autoChildAccount(ctx context.Context, c *account.Child) (int64, error) {
 	if nick == "" {
 		nick = c.Name
 	}
-	username := fmt.Sprintf("kid%d-%s", c.Id, hex.EncodeToString(b[:3]))
+	prefix := "kid"
+	if c.Guest == 1 {
+		prefix = guestUserPrefix
+	}
+	username := fmt.Sprintf("%s%d-%s", prefix, c.Id, hex.EncodeToString(b[:3]))
 	id, err := createAccount(ctx, username, hex.EncodeToString(b[3:]), nick, "child")
 	if err != nil {
 		return 0, err
@@ -63,6 +63,9 @@ func autoChildAccount(ctx context.Context, c *account.Child) (int64, error) {
 	}
 	return id, nil
 }
+// DeviceBind POST auth/device/bind：child_id、name（设备名）；返回孩子账号的长期凭证。
+// 凭证签给孩子自己的账号（家长账号的凭证不放在孩子的设备上），孩子还没有账号就自动建一个；
+// 这台设备之前是体验账号时可以带上 guest_token、merge_guest，把体验期间的记录并过来
 func DeviceBind(r *ghttp.Request) (any, error) {
 	ctx := r.Context()
 	// 只有家长能给设备发孩子的凭证（孩子自己的凭证不能再签一张）
@@ -93,19 +96,18 @@ func DeviceBind(r *ghttp.Request) (any, error) {
 	if len([]rune(name)) > 40 {
 		name = string([]rune(name)[:40])
 	}
-	b := make([]byte, 16)
-	_, _ = rand.Read(b)
-	jti := hex.EncodeToString(b)
-	tk, exp, err := token.IssueDevice(ctx, c.SysUserId, jti, deviceDays)
-	if err != nil {
-		return nil, err
-	}
 	var by int64
 	if s := account.Current(r); s != nil && s.User != nil {
 		by = s.User.Id
 	}
-	now := time.Now().Unix()
-	if _, err := g.Model("kid_device").Ctx(ctx).Data(g.Map{"jti": jti, "child_id": c.Id, "user_id": c.SysUserId, "name": name, "created_by": by, "created_on": now, "expire_on": exp, "seen_on": now}).Insert(); err != nil {
+	// 这台设备之前用的是体验账号：家长选了“并过来”就把体验期间的记录并到这个孩子名下
+	if gid := guestOfToken(ctx, r.Get("guest_token").String()); gid > 0 && r.Get("merge_guest").Bool() {
+		if err := mergeGuest(ctx, gid, c.Id, c.SysUserId); err != nil {
+			return nil, err
+		}
+	}
+	tk, exp, err := issueDeviceToken(ctx, c, name, by)
+	if err != nil {
 		return nil, err
 	}
 	return g.Map{"token": tk, "expire": exp, "child": g.Map{"id": c.Id, "name": c.Name, "nickname": c.Nickname, "avatar": c.Avatar, "grade": c.Grade}}, nil

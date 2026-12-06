@@ -99,21 +99,73 @@ function bookshelf(frame: string, inner: string, board: string, rainbow = false)
   };
 }
 
+/** 两点之间的一根杆子（三脚架的腿、横撑） */
+function strut(a: THREE.Vector3, b: THREE.Vector3, r: number, color: string) {
+  const len = a.distanceTo(b);
+  const m = cyl(r, r, len, color); // 几何体本身以中点为原点
+  m.position.copy(a).add(b).multiplyScalar(0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+  return m;
+}
+
+/** 折射望远镜：三脚架（三条腿在地上张开、在顶上汇合，中间一个放目镜的托盘）+ 云台叉架 + 镜筒（遮光罩、调焦座、目镜、寻星镜），镜筒斜着对着窗外的天空 */
 function telescope(tubeColor: string, legColor: string, ring: string) {
   return () => {
     const g = new THREE.Group();
+    const top = new THREE.Vector3(0, 1.22, 0);
+    const R = 0.52;
+    const feet: THREE.Vector3[] = [];
     for (let i = 0; i < 3; i++) {
-      const a = (i / 3) * Math.PI * 2;
-      const leg = cyl(0.035, 0.035, 1.5, legColor);
-      leg.position.set(Math.cos(a) * 0.32, 0, Math.sin(a) * 0.32);
-      leg.rotation.set(Math.sin(a) * 0.22, 0, -Math.cos(a) * 0.22);
-      g.add(leg);
+      const a = (i / 3) * Math.PI * 2 + Math.PI / 6;
+      const foot = new THREE.Vector3(Math.cos(a) * R, 0.02, Math.sin(a) * R);
+      feet.push(foot);
+      g.add(strut(foot, top, 0.032, legColor));
+      g.add(ball(0.05, '#2c3e66', foot.x, 0.03, foot.z, 10)); // 脚垫
     }
-    g.add(ball(0.1, '#2c3e66', 0, 1.45, 0));
-    const tube = group(cyl(0.13, 0.17, 1.5, tubeColor, 0, -0.75, 0), cyl(0.19, 0.19, 0.2, '#2c3e66', 0, 0.62, 0), cyl(0.09, 0.09, 0.22, '#2c3e66', 0, -0.92, 0), torus(0.15, 0.03, ring, 0, 0.1, 0));
-    tube.rotation.x = -0.9;
-    tube.position.set(0, 1.55, 0);
-    g.add(tube);
+    // 托盘：挂在三条腿 38% 高度的地方，三根细横撑连到腿上
+    const k = 0.38;
+    const at = (f: THREE.Vector3) => f.clone().lerp(top, k);
+    const trayY = at(feet[0]).y;
+    const tray = cyl(R * (1 - k) * 0.62, R * (1 - k) * 0.62, 0.03, '#2c3e66', 0, trayY - 0.015, 0, 3);
+    tray.rotation.y = Math.PI / 6;
+    g.add(tray);
+    for (const f of feet) g.add(strut(new THREE.Vector3(0, trayY, 0), at(f), 0.012, '#2c3e66'));
+    g.add(ball(0.035, ring, 0.08, trayY + 0.04, 0.02, 10), ball(0.035, ring, -0.07, trayY + 0.04, -0.04, 10)); // 托盘上放着两个目镜
+    // 云台：顶板 + 立柱 + 叉架
+    g.add(cyl(0.13, 0.15, 0.06, '#2c3e66', 0, top.y - 0.03, 0, 20));
+    // 叉架抬高、两臂加长、横梁放低：斜着的镜筒从横梁上面过，后半截也高过顶板
+    const HEAD_Y = top.y + 0.32;
+    const beamBottom = HEAD_Y - 0.19 - 0.025;
+    g.add(cyl(0.045, 0.045, beamBottom - (top.y + 0.03), '#2c3e66', 0, top.y + 0.03, 0, 12)); // 立柱：顶板到横梁
+    const head = new THREE.Group();
+    head.position.set(0, HEAD_Y, 0);
+    head.add(rbox(0.06, 0.3, 0.06, '#2c3e66', 0.16, -0.05, 0, 0.02), rbox(0.06, 0.3, 0.06, '#2c3e66', -0.16, -0.05, 0, 0.02), rbox(0.38, 0.05, 0.08, '#2c3e66', 0, -0.19, 0, 0.02));
+    // 镜筒：沿 +y 摆好，再整体往后上方倾斜（对着后墙的窗户）
+    const tube = new THREE.Group();
+    const L = 1.25;
+    tube.add(cyl(0.11, 0.11, L, tubeColor, 0, -L * 0.4, 0, 20)); // 主镜筒（前长后短，支点偏后）
+    tube.add(cyl(0.135, 0.125, 0.26, tubeColor, 0, L * 0.6 - 0.02, 0, 20)); // 遮光罩
+    tube.add(cyl(0.12, 0.12, 0.012, '#9fd3ff', 0, L * 0.6 + 0.23, 0, 20)); // 镜片（亮蓝）
+    // 彩圈：圆环默认竖在 XY 面，转平了套在镜筒上
+    const band1 = torus(0.113, 0.018, ring, 0, L * 0.6 - 0.02, 0);
+    const band2 = torus(0.113, 0.016, ring, 0, -L * 0.4 + 0.1, 0);
+    band1.rotation.x = band2.rotation.x = Math.PI / 2;
+    tube.add(band1, band2); // 遮光罩接缝、镜筒尾部
+    tube.add(cyl(0.06, 0.07, 0.18, '#2c3e66', 0, -L * 0.4 - 0.18, 0, 14)); // 调焦座
+    const eye = group(cyl(0.03, 0.035, 0.16, '#1f2b4a', 0, 0, 0, 12), cyl(0.045, 0.04, 0.05, '#1f2b4a', 0, 0.16, 0, 12));
+    eye.position.set(0, -L * 0.4 - 0.2, 0);
+    eye.rotation.x = 1.15; // 天顶镜：目镜弯过来朝向看的人
+    tube.add(eye);
+    const finder = cyl(0.03, 0.03, 0.42, '#fffaf0', 0, 0.05, 0, 10);
+    finder.position.set(0, 0.26, 0.17); // 寻星镜：小镜筒贴在主镜筒上面（y 0.05~0.47，两个支架托着）
+    tube.add(finder, rbox(0.04, 0.06, 0.06, '#2c3e66', 0, 0.12, 0.12, 0.01), rbox(0.04, 0.06, 0.06, '#2c3e66', 0, 0.36, 0.12, 0.01));
+    tube.rotation.set(-0.95, 0.35, 0);
+    // 叉架上的横轴（镜筒绕它上下转）
+    const axle = cyl(0.025, 0.025, 0.4, '#2c3e66', 0, 0, 0, 10);
+    axle.position.set(0, 0, 0); // 横在两臂（x ±0.16）之间
+    axle.rotation.z = Math.PI / 2;
+    head.add(axle, tube);
+    g.add(head);
     return g;
   };
 }

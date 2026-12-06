@@ -85,7 +85,7 @@ export class Ambience {
   private fallOf(y: YardStyle): Fall | null {
     if (y.tree === 'autumn') return { kind: 'leaf', count: 70, speed: 0.9, size: 22, colors: ['#e8604c', '#f5a742', '#f5c542', '#c9752e'] };
     if (y.tree === 'pine') return { kind: 'snow', count: 170, speed: 0.7, size: 12, colors: ['#ffffff'] };
-    if (y.tree === 'round') return { kind: 'petal', count: 40, speed: 0.55, size: 14, colors: ['#f7b6c8', '#ffffff', '#fbd3e0'] };
+    if (y.id === 'spring') return { kind: 'petal', count: 40, speed: 0.55, size: 14, colors: ['#f7b6c8', '#ffffff', '#fbd3e0'] };
     return null;
   }
 

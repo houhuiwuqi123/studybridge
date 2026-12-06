@@ -14,14 +14,21 @@
                             <button class="pill home" @click="router.push('/')">🏠 回书屋</button>
                             <b>{{ meta.icon }} {{ meta.title }}</b>
                         </header>
-                        <main v-if="kid.child" class="body"><component :is="meta.page" /></main>
+                        <main v-if="kid.child && !needGrade" class="body"><component :is="meta.page" /></main>
                     </div>
-                    <div v-if="!kid.child" class="need">
+                    <div v-if="!kid.child || needGrade" class="need">
                         <div class="need-card">
                             <div class="need-icon">{{ meta.icon }}</div>
                             <h2>{{ meta.title }}</h2>
+                            <!-- 体验账号第一次打开课本这些：先选上几年级（课本按年级取） -->
+                            <template v-if="needGrade">
+                                <p>你上几年级啦？</p>
+                                <div class="grades">
+                                    <button v-for="(g, i) in GRADES" :key="g" class="pill" :disabled="savingGrade" @click="pickGrade(i + 1)">{{ g }}</button>
+                                </div>
+                            </template>
                             <!-- 正在确认 / 有凭证但连不上服务器：已经登录了，不让孩子再去登录 -->
-                            <template v-if="kid.pending">
+                            <template v-else-if="kid.pending">
                                 <p>正在打开……</p>
                             </template>
                             <template v-else-if="kid.token">
@@ -30,8 +37,10 @@
                                 <button class="pill ghost" @click="router.push('/')">回书屋</button>
                             </template>
                             <template v-else>
-                                <p>要先登录，才能记下你学过的东西。</p>
-                                <button class="pill primary" @click="router.push({ path: '/setup', query: { back: route.fullPath } })">登录</button>
+                                <!-- 没有凭证、体验账号也没领到（连不上，或者这个网络今天领得太多） -->
+                                <p>现在打不开，等一下再试试；也可以请爸爸妈妈登录。</p>
+                                <button class="pill primary" @click="retry">再试一次</button>
+                                <button class="pill" @click="router.push({ path: '/setup', query: { back: route.fullPath } })">登录</button>
                                 <button class="pill ghost" @click="router.push('/')">回书屋</button>
                             </template>
                         </div>
@@ -44,7 +53,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, provide, reactive, shallowRef, watch, type Component } from 'vue';
+import { computed, defineAsyncComponent, onMounted, provide, reactive, ref, shallowRef, watch, type Component } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { dateZhCN, zhCN } from 'naive-ui';
 import PopLessonPlayer from '@/book/PopLessonPlayer.vue';
@@ -64,13 +73,14 @@ import type { PopLesson } from '@/book/types';
  * 只有教学的那一步翻开纸艺立体书（教学环节才用立体效果）：
  *   星辰学院“听老师讲”→ inject('sb-pop-lesson')；课本里有立体书脚本的课 → inject('sb-pop-course')；讲完回到原页面接着做
  */
-type PageMeta = { page: Component; title: string; icon: string; full?: boolean };
+/** grade：页面内容按年级取（体验账号第一次打开要先选年级） */
+type PageMeta = { page: Component; title: string; icon: string; full?: boolean; grade?: boolean };
 const PAGES: Record<string, Omit<PageMeta, 'page'> & { load: () => Promise<unknown> }> = {
     '/lab/hall': { title: '星辰学院', icon: '🔭', full: true, load: () => import('@/views/lab/hall/index.vue') },
     '/video/hall': { title: '视频库', icon: '📺', load: () => import('@/views/video/hall/index.vue') },
-    '/english/words': { title: '单词宝箱', icon: '🧰', load: () => import('@/views/english/words/index.vue') },
-    '/english/read': { title: '英语精读', icon: '📗', load: () => import('@/views/english/read/index.vue') },
-    '/course/book': { title: '我的课本', icon: '📚', load: () => import('@/views/course/book/index.vue') },
+    '/english/words': { title: '单词宝箱', icon: '🧰', grade: true, load: () => import('@/views/english/words/index.vue') },
+    '/english/read': { title: '英语精读', icon: '📗', grade: true, load: () => import('@/views/english/read/index.vue') },
+    '/course/book': { title: '我的课本', icon: '📚', grade: true, load: () => import('@/views/course/book/index.vue') },
     '/story/hall': { title: '故事馆', icon: '📖', load: () => import('@/views/story/hall/index.vue') },
     '/study/space': { title: '今天的任务', icon: '📋', load: () => import('@/views/study/space/index.vue') },
 };
@@ -141,7 +151,22 @@ provide('sb-pop-course', {
 });
 
 onMounted(() => void kid.load());
-/** 连不上服务器时再取一次孩子信息 */
+// 课本库和学院内容是小学的，体验账号只给一～六年级
+const GRADES = ['一年级', '二年级', '三年级', '四年级', '五年级', '六年级'];
+const needGrade = computed(() => !!(kid.guest && !kid.child?.grade && PAGES[route.path]?.grade));
+const savingGrade = ref(false);
+async function pickGrade(g: number) {
+    savingGrade.value = true;
+    try {
+        await kid.setGuestGrade(g);
+    } catch {
+        /* 提示已经弹过 */
+    } finally {
+        savingGrade.value = false;
+    }
+}
+
+/** 连不上服务器时再取一次孩子信息（体验账号没领到就再领一次） */
 function retry() {
     kid.loaded = false;
     void kid.load();
@@ -367,6 +392,16 @@ html[data-sb-theme='calm'] {
     margin: 0 0 20px;
     color: #c9d2ec;
     font-size: 18px;
+}
+.grades {
+    display: grid;
+    grid-template-columns: repeat(3, 120px);
+    gap: 12px;
+    justify-content: center;
+}
+.grades .pill {
+    font-size: 20px;
+    padding: 14px 0;
 }
 .primary {
     background: #f5c542;

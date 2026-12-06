@@ -77,6 +77,24 @@ func Pick(ctx context.Context, id int64) (*Provider, error) {
 	return p, nil
 }
 
+// Guard 每次调大模型（包括画图）之前问一下能不能调：返回 error 就不调（体验账号每天的次数用完了）；
+// childID > 0 时这次调用记到这个孩子名下（ai_log.child_id，按它数次数）。启动时由 controller 设置，没设就不限
+var Guard func(ctx context.Context) (childID int64, err error)
+
+func guard(ctx context.Context, childID *int64) error {
+	if Guard == nil {
+		return nil
+	}
+	id, err := Guard(ctx)
+	if err != nil {
+		return err
+	}
+	if id > 0 {
+		*childID = id
+	}
+	return nil
+}
+
 // Chat 调一次大模型
 func Chat(ctx context.Context, req Request) (*Result, error) {
 	p, err := Pick(ctx, req.ProviderID)
@@ -102,6 +120,9 @@ func ValidBase(s string) bool {
 
 // ChatWith 用指定的模型调用（模型管理里的“测试连接”也走这里）
 func ChatWith(ctx context.Context, p *Provider, req Request) (*Result, error) {
+	if err := guard(ctx, &req.ChildID); err != nil {
+		return nil, err
+	}
 	if req.MaxTokens <= 0 {
 		req.MaxTokens = p.MaxTokens
 	}

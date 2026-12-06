@@ -53,6 +53,7 @@ func migrate(ctx context.Context) error {
 		{"lab_star", "tryit_photo", "ADD COLUMN `tryit_photo` VARCHAR(255) NOT NULL DEFAULT '' COMMENT '课后动手做的照片'"},
 		{"lab_star", "tryit_on", "ADD COLUMN `tryit_on` INT UNSIGNED NOT NULL DEFAULT 0"},
 		{"lab_star", "review_on", "ADD COLUMN `review_on` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '下次复习的时间（0 还没排）'"},
+		{"family_child", "guest", "ADD COLUMN `guest` TINYINT NOT NULL DEFAULT 0 COMMENT '孩子端的体验账号（没有家长）' AFTER `status`"},
 		{"lab_star", "review_step", "ADD COLUMN `review_step` TINYINT NOT NULL DEFAULT 0 COMMENT '复习到第几轮（间隔 2 / 7 / 21 / 60 天）'"},
 	} {
 		n, err := g.DB().GetCount(ctx, "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?", c.table, c.column)

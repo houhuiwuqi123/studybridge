@@ -4,6 +4,8 @@
             <div class="tabs">
                 <button v-for="t in TABS" :key="t.id" :class="['tab', { on: tab === t.id }]" @click="tab = t.id">{{ t.name }}</button>
                 <span class="pts">⭐ {{ points }} 积分</span>
+                <!-- 恢复默认放在顶上一直看得到（不藏在某一页里） -->
+                <button class="paper-btn reset" @click="confirmReset">🧹 恢复默认</button>
                 <button class="done paper-btn primary" @click="$emit('done')">完成</button>
             </div>
 
@@ -20,16 +22,6 @@
                     </template>
                     <div v-else class="empty">👆 在书屋里点一件家具，就能给它换个样子</div>
                 </template>
-                <template v-else-if="tab === 'light'">
-                    <button v-for="l in LIGHTS" :key="l.id" :class="['cell', { on: layout.light === l.id }]" @click="$emit('change', 'light', l.id)">
-                        <span class="em">{{ l.emoji }}</span>
-                        <span class="nm">{{ l.name }}</span>
-                    </button>
-                    <button class="cell" @click="confirmReset">
-                        <span class="em">🧹</span>
-                        <span class="nm">恢复默认</span>
-                    </button>
-                </template>
                 <template v-else>
                     <button v-for="t in themes" :key="t.id" :class="['cell', { on: layout[tab] === t.id, locked: t.unlock > points }]" @click="tryTheme(t)">
                         <span class="sw" :style="{ background: t.swatch }" />
@@ -45,20 +37,21 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { SLOT_MAP, type StyleDef } from './catalog';
-import { FLOORS, HOUSES, LIGHTS, WALLS, YARDS, styleIdOf, type Layout } from './layout';
+import { FLOORS, HOUSES, WALLS, styleIdOf, type Layout } from './layout';
 import type { Pick } from './RoomScene';
 import { message } from '@/utils/discrete';
 
 /**
  * 装扮抽屉：只换款式，不挪位置、不增删。
- *   家具：在房间里点一件（selected），这里列出它的款式；墙纸、地板、房子、院子、灯光各一页。积分不够的款式锁着
+ *   家具：在房间里点一件（selected），这里列出它的款式；墙纸、地板、房子外观各一页（天色、季节跟着设备时间，不在这里选）。积分不够的款式锁着
  */
 
-type ThemeKey = 'wall' | 'floor' | 'house' | 'yard';
+// 天色和院子的季节跟着设备时间走，不在这里选
+type ThemeKey = 'wall' | 'floor' | 'house';
 const props = defineProps<{ layout: Layout; selected: Pick | null; points: number }>();
 const emit = defineEmits<{
     (e: 'style', slot: string, id: string): void;
-    (e: 'change', kind: ThemeKey | 'light', id: string): void;
+    (e: 'change', kind: ThemeKey, id: string): void;
     (e: 'done'): void;
     (e: 'reset'): void;
 }>();
@@ -68,20 +61,19 @@ const TABS = [
     { id: 'wall', name: '🎨 墙纸' },
     { id: 'floor', name: '🟫 地板' },
     { id: 'house', name: '🏠 房子' },
-    { id: 'yard', name: '🌳 院子' },
-    { id: 'light', name: '💡 灯光' },
 ] as const;
 const tab = ref<(typeof TABS)[number]['id']>('slot');
 
 const slot = computed(() => (props.selected?.kind === 'slot' ? SLOT_MAP[props.selected.id] : null));
-const LISTS: Record<ThemeKey, { id: string; name: string; unlock: number; swatch: string }[]> = { wall: WALLS, floor: FLOORS, house: HOUSES, yard: YARDS };
-const themes = computed(() => (tab.value === 'slot' || tab.value === 'light' ? [] : LISTS[tab.value]));
+const LISTS: Record<ThemeKey, { id: string; name: string; unlock: number; swatch: string }[]> = { wall: WALLS, floor: FLOORS, house: HOUSES };
+const themes = computed(() => (tab.value === 'slot' ? [] : LISTS[tab.value]));
 
 // 在房间里点了什么，就翻到对应那一页
 watch(
     () => props.selected,
     (p) => {
-        if (!p || p.kind === 'pet') return;
+        // 院子的季节不在这里选：点到院子不翻页
+        if (!p || p.kind === 'pet' || p.kind === 'yard') return;
         tab.value = p.kind === 'slot' ? 'slot' : p.kind;
     },
 );
@@ -93,7 +85,7 @@ function tryStyle(s: StyleDef) {
     emit('style', slot.value.id, s.id);
 }
 function tryTheme(t: { id: string; name: string; unlock: number }) {
-    if (tab.value === 'slot' || tab.value === 'light') return;
+    if (tab.value === 'slot') return;
     if (t.unlock > props.points) return locked(t.name, t.unlock);
     emit('change', tab.value, t.id);
 }
@@ -174,6 +166,11 @@ function confirmReset() {
 .done {
     height: 40px;
     padding: 0 22px;
+}
+.reset {
+    height: 40px;
+    padding: 0 14px;
+    font-size: 14px;
 }
 .list {
     display: flex;

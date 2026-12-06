@@ -178,7 +178,7 @@
                             <span v-if="!peers.length" class="muted">{{ teamPublic ? '📣 已经公开到组队广场，小伙伴马上能看到；也可以直接把队伍号告诉他' : '把队伍号告诉伙伴，他点“组队挑战”输入队伍号就能进来' }}</span>
                         </template>
                         <template v-else>
-                            <n-checkbox v-model:checked="publicTeam" size="small" title="公开后，别的小伙伴会在组队广场看到这支队伍并收到提醒">公开到组队广场</n-checkbox>
+                            <n-checkbox v-if="!watchOnly" v-model:checked="publicTeam" size="small" title="公开后，别的小伙伴会在组队广场看到这支队伍并收到提醒">公开到组队广场</n-checkbox>
                             <n-button size="small" type="primary" ghost @click="openTeam">开一支队伍</n-button>
                             <n-input v-model:value="joinCode" size="small" class="join" maxlength="4" placeholder="队伍号" @keydown.enter="joinTeam" />
                             <n-button size="small" ghost :disabled="joinCode.trim().length !== 4" @click="joinTeam">加入</n-button>
@@ -300,10 +300,12 @@
                             <small v-if="m.flags.length" class="m-flag" :title="`已打码：${flagText(m.flags)}`">🛡️ 已打码</small>
                         </div>
                     </div>
-                    <div class="quick">
+                    <!-- 孩子端的体验账号：只能看，不能发言（请家长登录后再一起聊） -->
+                    <p v-if="watchOnly" class="muted">体验账号只能看大家聊天；请爸爸妈妈登录后，就能一起说话啦。</p>
+                    <div v-if="!watchOnly" class="quick">
                         <button v-for="q in QUICK" :key="q" type="button" @click="say(q)">{{ q }}</button>
                     </div>
-                    <div class="chat-input">
+                    <div v-if="!watchOnly" class="chat-input">
                         <n-input v-model:value="draft" size="small" maxlength="200" placeholder="说点什么…（回车发送）" @keydown.enter.prevent="say(draft)" />
                         <n-button size="small" type="primary" :disabled="!draft.trim()" @click="say(draft)">发送</n-button>
                     </div>
@@ -344,6 +346,7 @@ import MentorChat from './MentorChat.vue';
 import TryitRecord from './TryitRecord.vue';
 import { askMentor } from '@/api/lab';
 import { useUserStore } from '@/store/user';
+import { useFamilyStore } from '@/store/family';
 import { deckOf, TRAIN_PASS, type Card, type Course, type KNode } from '@/utils/academy';
 import { lessonOf, type Lesson, type Quiz } from '@/utils/academyLessons';
 import { joinRoom, newRoomCode, type ChatMsg, type Peer, type Room, type RoomMeta } from '@/utils/collab';
@@ -724,8 +727,11 @@ const pushChat = (m: ChatMsg) => {
     chats.value = [...chats.value, m].slice(-100);
     nextTick(() => chatBox.value?.scrollTo({ top: chatBox.value.scrollHeight }));
 };
+const family = useFamilyStore();
+/** 孩子端的体验账号（没有家长）：组队只能看不能发言，也不能开公开队伍（服务端同样拦着） */
+const watchOnly = computed(() => !!family.current?.guest);
 const say = (text: string) => {
-    if (!room.value || !text.trim()) return;
+    if (!room.value || !text.trim() || watchOnly.value) return;
     const m = room.value.chat(text);
     draft.value = '';
     if (!m) return;
@@ -736,7 +742,7 @@ const say = (text: string) => {
 /** 开队时公开到组队广场（默认公开，方便别的小伙伴找到） */
 const publicTeam = ref(true);
 const teamPublic = ref(false);
-const openTeam = () => connect(newRoomCode(), { course: ck.value, node: props.node.id, public: publicTeam.value });
+const openTeam = () => connect(newRoomCode(), { course: ck.value, node: props.node.id, public: publicTeam.value && !watchOnly.value });
 const joinTeam = () => {
     const c = joinCode.value.trim().toUpperCase();
     if (c.length === 4) connect(c);

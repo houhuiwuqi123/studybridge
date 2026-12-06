@@ -2,8 +2,9 @@
     <div class="login">
         <!-- 已经绑定：显示是谁，可以换孩子 / 解除 -->
         <!-- 有凭证、正在确认是哪个孩子：等一下，别先闪登录表单 -->
+        <!-- 体验账号不算设置好：直接给家长登录 -->
         <div v-if="kid.pending && !kid.child && step === 'bound'" class="card"><p class="sub">正在打开……</p></div>
-        <div v-else-if="kid.bound && step === 'bound'" class="card">
+        <div v-else-if="kid.bound && !kid.guest && step === 'bound'" class="card">
             <div class="badge">{{ kid.child?.avatar || '📖' }}</div>
             <h1>这台设备属于</h1>
             <p class="who">{{ kid.child?.nickname || kid.child?.name }}</p>
@@ -17,7 +18,7 @@
         <form v-else-if="step !== 'pick'" class="card" @submit.prevent="submit">
             <div class="badge">🔑</div>
             <h1>登录</h1>
-            <p class="sub">请爸爸妈妈登录一次，选好孩子；以后孩子打开就直接进书屋，不用再登录。</p>
+            <p class="sub">请爸爸妈妈登录一次，选好孩子；以后孩子打开就直接进书屋，不用再登录。<template v-if="kid.guest">现在用的是体验账号，记录可以并到孩子名下。</template></p>
             <label>
                 <span>家长账号</span>
                 <input v-model.trim="username" autocomplete="username" autocapitalize="off" placeholder="管理后台的账号" />
@@ -44,6 +45,10 @@
             <label>
                 <span>给设备起个名字</span>
                 <input v-model.trim="deviceName" maxlength="40" placeholder="比如：客厅的 iPad" />
+            </label>
+            <label v-if="kid.guest" class="merge">
+                <input v-model="mergeGuest" type="checkbox" />
+                <span>把体验时的学习记录和积分并到 TA 名下</span>
             </label>
             <button class="paper-btn primary go" :disabled="loading || !pickId" @click="bind">{{ loading ? '正在设置…' : '就是 TA 了' }}</button>
             <button class="paper-btn ghost" @click="leave">取消</button>
@@ -72,6 +77,8 @@ const password = ref('');
 const loading = ref(false);
 const kids = ref<ChildOption[]>([]);
 const pickId = ref(0);
+/** 体验账号的记录并过来（默认并） */
+const mergeGuest = ref(true);
 const deviceName = ref(/iPad|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document ? '孩子的 iPad' : '孩子的电脑');
 
 async function submit() {
@@ -92,7 +99,7 @@ async function submit() {
 async function bind() {
     loading.value = true;
     try {
-        await kid.bind(pickId.value, deviceName.value);
+        await kid.bind(pickId.value, deviceName.value, mergeGuest.value);
         message.success(`设置好了，以后打开就是${kid.child?.nickname || kid.child?.name || ''}的小书屋`);
         router.replace(back());
     } catch {
@@ -111,7 +118,7 @@ function leave() {
 onBeforeUnmount(() => kid.cancelSetup());
 
 async function unbind() {
-    if (!confirm('解除后，这台设备要重新设置才能看课本。确定吗？')) return;
+    if (!confirm('解除后，这台设备回到体验账号，学习记录不再记到这个孩子名下。确定吗？')) return;
     await kid.unbind();
     step.value = 'login';
 }
@@ -223,5 +230,16 @@ input:focus {
     margin-top: 8px;
     height: 54px;
     font-size: 20px;
+}
+.merge {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+}
+.merge input {
+    width: 20px;
+    height: 20px;
 }
 </style>

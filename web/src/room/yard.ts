@@ -178,21 +178,6 @@ function tree(kind: YardStyle['tree'], s = 1) {
     t.scale.setScalar(s);
     return t;
   }
-  if (kind === 'palm') {
-    const trunk = cyl(0.14, 0.2, 2.8, '#b98459');
-    trunk.rotation.z = 0.12;
-    const t = group(trunk);
-    for (let i = 0; i < 6; i++) {
-      const leaf = rbox(1.6, 0.06, 0.45, '#4a9e58', 0.75, 0, 0, 0.03);
-      const p = group(leaf);
-      p.position.set(0.3, 2.8, 0);
-      p.rotation.set(0, (i / 6) * Math.PI * 2, -0.35);
-      t.add(p);
-    }
-    t.add(ball(0.16, '#7a4a2a', 0.38, 2.7, 0.1), ball(0.16, '#7a4a2a', 0.22, 2.7, -0.12));
-    t.scale.setScalar(s);
-    return t;
-  }
   const leaf = kind === 'autumn' ? ['#f5a742', '#e8604c', '#f5c542'] : ['#5bb36a', '#4a9e58', '#6cc47a'];
   const t = group(cyl(0.18, 0.24, 1.2, '#8b5a3c'), ball(0.95, leaf[0], 0, 1.9, 0, 12), ball(0.7, leaf[1], 0.55, 1.6, 0.2, 12), ball(0.65, leaf[2], -0.45, 2.3, -0.1, 12));
   if (kind === 'round') t.add(ball(0.1, '#e85d4a', 0.5, 2.2, 0.75), ball(0.1, '#e85d4a', -0.3, 1.7, 0.85));
@@ -318,13 +303,6 @@ export function buildYard(y: YardStyle) {
       s.scale.y = 0.5;
       g.add(s);
     });
-  }
-  if (y.tree === 'palm') {
-    // 沙滩：远处一片海
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(160, 40), new THREE.MeshStandardMaterial({ color: '#5bc0eb', roughness: 0.4 }));
-    sea.rotation.x = -Math.PI / 2;
-    sea.position.set(0, 0.01, -30);
-    g.add(sea);
   }
   g.traverse((o) => {
     if (!o.userData.ground) o.userData.part = 'yard';

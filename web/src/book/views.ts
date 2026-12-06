@@ -10,8 +10,6 @@ export const DIR_VIEW: Record<Dir, View> = {
   top: { pitch: 0, yaw: 0 },
 };
 
-export const DIR_LABEL: Record<Dir, string> = { front: '前面', back: '后面', left: '左面', right: '右面', top: '上面' };
-
 /** 角度差（-180 ~ 180） */
 export const angleDiff = (a: number, b: number) => ((((a - b) % 360) + 540) % 360) - 180;
 
@@ -20,12 +18,6 @@ export function isDirView(v: View, d: Dir): boolean {
   const t = DIR_VIEW[d];
   if (d === 'top') return v.pitch <= 22;
   return v.pitch >= 58 && Math.abs(angleDiff(v.yaw, t.yaw)) <= 25;
-}
-
-/** 现在大概是从哪个方向看（没有就 null） */
-export function currentDir(v: View): Dir | null {
-  for (const d of ['top', 'front', 'left', 'right', 'back'] as Dir[]) if (isDirView(v, d)) return d;
-  return null;
 }
 
 /**

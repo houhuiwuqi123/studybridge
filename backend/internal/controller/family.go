@@ -24,6 +24,8 @@ func visibleChildren(r *ghttp.Request) ([]*account.Child, error) {
 	m := g.Model("family_child").Ctx(ctx).OrderAsc("id")
 	if !all {
 		m = m.WhereIn("id", ids)
+	} else {
+		m = m.Where("guest", 0) // 后台不列孩子端的体验账号
 	}
 	err = m.Scan(&list)
 	return list, err
@@ -44,7 +46,7 @@ func ChildOptions(r *ghttp.Request) (any, error) {
 		if interests == nil {
 			interests = []string{}
 		}
-		out = append(out, g.Map{"id": c.Id, "name": c.Name, "nickname": c.Nickname, "avatar": c.Avatar, "grade": c.Grade, "interests": interests})
+		out = append(out, g.Map{"id": c.Id, "name": c.Name, "nickname": c.Nickname, "avatar": c.Avatar, "grade": c.Grade, "interests": interests, "guest": c.Guest == 1})
 	}
 	return out, nil
 }

@@ -41,6 +41,9 @@ func Image(ctx context.Context, scene string, childID int64, prompt string) ([]b
 	if p == nil {
 		return nil, "", ErrNoImageProvider
 	}
+	if err := guard(ctx, &childID); err != nil {
+		return nil, "", err
+	}
 	model := g.Cfg().MustGet(ctx, "app.image.model", "gpt-image-1").String()
 	quality := g.Cfg().MustGet(ctx, "app.image.quality", "medium").String()
 	base := strings.TrimRight(p.BaseUrl, "/")

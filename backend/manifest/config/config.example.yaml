@@ -39,6 +39,8 @@ app:
   corsOrigins: ["http://localhost:5174", "http://127.0.0.1:5174"]
   # 启动时自动建表（CREATE TABLE IF NOT EXISTS）并在空库里写入初始数据（菜单、角色、演示账号）
   autoMigrate: true
+  # 孩子端体验账号（没登录的设备）每天最多调多少次大模型（聊天、出题、讲一讲、画图都算）
+  guestAiPerDay: 50
   seedDemo: true
   # 家长上传的电子课本等文件放在这里（相对启动目录）
   storagePath: "storage"

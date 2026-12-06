@@ -1,5 +1,5 @@
 <template>
-    <div class="room-page" :class="layout.light">
+    <div class="room-page" :class="sky.light">
         <div ref="host" class="stage" />
 
         <!-- 这台设备不支持 3D：一排大按钮代替房间里的家具 -->
@@ -24,9 +24,9 @@
             </div>
             <div class="actions">
                 <button class="pill" @click="router.push('/study/space')">📋 今天的任务</button>
-                <button v-if="!no3d" class="pill" @click="scene?.setInside(!inside)">{{ inside ? '🏡 出门' : '🚪 进屋' }}</button>
                 <button v-if="!no3d" class="pill primary" @click="startDecor">🎨 装扮书屋</button>
-                <button class="pill" :title="kid.token ? '这台设备' : '登录'" @click="router.push('/setup')">{{ kid.token ? '⚙️' : '🔑 登录' }}</button>
+                <!-- 体验账号也显示“登录”：请家长登录，把这台设备设置给自己的孩子 -->
+                <button class="pill" :title="kid.token && !kid.guest ? '这台设备' : '登录'" @click="router.push('/setup')">{{ kid.token && !kid.guest ? '⚙️' : '🔑 登录' }}</button>
             </div>
         </div>
 
@@ -88,16 +88,19 @@ import { useHelper } from '@/helper/useHelper';
 import { RoomScene, type Pick } from '@/room/RoomScene';
 import { SLOTS, type Slot } from '@/room/catalog';
 import { defaultLayout, loadLocal, normalize, saveLocal, type Layout } from '@/room/layout';
+import { lightAt, seasonAt } from '@/room/clock';
 import { roomLayout, saveRoomLayout } from '@/api/kid';
 import { childBadges } from '@/api/study';
 import { listLabAttempts } from '@/api/lab';
 import { useKidStore } from '@/store/kid';
 
 /**
- * 首页：我的小书屋（3D，铺满全屏）。打开就是，不用登录。
- *   左边是剖开的房子：点书桌 → 课本，书架 → 故事馆（纸艺立体书），望远镜 → 星辰学院，荣誉墙 / 作品架 → 勋章、作品
- *   右边是院子和学习助手的小屋：助手只在院子和小屋里活动，互动（喂食、玩、摸头、装扮、猜拳、猜谜、聊天……）从 frontadmin 搬来
- *   「装扮书屋」：只换款式——每件家具、墙纸、地板、房子外观、院子、灯光；学习积分攒够了解锁新款式
+ * 首页：我的小书屋（3D，铺满全屏，镜头不转不缩放）。打开就是，不用登录（没登录用这台设备的体验账号）。
+ *   房子：平时看外面，点房子进屋（屋里主要是学习）：书桌 → 课本，书架 → 故事馆，望远镜 → 星辰学院，电视 → 视频库，宝箱 → 单词，荣誉墙 / 作品架 → 勋章、作品；
+ *         在屋里点院子 / 侧滑后退 / Esc 出门
+ *   院子和学习助手的小屋：在院子里和助手玩（喂食、玩、摸头、装扮、猜拳、猜谜、聊天……从 frontadmin 搬来）；助手可以跟着进出房子
+ *   白天黑夜、春夏秋冬跟着设备时间（room/clock.ts）
+ *   「装扮书屋」：只换款式——每件家具、墙纸、地板、房子外观；学习积分攒够了解锁新款式
  */
 
 const kid = useKidStore();
@@ -143,7 +146,7 @@ const decorating = ref(false);
 const selected = ref<Pick | null>(null);
 const card = ref<{ title: string; empty: string; rows: { icon: string; name: string; sub: string }[] } | null>(null);
 const no3d = ref(false);
-/** 进屋了（平时在外面看房子，点房子或“进屋”按钮进去） */
+/** 进屋了（平时在外面看房子，点房子进去） */
 const inside = ref(false);
 const INSIDE_KEY = 'sb-room-inside';
 const flatEntries = SLOTS.filter((s) => s.feature);
@@ -212,7 +215,7 @@ const CHAT: Record<string, string> = {
 
 // ---------------------------------------------------------------- 点家具
 function needSetup() {
-    h.say('这里要先登录哦。点右上角的「登录」。', 5000);
+    h.say('现在连不上服务器，等一下再来看吧。也可以请爸爸妈妈点右上角的「登录」。', 5000);
 }
 
 function onPick(slot: Slot) {
@@ -275,8 +278,19 @@ let updated = 0;
 let saveTimer = 0;
 /** 有改动还没存到后端 */
 let dirty = false;
+/** 天色和季节跟着设备时间（不存进布局；每分钟看一次，变了就换） */
+const sky = reactive({ light: lightAt(), yard: seasonAt() });
+let skyTimer = 0;
+function tickSky() {
+    const light = lightAt();
+    const yard = seasonAt();
+    if (light === sky.light && yard === sky.yard) return;
+    sky.light = light;
+    sky.yard = yard;
+    apply();
+}
 function apply() {
-    scene.value?.setLayout(toRaw(layout));
+    scene.value?.setLayout({ ...toRaw(layout), light: sky.light, yard: sky.yard });
 }
 function changed() {
     updated = Date.now();
@@ -339,9 +353,8 @@ function setStyle(slot: string, id: string) {
     layout.styles = { ...layout.styles, [slot]: id };
     changed();
 }
-function setTheme(kind: 'wall' | 'floor' | 'house' | 'yard' | 'light', id: string) {
-    if (kind === 'light') layout.light = id as Layout['light'];
-    else layout[kind] = id;
+function setTheme(kind: 'wall' | 'floor' | 'house', id: string) {
+    layout[kind] = id;
     changed();
 }
 function resetLayout() {
@@ -351,8 +364,11 @@ function resetLayout() {
 }
 
 let welcomeTimer = 0;
+/** 页面已经离开（onMounted 里等网络时孩子就点走了：后面的定时器别再建） */
+let disposed = false;
 onMounted(async () => {
     window.addEventListener('keydown', onKey);
+    skyTimer = window.setInterval(tickSky, 60_000);
     try {
         scene.value = new RoomScene(host.value!, {
             onPick,
@@ -374,6 +390,7 @@ onMounted(async () => {
     } catch {
         no3d.value = true;
     }
+    scene.value?.setPetFollow(h.followHome.value);
     try {
         if (route.query.in === '1' || sessionStorage.getItem(INSIDE_KEY)) scene.value?.setInside(true, true);
     } catch {
@@ -386,15 +403,18 @@ onMounted(async () => {
     const tutorReady = kid.bound ? h.tutor.load(kid.childId).catch(() => undefined) : Promise.resolve();
     await loadLayout(kid.childId !== firstId);
     await tutorReady;
+    if (disposed) return;
     setupPet();
     void loadDyn();
     const name = kid.child?.nickname || kid.child?.name || '';
-    welcomeTimer = window.setTimeout(() => !h.bubble.value && h.react({ key: 'wave', prop: '👋' }, name ? `${name}，欢迎回到小书屋！点一点我，或者点房子进屋看看。` : '欢迎来到小书屋！点一点我，或者点房子进屋看看。', 5000), 900);
+    welcomeTimer = window.setTimeout(() => !h.bubble.value && h.react({ key: 'wave', prop: '👋' }, name ? `${name}，欢迎回到小书屋！点房子进屋学习，在院子里可以和我玩。` : '欢迎来到小书屋！点房子进屋学习，在院子里可以和我玩。', 5000), 900);
 });
 onBeforeUnmount(() => {
+    disposed = true;
     window.removeEventListener('keydown', onKey);
     clearTimeout(saveTimer);
     clearTimeout(welcomeTimer);
+    clearInterval(skyTimer);
     // 先拆掉场景再补存：补存时服务器上的更新也只写本机，不会去动已经拆掉的场景
     scene.value?.dispose();
     scene.value = null;

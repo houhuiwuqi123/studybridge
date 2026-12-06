@@ -47,7 +47,8 @@ export interface Parent {
   status: number;
   created_on: number;
 }
-export type ChildOption = Pick<Child, 'id' | 'name' | 'nickname' | 'avatar' | 'grade' | 'interests'>;
+/** guest：孩子端的体验账号（没有家长） */
+export type ChildOption = Pick<Child, 'id' | 'name' | 'nickname' | 'avatar' | 'grade' | 'interests'> & { guest?: boolean };
 
 export const childOptions = () => get<ChildOption[]>('family/child/options');
 export const listChild = (params: Record<string, any>) => get<PageData<Child>>('family/child/list', params);

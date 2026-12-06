@@ -25,6 +25,7 @@
                             <button type="button" role="menuitem" @click="play"><span>🎾</span>玩一会</button>
                             <button type="button" role="menuitem" @click="pat"><span>🫳</span>摸摸头</button>
                             <button type="button" role="menuitem" @click="follow"><span>🐾</span>跟我走</button>
+                            <button type="button" role="menuitem" :aria-pressed="followHome" @click="toggleFollowHome"><span>🏠</span>{{ followHome ? '跟我进屋 ✓' : '不进屋' }}</button>
                             <button type="button" role="menuitem" @click="view = 'wardrobe'"><span>🎩</span>装扮</button>
                             <button type="button" role="menuitem" @click="view = 'rps'"><span>✊</span>猜拳</button>
                             <button type="button" role="menuitem" @click="openRiddle"><span>🧩</span>猜谜语</button>
@@ -100,7 +101,7 @@ import { OUTFIT_SLOTS } from '@/utils/pet';
 import type { Helper } from './useHelper';
 
 const props = defineProps<{ h: Helper }>();
-const { tutor, pet, lv, mood, menu, view, rps, riddle, MOODS, RPS, petTitle, outfitsOf, toggleMute, openChat, feed, play, pat, follow, wear, throwRps, openRiddle, nextRiddle, guess, tell } = props.h;
+const { tutor, pet, lv, mood, menu, view, rps, riddle, MOODS, RPS, petTitle, outfitsOf, toggleMute, openChat, feed, play, pat, follow, followHome, toggleFollowHome, wear, throwRps, openRiddle, nextRiddle, guess, tell } = props.h;
 </script>
 
 <style scoped>

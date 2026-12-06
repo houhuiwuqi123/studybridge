@@ -245,7 +245,7 @@ func CourseLessonPracticeSubmit(r *ghttp.Request) (any, error) {
 
 // bookFileFor 当前账号能看的孩子 + 这本书的家庭电子课本 + 它的内容指纹
 func bookFileFor(r *ghttp.Request) (*bookFileRow, string, error) {
-	_, fam, err := familyOfChild(r)
+	fam, err := familyForRead(r)
 	if err != nil {
 		return nil, "", err
 	}

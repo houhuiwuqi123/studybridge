@@ -1,7 +1,11 @@
 <template>
-    <div ref="stageRef" class="stage" @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointercancel="onUp">
+    <div ref="stageRef" class="stage" @pointerdown="onDown" @pointerup="onUp" @pointercancel="onUp">
+        <!-- 能换角度看的跨页：点按钮换角度（不用手指拖着转书，拖动只用来翻页） -->
+        <div v-if="viewDirs.length && !closed" class="views" data-hit>
+             <button v-for="d in viewDirs" :key="d.label" :class="['vbtn', { on: d.dir && isNow(d.dir) }]" @click.stop="lookFrom(d.dir)">{{ d.label }}</button>
+        </div>
         <div class="world" :style="{ transform: `translate(-50%, -50%) scale(${scale})` }">
-            <div class="book" :class="{ dragging }" :style="bookStyle">
+            <div class="book" :style="bookStyle">
                 <!-- 硬封面板：书页四周露出来的一圈 -->
                 <div v-show="!closed || opening" class="board left" :style="{ backgroundColor: coverColor }" />
                 <div class="board right" :style="{ backgroundColor: coverColor }" />
@@ -40,7 +44,7 @@ import LeafStrip from './LeafStrip.vue';
 import PopLayer from './items/PopLayer.vue';
 import { loadAssets, spreadAssets } from './assets';
 import { provideBook } from './context';
-import { DIR_VIEW } from './views';
+import { DIR_VIEW, isDirView } from './views';
 import { PAGE_W, type Dir, type PageSpec, type PopItem, type Spread, type View } from './types';
 
 /**
@@ -87,7 +91,6 @@ const scale = ref(1);
 const fit = () => {
     scale.value = Math.min(window.innerWidth / 1290, window.innerHeight / 930);
 };
-const dragging = ref(false);
 const bookStyle = computed(() => {
     const [px, py] = view.pivot ?? [600, 400];
     const z = view.zoom ?? 1;
@@ -283,34 +286,36 @@ provideBook({
     tap: (it) => emit('tap', it),
 });
 
-// ---------------------------------------------------------------- 手势：能转的跨页拖着转书，不能转的左右滑翻页
+// ---------------------------------------------------------------- 手势：书不跟着手指转（转动很影响体验），左右滑翻页；
+// 要从不同角度看的跨页（观察物体）用按钮换角度
 const stageRef = ref<HTMLElement | null>(null);
-let start: { x: number; y: number; pitch: number; yaw: number; id: number } | null = null;
+let start: { x: number; y: number; id: number } | null = null;
+/** 能整圈转着看的跨页才给按钮（只是稍微倾斜一点的跨页不需要） */
+const viewDirs = computed<{ dir: Dir | null; label: string }[]>(() => {
+    const f = cur.value?.free;
+    if (!f || (f.yaw?.[1] ?? 30) < 90) return [];
+    return [
+        { dir: 'front', label: '👀 从前面看' },
+        { dir: 'left', label: '👈 从左边看' },
+        { dir: 'right', label: '👉 从右边看' },
+        { dir: 'top', label: '⬇️ 从上面看' },
+        { dir: null, label: '↩️ 放回去' },
+    ];
+});
+const isNow = (d: Dir) => isDirView(view, d);
+function lookFrom(d: Dir | null) {
+    if (d) setView(d);
+    else setView(cur.value?.view ?? DEFAULT_VIEW);
+}
 function onDown(e: PointerEvent) {
     if (closed.value || busy.value || (e.target as HTMLElement).closest('[data-hit]')) return;
-    start = { x: e.clientX, y: e.clientY, pitch: view.pitch, yaw: view.yaw, id: e.pointerId };
-    if (cur.value?.free) {
-        dragging.value = true;
-        stageRef.value?.setPointerCapture(e.pointerId);
-    }
-}
-function onMove(e: PointerEvent) {
-    if (!start || !dragging.value || !cur.value?.free) return;
-    const f = cur.value.free;
-    const [y0, y1] = f.yaw ?? [-30, 30];
-    const [p0, p1] = f.pitch ?? [10, 80];
-    view.yaw = Math.max(y0, Math.min(y1, start.yaw + (e.clientX - start.x) * 0.35));
-    view.pitch = Math.max(p0, Math.min(p1, start.pitch - (e.clientY - start.y) * 0.3));
-    emit('view', { ...view });
+    start = { x: e.clientX, y: e.clientY, id: e.pointerId };
 }
 function onUp(e: PointerEvent) {
     if (!start) return;
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
-    if (dragging.value) {
-        dragging.value = false;
-        if (cur.value?.free?.spring) setView(cur.value.view ?? DEFAULT_VIEW);
-    } else if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) {
         // 往左滑 = 往后翻
         emit('swipe', dx < 0 ? 1 : -1);
     }
@@ -328,6 +333,33 @@ void props;
 </script>
 
 <style scoped>
+.views {
+    position: absolute;
+    left: 50%;
+    bottom: max(110px, calc(env(safe-area-inset-bottom) + 100px));
+    transform: translateX(-50%);
+    z-index: 25;
+    display: flex;
+    gap: 8px;
+    padding: 6px;
+    border-radius: 999px;
+    background: rgba(251, 245, 233, 0.92);
+    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.15);
+}
+.vbtn {
+    min-height: 44px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: #fff;
+    color: #3a2c1c;
+    font-size: 16px;
+    font-weight: 800;
+    cursor: pointer;
+}
+.vbtn.on {
+    background: #ffd66b;
+}
 .stage {
     position: fixed;
     inset: 0;
@@ -354,9 +386,6 @@ void props;
     transition:
         transform 0.9s cubic-bezier(0.45, 0.05, 0.25, 1),
         transform-origin 0.9s cubic-bezier(0.45, 0.05, 0.25, 1);
-}
-.book.dragging {
-    transition: none;
 }
 .board {
     position: absolute;

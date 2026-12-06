@@ -797,6 +797,19 @@ func familyOfChild(r *ghttp.Request) (*account.Child, int64, error) {
 	return c, fam, nil
 }
 
+// familyForRead 只读电子课本用：孩子端的体验账号没有家长、没有家庭，看平台提供的电子课本（上传、设置、删除仍走 familyOfChild，只给家长）
+func familyForRead(r *ghttp.Request) (int64, error) {
+	c, err := account.ChildOr404(r, r.Get("child_id").Int64())
+	if err != nil {
+		return 0, err
+	}
+	if c.Guest == 1 {
+		return platformFamily, nil
+	}
+	_, fam, err := familyOfChild(r)
+	return fam, err
+}
+
 // platformFamily 平台电子课本的 family_id：管理员给平台教材上传的 PDF（以及部署时导入的课程库）放这里，所有家庭共用
 const platformFamily = 0
 
@@ -862,7 +875,7 @@ func fileSha(ctx context.Context, f *bookFileRow) (string, error) {
 
 // CourseBookFile GET course/book/file
 func CourseBookFile(r *ghttp.Request) (any, error) {
-	_, fam, err := familyOfChild(r)
+	fam, err := familyForRead(r)
 	if err != nil {
 		return nil, err
 	}

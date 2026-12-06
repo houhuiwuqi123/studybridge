@@ -56,6 +56,8 @@ type Child struct {
 	Birthday  string   `json:"birthday"`
 	Interests []string `json:"interests"`
 	SysUserId int64    `json:"sys_user_id"`
+	// 孩子端的体验账号（没有家长，长期不用会被清理）
+	Guest int `json:"guest"`
 	Status    int      `json:"status"`
 	Points    int      `json:"points"`
 	Streak    int      `json:"streak"`

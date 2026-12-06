@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"time"
 
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
@@ -17,6 +18,7 @@ import (
 	"studybridge/internal/service/asset"
 	"studybridge/internal/service/course"
 	"studybridge/internal/service/story"
+	"studybridge/internal/service/llm"
 	"studybridge/internal/service/video"
 )
 
@@ -41,6 +43,18 @@ func Run(ctx context.Context) error {
 	// 内容自动化：每天早上检查一次
 	story.StartScheduler()
 	video.StartScheduler(c.SaveVideoQuestionsFunc)
+	// 孩子端体验账号：每天调大模型有次数上限；长期不用的每天清理一次
+	llm.Guard = c.GuestAiGuard
+	go func() {
+		for {
+			if n, err := c.CleanupGuests(context.Background()); err != nil {
+				g.Log().Warning(ctx, "清理体验账号失败:", err)
+			} else if n > 0 {
+				g.Log().Info(ctx, "清理了长期不用的体验账号:", n)
+			}
+			time.Sleep(24 * time.Hour)
+		}
+	}()
 	// 后台任务只给发起它的人看
 	resp.OwnerOf = func(r *ghttp.Request) string {
 		if se := account.Current(r); se != nil && se.User != nil {
@@ -56,6 +70,8 @@ func Run(ctx context.Context) error {
 	s.Group("/admin", func(group *ghttp.RouterGroup) {
 		group.Middleware(middleware.CORS)
 		group.POST("/auth/login", resp.H(c.Login))
+		// 孩子端没登录时领体验账号（按 IP 限次数）
+		group.POST("/auth/guest", resp.H(c.KidGuest))
 		group.GET("/health", resp.H(health))
 		group.GET("/asset/pick", resp.H(c.AssetPick))
 
@@ -74,6 +90,7 @@ func Run(ctx context.Context) error {
 			group.GET("/kid/room", resp.H(c.KidRoom))
 			group.POST("/kid/room/save", resp.H(c.KidRoomSave))
 			group.POST("/kid/room/reset", resp.H(c.KidRoomReset))
+			group.POST("/kid/guest/grade", resp.H(c.KidGuestGrade))
 			// 家庭
 			group.GET("/family/child/options", resp.H(c.ChildOptions))
 			group.GET("/family/child/list", resp.H(c.ChildList))

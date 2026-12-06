@@ -94,6 +94,8 @@ func SystemUserList(r *ghttp.Request) (any, error) {
 		return nil, err
 	}
 	m := store.Sys("sys_user u").Ctx(ctx).Safe().LeftJoin("sys_dept d", "d.id = u.dept_id")
+	// 孩子端的体验账号不列（没有家长，长期不用会自动清理）
+	m = m.Where("u.username NOT REGEXP ?", guestUserPattern)
 	if v := r.Get("keyword").String(); v != "" {
 		m = m.Where(m.Builder().WhereLike("u.username", "%"+v+"%").WhereOrLike("u.nickname", "%"+v+"%").WhereOrLike("u.phone", "%"+v+"%"))
 	}

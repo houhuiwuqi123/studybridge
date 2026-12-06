@@ -45,7 +45,7 @@ export const observeLesson: PopLesson = {
           { t: 'title', text: '观察物体', sub: '小红和小明吵起来了' },
           { t: 'text', text: '星期一早上，校车开进学校，停在大转盘上。小红站在车的前面，小明站在车的左边。' },
           { t: 'text', text: '他们看到的校车，样子一样吗？', size: 'big' },
-          { t: 'tip', text: '按住书拖一拖，可以把书转过来、放低、抬高，从不同的位置看。' },
+          { t: 'tip', text: '点书下面的按钮，可以从前面、左边、右边、上面看。' },
         ],
       },
       right: { bg: '#eef3e2' },
@@ -92,7 +92,7 @@ export const observeLesson: PopLesson = {
         {
           say: '先走到小红那里。把眼睛放低，从前面看。',
           focus: ['red'],
-          task: { type: 'view', dir: 'front', hint: '按住书往下拖，把眼睛放低，从正前方看校车' },
+          task: { type: 'view', dir: 'front', hint: '点下面的「从前面看」，从正前方看校车' },
         },
         {
           say: '小红看到的是哪一幅？',
@@ -106,7 +106,7 @@ export const observeLesson: PopLesson = {
         {
           say: '再走到小明那里。把书转过来，从左边看。',
           focus: ['ming'],
-          task: { type: 'view', dir: 'left', hint: '按住书往左拖，把书转过来，从左边看校车' },
+          task: { type: 'view', dir: 'left', hint: '点下面的「从左边看」，从左边看校车' },
         },
         {
           say: '小明看到的又是哪一幅？',
@@ -119,7 +119,7 @@ export const observeLesson: PopLesson = {
         },
         {
           say: '一只小鸟飞过，它从天上往下看，看到的校车又是什么样？我们也飞上去看看。',
-          task: { type: 'view', dir: 'top', hint: '按住书往上推，从正上方往下看' },
+          task: { type: 'view', dir: 'top', hint: '点下面的「从上面看」，从正上方往下看' },
         },
         {
           say: '小鸟看到的是哪一幅？',
@@ -190,11 +190,11 @@ export const observeLesson: PopLesson = {
         },
         {
           say: '下面一排三个，上面左边一个。把书转到正前方，自己看一看对不对。',
-          task: { type: 'view', dir: 'front', hint: '按住书往下拖，从正前方看' },
+          task: { type: 'view', dir: 'front', hint: '点下面的「从前面看」' },
         },
         {
           say: '再从左面看。把书转过来，站到左边。',
-          task: { type: 'view', dir: 'left', hint: '按住书往左拖，从左边看' },
+          task: { type: 'view', dir: 'left', hint: '点下面的「从左边看」' },
         },
         {
           say: '左面看到的是：下面两个，上面右边一个。为什么上面的方块在右边？因为站在左边看，物体的前面在你的右手边。',
@@ -203,7 +203,7 @@ export const observeLesson: PopLesson = {
         },
         {
           say: '最后从上面往下看。',
-          task: { type: 'view', dir: 'top', hint: '按住书往上推，从上往下看' },
+          task: { type: 'view', dir: 'top', hint: '点下面的「从上面看」' },
         },
         {
           say: '从上面看，能看到每个方块的顶面：前面一排三个，后面右边藏着的那一个也看到了。',

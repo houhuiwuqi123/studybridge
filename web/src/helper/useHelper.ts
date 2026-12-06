@@ -191,6 +191,8 @@ export function useHelper(getScene: () => RoomScene | null) {
   const follow = () => {
     if (mood.value === 'sleepy') return say(rand(SLEEP_PLAY_LINES), 3000);
     menu.value = false;
+    // 跟进屋里了：屋里是学习的地方，跟着走要到院子里
+    if (actor()?.roomBound) return say('屋里是学习的地方，我们到院子里再一起走吧！', 3000);
     actor()?.follow(20000);
     say(rand(FOLLOW_LINES), 2500);
     window.clearTimeout(followTimer);
@@ -200,6 +202,26 @@ export function useHelper(getScene: () => RoomScene | null) {
   const stopFollow = () => {
     window.clearTimeout(followTimer);
     actor()?.stopFollow();
+  };
+  /** 进出房子时跟不跟着（默认跟着；存在这台设备上） */
+  const FOLLOW_HOME_KEY = 'sb-pet-follow-home';
+  const followHome = ref(readFollowHome());
+  function readFollowHome() {
+    try {
+      return localStorage.getItem(FOLLOW_HOME_KEY) !== '0';
+    } catch {
+      return true;
+    }
+  }
+  const toggleFollowHome = () => {
+    followHome.value = !followHome.value;
+    try {
+      localStorage.setItem(FOLLOW_HOME_KEY, followHome.value ? '1' : '0');
+    } catch {
+      /* 隐私模式下忽略 */
+    }
+    getScene()?.setPetFollow(followHome.value);
+    say(followHome.value ? '好呀，你进屋我就跟着进屋陪你学习！' : '好的，你进屋学习的时候，我在院子里等你。', 3000);
   };
 
   // ---------------------------------------------------------------- 装扮
@@ -467,6 +489,8 @@ export function useHelper(getScene: () => RoomScene | null) {
     play,
     pat,
     follow,
+    followHome,
+    toggleFollowHome,
     wear,
     throwRps,
     openRiddle,

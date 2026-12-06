@@ -31,6 +31,8 @@ type Member struct {
 	ChildID int64  `json:"child_id"`
 	Name    string `json:"name"`
 	Avatar  string `json:"avatar"`
+	// 只能看：孩子端的体验账号（没有家长）不能发言、不能改队伍在做的星
+	WatchOnly bool `json:"-"`
 }
 
 type client struct {
@@ -187,6 +189,9 @@ func (c *client) readLoop(ctx context.Context) {
 		switch typ {
 		case "hello", "presence", "bye":
 		case "state":
+			if c.who.WatchOnly {
+				continue
+			}
 			// 队伍换到了别的星：广场上跟着变
 			if st, ok := m["state"].(map[string]any); ok {
 				course, _ := st["course"].(string)
@@ -198,6 +203,9 @@ func (c *client) readLoop(ctx context.Context) {
 				}
 			}
 		case "chat":
+			if c.who.WatchOnly {
+				continue
+			}
 			// 一秒最多一条，防刷屏
 			if time.Since(c.lastChat) < time.Second {
 				continue

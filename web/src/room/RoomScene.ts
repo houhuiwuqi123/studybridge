@@ -69,6 +69,8 @@ export class RoomScene {
   private look = TARGET.clone();
   private zoomBase = 1;
   private facadeShadow = true;
+  /** 进出房子时助手跟着 */
+  private petFollows = true;
   private floorMat = new THREE.MeshStandardMaterial({ roughness: 0.85 });
   private wallMat = new THREE.MeshStandardMaterial({ roughness: 0.95 });
   private outerMat = new THREE.MeshStandardMaterial({ roughness: 0.9, color: '#f6e7cf' });
@@ -77,9 +79,8 @@ export class RoomScene {
   private layout: Layout | null = null;
   private dyn: Dyn = { badges: [], works: [], night: false };
   private petName = '小智';
-  private yaw = YAW0;
-  private yawTarget = YAW0;
-  private zoom = 1;
+  // 镜头固定不转（用户要求画面不转动、不缩放）
+  private readonly yaw = YAW0;
   private raf = 0;
   private clock = new THREE.Clock();
   private last = 0;
@@ -89,7 +90,7 @@ export class RoomScene {
   private selected: Pick | null = null;
   private ring: THREE.Mesh;
   private pointers = new Map<number, { x: number; y: number }>();
-  private down: { x: number; y: number; t: number; hit: Hit | null; yaw: number; moved: boolean; pinch: number; zoom: number; holdTimer: number; rub: number[]; lastX: number } | null = null;
+  private down: { x: number; y: number; t: number; hit: Hit | null; moved: boolean; holdTimer: number; rub: number[]; lastX: number } | null = null;
   private hoverTag: string | null = null;
   private hoverAt = 0;
   /** 拎着助手时最近的地面位置（算松手速度，快就甩出去） */
@@ -345,6 +346,7 @@ export class RoomScene {
       this.pet.addTo(this.scene);
       this.pet.setImage(image);
       this.pet.setLight(this.layout?.light ?? 'day');
+      if (this.petFollows && this.inside) this.pet.placeInRoom();
       this.pet.onLand = (l) => {
         if (!l.caught) this.ev.onPet?.({ type: 'land', bounces: l.bounces });
       };
@@ -416,10 +418,16 @@ export class RoomScene {
     if (on) this.setInside(true);
     this.nodes.forEach((n) => n.tag && (n.tag.visible = !on));
     if (!on) this.select(null);
-    this.yawTarget = YAW0;
   }
 
   // ---------------------------------------------------------------- 进屋 / 出门
+  /** 助手跟不跟着进出房子；改了马上生效（在屋里打开就进来，关掉就回院子） */
+  setPetFollow(on: boolean) {
+    this.petFollows = on;
+    if (!this.pet) return;
+    if (on && this.inside) this.pet.enterRoom();
+    else if (!on) this.pet.leaveRoom();
+  }
   get inside() {
     return this.openTarget === 1;
   }
@@ -428,6 +436,11 @@ export class RoomScene {
     const t = on ? 1 : 0;
     if (t === this.openTarget) return;
     this.openTarget = t;
+    // 助手跟着进出（可以在助手菜单里关掉）
+    if (this.petFollows && this.pet) {
+      if (on) this.pet.enterRoom();
+      else this.pet.leaveRoom();
+    }
     if (this.reduced || instant) {
       this.open = t;
       this.applyOpen();
@@ -522,7 +535,7 @@ export class RoomScene {
     const T = this.look;
     this.camera.position.set(T.x + Math.sin(this.yaw) * Math.cos(pitch) * r, T.y + Math.sin(pitch) * r, T.z + Math.cos(this.yaw) * Math.cos(pitch) * r);
     this.camera.lookAt(T);
-    this.camera.zoom = this.zoom * this.zoomBase;
+    this.camera.zoom = this.zoomBase;
     this.camera.updateProjectionMatrix();
   }
 
@@ -532,14 +545,12 @@ export class RoomScene {
     const t = this.clock.getElapsedTime();
     const dt = Math.min(0.1, t - this.last);
     this.last = t;
-    this.yaw += (this.yawTarget - this.yaw) * 0.12;
     if (this.open !== this.openTarget) {
       this.open += Math.sign(this.openTarget - this.open) * Math.min(Math.abs(this.openTarget - this.open), dt * 0.9);
       this.applyOpen();
     }
     // 家具的名字牌：进屋了才显示（装扮时也不显示）
     const tags = this.open > 0.95 && !this.decorating;
-    if (!this.down && this.yawTarget !== YAW0 && !this.decorating) this.yawTarget += (YAW0 - this.yawTarget) * 0.01;
     this.placeCamera();
     this.nodes.forEach((n) => {
       n.obj.children.forEach((c) => {
@@ -594,6 +605,8 @@ export class RoomScene {
         return { pick: { kind: 'slot', id: sid }, point: h.point };
       }
       const part = o.userData.part as string | undefined;
+      // 在屋里：点到院子里的东西（树、篱笆、花、助手的小屋）才出门；点到空草地不算（点家具没点准时别误出门）
+      if (this.inside && !this.decorating && (part === 'pethouse' || (part === 'yard' && !o.userData.ground))) return { pick: { kind: 'yard' }, point: h.point, exit: true };
       if (part === 'pethouse') return { pick: { kind: 'pet' }, point: h.point, house: true };
       if (part === 'wall' || part === 'floor' || part === 'house' || part === 'yard') return { pick: { kind: part }, point: h.point };
     }
@@ -615,12 +628,10 @@ export class RoomScene {
   private onDown = (e: PointerEvent) => {
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+    // 第二根手指：不缩放（画面固定），只取消这次点击
     if (this.pointers.size === 2) {
-      const [a, b] = [...this.pointers.values()];
       if (this.down) {
         clearTimeout(this.down.holdTimer);
-        this.down.pinch = Math.hypot(a.x - b.x, a.y - b.y);
-        this.down.zoom = this.zoom;
         this.down.hit = null;
         this.down.moved = true;
       }
@@ -629,7 +640,7 @@ export class RoomScene {
     const hit = this.hit(e);
     const g = this.onGround(e);
     if (g) this.pet?.setFollowPoint(g.x, g.z);
-    const d = { x: e.clientX, y: e.clientY, t: performance.now(), hit, yaw: this.yawTarget, moved: false, pinch: 0, zoom: this.zoom, holdTimer: 0, rub: [] as number[], lastX: e.clientX };
+    const d = { x: e.clientX, y: e.clientY, t: performance.now(), hit, moved: false, holdTimer: 0, rub: [] as number[], lastX: e.clientX };
     // 按住助手不动一小会儿 → 拎起来；飞在空中时一按就接住
     if (hit?.pick.kind === 'pet' && !hit.house && this.pet && !this.decorating) {
       const take = () => {
@@ -661,17 +672,13 @@ export class RoomScene {
         const h = this.hit(e);
         const slot = h?.pick.kind === 'slot' ? this.nodes.get(h.pick.id)?.slot : null;
         this.hoverTag = slot?.feature ? slot.id : null;
-        this.renderer.domElement.style.cursor = (slot && (slot.feature || this.decorating)) || h?.pick.kind === 'pet' || h?.enter ? 'pointer' : 'grab';
+        this.renderer.domElement.style.cursor = (slot && (slot.feature || this.decorating)) || h?.pick.kind === 'pet' || h?.enter || h?.exit ? 'pointer' : 'default';
         // 鼠标在助手身上来回摸
         if (h?.pick.kind === 'pet' && !h.house) this.rub(e.clientX);
       }
       return;
     }
-    if (this.pointers.size === 2 && d.pinch) {
-      const [a, b] = [...this.pointers.values()];
-      this.zoom = Math.max(0.85, Math.min(2.4, (d.zoom * Math.hypot(a.x - b.x, a.y - b.y)) / d.pinch));
-      return;
-    }
+    if (this.pointers.size === 2) return;
     // 拎着助手
     if (this.pet?.held) {
       if (g) {
@@ -694,7 +701,7 @@ export class RoomScene {
       this.rub(e.clientX);
       return;
     }
-    this.yawTarget = Math.max(YAW0 - 0.35, Math.min(YAW0 + 0.35, d.yaw - dx * 0.003));
+    // 画面不跟着手指转（3D 但视角固定）
   };
 
   /** 来回摸：方向变 3 次算摸了一下 */
@@ -763,6 +770,7 @@ export class RoomScene {
     if (!hit || hit.pick.kind !== 'pet') this.ev.onTapOther?.();
     if (!hit) return;
     if (hit.enter) return this.setInside(true);
+    if (hit.exit) return this.setInside(false);
     if (hit.pick.kind === 'slot') {
       const n = this.nodes.get(hit.pick.id);
       if (n) {
@@ -788,9 +796,9 @@ export class RoomScene {
     }
   };
 
+  /** 滚轮不缩放：只拦住，免得页面跟着滚 */
   private onWheel = (e: WheelEvent) => {
     e.preventDefault();
-    this.zoom = Math.max(0.85, Math.min(2.4, this.zoom * (e.deltaY > 0 ? 0.92 : 1.08)));
   };
 
   /** 点到的家具弹一下 */
@@ -843,4 +851,6 @@ interface Hit {
   house?: boolean;
   /** 在外面点到了房子：进屋 */
   enter?: boolean;
+  /** 在屋里点到了院子：出门 */
+  exit?: boolean;
 }

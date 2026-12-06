@@ -121,16 +121,17 @@ export interface YardStyle {
   ground2: string;
   path: string;
   fence: string;
-  tree: 'round' | 'autumn' | 'pine' | 'palm';
+  tree: 'round' | 'autumn' | 'pine';
   flowers: string[];
   /** 页面背景（天空）：白天的上下两种颜色 */
   sky: [string, string];
 }
+/** 院子的四季：不让孩子选，跟着设备日期走（见 clock.ts） */
 export const YARDS: YardStyle[] = [
   { id: 'spring', name: '春天草地', unlock: 0, swatch: '#8fd17f', ground: '#9fd88a', ground2: '#8bcb78', path: '#ead7b0', fence: '#fffaf0', tree: 'round', flowers: ['#f29bb2', '#f5c542', '#ffffff'], sky: ['#bfe6ff', '#eaf7ff'] },
   { id: 'autumn', name: '秋天果园', unlock: 0, swatch: '#e9a54a', ground: '#d8c27a', ground2: '#cdb46a', path: '#e9d3a8', fence: '#c98a55', tree: 'autumn', flowers: ['#e85d4a', '#f5a742'], sky: ['#ffe2bd', '#fff4e3'] },
-  { id: 'snow', name: '冬天雪地', unlock: 60, swatch: '#e9f2fa', ground: '#f4f8fc', ground2: '#e3edf6', path: '#cfdbe6', fence: '#a86c3d', tree: 'pine', flowers: [], sky: ['#cfe2f3', '#f1f6fb'] },
-  { id: 'beach', name: '海边沙滩', unlock: 150, swatch: '#f3dca5', ground: '#f3dca5', ground2: '#ead09a', path: '#fff3d6', fence: '#3fb5a8', tree: 'palm', flowers: ['#f29bb2'], sky: ['#9fdcf5', '#e6f8ff'] },
+  { id: 'snow', name: '冬天雪地', unlock: 0, swatch: '#e9f2fa', ground: '#f4f8fc', ground2: '#e3edf6', path: '#cfdbe6', fence: '#a86c3d', tree: 'pine', flowers: [], sky: ['#cfe2f3', '#f1f6fb'] },
+  { id: 'summer', name: '夏天草地', unlock: 0, swatch: '#78c260', ground: '#86cf6e', ground2: '#78c260', path: '#e6d2a6', fence: '#fffaf0', tree: 'round', flowers: ['#f5c542', '#e85d4a', '#ffffff'], sky: ['#9fd6ff', '#e3f4ff'] },
 ];
 
 export const LIGHTS: { id: Layout['light']; name: string; emoji: string }[] = [

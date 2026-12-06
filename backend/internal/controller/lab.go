@@ -578,7 +578,7 @@ func LabRoomWS(r *ghttp.Request) (any, error) {
 	if s.Member != nil && s.Member.Role == "child" {
 		var c *account.Child
 		if err := g.Model("family_child").Ctx(ctx).Where("id", s.Member.Id).Scan(&c); err == nil && c != nil {
-			who = room.Member{ChildID: c.Id, Name: c.DisplayName(), Avatar: c.Avatar}
+			who = room.Member{ChildID: c.Id, Name: c.DisplayName(), Avatar: c.Avatar, WatchOnly: c.Guest == 1}
 		}
 	} else if s.Member != nil {
 		name, _ := g.Model("family_parent").Ctx(ctx).Where("id", s.Member.Id).Value("name")
@@ -617,7 +617,8 @@ func LabRoomWS(r *ghttp.Request) (any, error) {
 	if who.Avatar == "" {
 		who.Avatar = "🙂"
 	}
-	meta := room.Meta{Course: r.Get("course").String(), Node: r.Get("node").String(), Public: r.Get("public").Bool()}
+	// 体验账号只能看：不能开公开到广场的队伍
+	meta := room.Meta{Course: r.Get("course").String(), Node: r.Get("node").String(), Public: r.Get("public").Bool() && !who.WatchOnly}
 	room.Default.Serve(ctx, conn, code, who, meta)
 	r.Exit()
 	return nil, nil

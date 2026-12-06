@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import { PlushPet, type PetPose } from '@/components/tutor/pet3d/plush';
 import { GROUND, PET_DOOR, PET_HOUSE, PET_INSIDE, YARD } from './yard';
 
+/** 大房子的门（右墙，朝着院子）：门外站的地方、进门后在屋里站的地方（门边，不挡家具） */
+const ROOM_DOOR_OUT = { x: 6.7, z: 2.6 };
+const ROOM_SPOT = { x: 4.2, z: 3.1 };
+
 /**
  * 学习助手住在院子里：用 frontadmin 的 3D 毛绒形象（PlushPet，嵌进书屋场景里画）。
  * 只在院子和自己的小屋里活动：自己溜达、回小屋睡觉、出门；可以被拎起来放到院子别处、甩出去（撞到篱笆弹回来）；
@@ -39,6 +43,14 @@ export class PetActor {
   private brain: Partial<PetPose> = {};
   held = false;
   inside = false;
+  /** 跟着孩子进了大房子（屋里是学习的地方，助手在门边陪着；院子才是玩耍的地方） */
+  inRoom = false;
+  /** 要跟着进屋（往门口走的路上孩子又出门、或关了“跟我进屋”，就不进了） */
+  private wantRoom = false;
+  /** 在屋里，或者正往大房子门口走：自己溜达、回小屋、拎起来、跟我走都先不管（不然走去门口的路线会被打断） */
+  get roomBound() {
+    return this.inRoom || this.wantRoom;
+  }
   following = false;
   private followUntil = 0;
   private followPt: Point | null = null;
@@ -173,7 +185,7 @@ export class PetActor {
 
   /** 在院子里随便走到一个地方 */
   wander() {
-    if (this.held || this.following || this.fly) return false;
+    if (this.held || this.following || this.fly || this.roomBound) return false;
     if (this.inside) return this.comeOut(), true;
     this.walk([randomSpot(this.where())]);
     return true;
@@ -181,7 +193,7 @@ export class PetActor {
 
   /** 回小屋（睡觉 / 躲起来）：在小屋旁边的话先走到门前，再进门 */
   goHome(then?: () => void) {
-    if (this.inside) return then?.();
+    if (this.inside || this.roomBound) return then?.();
     this.following = false;
     const front = PET_HOUSE.z1 + BODY + 0.3;
     const route: Point[] = [];
@@ -207,7 +219,57 @@ export class PetActor {
     this.zzz.visible = on && this.inside;
   }
 
+  // ---------------------------------------------------------------- 跟着进出大房子
+  /** 跟孩子进屋：在院子里先走到大房子门口，进门后站到屋里门边（在小屋里就先出来） */
+  enterRoom(then?: () => void) {
+    if (this.inRoom) return then?.();
+    this.following = false;
+    this.fly = null;
+    this.held = false;
+    this.liftTarget = 0;
+    this.wantRoom = true;
+    const go = () => {
+      if (!this.wantRoom) return;
+      this.walk([ROOM_DOOR_OUT], () => {
+        if (!this.wantRoom) return;
+        this.inRoom = true;
+        this.route = [];
+        this.pos.set(ROOM_SPOT.x, ROOM_SPOT.z);
+        this.heading = Math.PI / 4;
+        then?.();
+      });
+    };
+    if (this.inside) this.comeOut(go);
+    else go();
+  }
+  /** 直接站在屋里（打开书屋时已经在屋里） */
+  placeInRoom() {
+    this.wantRoom = true;
+    this.inside = false;
+    this.group.visible = true;
+    this.inRoom = true;
+    this.route = [];
+    this.pos.set(ROOM_SPOT.x, ROOM_SPOT.z);
+  }
+  /** 跟孩子出门：从大房子门口出来，回到院子里 */
+  leaveRoom(then?: () => void) {
+    if (!this.inRoom) {
+      // 还在往门口走（或刚从小屋出来）：不进了，就停在院子里
+      if (this.wantRoom) {
+        this.wantRoom = false;
+        this.route = [];
+        this.onArrive = null;
+      }
+      return then?.();
+    }
+    this.wantRoom = false;
+    this.inRoom = false;
+    this.pos.set(ROOM_DOOR_OUT.x, ROOM_DOOR_OUT.z);
+    this.walk([randomSpot(ROOM_DOOR_OUT)], then);
+  }
+
   follow(ms: number) {
+    if (this.roomBound) return;
     if (this.inside) this.comeOut();
     this.following = true;
     this.followUntil = performance.now() + ms;
@@ -229,7 +291,7 @@ export class PetActor {
   // ---------------------------------------------------------------- 拎起来、甩出去
   /** 拎起来；在空中被抓住算“接住了”。返回 false = 拎不起来（在小屋里） */
   grab(): false | 'held' | 'caught' {
-    if (this.inside) return false;
+    if (this.inside || this.roomBound) return false;
     const caught = !!this.fly;
     if (this.fly) {
       this.fly = null;
@@ -385,8 +447,13 @@ export class PetActor {
     return true;
   }
 
+  /** 脚下的高度：院子地面，屋里是房间地板（比院子高 0.3） */
+  private get floorY() {
+    return this.inRoom ? 0 : GROUND;
+  }
+
   private place() {
-    this.group.position.set(this.pos.x, GROUND + this.lift, this.pos.y);
+    this.group.position.set(this.pos.x, this.floorY + this.lift, this.pos.y);
     // 进出小屋：门和墙都比助手矮，走到门口附近慢慢弯腰变小，在小屋里一直保持小的；被拎着、飞着、跟着走时不缩
     let duck = 1;
     if (!this.held && !this.fly && !this.following) {
@@ -411,7 +478,7 @@ export class PetActor {
   /** 头顶在屏幕上的位置（气泡跟着它） */
   headWorld() {
     // 往后仰、弯腰时头顶低一些
-    return new THREE.Vector3(this.pos.x, GROUND + this.lift + this.height * Math.cos(this.card ? 0 : LEAN) * this.group.scale.y + 0.25, this.pos.y);
+    return new THREE.Vector3(this.pos.x, this.floorY + this.lift + this.height * Math.cos(this.card ? 0 : LEAN) * this.group.scale.y + 0.25, this.pos.y);
   }
   where() {
     return { x: this.pos.x, z: this.pos.y };
@@ -426,7 +493,7 @@ export class PetActor {
   /** 点到哪：头 / 肚子 / 脚 */
   partAt(y: number): 'head' | 'belly' | 'foot' {
     // 往后仰了，竖直方向的高度短一点；弯腰进门时也变小
-    const k = (y - (GROUND + this.lift)) / (this.height * Math.cos(this.card ? 0 : LEAN) * this.group.scale.y);
+    const k = (y - (this.floorY + this.lift)) / (this.height * Math.cos(this.card ? 0 : LEAN) * this.group.scale.y);
     return k > 0.56 ? 'head' : k > 0.16 ? 'belly' : 'foot';
   }
 

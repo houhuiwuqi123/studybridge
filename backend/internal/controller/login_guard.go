@@ -37,7 +37,8 @@ var (
 )
 
 // peerIP 计数用的来源地址：不信请求自己带的 X-Forwarded-For（可以随便伪造，换一个就绕过了限制）
-// 只有从本机来的请求（本机 Nginx 转发）才用 X-Real-IP——Nginx 会用真实地址覆盖它
+// 只有从本机来的请求（本机 Nginx 转发）才用 X-Real-IP——Nginx 反代必须配 proxy_set_header X-Real-IP $remote_addr; 覆盖它，
+// 否则访客自己带的 X-Real-IP 会原样到这里（能绕过登录锁定和体验账号限流）；不配时所有人都算 127.0.0.1（共用一个计数）
 func peerIP(r *ghttp.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
