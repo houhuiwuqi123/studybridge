@@ -20,6 +20,8 @@
         <!-- 顶上只留右边的登录 / 设置（左上角什么都不放；换款式点家具、墙、地板，长按房子换外观） -->
         <div class="hud">
             <div class="actions">
+                <!-- 换装扮的锁：默认锁着（点摆设只会晃一晃、皮球能踢），打开了才弹款式、能长按挪家具；出门自动锁上 -->
+                <button v-if="!no3d" :class="['pill', 'lock', { open: editable }]" :aria-label="editable ? '锁上装扮' : '打开装扮'" :aria-pressed="editable" @click="toggleEdit">{{ editable ? '🔓🎨' : '🔒' }}</button>
                 <!-- 体验账号也显示“登录”：请家长登录，把这台设备设置给自己的孩子 -->
                 <button class="pill" :title="kid.token && !kid.guest ? '这台设备' : '登录'" @click="router.push('/setup')">{{ kid.token && !kid.guest ? '⚙️' : '🔑 登录' }}</button>
             </div>
@@ -92,6 +94,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, toRaw, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { petSound } from '@/utils/petSound';
 import StylePicker from '@/room/StylePicker.vue';
 import HelperMenu from '@/helper/HelperMenu.vue';
 import HelperChat from '@/helper/HelperChat.vue';
@@ -332,6 +335,17 @@ async function loadLayout(reapply: boolean) {
     }
 }
 
+// ---------------------------------------------------------------- 换装扮的锁
+const editable = ref(false);
+function setEditable(on: boolean) {
+    editable.value = on;
+    scene.value?.setEditable(on);
+    if (!on) picker.value = null;
+}
+function toggleEdit() {
+    setEditable(!editable.value);
+    if (!h.tutor.muted && h.tutor.config.sfx_enabled) petSound(editable.value ? 'pop' : 'boing', h.tutor.config.sfx_volume, h.tutor.config.avatar);
+}
 // ---------------------------------------------------------------- 换款式（没有单独的“装扮”模式：点摆设 / 墙 / 地板，长按家具松手，长按房子）
 function setStyle(slot: string, id: string) {
     layout.styles = { ...layout.styles, [slot]: id };
@@ -422,6 +436,7 @@ onMounted(async () => {
             onInside: (v) => {
                 inside.value = v;
                 if (!v) picker.value = null; // Esc / 侧滑出门：屋里家具的款式框别留在外景上
+                if (!v && editable.value) setEditable(false); // 出门就锁上
                 syncInsideUrl(v);
                 // 记住在屋里：去书桌、书架这些页面再回来，还在屋里（关掉重开才回到外面）
                 try {
@@ -532,6 +547,14 @@ onBeforeUnmount(() => {
     align-items: flex-start;
     pointer-events: none;
     z-index: 20;
+}
+.pill.lock {
+    min-width: 52px;
+    font-size: 20px;
+}
+.pill.lock.open {
+    background: #ffe27a;
+    box-shadow: 0 0 0 3px #f5a742;
 }
 .actions {
     pointer-events: auto;

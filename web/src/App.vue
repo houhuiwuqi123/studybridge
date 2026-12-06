@@ -25,7 +25,10 @@ async function checkVersion() {
         const { id } = (await r.json()) as { id?: string };
         if (!id || id === __BUILD_ID__ || sessionStorage.getItem(TRIED) === id) return;
         sessionStorage.setItem(TRIED, id);
-        location.replace(`${location.pathname}?v=${id}${location.hash}`);
+        // 只换 v，地址上别的参数（比如试镜头角度的 ?pitch=）留着
+        const q = new URLSearchParams(location.search);
+        q.set('v', id);
+        location.replace(`${location.pathname}?${q}${location.hash}`);
     } catch {
         /* 断网时就用现在的 */
     }

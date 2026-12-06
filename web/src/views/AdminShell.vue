@@ -45,7 +45,7 @@
                             </template>
                         </div>
                     </div>
-                    <PopLessonPlayer v-if="pop" :lesson="pop.lesson" :emoji="pop.emoji" :sub="pop.sub" cover-color="#2c3e66" :helper="helper.emoji" :voice="helper.voice" :homework="pop.homework" @done="finish(true)" @close="finish(false)" />
+                    <PopLessonPlayer v-if="pop" :lesson="pop.lesson" :emoji="pop.emoji" :sub="pop.sub" cover-color="#2c3e66" :helper="pop.noHelper ? '' : helper.emoji" :voice="helper.voice" :homework="pop.homework" @done="finish(true)" @close="finish(false)" />
                 </n-dialog-provider>
             </n-notification-provider>
         </n-message-provider>
@@ -57,7 +57,6 @@ import { computed, defineAsyncComponent, onMounted, provide, reactive, ref, shal
 import { useRoute, useRouter } from 'vue-router';
 import { dateZhCN, zhCN } from 'naive-ui';
 import PopLessonPlayer from '@/book/PopLessonPlayer.vue';
-import { helperAsset } from '@/book/assets';
 import { getTutorConfig } from '@/api/ai';
 import { findPopLesson } from '@/book/lessons/observe';
 import { starLesson } from '@/book/academy';
@@ -96,7 +95,7 @@ const meta = computed<PageMeta>(() => {
     return { ...m, page: cache.get(route.path)! };
 });
 
-const pop = shallowRef<{ lesson: PopLesson; emoji: string; sub: string; homework?: boolean; resolve: (done: boolean) => void } | null>(null);
+const pop = shallowRef<{ lesson: PopLesson; emoji: string; sub: string; homework?: boolean; noHelper?: boolean; resolve: (done: boolean) => void } | null>(null);
 
 /** 立体书里讲课的是孩子自己的学习助手：名字、样子（自定义形象用图片）、声音 */
 const HELPER_EMOJI: Record<string, string> = { owl: '🦉', robot: '🤖', panda: '🐼', fox: '🦊', cat: '🐱', rabbit: '🐰', dino: '🦖' };
@@ -124,7 +123,9 @@ function openPop(course: string, node: KNode, lesson: Lesson): Promise<boolean> 
     if (!c) return Promise.resolve(false);
     return new Promise((resolve) => {
         pop.value = {
-            lesson: starLesson(course as CourseKey, node, lesson, kid.child?.nickname || kid.child?.name || '你', { name: helper.name, asset: helperAsset(helper.emoji, helper.image) }),
+            lesson: starLesson(course as CourseKey, node, lesson),
+            // 星辰学院的书里不出现学习助手（字幕条上也不放它的头像）
+            noHelper: true,
             emoji: c.icon,
             sub: `${c.name} · 一颗知识星`,
             resolve,

@@ -17,7 +17,7 @@ const SIDE = new THREE.Vector3(1, 0, -1).normalize();
 /** 天空背景：离镜头对准点多远、多宽、多高（镜头往下看约 35°，地平线大约在屏幕上方 1/5 处，所以天只露出一条） */
 const SKY_D = 12.5;
 const SKY_W = 44;
-const SKY_H = 9;
+const SKY_H = 22; // 镜头放平以后天空露得多，立高一些
 /** 飘落的东西在这个范围里（院子 + 房子周围，房子里面不下） */
 const BOX = { x0: -9, x1: 17, z0: -9, z1: 9, top: 9 };
 const inHouse = (x: number, z: number) => Math.abs(x) < 5.6 && Math.abs(z) < 5.6;
@@ -94,10 +94,26 @@ export class Ambience {
     const y = this.yard!;
     const c = document.createElement('canvas');
     c.width = 1024;
-    c.height = 210;
+    // 贴图和天空板一样的比例（不然竖着拉长）：原来的画只占离地 BAND 个单位那一段，上面接着画天顶的颜色
+    const BAND = 9;
+    const H = 210;
+    c.height = Math.round((H * SKY_H) / BAND);
     const ctx = c.getContext('2d')!;
     const W = c.width;
-    const H = c.height;
+    const top = this.mode === 'night' ? '#141a3a' : this.mode === 'dusk' ? '#6b5ca5' : y.sky[0];
+    ctx.fillStyle = top;
+    ctx.fillRect(0, 0, W, c.height);
+    if (this.mode === 'night') {
+      // 高处也有星星
+      for (let i = 0; i < 120; i++) {
+        ctx.globalAlpha = 0.4 + ((i * 37) % 10) / 20;
+        ctx.fillStyle = '#fff6d0';
+        ctx.fillRect((i * 151.7) % W, (i * 61.3) % (c.height - H), i % 9 === 0 ? 3 : 2, i % 9 === 0 ? 3 : 2);
+      }
+      ctx.globalAlpha = 1;
+    }
+    ctx.save();
+    ctx.translate(0, c.height - H);
     const g = ctx.createLinearGradient(0, 0, 0, H);
     if (this.mode === 'night') {
       g.addColorStop(0, '#141a3a');
@@ -142,7 +158,7 @@ export class Ambience {
       // 被挖掉的地方补回夜空颜色
       ctx.globalCompositeOperation = 'destination-over';
       ctx.fillStyle = '#1d2650';
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(sx - 40, my - 40, 80, 80);
       ctx.globalCompositeOperation = 'source-over';
     } else if (this.mode === 'dusk') {
       ctx.fillStyle = 'rgba(255,170,90,0.95)';
@@ -169,6 +185,7 @@ export class Ambience {
     const dark = this.mode === 'night' ? 0.45 : this.mode === 'dusk' ? 0.75 : 1;
     hill(H * 0.88, 22, shade(y.ground2, dark * 0.78), 1.3);
     hill(H * 0.95, 14, shade(y.ground, dark * 0.86), 4.1);
+    ctx.restore();
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     this.skyMat.map?.dispose();

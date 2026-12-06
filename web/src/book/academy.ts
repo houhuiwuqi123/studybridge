@@ -4,7 +4,8 @@ import type { LessonSpread, PopHomework, PopItem, PopLesson, PopStep, Print } fr
 
 /**
  * 星辰学院“听老师讲”的立体书课（参考 The Folded Atlas 的讲法：翻开时纸板布景立起来、纸偶出场说话、关键处停下来让孩子动手）。
- * 整本书是一个故事：孩子和学习助手一起飞到这颗知识星上，一页一页地发现它的秘密，最后回到书屋自己动手（2026-12-06：讲知识用讲故事的方式）。
+ * 整本书是一个故事：“我们”一起飞到这颗知识星上，一页一页地发现它的秘密，最后回到书屋自己动手（2026-12-06：讲知识用讲故事的方式）。
+ * 书摆在正中间；不放学习助手和小朋友的纸偶；左页是一幅图 + 一句话（像图画书），细节靠朗读、字幕、翻盖和机关。
  * 星辰学院本身还是原来的页面（views/Academy.vue 直接用 frontadmin 的），只有教学这一步翻开书：
  *   starLesson 把一颗知识星的课（情境、核心、真实任务、谁在做、动手做）排成几跨页；讲完回到原页面做小检查
  * 课的内容以后由大模型按孩子年龄生成（接口 lab/star/lesson，格式不变），这里只负责排成立体书
@@ -12,8 +13,17 @@ import type { LessonSpread, PopHomework, PopItem, PopLesson, PopStep, Print } fr
 
 const NIGHT = '#22305a';
 const PAPER = '#fbf5e9';
-const BOT = 'bot';
-const KID = 'kid';
+/** “谁在做”那页的职业图标 */
+const ROLE_EMOJI: Record<CourseKey, string> = { ai: '👩‍💻', science: '🔬', robot: '🧑‍🔧', ethics: '🧑‍⚖️' };
+/** 第一页上点了出发的星星 */
+const GO = 'go-star';
+/** 每门课左页第一幅图 */
+const HERO: Record<CourseKey, string> = { ai: 'academy.screen', science: 'academy.bulb', robot: 'academy.rover', ethics: 'academy.scale' };
+/** 左页的一句话：只要第一句、不超过 24 个字（长的交给朗读和字幕） */
+function short(text: string, max = 24) {
+  const first = (text.match(/[^。！？!?]+[。！？!?]?/) ?? [text])[0].trim();
+  return first.length > max ? `${first.slice(0, max - 1)}…` : first;
+}
 
 /** 每门课的布景：远处的背景板颜色 + 中间立着的道具 */
 const SCENE: Record<CourseKey, { sky: string; props: PopItem[] }> = {
@@ -66,111 +76,76 @@ function sentences(text: string, max = 60): string[] {
   return out.length ? out : [text];
 }
 
-/** 讲课的伙伴：默认是星辰学院的机器人小星；孩子端传孩子自己的学习助手（名字 + 纸偶） */
-export interface Guide {
-  name: string;
-  asset: string;
-}
-export function starLesson(key: CourseKey, node: KNode, l: Lesson, kidName = '你', guide: Guide = { name: '小星', asset: 'academy.bot' }): PopLesson {
+export function starLesson(key: CourseKey, node: KNode, l: Lesson): PopLesson {
   const c = COURSES.find((x) => x.key === key)!;
   const scene = SCENE[key];
   const plate = (i: number) => `${c.code} · ${node.en} · PLATE ${String(i).padStart(2, '0')}`;
-  const kid: PopItem = { kind: 'stand', id: KID, asset: 'person.kid-green', x: 1080, y: 690, w: 54, label: kidName, hidden: true };
-  const bot: PopItem = { kind: 'stand', id: BOT, asset: guide.asset, x: 760, y: 680, w: 66, label: guide.name, hidden: true };
+  // 书摆在正中间（以两页的中缝为中心；原来对着右页中间，整本书偏左）
+  const PIVOT: [number, number] = [600, 520];
   const spreads: LessonSpread[] = [];
+  /** 左页是一幅图 + 一句话（长的话交给朗读和字幕），像图画书 */
+  const picture = (asset: string, caption: string, w = 300): Print[] => [
+    { t: 'img', asset, w },
+    { t: 'text', text: short(caption), size: 'big' },
+  ];
 
-  // 1. 故事开场：布景立起来，孩子和小星走进来，小星把问题抛出来
+  // 1. 故事开场：布景立起来，抛出问题；点一点星星出发
   const hook = sentences(l.hook);
   spreads.push({
     title: '故事',
     left: {
       bg: PAPER,
-      prints: [
-        { t: 'kicker', text: plate(1), color: c.color },
-        { t: 'title', text: node.name, sub: `${c.icon} ${c.name} · 一颗知识星` },
-        { t: 'text', text: l.hook },
-        { t: 'note', icon: '🤔', title: '想一想', text: node.question, color: '#fff4c9' },
-      ],
+      prints: [{ t: 'kicker', text: plate(1), color: c.color }, { t: 'title', text: node.name, sub: `${c.icon} ${c.name}` }, ...picture(HERO[key], node.question)],
     },
     right: { bg: '#f3ead7' },
-    items: [backdrop(scene.sky), ...scene.props, kid, bot],
-    view: { pitch: 46, yaw: -10, pivot: [900, 520] },
+    items: [backdrop(scene.sky), ...scene.props, { kind: 'stand', id: GO, asset: 'decor.star', x: 900, y: 690, w: 70 }],
+    view: { pitch: 46, yaw: -6, pivot: PIVOT },
     free: { yaw: [-60, 60], pitch: [15, 75] },
     steps: [
-      {
-        say: `从前有一天晚上，${kidName === '你' ? '一个小朋友' : kidName}趴在书屋的窗边看星星，看着看着，想起了一件事……`,
-      },
-      {
-        say: hook[0],
-        acts: [
-          { op: 'move', id: KID, to: [1220, 790], ms: 0 },
-          { op: 'show', id: KID },
-          { op: 'move', id: KID, to: [1080, 690], ms: 1600, walk: true },
-        ],
-      },
-      ...hook.slice(1).map((s): PopStep => ({ say: s })),
-      {
-        say: `这时候，${guide.name}跳了出来：“别急，我带你飞到「${node.name}」这颗星上，答案就藏在那里！”`,
-        who: BOT,
-        acts: [{ op: 'move', id: BOT, to: [640, 780], ms: 0 }, { op: 'show', id: BOT }, { op: 'move', id: BOT, to: [760, 680], ms: 1400, walk: true }, { op: 'hop', id: BOT }],
-      },
-      { say: `先想一想：${node.question}`, who: BOT, focus: [KID] },
-      { say: `想好了吗？点一点${guide.name}，我们出发！`, task: { type: 'tap', id: BOT, hint: `点一点${guide.name}` } },
+      { say: '从前有一天晚上，我们趴在书屋的窗边看星星，看着看着，想起了一件事……' },
+      ...hook.map((s): PopStep => ({ say: s })),
+      { say: `先想一想：${node.question}`, focus: [GO] },
+      { say: `答案就藏在「${node.name}」这颗星上。点一点星星，我们出发！`, focus: [GO], task: { type: 'tap', id: GO, hint: '点一点星星' }, acts: [{ op: 'hop', id: GO }] },
     ],
   });
 
-  // 2. 原来是这样：每个要点藏在一个翻盖下面，掀一个讲一个
+  // 2. 原来是这样：每个秘密藏在一扇小门（翻盖）后面，推开一扇讲一个
   const points = l.points.slice(0, 3);
   const flapX = points.length === 3 ? [720, 900, 1080] : points.length === 2 ? [790, 1010] : [900];
   const COLORS = ['#4a90d9', '#e85d4a', '#5bb36a'];
   const NUM = ['①', '②', '③'];
-  const leftPrints: Print[] = [
-    { t: 'kicker', text: plate(2), color: c.color },
-    { t: 'title', text: '原来是这样', sub: node.desc },
-  ];
-  if (l.words?.length) leftPrints.push({ t: 'cards', items: l.words.slice(0, 4).map((w) => ({ term: w.term, en: w.en, def: w.def })) });
-  else leftPrints.push({ t: 'tip', text: `右边有几扇小门，推开一扇，${guide.name}讲一个秘密。` });
+  const ORD = ['第一个', '第二个', '第三个'];
   spreads.push({
     title: '原来是这样',
-    left: { bg: PAPER, prints: leftPrints },
+    left: { bg: PAPER, prints: [{ t: 'kicker', text: plate(2), color: c.color }, { t: 'title', text: '原来是这样' }, ...picture('academy.star-open', `推开小门，找到 ${points.length} 个秘密`)] },
     right: { bg: '#f3ead7' },
     items: [
       backdrop(scene.sky, [node.name]),
       ...points.map((pt, i): PopItem => ({ kind: 'flap', id: `pt${i}`, x: flapX[i], y: 560, w: 170, h: 240, cover: NUM[i], color: COLORS[i], under: { t: 'text', text: pt, size: 'small' } })),
-      { ...bot, hidden: false, x: 1140, y: 760, w: 56 },
     ],
-    view: { pitch: 38, yaw: 0, pivot: [900, 520] },
+    view: { pitch: 38, yaw: 0, pivot: PIVOT },
     free: { yaw: [-40, 40], pitch: [10, 70] },
     steps: points.flatMap((pt, i): PopStep[] => [
       {
         say:
           i === 0
-            ? `呼——他们降落在「${node.name}」上。星星上有 ${points.length} 扇小门，每扇门后面都藏着一个秘密。先推开第一扇。`
+            ? `呼——我们降落在「${node.name}」上。星星上有 ${points.length} 扇小门，每扇门后面都藏着一个秘密。先推开第一扇。`
             : i === points.length - 1
               ? '还剩最后一扇门，推开它！'
               : `第 ${i + 1} 扇门在这里，推开看看。`,
         focus: [`pt${i}`],
         task: { type: 'open', id: `pt${i}`, hint: `推开 ${NUM[i]} 号小门` },
       },
-      { say: `${i === 0 ? '第一个' : i === 1 ? '第二个' : '第三个'}秘密是：${pt}`, who: BOT, focus: [`pt${i}`] },
+      { say: `${ORD[i]}秘密是：${pt}`, focus: [`pt${i}`] },
     ]),
   });
 
   // 3. 真实任务：一件真实发生过的事，先猜再揭晓（预测 → 观察 → 解释）
   const m = l.mission;
   if (m) {
-    const setup = sentences(m.setup);
     spreads.push({
       title: '真实任务',
-      left: {
-        bg: PAPER,
-        prints: [
-          { t: 'kicker', text: `真实任务 · ${m.tag}`, color: '#e85d4a' },
-          { t: 'title', text: m.title },
-          { t: 'text', text: m.setup, size: 'small' },
-          { t: 'note', icon: '❓', title: '你猜呢？', text: m.ask, color: '#fde3dc' },
-        ],
-      },
+      left: { bg: PAPER, prints: [{ t: 'kicker', text: `真实任务 · ${m.tag}`, color: '#e85d4a' }, { t: 'title', text: m.title }, ...picture('academy.rocket', m.ask, 240)] },
       right: { bg: '#e9eef7' },
       items: [
         backdrop(NIGHT),
@@ -178,13 +153,12 @@ export function starLesson(key: CourseKey, node: KNode, l: Lesson, kidName = '�
         { kind: 'stand', asset: 'academy.planet', x: 1080, y: 250, w: 110, lift: 150 },
         { kind: 'stand', asset: 'decor.star', x: 720, y: 240, w: 40, lift: 180 },
         { kind: 'flap', id: 'reveal', x: 900, y: 680, w: 420, h: 150, cover: '揭晓：真实发生了什么', color: '#2c3e66', under: { t: 'text', text: m.reveal, size: 'small' } },
-        { ...bot, hidden: false, x: 680, y: 560, w: 56 },
       ],
-      view: { pitch: 42, yaw: 8, pivot: [900, 480] },
+      view: { pitch: 42, yaw: 8, pivot: PIVOT },
       free: { yaw: [-50, 50], pitch: [10, 72] },
       steps: [
-        { say: `他们接着往前飞，看见远处有一枚火箭。${guide.name}说：“给你讲一件真实发生过的事——${m.title}。”`, focus: ['rocket'], acts: [{ op: 'hop', id: 'rocket' }] },
-        ...setup.map((s): PopStep => ({ say: s })),
+        { say: `我们接着往前飞，看见远处有一枚火箭。给你讲一件真实发生过的事——${m.title}。`, focus: ['rocket'], acts: [{ op: 'hop', id: 'rocket' }] },
+        ...sentences(m.setup).map((s): PopStep => ({ say: s, focus: ['rocket'] })),
         { say: '你先猜一猜。', ask: { q: m.ask, options: m.options.map((t) => ({ text: t })), answer: m.answer, explain: '' } },
         { say: '掀开下面的盖子，看看真实发生了什么。', focus: ['reveal'], task: { type: 'open', id: 'reveal', hint: '掀开“揭晓”' } },
         ...sentences(m.reveal).map((s): PopStep => ({ say: s, focus: ['reveal'] })),
@@ -197,28 +171,22 @@ export function starLesson(key: CourseKey, node: KNode, l: Lesson, kidName = '�
     const items: PopItem[] = [backdrop(scene.sky), ...scene.props.slice(0, 1)];
     const steps: PopStep[] = [];
     if (l.role) {
-      items.push({ kind: 'panel', id: 'role', x: 760, y: 560, w: 220, h: 200, color: '#fff6e2', pattern: 'dots', emoji: '🧑‍🚀', lines: [l.role.name] });
-      steps.push({ say: `飞回地球的路上，他们路过一间亮着灯的屋子，里面的人每天都在做这件事，他们是${l.role.name}。`, focus: ['role'] }, ...sentences(l.role.does).map((s): PopStep => ({ say: s, focus: ['role'] })));
+      items.push({ kind: 'panel', id: 'role', x: 760, y: 560, w: 220, h: 200, color: '#fff6e2', pattern: 'dots', emoji: ROLE_EMOJI[key], lines: [l.role.name] });
+      steps.push(
+        { say: `飞回地球的路上，我们路过一间亮着灯的屋子，里面的人每天都在做这件事，他们是${l.role.name}。`, focus: ['role'] },
+        ...sentences(l.role.does).map((s): PopStep => ({ say: s, focus: ['role'] })),
+      );
     }
     if (l.deeper) {
       items.push({ kind: 'flap', id: 'deeper', x: 1040, y: 580, w: 220, h: 260, cover: '再深一点', color: '#8e6cc9', under: { t: 'text', text: l.deeper, size: 'small' } });
-      steps.push({ say: '还想知道更多吗？掀开「再深一点」。', focus: ['deeper'], task: { type: 'open', id: 'deeper', hint: '掀开“再深一点”' } }, ...sentences(l.deeper).map((s): PopStep => ({ say: s, who: BOT, focus: ['deeper'] })));
+      steps.push({ say: '还想知道更多吗？掀开「再深一点」。', focus: ['deeper'], task: { type: 'open', id: 'deeper', hint: '掀开“再深一点”' } }, ...sentences(l.deeper).map((s): PopStep => ({ say: s, focus: ['deeper'] })));
     }
-    items.push({ ...kid, hidden: false, x: 900, y: 740, w: 50 });
     spreads.push({
       title: '谁在做',
-      left: {
-        bg: PAPER,
-        prints: [
-          { t: 'kicker', text: plate(4), color: c.color },
-          { t: 'title', text: '真实世界里', sub: `「${node.name}」用在哪儿` },
-          ...(l.role ? [{ t: 'note', icon: '🧑‍🔧', title: l.role.name, text: l.role.does, color: '#e9f2fb' } as Print] : []),
-          { t: 'tip', text: l.deeper ? '右边“再深一点”是给想多知道一些的你准备的。' : '长大以后，你也可以做这样的工作。' },
-        ],
-      },
+      left: { bg: PAPER, prints: [{ t: 'kicker', text: plate(4), color: c.color }, { t: 'title', text: '真实世界里' }, ...picture('academy.gears', l.role ? l.role.name : `「${node.name}」用在哪儿`, 240)] },
       right: { bg: '#f3ead7' },
       items,
-      view: { pitch: 40, yaw: -6, pivot: [900, 520] },
+      view: { pitch: 40, yaw: -6, pivot: PIVOT },
       free: { yaw: [-40, 40], pitch: [10, 70] },
       steps,
     });
@@ -227,30 +195,23 @@ export function starLesson(key: CourseKey, node: KNode, l: Lesson, kidName = '�
   // 5. 动手做：拉条一格一格拉过去（准备 → 动手 → 说说发现）
   spreads.push({
     title: '动手做',
-    left: {
-      bg: PAPER,
-      prints: [
-        { t: 'kicker', text: plate(5), color: c.color },
-        { t: 'title', text: '动手做', sub: '在家就能做' },
-        { t: 'text', text: l.tryit },
-        { t: 'tip', text: '做完拍张照，请爸爸妈妈帮你记下来，作品会放到书屋的作品架上。' },
-      ],
-    },
+    left: { bg: PAPER, prints: [{ t: 'kicker', text: plate(5), color: c.color }, { t: 'title', text: '动手做' }, ...picture('academy.bulb', '在家就能做', 200)] },
     right: { bg: '#f3ead7' },
     items: [
       backdrop(scene.sky),
       { kind: 'stand', asset: 'academy.bulb', x: 760, y: 360, w: 66, lift: 60 },
       { kind: 'pull', id: 'go', x: 900, y: 650, len: 420, stops: ['准备', '动手', '说说发现'], color: c.color },
-      { ...kid, hidden: false, x: 1060, y: 520, w: 56 },
-      { ...bot, hidden: false, x: 760, y: 530, w: 56 },
+      // 完整做法藏在翻盖里：家长照着准备材料时能看到
+      { kind: 'flap', id: 'how', x: 1060, y: 420, w: 200, h: 220, cover: '📋 怎么做', color: '#5bb36a', under: { t: 'text', text: l.tryit, size: 'small' } },
     ],
-    view: { pitch: 40, yaw: 0, pivot: [900, 520] },
+    view: { pitch: 40, yaw: 0, pivot: PIVOT },
     free: { yaw: [-40, 40], pitch: [10, 70] },
     steps: [
-      { say: `回到书屋，天已经亮了。${guide.name}眨眨眼睛：“故事讲完啦，现在轮到你当小科学家！”`, who: BOT, acts: [{ op: 'hop', id: BOT }] },
-      ...sentences(l.tryit).map((s): PopStep => ({ say: s, who: BOT })),
+      { say: '回到书屋，天已经亮了。故事讲完啦，现在轮到你当小科学家！' },
+      { say: '掀开「怎么做」，看看要准备什么。', focus: ['how'], task: { type: 'open', id: 'how', hint: '掀开“怎么做”' } },
+      ...sentences(l.tryit).map((s): PopStep => ({ say: s, focus: ['how'] })),
       { say: '准备好了就拉一下拉条，一格一格拉到「说说发现」。', focus: ['go'], task: { type: 'set', id: 'go', value: 2, hint: '把拉条拉到“说说发现”' } },
-      { say: '做完以后，把你的发现讲给爸爸妈妈听，也可以讲给我听！', who: BOT, acts: [{ op: 'hop', id: KID }] },
+      { say: '做完以后，把你的发现讲给爸爸妈妈听吧！做完拍张照，作品会放到书屋的作品架上。' },
     ],
   });
 

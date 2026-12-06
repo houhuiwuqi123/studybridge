@@ -31,7 +31,9 @@ router.onError((err, to) => {
   const key = 'sb-chunk-reload';
   if (sessionStorage.getItem(key) === to.fullPath) return;
   sessionStorage.setItem(key, to.fullPath);
-  location.replace(`${location.pathname}?r=${Date.now()}#${to.fullPath}`);
+  const q = new URLSearchParams(location.search);
+  q.set('r', String(Date.now()));
+  location.replace(`${location.pathname}?${q}#${to.fullPath}`);
 });
 
 export default router;

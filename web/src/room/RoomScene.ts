@@ -22,6 +22,15 @@ const TARGET = new THREE.Vector3(4.2, 0.6, -0.4);
 /** 进屋后镜头对着房间中间、推近一些 */
 const INSIDE_TARGET = new THREE.Vector3(0.2, 1.0, 0.2);
 const INSIDE_ZOOM = 1.45;
+/**
+ * 镜头往下看的角度（度）：越小越平视。外面 24°（原来 35.5° 偏俯视），进屋 30°（太平了看不到地板）。
+ * 试效果：地址上加 ?pitch=20（外面的角度，屋里自动多 6°），比如 /kid/?pitch=20#/
+ */
+const PITCH_OUT = (() => {
+  const q = Number(new URLSearchParams(location.search).get('pitch'));
+  return (Number.isFinite(q) && q >= 8 && q <= 60 ? q : 24) * (Math.PI / 180);
+})();
+const PITCH_IN = PITCH_OUT + 6 * (Math.PI / 180);
 
 export type Pick = { kind: 'slot'; id: string } | { kind: 'wall' | 'floor' | 'house' | 'yard' | 'pet' | 'note' };
 /** 屏幕上的位置（相对页面，弹出款式框用） */
@@ -79,6 +88,11 @@ export class RoomScene {
   private openTarget = 0;
   private look = TARGET.clone();
   private zoomBase = 1;
+  private pitch = PITCH_OUT;
+  /** 能不能换款式、挪家具（右上角的锁；默认锁着，免得随便一碰就弹出款式框） */
+  private editable = false;
+  /** 被踢的皮球：在地上滚、弹 */
+  private roll: { n: Node; vx: number; vz: number; vy: number; y: number; x: number; z: number; bumped: boolean } | null = null;
   private facadeShadow = true;
   /** 进出房子时助手跟着 */
   private petFollows = true;
@@ -392,12 +406,11 @@ export class RoomScene {
   /** 正在晃的家具（被助手碰了一下） */
   private wobbles: { n: Node; t: number }[] = [];
   /** 屋里地上挡路的家具（地毯这种平铺的能踩），已经加上助手身体的半径 */
-  private blockers() {
-    const R = 0.45;
+  private blockers(R = 0.45, skip = '') {
     const out: { x0: number; x1: number; z0: number; z1: number }[] = [];
     this.nodes.forEach((n) => {
       const s = n.slot;
-      if (s.place !== 'floor') return;
+      if (s.place !== 'floor' || s.id === skip) return;
       const p = this.posOf(s);
       const odd = (s.rot ?? 0) % 2 === 1;
       const hw = (odd ? s.d : s.w) / 2 + R;
@@ -451,8 +464,7 @@ export class RoomScene {
         if (!this.roomFree(to.x, to.z, rects) || !this.roomPath(from, to, rects)) continue;
         return pet.roomWalk([to], () => {
           if (this.nodes.get(s.id) !== n) return then?.();
-          this.wobbles = this.wobbles.filter((w) => w.n !== n);
-          this.wobbles.push({ n, t: 0 });
+          this.wobble(n);
           then?.(s);
         });
       }
@@ -470,6 +482,117 @@ export class RoomScene {
     }
     return false;
   }
+  wobble(n: Node) {
+    if (this.roll?.n === n || this.moving?.n === n) return;
+    this.wobbles = this.wobbles.filter((w) => w.n !== n);
+    this.wobbles.push({ n, t: 0 });
+  }
+
+  /** 踢皮球：从点的那一边往外踢，边滚边弹，碰到墙、家具弹回来，停下的地方记下来 */
+  private kick(n: Node, at: THREE.Vector3) {
+    if (this.roll || this.moving) return;
+    const p = this.posOf(n.slot);
+    let dx = p.x - at.x;
+    let dz = p.z - at.z;
+    let d = Math.hypot(dx, dz);
+    // 点在正上方：顺着镜头往里踢
+    if (d < 0.08) {
+      dx = -Math.sin(this.yaw);
+      dz = -Math.cos(this.yaw);
+      d = 1;
+    }
+    const a = Math.atan2(dz / d, dx / d) + (Math.random() - 0.5) * 0.6;
+    const v = 4 + Math.random() * 2.5;
+    // 球的子物体挪到球心上的一个支点里，转的时候绕球心转
+    if (!n.obj.userData.pivot) {
+      const pivot = new THREE.Group();
+      pivot.position.y = 0.32;
+      [...n.obj.children].forEach((c) => {
+        c.position.y -= 0.32;
+        pivot.add(c);
+      });
+      pivot.userData.slot = n.slot.id;
+      n.obj.add(pivot);
+      n.obj.userData.pivot = pivot;
+    }
+    this.wobbles = this.wobbles.filter((w) => w.n !== n);
+    this.roll = { n, x: p.x, z: p.z, y: 0, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 3.5, bumped: false };
+  }
+  private stepRoll(dt: number) {
+    const r = this.roll!;
+    const n = r.n;
+    if (this.nodes.get(n.slot.id) !== n || this.moving?.n === n) {
+      this.roll = null;
+      return;
+    }
+    const rects = this.blockers(0.34, n.slot.id);
+    // 离墙的距离和 clampPos 一样（停下来再收一次时不会跳）
+    const s = n.slot;
+    const odd = (s.rot ?? 0) % 2 === 1;
+    const mx = HALF - ((odd ? s.d : s.w) / 2 + 0.05);
+    const mz = HALF - ((odd ? s.w : s.d) / 2 + 0.05);
+    // 助手：在屋里站着的话它也挡球（碰到弹回来，它会“哎哟”一下）
+    const pet = this.pet?.inRoom ? this.pet.where() : null;
+    const hitsPet = (x: number, z: number) => !!pet && Math.hypot(x - pet.x, z - pet.z) < 0.7;
+    // 助手进屋站的地方也当挡板（和 clampPos 的“空出来”一样），停下时不会被推走
+    const hw = (odd ? s.d : s.w) / 2 + 0.05;
+    const hd = (odd ? s.w : s.d) / 2 + 0.05;
+    const spot = (x: number, z: number) => Math.hypot(Math.max(0, Math.abs(x - ROOM_SPOT.x) - hw), Math.max(0, Math.abs(z - ROOM_SPOT.z) - hd)) < 0.75;
+    const free = (x: number, z: number) => Math.abs(x) <= mx && Math.abs(z) <= mz && !rects.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1) && !hitsPet(x, z) && !spot(x, z);
+    // 分几小步走，快的时候也不穿过家具
+    const steps = 4;
+    for (let i = 0; i < steps; i++) {
+      const h = dt / steps;
+      const nx = r.x + r.vx * h;
+      const nz = r.z + r.vz * h;
+      if (!r.bumped && hitsPet(nx, nz) && !hitsPet(r.x, r.z) && Math.hypot(r.vx, r.vz) > 1) {
+        r.bumped = true;
+        this.ev.onPet?.({ type: 'poke', part: 'foot' });
+      }
+      if (free(nx, nz)) {
+        r.x = nx;
+        r.z = nz;
+      } else if (free(r.x, nz)) {
+        r.vx = -r.vx * 0.7;
+        r.z = nz;
+      } else if (free(nx, r.z)) {
+        r.vz = -r.vz * 0.7;
+        r.x = nx;
+      } else {
+        r.vx = -r.vx * 0.7;
+        r.vz = -r.vz * 0.7;
+      }
+    }
+    // 弹：重力、落地弹起来一点点
+    r.vy -= 18 * dt;
+    r.y += r.vy * dt;
+    if (r.y <= 0) {
+      r.y = 0;
+      r.vy = Math.abs(r.vy) > 1.2 ? -r.vy * 0.5 : 0;
+    }
+    // 地上滚的时候慢慢停下
+    const k = Math.max(0, 1 - (r.y > 0 ? 0.3 : 1.6) * dt);
+    r.vx *= k;
+    r.vz *= k;
+    const speed = Math.hypot(r.vx, r.vz);
+    n.obj.position.set(r.x, r.y, r.z);
+    const pivot = n.obj.userData.pivot as THREE.Object3D | undefined;
+    if (pivot && speed > 0.001) {
+      // 往前滚：绕着和速度垂直的水平轴转（支点的父物体转过方向，先把轴换到它的坐标里）
+      const axis = new THREE.Vector3(r.vz, 0, -r.vx).normalize().applyQuaternion(n.obj.quaternion.clone().invert());
+      pivot.rotateOnWorldAxis(axis, (speed * dt) / 0.32);
+    }
+    if (n.tag) n.tag.visible = false;
+    if (speed < 0.12 && r.y === 0 && r.vy === 0) {
+      this.roll = null;
+      // 存的和摆的一样：按 clampPos 收一次（助手站的地方要空着）
+      const pos = this.clampPos(n, new THREE.Vector3(r.x, 0, r.z));
+      if (this.layout) this.layout.pos = { ...this.layout.pos, [n.slot.id]: pos };
+      this.place(n, pos);
+      this.ev.onMoved?.(n.slot.id, pos);
+    }
+  }
+
   /** 被碰到的家具晃一晃再停（一秒多），晃的时候不改存下来的位置 */
   private stepWobbles(dt: number) {
     this.wobbles = this.wobbles.filter((w) => {
@@ -546,6 +669,11 @@ export class RoomScene {
   get inside() {
     return this.openTarget === 1;
   }
+  /** 打开 / 锁住换款式和挪家具 */
+  setEditable(on: boolean) {
+    this.editable = on;
+    if (!on && this.moving) this.endMove({ clientX: 0, clientY: 0 }, true);
+  }
   /** instant：不播动画，直接到位（从别的页面回来时还在屋里） */
   setInside(on: boolean, instant = false) {
     const t = on ? 1 : 0;
@@ -589,6 +717,7 @@ export class RoomScene {
     for (const o of (this.house?.userData.slopes as THREE.Object3D[] | undefined) ?? []) o.visible = k > 0.6;
     this.look.lerpVectors(TARGET, INSIDE_TARGET, e);
     this.zoomBase = 1 + (INSIDE_ZOOM - 1) * e;
+    this.pitch = PITCH_OUT + (PITCH_IN - PITCH_OUT) * e;
   }
 
   select(p: Pick | null, at?: At) {
@@ -646,7 +775,7 @@ export class RoomScene {
 
   private placeCamera() {
     const r = 40;
-    const pitch = 0.62;
+    const pitch = this.pitch;
     const T = this.look;
     this.camera.position.set(T.x + Math.sin(this.yaw) * Math.cos(pitch) * r, T.y + Math.sin(pitch) * r, T.z + Math.cos(this.yaw) * Math.cos(pitch) * r);
     this.camera.lookAt(T);
@@ -684,6 +813,7 @@ export class RoomScene {
     });
     if (this.pet) this.pet.update(dt);
     if (this.wobbles.length) this.stepWobbles(dt);
+    if (this.roll) this.stepRoll(dt);
     this.amb.update(dt, t);
     if (this.ring.visible) (this.ring.material as THREE.MeshBasicMaterial).opacity = 0.6 + Math.sin(t * 5) * 0.3;
     this.renderer.render(this.scene, this.camera);
@@ -775,18 +905,18 @@ export class RoomScene {
           if (this.down === d && !d.moved) take();
         }, 380);
     }
-    // 在屋里按住一件家具不动一小会儿 → 拿起来：拖着走就是挪位置，不动就松手是换款式
-    if (hit?.pick.kind === 'slot' && this.inside && this.open > 0.95) {
+    // 在屋里按住一件家具不动一小会儿 → 拿起来：拖着走就是挪位置，不动就松手是换款式（开了锁才行）
+    if (hit?.pick.kind === 'slot' && this.editable && this.inside && this.open > 0.95) {
       const n = this.nodes.get(hit.pick.id);
       if (n)
         d.holdTimer = window.setTimeout(() => {
-          if (this.down === d && !d.moved) this.startMove(n, e);
+          if (this.down === d && !d.moved && this.editable && this.inside && this.open > 0.95) this.startMove(n, e);
         }, 450);
     }
-    // 在外面按住房子 → 换房子外观（点一下才是进屋）
-    if (hit?.enter) {
+    // 在外面按住房子 → 换房子外观（点一下才是进屋；开了锁才行）
+    if (hit?.enter && this.editable) {
       d.holdTimer = window.setTimeout(() => {
-        if (this.down !== d || d.moved) return;
+        if (this.down !== d || d.moved || !this.editable || this.inside) return;
         d.moved = true;
         this.ev.onStyleTap?.({ kind: 'house' }, { x: e.clientX, y: e.clientY });
       }, 500);
@@ -907,10 +1037,12 @@ export class RoomScene {
     if (hit.pick.kind === 'note') return this.ev.onNote?.();
     if (hit.pick.kind === 'slot') {
       const n = this.nodes.get(hit.pick.id);
-      // 有功能的进功能；只是摆设的弹出款式（不再弹一下变大变高）
+      // 有功能的进功能；开了锁：摆设弹出款式；锁着：皮球踢一脚，别的摆设晃一晃
       if (n?.slot.feature) this.ev.onPick?.(n.slot);
-      else if (n) this.ev.onStyleTap?.(hit.pick, at);
-    } else if ((hit.pick.kind === 'wall' || hit.pick.kind === 'floor' || hit.pick.kind === 'house') && this.inside) {
+      else if (n && this.editable) this.ev.onStyleTap?.(hit.pick, at);
+      else if (n && n.style === 'ball' && this.inside) this.kick(n, hit.point);
+      else if (n && this.inside && n.slot.place !== 'flat') this.wobble(n);
+    } else if ((hit.pick.kind === 'wall' || hit.pick.kind === 'floor' || hit.pick.kind === 'house') && this.inside && this.editable) {
       // 屋里点墙 / 地板 / 房子边上：换墙纸、地板、外观
       this.ev.onStyleTap?.(hit.pick, at);
     } else if (hit.pick.kind === 'pet' && this.pet) {

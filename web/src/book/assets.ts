@@ -21,6 +21,7 @@ const base = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '');
  * 学习助手当纸偶：素材库里没有每种助手的图，用它的表情符号画在一张奶油色纸片上（emoji:🦉）；
  * 自定义形象直接用图片地址（img:https://...）
  */
+/** 学习助手做成纸偶的素材（星辰学院的书里现在不放助手；课本的立体书课以后可能用） */
 export const helperAsset = (emoji: string, imageUrl = '') => (imageUrl ? `img:${imageUrl}` : `emoji:${emoji}`);
 function localAsset(k: string): LoadedAsset | null {
   if (k.startsWith('img:')) return { url: k.slice(4), ratio: 1, name: '学习助手' };

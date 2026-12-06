@@ -42,7 +42,7 @@
         <!-- 字幕 + 控制 -->
         <div class="bar" data-hit="1">
             <div class="say">
-                <span class="who">{{ avatar }}</span>
+                <span v-if="avatar" class="who">{{ avatar }}</span>
                 <span class="text">{{ st.praise && st.phase !== 'say' ? st.praise : st.say || '……' }}</span>
             </div>
             <div class="ctrl">
