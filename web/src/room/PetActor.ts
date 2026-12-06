@@ -4,7 +4,8 @@ import { GROUND, PET_DOOR, PET_HOUSE, PET_INSIDE, YARD } from './yard';
 
 /** 大房子的门（右墙，朝着院子）：门外站的地方、进门后在屋里站的地方（门边，不挡家具） */
 const ROOM_DOOR_OUT = { x: 6.7, z: 2.6 };
-const ROOM_SPOT = { x: 4.2, z: 3.1 };
+/** 助手进屋后站的地方（挪家具时这里不让放东西） */
+export const ROOM_SPOT = { x: 4.2, z: 3.1 };
 
 /**
  * 学习助手住在院子里：用 frontadmin 的 3D 毛绒形象（PlushPet，嵌进书屋场景里画）。

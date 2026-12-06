@@ -31,8 +31,22 @@ export function useHelper(getScene: () => RoomScene | null) {
     const c = tutor.config;
     if (tutor.muted || !canSpeak || !c.tts_enabled || !c.speak_bubbles) return;
     const plain = text.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}～~]/gu, '').trim();
-    if (plain) speak(plain, { voice: c.tts_voice, rate: c.tts_rate, pitch: c.tts_pitch });
+    if (!plain) return;
+    // 孩子还没点过屏幕：iPad 不让出声（欢迎语就是这样），记下来，第一次点的时候气泡还是这句就补读
+    if (!gestured) waiting = text;
+    speak(plain, { voice: c.tts_voice, rate: c.tts_rate, pitch: c.tts_pitch });
   };
+  let gestured = false;
+  let waiting = '';
+  const GESTURES = ['touchend', 'click', 'keydown'] as const;
+  const onGesture = () => {
+    gestured = true;
+    GESTURES.forEach((e) => document.removeEventListener(e, onGesture, true));
+    const t = waiting;
+    waiting = '';
+    if (t && bubble.value === t) voice(t);
+  };
+  GESTURES.forEach((e) => document.addEventListener(e, onGesture, true));
   const toggleMute = () => {
     tutor.muted = !tutor.muted;
     if (tutor.muted) stopSpeak();
@@ -444,6 +458,7 @@ export function useHelper(getScene: () => RoomScene | null) {
     },
   );
   onBeforeUnmount(() => {
+    GESTURES.forEach((e) => document.removeEventListener(e, onGesture, true));
     flushPets();
     ACTIVE.forEach((e) => window.removeEventListener(e, markActive));
     window.removeEventListener('pagehide', onPageHide);

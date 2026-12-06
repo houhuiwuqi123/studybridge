@@ -370,7 +370,9 @@ web_src_hash() {       # 后台和孩子端合在一起：任何一边改了都�
 }
 # 产物和源码对得上返回 0；对不上（或没有指纹记录）返回 1
 backend_fresh() { [ -f "$BIN_STAMP" ] && [ "$(cat "$BIN_STAMP")" = "$(backend_src_hash)" ]; }
-web_fresh()     { [ -f "$DIST/$WEB_STAMP_NAME" ] && [ "$(cat "$DIST/$WEB_STAMP_NAME")" = "$(web_src_hash)" ]; }
+web_fresh()     {   # 孩子端目录在、产物里却没有 kid/（比如被手动删了）也算不新
+  [ -f "$DIST/$WEB_STAMP_NAME" ] && [ "$(cat "$DIST/$WEB_STAMP_NAME")" = "$(web_src_hash)" ] && { [ ! -d "$KID" ] || [ -f "$DIST/$KID_DIR/index.html" ]; }
+}
 
 # ---------------------------------------------------------------- 编译
 build_backend() {
@@ -438,6 +440,9 @@ build_kid() {
       else limited npm install --no-audit --no-fund --maxsockets=4; fi
     fi
     limited node node_modules/vite/bin/vite.js build --mode production --outDir "$out" --emptyOutDir )
+  [ -f "$out/index.html" ] || die "孩子端构建完没有 index.html"
+  # 版本号：孩子端打开时拿它和自己比，不一样就自动换成新版本（iPad 缓存了旧页面也能换上）
+  ok "孩子端：版本 $(sed 's/[^0-9]//g' "$out/version.json" 2>/dev/null)（网址 /$KID_DIR/）"
 }
 
 # 用新构建的 .dist-new 换掉 dist：mv 失败（Windows 上刚写完的目录常被杀毒 / 索引短暂占用）就重试，再不行改成复制；
@@ -827,6 +832,7 @@ cmd_install() {
     build_web
   else
     ok "网页和源码一致，不用重新构建（$(date -r "$DIST/index.html" '+%F %T') 构建）"
+    if [ -f "$DIST/$KID_DIR/version.json" ]; then ok "孩子端：版本 $(sed 's/[^0-9]//g' "$DIST/$KID_DIR/version.json")（网址 /$KID_DIR/）"; fi
   fi
 
   remove_temp_swap   # 编译用的临时 swap 到这里就用不着了
@@ -915,6 +921,10 @@ cmd_status() {
     else echo "        前端：$DIST（构建于 $built），${C_WARN}Nginx 还没配置${C_0}（docs/deploy/nginx.conf.example）"; fi
   else
     echo "        前端：${C_WARN}还没有构建${C_0}（./deploy.sh build web）"
+  fi
+  if [ -d "$KID" ]; then
+    if [ -f "$DIST/$KID_DIR/index.html" ]; then echo "        孩子端：$DIST/$KID_DIR（版本 $(sed 's/[^0-9]//g' "$DIST/$KID_DIR/version.json" 2>/dev/null)，网址 /$KID_DIR/）"
+    else echo "        孩子端：${C_WARN}还没有构建${C_0}（sudo ./deploy.sh install --build）"; fi
   fi
   if [ -f "$VOICE_UNIT" ]; then echo "        语音：本地语音服务（journalctl -u $VOICE_SERVICE 看日志）"
   else echo "        语音：${C_DIM}本地语音服务没安装（sudo ./deploy.sh voice-setup），朗读用浏览器语音${C_0}"; fi

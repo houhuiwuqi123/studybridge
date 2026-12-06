@@ -19,6 +19,16 @@ export interface Layout {
   light: 'day' | 'dusk' | 'night';
   /** 家具位子 → 款式 id */
   styles: Record<string, string>;
+  /**
+   * 长按挪过的家具 → 新位置（没挪过的用 catalog 里的默认位置）：
+   *   地上的是 (x, z)；挂墙的是沿墙的位置（后墙用 x、左墙用 z）+ 离地高度 y
+   */
+  pos: Record<string, Pos>;
+}
+export interface Pos {
+  x: number;
+  z: number;
+  y?: number;
 }
 
 export interface Theme {
@@ -142,7 +152,7 @@ export const LIGHTS: { id: Layout['light']; name: string; emoji: string }[] = [
 
 /** 第一次打开的书屋：每件家具用第一个款式 */
 export function defaultLayout(): Layout {
-  return { v: 2, wall: 'lilac', floor: 'oak', house: 'cream', yard: 'spring', light: 'day', styles: {} };
+  return { v: 2, wall: 'lilac', floor: 'oak', house: 'cream', yard: 'spring', light: 'day', styles: {}, pos: {} };
 }
 
 const pickId = <T extends { id: string }>(list: T[], id: unknown, def: string) => (list.some((t) => t.id === id) ? (id as string) : def);
@@ -154,6 +164,13 @@ export function normalize(l: Partial<Layout> | null | undefined): Layout {
   const styles: Record<string, string> = {};
   const raw = l.v === 2 && l.styles && typeof l.styles === 'object' ? l.styles : {};
   for (const [k, v] of Object.entries(raw)) if (SLOT_MAP[k]?.styles.some((s) => s.id === v)) styles[k] = v;
+  const pos: Record<string, Pos> = {};
+  const rawPos = l.v === 2 && l.pos && typeof l.pos === 'object' ? l.pos : {};
+  const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 50;
+  for (const [k, v] of Object.entries(rawPos)) {
+    if (!SLOT_MAP[k] || !v || !num(v.x) || !num(v.z)) continue;
+    pos[k] = num(v.y) ? { x: v.x, z: v.z, y: v.y } : { x: v.x, z: v.z };
+  }
   return {
     v: 2,
     wall: pickId(WALLS, l.wall, d.wall),
@@ -162,6 +179,7 @@ export function normalize(l: Partial<Layout> | null | undefined): Layout {
     yard: pickId(YARDS, l.yard, d.yard),
     light: pickId(LIGHTS, l.light, d.light) as Layout['light'],
     styles,
+    pos,
   };
 }
 

@@ -9,12 +9,36 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted } from 'vue';
+import { onBeforeUnmount, onMounted } from 'vue';
+
+/**
+ * 部署了新版本就换上：iPad（尤其是添加到主屏幕的）会把旧的 index.html 缓存很久。
+ * 打开时、从后台切回来时取一下 version.json（不走缓存），和代码里的版本号不一样就带上新版本号重新打开（换了地址，缓存就不算了）；
+ * 同一个新版本只重开一次，免得服务器上的文件没换全时来回刷新
+ */
+const TRIED = 'sb-reload-for';
+async function checkVersion() {
+    if (__BUILD_ID__ === 'dev') return;
+    try {
+        const r = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (!r.ok) return;
+        const { id } = (await r.json()) as { id?: string };
+        if (!id || id === __BUILD_ID__ || sessionStorage.getItem(TRIED) === id) return;
+        sessionStorage.setItem(TRIED, id);
+        location.replace(`${location.pathname}?v=${id}${location.hash}`);
+    } catch {
+        /* 断网时就用现在的 */
+    }
+}
+const onVisible = () => document.visibilityState === 'visible' && void checkVersion();
 
 onMounted(() => {
     const o = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
     o?.lock?.('landscape').catch(() => undefined);
+    void checkVersion();
+    document.addEventListener('visibilitychange', onVisible);
 });
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible));
 </script>
 
 <style scoped>

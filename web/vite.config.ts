@@ -49,6 +49,19 @@ function sharedSrc(): Plugin {
   };
 }
 
+// 构建版本号：打进代码（__BUILD_ID__），同时输出 version.json。
+// iPad（尤其是添加到主屏幕的）会把旧的 index.html 缓存很久，部署后还在用旧版本；App.vue 打开时比一比，不一样就带上新版本号重新打开
+const BUILD_ID = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
+function buildStamp(): Plugin {
+  return {
+    name: 'sb-build-stamp',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ id: BUILD_ID }) });
+    },
+  };
+}
+
 // 端口被占用时依次递增（Windows 下重复监听同一端口可能不报错，所以主动探测）
 function isPortBusy(port: number): Promise<boolean> {
   return new Promise((resolve) => {
@@ -81,6 +94,7 @@ async function findFreePort(start: number): Promise<number> {
 
 export default defineConfig(async ({ command }) => ({
   base: './',
+  define: { __BUILD_ID__: JSON.stringify(command === 'build' ? BUILD_ID : 'dev') },
   server: {
     host: '0.0.0.0',
     port: command === 'serve' ? await findFreePort(Number(process.env.WEB_KID_PORT) || 5190) : 5190,
@@ -94,6 +108,7 @@ export default defineConfig(async ({ command }) => ({
   },
   plugins: [
     sharedSrc(),
+    buildStamp(),
     vue(),
     // 星辰学院等页面直接用 frontadmin 的组件（模板里的 <n-button> 等按需引入 Naive UI）；孩子端自己的页面不用它
     Components({ resolvers: [NaiveUiResolver()], dts: false, dirs: [] }),

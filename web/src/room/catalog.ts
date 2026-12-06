@@ -66,9 +66,40 @@ function books(n: number, x0: number, y: number, z: number, maxW: number, hMin =
 }
 
 // ---------------------------------------------------------------- 学习用的家具（参数化，换颜色就是换款式）
+/** 书桌上的便签纸“今日任务”：点它看今天的任务（userData.note，RoomScene 点选时先认它） */
+function stickyNote() {
+  const tex = canvasTex(160, 160, (ctx, w, h) => {
+    ctx.fillStyle = '#ffe27a';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#f2c94c';
+    ctx.fillRect(0, 0, w, 22);
+    ctx.fillStyle = '#d0453a';
+    ctx.font = `bold 34px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('今日任务', w / 2, 64);
+    ctx.strokeStyle = '#c9a64a';
+    ctx.lineWidth = 4;
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(26, 94 + i * 22);
+      ctx.lineTo(w - 26, 94 + i * 22);
+      ctx.stroke();
+    }
+  });
+  const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
+  paper.rotation.x = -Math.PI / 2;
+  paper.receiveShadow = true;
+  const g = group(paper, ball(0.035, '#e8604c', 0, 0.02, -0.2, 10));
+  g.position.set(0.15, 1.126, 0.26);
+  g.rotation.y = 0.2;
+  g.traverse((o) => (o.userData.note = true));
+  return g;
+}
+
 function desk(top: string, body: string, drawer: string, knob: string) {
   return () =>
     group(
+      stickyNote(),
       block(2.4, 0.12, 1.2, top, 0, 1.0, 0, 0.04),
       block(0.12, 1.0, 0.12, body, -1.08, 0, -0.48),
       block(0.12, 1.0, 0.12, body, -1.08, 0, 0.48),

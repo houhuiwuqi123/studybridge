@@ -15,6 +15,23 @@ const audio = () => {
   ctx = new Ctor();
   return ctx;
 };
+// iPad / iPhone：音效的 AudioContext 要在手指抬起（touchend / click）里恢复一次才出声，按下（pointerdown）时不算。
+// Safari 16.4+：把声音类型设成“播放”，开了静音模式也能听到音效（和朗读一样）
+if (typeof navigator !== 'undefined') {
+  const s = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  if (s) s.type = 'playback';
+}
+if (typeof document !== 'undefined') {
+  const EVENTS = ['touchend', 'click', 'keydown'] as const;
+  const wake = () => {
+    const ac = audio();
+    if (!ac) return;
+    const off = () => EVENTS.forEach((e) => document.removeEventListener(e, wake, true));
+    if (ac.state === 'running') return off();
+    ac.resume().then(() => ac.state === 'running' && off(), () => undefined);
+  };
+  EVENTS.forEach((e) => document.addEventListener(e, wake, true));
+}
 
 interface Note {
   /** 开始时间（秒，相对现在） */
@@ -62,7 +79,8 @@ export function petSound(name: PetSound, volume = 0.5, avatar = 'owl') {
   if (volume <= 0) return;
   const ac = audio();
   if (!ac) return;
-  if (ac.state === 'suspended') ac.resume().catch(() => undefined);
+  // iOS 切到后台、来电、锁屏后是 interrupted（不是 suspended），也要恢复
+  if (ac.state !== 'running') ac.resume().catch(() => undefined);
   const pitch = VOICE[avatar] ?? 1;
   const t0 = ac.currentTime + 0.01;
   for (const n of SOUNDS[name]) {

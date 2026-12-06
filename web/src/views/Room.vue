@@ -10,20 +10,21 @@
                     <span>{{ s.emoji }}</span>
                     <b>{{ s.label }}</b>
                 </button>
+                <button @click="openTasks">
+                    <span>📝</span>
+                    <b>今日任务</b>
+                </button>
             </div>
         </div>
 
         <!-- 顶上：我是谁、积分；右边装扮 / 设置 -->
         <div v-if="!decorating" class="hud">
+            <!-- 不写“xx的小书屋”：只留头像和积分 -->
             <div class="me">
                 <span class="av">{{ kid.child?.avatar || '🏠' }}</span>
-                <div>
-                    <b>{{ title }}</b>
-                    <small v-if="kid.bound">⭐ {{ kid.points }} 积分</small>
-                </div>
+                <small v-if="kid.bound">⭐ {{ kid.points }}</small>
             </div>
             <div class="actions">
-                <button class="pill" @click="router.push('/study/space')">📋 今天的任务</button>
                 <button v-if="!no3d" class="pill primary" @click="startDecor">🎨 装扮书屋</button>
                 <!-- 体验账号也显示“登录”：请家长登录，把这台设备设置给自己的孩子 -->
                 <button class="pill" :title="kid.token && !kid.guest ? '这台设备' : '登录'" @click="router.push('/setup')">{{ kid.token && !kid.guest ? '⚙️' : '🔑 登录' }}</button>
@@ -54,7 +55,24 @@
             </div>
         </transition>
 
-        <DecorPanel v-if="decorating" :layout="layout" :selected="selected" :points="kid.points" @style="setStyle" @change="setTheme" @done="endDecor" @reset="resetLayout" />
+        <DecorPanel v-if="decorating" :points="kid.points" @done="endDecor" @reset="resetLayout" />
+        <StylePicker v-if="picker" :key="pickerKey" :pick="picker.pick" :at="picker.at" :layout="layout" :points="kid.points" @style="setStyle" @change="setTheme" @close="closePicker" />
+
+        <!-- 点了书桌上的便签：一张任务条，几秒后进今天的任务（点它马上进） -->
+        <transition name="strip">
+            <div v-if="strip" class="task-strip" role="button" @click="goTasks">
+                <div class="strip-pin">📌</div>
+                <b>今日任务</b>
+                <p v-if="strip.loading">正在看今天有什么任务……</p>
+                <template v-else-if="strip.items.length">
+                    <p class="strip-count">完成 {{ strip.done }} / {{ strip.items.length }}</p>
+                    <ul>
+                        <li v-for="(t, i) in strip.items.slice(0, 4)" :key="i" :class="{ ok: t.done }">{{ t.done ? '✅' : '⬜' }} {{ t.title }}</li>
+                    </ul>
+                </template>
+                <p v-else>今天还没有任务，去看看吧</p>
+            </div>
+        </transition>
 
         <!-- 荣誉墙 / 作品架点开的卡片 -->
         <transition name="pop">
@@ -82,15 +100,16 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, toRaw, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import DecorPanel from '@/room/DecorPanel.vue';
+import StylePicker from '@/room/StylePicker.vue';
 import HelperMenu from '@/helper/HelperMenu.vue';
 import HelperChat from '@/helper/HelperChat.vue';
 import { useHelper } from '@/helper/useHelper';
-import { RoomScene, type Pick } from '@/room/RoomScene';
+import { RoomScene, type At, type Pick } from '@/room/RoomScene';
 import { SLOTS, type Slot } from '@/room/catalog';
 import { defaultLayout, loadLocal, normalize, saveLocal, type Layout } from '@/room/layout';
 import { lightAt, seasonAt } from '@/room/clock';
 import { roomLayout, saveRoomLayout } from '@/api/kid';
-import { childBadges } from '@/api/study';
+import { childBadges, todayTasks } from '@/api/study';
 import { listLabAttempts } from '@/api/lab';
 import { useKidStore } from '@/store/kid';
 
@@ -143,14 +162,12 @@ const anchor = ref<HTMLElement | null>(null);
 const scene = shallowRef<RoomScene | null>(null);
 const layout = reactive<Layout>(defaultLayout());
 const decorating = ref(false);
-const selected = ref<Pick | null>(null);
 const card = ref<{ title: string; empty: string; rows: { icon: string; name: string; sub: string }[] } | null>(null);
 const no3d = ref(false);
 /** 进屋了（平时在外面看房子，点房子进去） */
 const inside = ref(false);
 const INSIDE_KEY = 'sb-room-inside';
 const flatEntries = SLOTS.filter((s) => s.feature);
-const title = computed(() => (kid.child ? `${kid.child.nickname || kid.child.name}的小书屋` : '我的小书屋'));
 
 // ---------------------------------------------------------------- 学习助手（大脑在 useHelper，身体在场景的院子里）
 const h = useHelper(() => scene.value);
@@ -202,16 +219,6 @@ function setupPet() {
 }
 watch(() => [h.tutor.config.avatar, h.tutor.config.name, h.tutor.config.avatar_url], setupPet);
 
-const CHAT: Record<string, string> = {
-    window: '外面的天气真好！',
-    bed: '学累了就躺一会儿，休息好了再继续。',
-    seat: '坐端正，眼睛离书本远一点哦。',
-    corner: '房间角落也要收拾得整整齐齐。',
-    lamp: '晚上看书要开灯，保护眼睛。',
-    clock: '滴答滴答，时间过得真快，抓紧学习吧！',
-    rug: '在地毯上打个滚吧！',
-    toy: '玩一会儿，再去学习吧！',
-};
 
 // ---------------------------------------------------------------- 点家具
 function needSetup() {
@@ -235,8 +242,6 @@ function onPick(slot: Slot) {
         case 'works':
             return showWorks();
     }
-    const line = CHAT[slot.id];
-    if (line) h.say(line, 3500);
 }
 
 async function showHonor() {
@@ -346,7 +351,7 @@ function startDecor() {
 function endDecor() {
     decorating.value = false;
     scene.value?.setDecorating(false);
-    selected.value = null;
+    picker.value = null;
     h.react({ key: 'jump', prop: '✨' }, '哇，书屋变漂亮了！');
 }
 function setStyle(slot: string, id: string) {
@@ -357,7 +362,51 @@ function setTheme(kind: 'wall' | 'floor' | 'house', id: string) {
     layout[kind] = id;
     changed();
 }
+// ---------------------------------------------------------------- 换款式的小弹框（点哪件就在它旁边弹出）
+const picker = ref<{ pick: Pick; at: At } | null>(null);
+/** 换一件点就重新弹（位置跟着变） */
+const pickerKey = ref(0);
+function openPicker(p: Pick | null, at?: At) {
+    if (!p || !at || !(p.kind === 'slot' || p.kind === 'wall' || p.kind === 'floor' || p.kind === 'house')) {
+        picker.value = null;
+        return;
+    }
+    h.menu.value = false;
+    pickerKey.value++;
+    picker.value = { pick: p, at };
+}
+function closePicker() {
+    picker.value = null;
+    if (decorating.value) scene.value?.select(null);
+}
+
+// ---------------------------------------------------------------- 书桌上的便签：今日任务条
+const strip = ref<{ loading: boolean; done: number; items: { title: string; done: boolean }[] } | null>(null);
+let stripTimer = 0;
+async function openTasks() {
+    h.menu.value = false;
+    picker.value = null;
+    strip.value = { loading: kid.bound, done: 0, items: [] };
+    clearTimeout(stripTimer);
+    stripTimer = window.setTimeout(goTasks, 3500);
+    if (!kid.bound) return;
+    try {
+        const r = await todayTasks(kid.childId);
+        const all = [...r.main, ...r.side];
+        if (strip.value) strip.value = { loading: false, done: all.filter((t) => t.status === 2).length, items: all.map((t) => ({ title: t.title, done: t.status === 2 })) };
+    } catch {
+        if (strip.value) strip.value = { loading: false, done: 0, items: [] };
+    }
+}
+function goTasks() {
+    clearTimeout(stripTimer);
+    if (!strip.value && !no3d.value) return;
+    strip.value = null;
+    void router.push('/study/space');
+}
+
 function resetLayout() {
+    picker.value = null;
     scene.value?.select(null);
     Object.assign(layout, defaultLayout());
     changed();
@@ -372,11 +421,21 @@ onMounted(async () => {
     try {
         scene.value = new RoomScene(host.value!, {
             onPick,
-            onSelect: (p) => (selected.value = p),
+            onSelect: (p, at) => openPicker(p, at),
+            onStyleTap: (p, at) => openPicker(p, at),
+            onNote: openTasks,
+            onMoved: (id, pos) => {
+                layout.pos = { ...layout.pos, [id]: pos };
+                changed();
+            },
             onPet: h.onPet,
-            onTapOther: () => (h.menu.value = false),
+            onTapOther: () => {
+                h.menu.value = false;
+                picker.value = null;
+            },
             onInside: (v) => {
                 inside.value = v;
+                if (!v) picker.value = null; // Esc / 侧滑出门：屋里家具的款式框别留在外景上
                 syncInsideUrl(v);
                 // 记住在屋里：去书桌、书架这些页面再回来，还在屋里（关掉重开才回到外面）
                 try {
@@ -414,6 +473,7 @@ onBeforeUnmount(() => {
     window.removeEventListener('keydown', onKey);
     clearTimeout(saveTimer);
     clearTimeout(welcomeTimer);
+    clearTimeout(stripTimer);
     clearInterval(skyTimer);
     // 先拆掉场景再补存：补存时服务器上的更新也只写本机，不会去动已经拆掉的场景
     scene.value?.dispose();
@@ -509,13 +569,67 @@ onBeforeUnmount(() => {
     background: #ffe7a6;
     font-size: 28px;
 }
-.me b {
-    display: block;
-    font-size: 18px;
-}
 .me small {
-    color: var(--ink-2);
-    font-weight: 700;
+    color: #b7791f;
+    font-size: 16px;
+    font-weight: 800;
+}
+/* 便签点开的任务条：像一张贴在屏幕上的纸条 */
+.task-strip {
+    position: fixed;
+    left: 50%;
+    top: 22%;
+    z-index: 40;
+    width: min(420px, 86vw);
+    padding: 26px 26px 20px;
+    transform: translateX(-50%) rotate(-1.5deg);
+    background: #ffe27a;
+    color: #4a3410;
+    border-radius: 4px;
+    box-shadow: 0 18px 40px rgba(70, 45, 20, 0.3);
+    cursor: pointer;
+}
+.task-strip b {
+    display: block;
+    font-size: 26px;
+    letter-spacing: 4px;
+    color: #c0392b;
+}
+.task-strip p {
+    margin: 8px 0 0;
+    font-size: 17px;
+}
+.strip-pin {
+    position: absolute;
+    top: -16px;
+    left: 50%;
+    font-size: 30px;
+    transform: translateX(-50%);
+}
+.strip-count {
+    font-weight: 800;
+}
+.task-strip ul {
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 17px;
+    line-height: 1.7;
+}
+.task-strip li.ok {
+    color: #8a7340;
+    text-decoration: line-through;
+}
+.strip-enter-active,
+.strip-leave-active {
+    transition:
+        transform 0.3s ease,
+        opacity 0.3s ease;
+}
+.strip-enter-from,
+.strip-leave-to {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-30px) rotate(-6deg);
 }
 .pill {
     height: 48px;

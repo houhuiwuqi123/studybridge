@@ -176,14 +176,31 @@ export function onVoicesReady(cb: () => void) {
   speechSynthesis.addEventListener('voiceschanged', cb, { once: true });
 }
 
-/** 浏览器自带的语音（没开服务器朗读、或服务器合成失败时用） */
-function browserSpeak(text: string, opts: SpeakOptions, onEnd?: () => void) {
+/** 上一次 speechSynthesis.cancel() 的时间 */
+let lastCancelAt = 0;
+const cancelVoice = () => {
+  if (!hasBrowserVoice) return;
+  // 真的有在读的才记时间（没在读时 cancel 不会让下一句被吞，也不用等）
+  if (speechSynthesis.speaking || speechSynthesis.pending) lastCancelAt = Date.now();
+  speechSynthesis.cancel();
+};
+/** 浏览器自带的语音（没开服务器朗读、或服务器合成失败时用）；my：是哪一次朗读（等待期间被打断就不读了） */
+function browserSpeak(text: string, opts: SpeakOptions, onEnd?: () => void, my = speakSeq) {
   const done = onEnd ?? opts.onEnd;
   if (!hasBrowserVoice) {
     done?.();
     return;
   }
-  speechSynthesis.cancel();
+  if (speechSynthesis.speaking || speechSynthesis.pending) cancelVoice();
+  // Safari：刚 cancel() 马上 speak() 有时整段被吞掉，离上次 cancel 不到 120ms 就等够再读
+  const wait = 120 - (Date.now() - lastCancelAt);
+  if (wait > 0) {
+    setTimeout(() => (my === speakSeq ? browserSpeakNow(text, opts, done) : done?.()), wait);
+    return;
+  }
+  browserSpeakNow(text, opts, done);
+}
+function browserSpeakNow(text: string, opts: SpeakOptions, done?: () => void) {
   const lang = opts.lang ?? 'zh-CN';
   const voice = lang.startsWith('en') ? enVoices()[0] : pickZhVoice(opts.voice);
   // 按句排队读：整段交给浏览器，Chrome 读到十几秒常常会突然停下
@@ -324,16 +341,32 @@ export function splitSpeech(text: string): string[] {
   return out;
 }
 
-// 只用一个 <audio>：手机浏览器要求声音由点击“解锁”，第一次点页面时用一段无声的声音解锁它，以后就能直接播放
+// 只用一个 <audio>：手机浏览器要求声音由点击“解锁”，第一次点页面时用一段无声的声音解锁它，以后就能直接播放。
+// iPad / iPhone 的 Safari 只在手指抬起（touchend、click）时算“用户点了”，手指按下（pointerdown）时 play() 会被拒，
+// 所以 touchend / click 也要挂；真的播成功了才算解锁（没成功下次点再试）。浏览器语音（speechSynthesis）在 iOS 上也要先在点击里读一句才放行
 const player: HTMLAudioElement | null = typeof Audio !== 'undefined' ? new Audio() : null;
 const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 if (player && typeof document !== 'undefined') {
-  const unlock = () => {
+  const EVENTS = ['touchend', 'click', 'pointerdown', 'keydown'] as const;
+  let voiceUnlocked = false;
+  const unlock = (e: Event) => {
+    // 浏览器语音：Safari 不认手指按下，只在抬起 / 点击 / 按键时解锁（按下时试了就白用掉这一次）
+    if (hasBrowserVoice && !voiceUnlocked && e.type !== 'pointerdown') {
+      voiceUnlocked = true;
+      const u = new SpeechSynthesisUtterance(' ');
+      u.volume = 0;
+      speechSynthesis.speak(u);
+    }
+    // 正在播着声音（这次点击前已经解锁了）就不打断它
+    if (!player.paused && player.src && player.src !== SILENT) return done();
     player.src = SILENT;
-    player.play().catch(() => undefined);
-    document.removeEventListener('pointerdown', unlock, true);
+    player
+      .play()
+      .then(done)
+      .catch(() => undefined);
   };
-  document.addEventListener('pointerdown', unlock, true);
+  const done = () => EVENTS.forEach((e) => document.removeEventListener(e, unlock, true));
+  EVENTS.forEach((e) => document.addEventListener(e, unlock, true));
 }
 let speakSeq = 0;
 /** 播一段服务器合成的声音，播完（或出错、被打断）时 resolve；false 表示没播成 */
@@ -372,7 +405,7 @@ export function speak(text: string, options: SpeakOptions = {}) {
   const my = ++speakSeq;
   finishCurrent();
   player?.pause();
-  if (hasBrowserVoice) speechSynthesis.cancel();
+  cancelVoice();
   // onEnd 只调用一次（浏览器语音被打断时自己还会再回调一次）
   let called = false;
   const end = () => {
@@ -426,7 +459,7 @@ export function stopSpeak() {
   speakSeq++;
   finishCurrent();
   player?.pause();
-  if (hasBrowserVoice) speechSynthesis.cancel();
+  cancelVoice();
 }
 
 // ---------------------------------------------------------------- 麦克风音量（声波动画）

@@ -108,9 +108,11 @@ const onInput = (e: Event) => {
 };
 
 // 播放：沿着时间轴匀速前进（按位置而不是按年份，否则远古会走很久）
-/** 播放速度：0.25 / 0.5 / 0.75 / 1 / 2 倍，记在这台设备上 */
-const SPEED_KEY = 'studybridges_atlas_speed';
-const SPEEDS = [0.25, 0.5, 0.75, 1, 2];
+/** 播放速度：0.5 / 0.75 / 1 / 2 倍，记在这台设备上；1× 是正常速度（相当于原来的 0.25×，原来太快） */
+const SPEED_KEY = 'studybridges_atlas_speed2';
+const SPEEDS = [0.5, 0.75, 1, 2];
+/** 1× 时每一步走多远（时间轴全长 = 1） */
+const STEP = 0.0025 * 0.25;
 const SPEED_OPTIONS = SPEEDS.map((v) => ({ label: `${v}×`, value: v }));
 const speed = ref(
     (() => {
@@ -140,13 +142,13 @@ const togglePlay = () => {
     if (playing.value) return stop();
     playing.value = true;
     if (props.year >= 2026) emit('update:year', MYTH_YEAR);
-    // 自己记着精确的位置（不从取整后的年份倒推），慢速时才真的慢：近代刻度很密，取整会让 0.25× 和 0.5× 一样快
+    // 自己记着精确的位置（不从取整后的年份倒推），慢速时才真的慢：近代刻度很密，取整会让 0.5× 和 0.75× 一样快
     let cursor = props.year >= 2026 ? 0 : xOfYear(props.year);
     let sent = props.year >= 2026 ? MYTH_YEAR : props.year;
     timer = window.setInterval(() => {
         // 播放中年份被别处改了（比如在地图上点了一件事）：从那里接着走
         if (props.year !== sent) cursor = xOfYear(props.year);
-        cursor += 0.0025 * speed.value;
+        cursor += STEP * speed.value;
         if (cursor >= 1) {
             emit('update:year', 2026);
             return stop();

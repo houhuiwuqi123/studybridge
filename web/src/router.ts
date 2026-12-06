@@ -25,4 +25,13 @@ router.beforeEach(async (to) => {
   return true;
 });
 
+// 部署了新版本、旧页面还开着：按需加载的页面文件已经换掉了，进页面会失败。重新打开一次就拿到新版本（同一个地址只重试一次）
+router.onError((err, to) => {
+  if (!/dynamically imported module|Importing a module script failed|Failed to fetch/i.test(String(err?.message ?? err))) return;
+  const key = 'sb-chunk-reload';
+  if (sessionStorage.getItem(key) === to.fullPath) return;
+  sessionStorage.setItem(key, to.fullPath);
+  location.replace(`${location.pathname}?r=${Date.now()}#${to.fullPath}`);
+});
+
 export default router;

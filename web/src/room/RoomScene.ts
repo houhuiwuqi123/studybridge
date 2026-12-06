@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { SLOTS, styleOf, type Dyn, type Slot } from './catalog';
 import { canvasTex, label } from './kit';
-import { FLOORS, HALF, HOUSES, WALLS, YARDS, type Layout } from './layout';
+import { FLOORS, HALF, HOUSES, WALLS, YARDS, type Layout, type Pos } from './layout';
 import { Ambience } from './ambience';
-import { PetActor } from './PetActor';
+import { PetActor, ROOM_SPOT } from './PetActor';
 import { buildFacade, buildHouse, buildPetHouse, buildYard, GROUND } from './yard';
 
 /**
@@ -22,7 +22,9 @@ const TARGET = new THREE.Vector3(4.2, 0.6, -0.4);
 const INSIDE_TARGET = new THREE.Vector3(0.2, 1.0, 0.2);
 const INSIDE_ZOOM = 1.45;
 
-export type Pick = { kind: 'slot'; id: string } | { kind: 'wall' | 'floor' | 'house' | 'yard' | 'pet' };
+export type Pick = { kind: 'slot'; id: string } | { kind: 'wall' | 'floor' | 'house' | 'yard' | 'pet' | 'note' };
+/** 屏幕上的位置（相对页面，弹出款式框用） */
+export type At = { x: number; y: number };
 export type PetEvent =
   | { type: 'tap' | 'poke'; part: 'head' | 'belly' | 'foot' }
   | { type: 'grab'; caught: boolean }
@@ -40,8 +42,16 @@ interface Node {
 }
 
 export interface SceneEvents {
+  /** 点了有功能的家具（书桌 → 课本……） */
   onPick?: (slot: Slot) => void;
-  onSelect?: (p: Pick | null) => void;
+  /** 装扮时点了什么（家具 / 墙 / 地板 / 房子），at 是点的位置 */
+  onSelect?: (p: Pick | null, at?: At) => void;
+  /** 平时点了没有功能的摆设（台灯、地毯……）：弹出它的款式 */
+  onStyleTap?: (p: Pick, at: At) => void;
+  /** 点了书桌上的便签纸“今日任务” */
+  onNote?: () => void;
+  /** 长按挪完了一件家具 */
+  onMoved?: (id: string, pos: Pos) => void;
   onPet?: (e: PetEvent) => void;
   /** 平时点到助手以外的地方（界面用来收起助手的菜单） */
   onTapOther?: () => void;
@@ -91,6 +101,8 @@ export class RoomScene {
   private ring: THREE.Mesh;
   private pointers = new Map<number, { x: number; y: number }>();
   private down: { x: number; y: number; t: number; hit: Hit | null; moved: boolean; holdTimer: number; rub: number[]; lastX: number } | null = null;
+  /** 长按拿起来、正在挪的家具；off 是手指和家具位置的差（拿起时不跳） */
+  private moving: { n: Node; off: THREE.Vector3; pos: Pos } | null = null;
   private hoverTag: string | null = null;
   private hoverAt = 0;
   /** 拎着助手时最近的地面位置（算松手速度，快就甩出去） */
@@ -184,7 +196,7 @@ export class RoomScene {
   // ---------------------------------------------------------------- 款式
   setLayout(l: Layout) {
     const prev = this.layout;
-    this.layout = { ...l, styles: { ...l.styles } };
+    this.layout = { ...l, styles: { ...l.styles }, pos: { ...l.pos } };
     if (!prev || prev.wall !== l.wall) {
       const t = WALLS.find((w) => w.id === l.wall) ?? WALLS[0];
       this.wallMat.map?.dispose();
@@ -212,7 +224,10 @@ export class RoomScene {
       const n = this.nodes.get(slot.id);
       // 夜里会变样子的（窗外、台灯、星星灯）切换昼夜时也要重搭
       const nightDep = !!slot.glow || slot.id === 'window';
-      if (n && n.style === style && (!nightDep || n.night === this.dyn.night)) continue;
+      if (n && n.style === style && (!nightDep || n.night === this.dyn.night)) {
+        if (this.moving?.n !== n) this.place(n); // 位置可能变了（长按挪过、恢复默认、别的设备同步来的）
+        continue;
+      }
       if (n) this.removeNode(slot.id);
       this.addNode(slot, style);
     }
@@ -306,19 +321,28 @@ export class RoomScene {
     });
   }
 
-  private place(n: Node) {
+  /** 这件家具现在在哪：长按挪过的用布局里存的，没挪过用默认位置 */
+  private posOf(slot: Slot): Pos {
+    const p = this.layout?.pos?.[slot.id];
+    if (!p) return { x: slot.x, z: slot.z, y: slot.y };
+    // 存的位置也收在房间里（别的设备同步来的、旧数据、以后改了家具尺寸）
+    const n = this.nodes.get(slot.id);
+    return n ? this.clampPos(n, new THREE.Vector3(p.x, p.y ?? slot.y ?? 3, p.z)) : p;
+  }
+
+  private place(n: Node, at: Pos = this.posOf(n.slot), lift = 0) {
     const { slot, obj } = n;
     if (slot.place === 'wall') {
-      const y = slot.y ?? 3;
+      const y = at.y ?? slot.y ?? 3;
       if (slot.wall === 'left') {
-        obj.position.set(-HALF, y, slot.z);
+        obj.position.set(-HALF + lift, y, at.z);
         obj.rotation.set(0, Math.PI / 2, 0);
       } else {
-        obj.position.set(slot.x, y, -HALF);
+        obj.position.set(at.x, y, -HALF + lift);
         obj.rotation.set(0, 0, 0);
       }
     } else {
-      obj.position.set(slot.x, slot.place === 'flat' ? 0.005 : 0, slot.z);
+      obj.position.set(at.x, (slot.place === 'flat' ? 0.005 : 0) + lift, at.z);
       obj.rotation.set(0, ((slot.rot ?? 0) * Math.PI) / 2, 0);
     }
     if (n.tag) {
@@ -476,10 +500,10 @@ export class RoomScene {
     this.zoomBase = 1 + (INSIDE_ZOOM - 1) * e;
   }
 
-  select(p: Pick | null) {
+  select(p: Pick | null, at?: At) {
     this.selected = p;
     this.updateRing();
-    this.ev.onSelect?.(p);
+    this.ev.onSelect?.(p, at);
   }
 
   private updateRing() {
@@ -596,6 +620,8 @@ export class RoomScene {
     for (const h of hits) {
       const o = h.object;
       if (this.pet?.owns(o)) return { pick: { kind: 'pet' }, point: h.point };
+      // 书桌上的便签“今日任务”（装扮时当成书桌）
+      if (o.userData.note && this.inside && !this.decorating) return { pick: { kind: 'note' }, point: h.point };
       // 还在外面：点到房子（外墙、屋顶、地基、屋里露出来的东西）就是要进屋
       if (!this.inside && !this.decorating && (o.userData.part === 'facade' || o.userData.part === 'house' || o.userData.part === 'wall' || o.userData.part === 'floor' || o.userData.slot)) return { pick: { kind: 'house' }, point: h.point, enter: true };
       const sid = o.userData.slot as string | undefined;
@@ -657,6 +683,14 @@ export class RoomScene {
           if (this.down === d && !d.moved) take();
         }, 380);
     }
+    // 在屋里按住一件家具不动一小会儿 → 拿起来，跟着手指挪
+    if (hit?.pick.kind === 'slot' && this.inside && this.open > 0.95) {
+      const n = this.nodes.get(hit.pick.id);
+      if (n)
+        d.holdTimer = window.setTimeout(() => {
+          if (this.down === d && !d.moved) this.startMove(n, e);
+        }, 450);
+    }
     this.down = d;
   };
 
@@ -679,6 +713,7 @@ export class RoomScene {
       return;
     }
     if (this.pointers.size === 2) return;
+    if (this.moving) return this.moveTo(e);
     // 拎着助手
     if (this.pet?.held) {
       if (g) {
@@ -741,6 +776,7 @@ export class RoomScene {
     this.down = null;
     if (!d) return;
     clearTimeout(d.holdTimer);
+    if (this.moving) return this.endMove();
     if (this.pet?.held) {
       const t = performance.now();
       const recent = this.trail.filter((p) => t - p.t < 120);
@@ -762,21 +798,21 @@ export class RoomScene {
     }
     if (d.moved) return;
     const hit = d.hit;
+    const at = { x: e.clientX, y: e.clientY };
     if (this.decorating) {
-      if (!hit) return this.select(null);
-      if (hit.pick.kind === 'pet') return this.select(hit.house ? { kind: 'house' } : null);
-      return this.select(hit.pick);
+      if (!hit || hit.pick.kind === 'pet' || hit.pick.kind === 'yard' || hit.pick.kind === 'note') return this.select(null);
+      return this.select(hit.pick, at);
     }
     if (!hit || hit.pick.kind !== 'pet') this.ev.onTapOther?.();
     if (!hit) return;
     if (hit.enter) return this.setInside(true);
     if (hit.exit) return this.setInside(false);
+    if (hit.pick.kind === 'note') return this.ev.onNote?.();
     if (hit.pick.kind === 'slot') {
       const n = this.nodes.get(hit.pick.id);
-      if (n) {
-        this.bounce(n.obj);
-        this.ev.onPick?.(n.slot);
-      }
+      // 有功能的进功能；只是摆设的弹出款式（不再弹一下变大变高）
+      if (n?.slot.feature) this.ev.onPick?.(n.slot);
+      else if (n) this.ev.onStyleTap?.(hit.pick, at);
     } else if (hit.pick.kind === 'pet' && this.pet) {
       // 点小屋 = 叫它出来；点它：单击 / 双击戳一戳
       if (hit.house) {
@@ -801,18 +837,87 @@ export class RoomScene {
     e.preventDefault();
   };
 
-  /** 点到的家具弹一下 */
-  private bounce(o: THREE.Object3D) {
-    const start = performance.now();
-    const base = o.scale.clone();
-    const step = () => {
-      const k = (performance.now() - start) / 380;
-      if (k >= 1) return void o.scale.copy(base);
-      const s = 1 + Math.sin(k * Math.PI) * 0.08;
-      o.scale.set(base.x * (2 - s), base.y * s, base.z * (2 - s));
-      requestAnimationFrame(step);
-    };
-    step();
+  // ---------------------------------------------------------------- 长按挪家具
+  /** 手指落在这件家具能挪动的那个面上的哪一点：地上的在地板上，挂墙的在它那面墙上 */
+  private planePoint(n: Node, e: { clientX: number; clientY: number }) {
+    this.ray.setFromCamera(this.ndc(e), this.camera);
+    const s = n.slot;
+    const plane =
+      s.place !== 'wall'
+        ? new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
+        : s.wall === 'left'
+          ? new THREE.Plane(new THREE.Vector3(1, 0, 0), HALF)
+          : new THREE.Plane(new THREE.Vector3(0, 0, 1), HALF);
+    const p = new THREE.Vector3();
+    return this.ray.ray.intersectPlane(plane, p) ? p : null;
+  }
+
+  /** 不出房间：地上的整件留在地板里，挂墙的留在墙面上 */
+  private clampPos(n: Node, p: THREE.Vector3): Pos {
+    const s = n.slot;
+    const lim = (v: number, half: number) => Math.max(-HALF + half, Math.min(HALF - half, v));
+    if (s.place === 'wall') {
+      const h = s.h ?? 1;
+      const y = Math.max(h / 2 + 0.4, Math.min(WALL_H - 0.5 - h / 2, p.y));
+      return s.wall === 'left' ? { x: s.x, z: lim(p.z, s.w / 2 + 0.1), y } : { x: lim(p.x, s.w / 2 + 0.1), z: s.z, y };
+    }
+    const odd = (s.rot ?? 0) % 2 === 1;
+    const hw = (odd ? s.d : s.w) / 2 + 0.05;
+    const hd = (odd ? s.w : s.d) / 2 + 0.05;
+    let x = lim(p.x, hw);
+    let z = lim(p.z, hd);
+    // 助手进屋站的地方空出来（地毯这种平铺的可以垫在脚下）：压到了就往外推
+    if (s.place === 'floor') {
+      const keep = 0.75;
+      const clear = (cx: number, cz: number) => Math.hypot(Math.max(0, Math.abs(cx - ROOM_SPOT.x) - hw), Math.max(0, Math.abs(cz - ROOM_SPOT.z) - hd)) >= keep - 0.001;
+      if (!clear(x, z)) {
+        // 上下左右四个方向推开，撞墙收回来以后还空着的里面挑挪得最少的
+        const tries = [
+          { x: ROOM_SPOT.x - hw - keep, z },
+          { x: ROOM_SPOT.x + hw + keep, z },
+          { x, z: ROOM_SPOT.z - hd - keep },
+          { x, z: ROOM_SPOT.z + hd + keep },
+        ]
+          .map((c) => ({ x: lim(c.x, hw), z: lim(c.z, hd) }))
+          .filter((c) => clear(c.x, c.z))
+          .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
+        if (tries[0]) ({ x, z } = tries[0]);
+      }
+    }
+    return { x, z };
+  }
+
+  private startMove(n: Node, e: { clientX: number; clientY: number }) {
+    const p = this.planePoint(n, e);
+    if (!p) return;
+    const now = this.posOf(n.slot);
+    const base = new THREE.Vector3(now.x, now.y ?? n.slot.y ?? 0, now.z);
+    if (n.slot.place !== 'wall') base.y = 0;
+    this.moving = { n, off: base.sub(p), pos: now };
+    if (this.down) this.down.moved = true; // 松手时不算点击
+    this.place(n, now, 0.18);
+    this.selected = { kind: 'slot', id: n.slot.id };
+    this.updateRing();
+    this.renderer.domElement.style.cursor = 'grabbing';
+  }
+
+  private moveTo(e: { clientX: number; clientY: number }) {
+    const m = this.moving!;
+    const p = this.planePoint(m.n, e);
+    if (!p) return;
+    m.pos = this.clampPos(m.n, p.add(m.off));
+    this.place(m.n, m.pos, 0.18);
+    this.updateRing();
+  }
+
+  private endMove() {
+    const m = this.moving!;
+    this.moving = null;
+    if (this.layout) this.layout.pos = { ...this.layout.pos, [m.n.slot.id]: m.pos };
+    this.place(m.n, m.pos);
+    this.select(this.decorating ? { kind: 'slot', id: m.n.slot.id } : null);
+    this.renderer.domElement.style.cursor = 'default';
+    this.ev.onMoved?.(m.n.slot.id, m.pos);
   }
 
   dispose() {
