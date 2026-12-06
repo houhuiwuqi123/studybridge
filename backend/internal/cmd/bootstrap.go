@@ -141,6 +141,9 @@ func seed(ctx context.Context) error {
 				}
 			}
 		}
+		if err := upgradeOnce(ctx, tx, now); err != nil {
+			return err
+		}
 		if n, err := tx.Model("sys_user").Ctx(ctx).Count(); err != nil || n > 0 {
 			return err
 		}
@@ -288,6 +291,36 @@ func seed(ctx context.Context) error {
 	}
 	if err := story.Seed(ctx); err != nil {
 		return fmt.Errorf("初始化故事馆: %w", err)
+	}
+	return nil
+}
+
+// kidMovedMenus 孩子用的页面搬到孩子端（web/）以后，后台侧边栏不再显示的菜单：
+// 学习空间、星辰学院、英语精读、我的单词、课外拓展（故事馆、视频库）。和 frontadmin/src/mock/data.ts 的 KID_MOVED_MENUS 一致
+var kidMovedMenus = []int{1, 9, 5, 6, 8, 2, 3}
+
+// upgradeOnce 老库的一次性升级：每项只做一次（记在 sys_upgrade），以后管理员在「菜单管理」里改回来不会被覆盖
+func upgradeOnce(ctx context.Context, tx gdb.TX, now int64) error {
+	for _, u := range []struct {
+		name string
+		run  func() error
+	}{
+		{"2026-12-kid-menus", func() error {
+			// 只藏，路由和权限照旧（直接打开地址还能用）
+			_, err := tx.Model("sys_menu").Ctx(ctx).WhereIn("id", kidMovedMenus).Data(g.Map{"visible": 0}).Update()
+			return err
+		}},
+	} {
+		res, err := tx.Model("sys_upgrade").Ctx(ctx).Data(g.Map{"name": u.name, "done_on": now}).InsertIgnore()
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			continue // 做过了
+		}
+		if err := u.run(); err != nil {
+			return fmt.Errorf("一次性升级 %s 失败: %w", u.name, err)
+		}
 	}
 	return nil
 }

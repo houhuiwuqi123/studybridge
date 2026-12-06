@@ -34,9 +34,6 @@ import Book from '@/book/Book.vue';
 import LessonBar from '@/book/lessons/LessonBar.vue';
 import { bookDetail, childBooks, type CourseBookItem, type CourseLesson } from '@/api/course';
 import { getTutorConfig } from '@/api/ai';
-import { labGameProgress, learnStar, lightStar, starLesson as fetchStarLesson } from '@/api/lab';
-import { lessonOf } from '@/utils/academyLessons';
-import { atlasSpread, courseSpread, isCourse, nodeOf, starLesson, type AcademyProgress } from '@/book/academy';
 import { speak, stopSpeak } from '@/utils/speech';
 import { message } from '@/utils/discrete';
 import { useKidStore } from '@/store/kid';
@@ -46,7 +43,7 @@ import { useRunner, type BookApi } from '@/book/lessons/runner';
 import type { PopItem, PopLesson, Spread } from '@/book/types';
 
 /**
- * 纸艺立体书：讲课本、讲故事、星辰学院。从书屋点书桌 / 书架 / 望远镜打开（/read/textbook、/read/story、/read/sample、/read/academy）。
+ * 纸艺立体书：只在教学时用（讲课本、讲故事）。从书屋点书桌 / 书架打开（/read/textbook、/read/story、/read/sample）。
  * 书合着出现，自己翻开；第一页是书桌（这个年级的课本）或故事目录；最前面再往回翻就回书屋
  */
 
@@ -60,7 +57,6 @@ const SHELVES: Record<string, { title: string; emoji: string; color: string; sub
     textbook: { title: '我的课本', emoji: '📚', color: '#e8604c', sub: '' },
     sample: { title: '立体书样课', emoji: '🎪', color: '#8e6cc9', sub: '数学 · 观察物体' },
     story: { title: '故事馆', emoji: '📖', color: '#3fb5a8', sub: '会动的故事书' },
-    academy: { title: '星辰学院', emoji: '🔭', color: '#2c3e66', sub: 'AD ASTRA · 四颗星辰，四门课' },
 };
 const shelfKey = computed(() => String(route.params.shelf || 'textbook'));
 const shelf = computed(() => {
@@ -109,67 +105,8 @@ const runner = useRunner(() => bookRef.value, {
 
 let booksCache: CourseBookItem[] | null = null;
 
-// ---------------------------------------------------------------- 星辰学院：进度（点亮 / 学过的星）
-let academy: AcademyProgress = { stars: {}, learned: {} };
-async function loadAcademy() {
-    if (!kid.bound || !child.value) return;
-    try {
-        const g = await labGameProgress(child.value.id);
-        academy = { stars: g.stars ?? {}, learned: g.learned ?? {} };
-    } catch {
-        /* 提示已经弹过；没进度就全按没学过 */
-    }
-}
-/** 进度变了：把翻过的星辰页 / 星图页换成新的（翻回去就看到新盖的章） */
-function refreshAcademyPages() {
-    history.value = history.value.map((e) => (e.key === 'academy' ? { ...e, spread: atlasSpread(academy) } : e.key.startsWith('course:') && isCourse(e.key.slice(7)) ? { ...e, spread: courseSpread(e.key.slice(7) as never, academy) } : e));
-}
-async function openStar(course: string, id: string) {
-    const node = nodeOf(course, id);
-    if (!node || !isCourse(course)) return;
-    // 有孩子的话按孩子取（以后由大模型按年龄生成），取不到就用内置的
-    let l = lessonOf(course, id);
-    if (kid.bound && child.value) {
-        try {
-            l = (await fetchStarLesson({ child_id: child.value.id, course, node: id })) || l;
-        } catch {
-            /* 用内置的 */
-        }
-    }
-    if (!l) return helperSay('这颗星的课还在准备。');
-    const lesson = starLesson(course, node, l, child.value?.nickname || child.value?.name || '你');
-    await startLesson(lesson, async (score) => {
-        const total = lesson.homework.length;
-        if (score < total) {
-            const text = `答对了 ${score} / ${total} 道。看看错的为什么错，再回星图点一次这颗星，全部答对就能点亮！`;
-            message.info(text);
-            return void speak(text, { voice: tutorVoice.value || undefined });
-        }
-        if (!kid.bound || !child.value) {
-            const text = '全部答对！请爸爸妈妈设置好这台设备，以后答对就能点亮星星。';
-            message.success(text);
-            return void speak(text, { voice: tutorVoice.value || undefined });
-        }
-        try {
-            await learnStar({ child_id: child.value.id, course, node: id, mastery: 100 });
-            await lightStar({ child_id: child.value.id, course, node: id, challenge: '立体书课 · 小检查全对' });
-            await loadAcademy();
-            refreshAcademyPages();
-            const text = `全部答对！「${node.name}」这颗星点亮了，翻回星图看看你的金色印章。`;
-            message.success(text);
-            speak(text, { voice: tutorVoice.value || undefined });
-        } catch {
-            /* 提示已经弹过 */
-        }
-    });
-}
-
 /** 第一页 */
 async function firstSpread(): Promise<Entry | null> {
-    if (shelfKey.value === 'academy') {
-        await loadAcademy();
-        return { key: 'academy', spread: atlasSpread(academy) };
-    }
     if (shelfKey.value === 'story') return { key: 'story', spread: comingSpread('story', '故事馆', '📚', '中外历史故事会变成一页页能拉、能转、能掀开的立体书，故事里的人物会自己动起来。') };
     if (shelfKey.value === 'sample') {
         const pages = lessonSpreads(observeLesson, homeworkDone(observeLesson));
@@ -238,11 +175,6 @@ async function navigate(go: string) {
         }
     }
     if (go === 'sample:observe') return startLesson(observeLesson);
-    if (go.startsWith('course:') && isCourse(go.slice(7))) return push(go, courseSpread(go.slice(7) as never, academy));
-    if (go.startsWith('star:')) {
-        const [, course, id] = go.split(':');
-        return openStar(course, id);
-    }
 }
 
 function openLesson(subject: string, l: CourseLesson) {

@@ -123,9 +123,10 @@ export function notReadySpread(title: string): Spread {
     };
 }
 
-/** 一节立体书课：每一跨页 + 最后的作业页 */
-export function lessonSpreads(lesson: PopLesson, onHomeworkDone: (score: number) => void): Spread[] {
+/** 一节立体书课：每一跨页 + 最后的作业页（homework: false 时不要作业页，比如星辰学院讲完回去做小检查） */
+export function lessonSpreads(lesson: PopLesson, onHomeworkDone: (score: number) => void, opts: { homework?: boolean } = {}): Spread[] {
     const pages: Spread[] = lesson.spreads.map((s, i) => ({ ...s, key: `${lesson.key}:${i}`, title: `${lesson.title} · ${s.title}` }));
+    if (opts.homework === false || !lesson.homework.length) return pages;
     const state = reactive<{ answers: Record<number, number>; done: boolean; score: number }>({ answers: {}, done: false, score: 0 });
     const props = { lesson, state, onDone: onHomeworkDone };
     pages.push({

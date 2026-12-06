@@ -3,7 +3,8 @@
 # Study Bridges · 生产环境部署脚本（Go + GoFrame 后端 / Vue 网页 / systemd / Nginx）
 #
 #   ./deploy.sh build [all|backend|web|frontadmin|course]
-#                                                    编译（默认 all；web 和 frontadmin 是同一个：网页 frontadmin）
+#                                                    编译（默认 all；web 和 frontadmin 是同一个：网页 = 后台 frontadmin + 孩子端 web）
+#                                                    孩子端构建进后台产物的 kid/ 子目录：后台同一个网址加 /kid/ 打开，不用改 Nginx
 #                                                    course：把本机的课程库（教材 + 电子课本 PDF + 整理好的学习页）导出到 backend/seed/course
 #   ./deploy.sh install [--build] [--course]         安装：二进制、网页、systemd 服务；服务在运行就重启
 #                                                    默认不处理课程库；加 --course 用 backend/seed/course 替换服务器上的平台课程库
@@ -35,6 +36,8 @@ RUN_USER="${RUN_USER:-studybridge}"
 BACKEND="$ROOT/backend"
 WEB="$ROOT/frontadmin"
 DIST="$WEB/dist"
+KID="$ROOT/web"                                  # 孩子端（复用 frontadmin 的源码和依赖，所以先装好 frontadmin 的依赖）
+KID_DIR="kid"                                    # 孩子端放在 dist 里的子目录：网址 /kid/
 NEW_DIST="node_modules/.dist-new"                # 网页构建的临时目录（相对 frontadmin）
 OLD_DIST="node_modules/.dist-old"
 BIN="$BACKEND/studybridge"                       # Linux 二进制（install 时在服务器上编译）
@@ -356,11 +359,14 @@ backend_src_hash() {   # Go 源码 + go.mod/go.sum + 编进二进制的 manifest
     \( -path ./storage -o -path ./logs -o -path ./seed -o -path ./manifest/config -o -name node_modules -o -name .git \) -prune \
     -o -type f \( -name '*.go' -o -name go.mod -o -name go.sum -o -path './manifest/*' \) -print0)"
 }
-web_src_hash() {       # 网页源码 + 依赖清单 + 构建配置 + 生产环境变量（.env.local 是本机开发用的，生产构建里被 .env.production 盖掉，不算）
-  tree_hash "$WEB" \
+web_dir_hash() {       # 网页源码 + 依赖清单 + 构建配置 + 生产环境变量（.env.local 是本机开发用的，生产构建里被 .env.production 盖掉，不算）
+  tree_hash "$1" \
     \( -path ./node_modules -o -path ./dist -o -path ./scripts \) -prune \
     -o -type f \( -path './src/*' -o -path './public/*' -o -name index.html -o -name package.json -o -name package-lock.json \
                   -o -name 'vite.config.*' -o -name 'tsconfig*.json' -o -name .env -o -name .env.production -o -name .env.production.local \) -print0
+}
+web_src_hash() {       # 后台和孩子端合在一起：任何一边改了都重新构建（孩子端也用后台的源码）
+  if [ -d "$KID" ]; then echo "$(web_dir_hash "$WEB")+kid:$(web_dir_hash "$KID")"; else web_dir_hash "$WEB"; fi
 }
 # 产物和源码对得上返回 0；对不上（或没有指纹记录）返回 1
 backend_fresh() { [ -f "$BIN_STAMP" ] && [ "$(cat "$BIN_STAMP")" = "$(backend_src_hash)" ]; }
@@ -413,10 +419,25 @@ build_web() {
   # 临时目录放在 node_modules 下：开发服务器不监视那里（被监视的目录在 Windows 上改不了名）
   rm -rf "$NEW_DIST"
   limited node node_modules/vite/bin/vite.js build --mode production --outDir "$NEW_DIST" --emptyOutDir
+  if [ -d "$KID" ]; then build_kid; fi
   echo "$stamp" > "$NEW_DIST/$WEB_STAMP_NAME"     # 指纹跟着 dist 一起换上去
   swap_dist
   cd "$ROOT"
   ok "网页：$DIST（$(du -sh "$DIST" | cut -f1)）"
+}
+
+# 孩子端：构建到 frontadmin 临时产物目录的 kid/ 下，和后台一起换上去（孩子端用相对路径，接口走同一个域名的 /admin）
+build_kid() {
+  info "构建孩子端（$KID_DIR/）"
+  local out="$WEB/$NEW_DIST/$KID_DIR"
+  ( cd "$KID"
+    if [ ! -d node_modules ] || [ package.json -nt node_modules/.package-lock.json ] || \
+       { [ -f package-lock.json ] && [ package-lock.json -nt node_modules/.package-lock.json ]; }; then
+      info "安装孩子端依赖"
+      if [ -f package-lock.json ]; then limited npm ci --no-audit --no-fund --maxsockets=4
+      else limited npm install --no-audit --no-fund --maxsockets=4; fi
+    fi
+    limited node node_modules/vite/bin/vite.js build --mode production --outDir "$out" --emptyOutDir )
 }
 
 # 用新构建的 .dist-new 换掉 dist：mv 失败（Windows 上刚写完的目录常被杀毒 / 索引短暂占用）就重试，再不行改成复制；

@@ -146,6 +146,14 @@ export const menus: MockMenu[] = [
   m(95, 90, 'C', '服务监控', 'monitor', 'system/monitor/index', 'system:monitor:view', 'pulse'),
 ];
 
+/**
+ * 孩子用的页面已经搬到孩子端（web/，地址相同），后台侧边栏不再显示（visible=0，路由和权限照旧，直接打开地址还能用）：
+ * 学习空间、星辰学院、英语精读、我的单词、故事馆、视频库（课外拓展整个目录）。我的课本留着：家长在那里上传、对齐电子课本。
+ * 老库由后端启动时的一次性升级处理（backend/internal/cmd/bootstrap.go 的 upgrades，只做一次，之后管理员改回来不会被覆盖）
+ */
+export const KID_MOVED_MENUS = [1, 9, 5, 6, 8, 2, 3];
+for (const x of menus) if (KID_MOVED_MENUS.includes(x.id)) x.visible = 0;
+
 const ids = (from: number[], ...extra: number[]) => menus.filter((x) => from.some((f) => x.id === f || x.parent_id === f || menus.find((p) => p.id === x.parent_id)?.parent_id === f)).map((x) => x.id).concat(extra);
 
 export const roles = [

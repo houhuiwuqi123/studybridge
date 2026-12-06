@@ -46,7 +46,6 @@ const mock = import.meta.env.VITE_MOCK === 'true';
 const DEMO = [
     { label: '管理员', u: 'admin', p: 'admin123' },
     { label: '家长', u: 'mama', p: '123456' },
-    { label: '孩子', u: 'xiaomi', p: '123456' },
 ];
 const store = useUserStore();
 const route = useRoute();

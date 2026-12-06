@@ -40,6 +40,10 @@ func Login(r *ghttp.Request) (any, error) {
 	if u.Status != 1 {
 		return nil, resp.Fail("账号已停用")
 	}
+	// 后台只做账号权限和内容配置，孩子不登录：孩子在孩子端学习，用家长设置好的设备凭证（kid_device），不用密码
+	if id, _ := g.Model("family_child").Ctx(ctx).Where("sys_user_id", u.Id).Value("id"); id != nil && id.Int64() > 0 {
+		return nil, resp.Fail("孩子账号不用登录：孩子在孩子端（小书屋）学习，请爸爸妈妈在小书屋右上角“登录”，把设备设置给孩子")
+	}
 	t, exp, err := token.Issue(ctx, u.Id)
 	if err != nil {
 		return nil, err

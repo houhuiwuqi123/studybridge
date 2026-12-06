@@ -1,7 +1,9 @@
 <template>
     <div class="login">
         <!-- 已经绑定：显示是谁，可以换孩子 / 解除 -->
-        <div v-if="kid.bound && step === 'bound'" class="card">
+        <!-- 有凭证、正在确认是哪个孩子：等一下，别先闪登录表单 -->
+        <div v-if="kid.pending && !kid.child && step === 'bound'" class="card"><p class="sub">正在打开……</p></div>
+        <div v-else-if="kid.bound && step === 'bound'" class="card">
             <div class="badge">{{ kid.child?.avatar || '📖' }}</div>
             <h1>这台设备属于</h1>
             <p class="who">{{ kid.child?.nickname || kid.child?.name }}</p>
@@ -14,7 +16,7 @@
         <!-- 家长登录 -->
         <form v-else-if="step !== 'pick'" class="card" @submit.prevent="submit">
             <div class="badge">🔑</div>
-            <h1>设置这台设备</h1>
+            <h1>登录</h1>
             <p class="sub">请爸爸妈妈登录一次，选好孩子；以后孩子打开就直接进书屋，不用再登录。</p>
             <label>
                 <span>家长账号</span>
@@ -25,7 +27,7 @@
                 <input v-model="password" type="password" autocomplete="current-password" placeholder="密码" />
             </label>
             <button class="paper-btn primary go" :disabled="loading || !username || !password">{{ loading ? '正在登录…' : '登录' }}</button>
-            <button type="button" class="paper-btn ghost" @click="leave">先不设置，回书屋</button>
+            <button type="button" class="paper-btn ghost" @click="leave">先不登录，回书屋</button>
         </form>
 
         <!-- 选孩子 -->
@@ -51,13 +53,19 @@
 
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import type { ChildOption } from '@/api/study';
 import { message } from '@/utils/discrete';
 import { useKidStore } from '@/store/kid';
 
 const kid = useKidStore();
 const router = useRouter();
+const route = useRoute();
+/** 从哪个页面的“要先登录”过来的，登录好回到那里；只认站内地址 */
+const back = () => {
+    const b = route.query.back;
+    return typeof b === 'string' && b.startsWith('/') && !b.startsWith('//') && !b.startsWith('/setup') ? b : '/';
+};
 const step = ref<'bound' | 'login' | 'pick'>('bound');
 const username = ref('');
 const password = ref('');
@@ -86,7 +94,7 @@ async function bind() {
     try {
         await kid.bind(pickId.value, deviceName.value);
         message.success(`设置好了，以后打开就是${kid.child?.nickname || kid.child?.name || ''}的小书屋`);
-        router.replace('/');
+        router.replace(back());
     } catch {
         /* 提示已经弹过 */
     } finally {

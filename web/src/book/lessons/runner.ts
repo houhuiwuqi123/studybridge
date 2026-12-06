@@ -284,7 +284,7 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
       st.phase = 'done';
       st.playing = false;
       await opts.goSpread(st.si, 1);
-      void say(lesson.subject === 'academy' ? '讲完啦！最后是小检查：全部答对，这颗星就点亮了！' : '讲完啦！最后做一做作业，看看你都学会了没有。');
+      void say(lesson.subject === 'academy' ? '讲完啦！接下来做个小检查。' : '讲完啦！最后做一做作业，看看你都学会了没有。');
       return;
     }
     st.phase = 'idle';

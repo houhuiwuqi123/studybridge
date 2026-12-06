@@ -32,6 +32,8 @@ service.interceptors.request.use((config) => {
 const cleanMsg = (msg: string) => msg.replace(/^错误码: \d+, 错误信息: /, '');
 
 let redirecting = false;
+let lastErr = '';
+let lastErrAt = 0;
 const handleError = (body?: ApiResp, status?: number, quiet = false) => {
   const msg = body?.msg ? cleanMsg(body.msg) : '网络开小差了，等一下再试试';
   if (status === 401 || body?.code === 70001) {
@@ -46,12 +48,15 @@ const handleError = (body?: ApiResp, status?: number, quiet = false) => {
         message.warning(msg);
       } else {
         removeToken();
-        message.warning(body?.msg ? msg : '这台设备要请爸爸妈妈重新设置一下');
+        message.warning(body?.msg ? msg : '登录过期了，请重新登录');
         location.hash = '#/';
         setTimeout(() => location.reload(), 1200);
       }
     }
-  } else if (!quiet) {
+  } else if (!quiet && !(msg === lastErr && Date.now() - lastErrAt < 4000)) {
+    // 同一句错误几秒内只提示一次（断网时几个请求一起失败，别弹一串）
+    lastErr = msg;
+    lastErrAt = Date.now();
     message.error(msg);
   }
   return Promise.reject(new Error(msg));

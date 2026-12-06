@@ -26,8 +26,20 @@
                     <button v-if="sub === 'lesson'" type="button" class="alt" @click="classic = !classic">{{ classic ? '🎙️ 听老师讲' : '📄 看图文版' }}</button>
                 </div>
 
+                <!-- 孩子端（web/）：听老师讲换成立体书课，讲完回来做小检查 -->
+                <div v-if="sub === 'lesson' && !classic && popLesson" class="pop-wrap">
+                    <div class="pop-card">
+                        <div class="pop-book" aria-hidden="true">📖</div>
+                        <div class="pop-text">
+                            <b>翻开立体书，听学习助手讲「{{ node.name }}」</b>
+                            <span>故事、翻盖里的小秘密、真实的航天任务、动手做……讲完回来做小检查。</span>
+                        </div>
+                        <n-button type="primary" size="large" :loading="!lesson && !popFailed" :disabled="!lesson" @click="openPop">{{ popFailed && !lesson ? '这节课还没准备好' : heard ? '再听一遍' : '翻开书 ▶' }}</n-button>
+                    </div>
+                </div>
+
                 <!-- 听老师讲：白板课（按年级段备一次，反复用） -->
-                <div v-if="sub === 'lesson' && !classic" class="talk-wrap">
+                <div v-else-if="sub === 'lesson' && !classic" class="talk-wrap">
                     <TalkPlayer
                         :source="talkSrc"
                         theme="dark"
@@ -319,7 +331,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useMessage } from 'naive-ui';
 import TrainBot from './TrainBot.vue';
 import RoverGame from './RoverGame.vue';
@@ -333,7 +345,7 @@ import TryitRecord from './TryitRecord.vue';
 import { askMentor } from '@/api/lab';
 import { useUserStore } from '@/store/user';
 import { deckOf, TRAIN_PASS, type Card, type Course, type KNode } from '@/utils/academy';
-import type { Lesson, Quiz } from '@/utils/academyLessons';
+import { lessonOf, type Lesson, type Quiz } from '@/utils/academyLessons';
 import { joinRoom, newRoomCode, type ChatMsg, type Peer, type Room, type RoomMeta } from '@/utils/collab';
 import { FLAG_TEXT, type ChatFlag } from '@/utils/chatSafe';
 import { messageDing } from '@/utils/petSound';
@@ -413,6 +425,17 @@ const ALL_PAGES = [
     { key: 'try', icon: '🛠️', label: '动手' },
 ] as const;
 const lesson = ref<Lesson | null>(null);
+/** 课取不到、也没有内置的：立体书按钮不再转圈 */
+const popFailed = ref(false);
+/** 孩子端提供：用立体书讲这颗星（讲完返回 true）；后台里没有，照旧用白板课 */
+const popLesson = inject<((course: string, node: KNode, lesson: Lesson) => Promise<boolean>) | null>('sb-pop-lesson', null);
+async function openPop() {
+    if (!popLesson || !lesson.value) return;
+    if (await popLesson(ck.value, props.node, lesson.value)) {
+        heard.value = true;
+        sub.value = 'check';
+    }
+}
 /** 没有真实任务的微课（比如大模型生成的）就跳过那一页 */
 const PAGES = computed(() => ALL_PAGES.filter((p) => p.key !== 'mission' || !!lesson.value?.mission));
 const page = ref(0);
@@ -749,17 +772,24 @@ const open = async () => {
     resetPlay();
     step.value = lit.value ? 'done' : learned.value ? 'play' : 'learn';
     const node = props.node.id;
+    popFailed.value = false;
     starLesson({ child_id: props.childId, course: ck.value, node })
         .then((l) => {
             if (props.node.id === node) lesson.value = l;
         })
-        .catch(() => undefined);
+        // 取不到（断网等）用内置的课，立体书课照样能讲
+        .catch(() => {
+            if (props.node.id !== node || lesson.value) return;
+            lesson.value = lessonOf(ck.value, node) ?? null;
+            popFailed.value = !lesson.value;
+        });
     // 讲稿：备好了就拿到小检查题库；没配大模型、也没有备好的讲稿，直接看图文版
     starTalk({ child_id: props.childId, course: ck.value, node })
         .then((st) => {
             if (props.node.id !== node || !st) return;
             if (st.talk) talk.value = st.talk;
-            else if (!st.model_ready) classic.value = true;
+            // 孩子端用立体书课讲（不靠大模型），不用退到图文版
+            else if (!st.model_ready && !popLesson) classic.value = true;
         })
         .catch(() => undefined);
     if (pending && pending.node === node) {
@@ -956,6 +986,32 @@ onBeforeUnmount(() => {
     border-style: dashed;
 }
 /* 白板在深色的探索舱里：高度按窗口算，底部的播放按钮在一屏里 */
+.pop-card {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 22px 24px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(167, 139, 250, 0.16));
+    box-shadow: inset 0 0 0 1px rgba(248, 250, 252, 0.18);
+}
+.pop-book {
+    font-size: 54px;
+}
+.pop-text {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.pop-text b {
+    font-size: 19px;
+}
+.pop-text span {
+    font-size: 14px;
+    opacity: 0.8;
+    line-height: 1.6;
+}
 .talk-wrap > :deep(.talk) {
     height: min(calc(100vh - 200px), 680px);
     min-height: 420px;

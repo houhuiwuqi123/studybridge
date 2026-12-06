@@ -20,12 +20,13 @@
                 <div>
                     <b>{{ title }}</b>
                     <small v-if="kid.bound">⭐ {{ kid.points }} 积分</small>
-                    <small v-else>还没有设置这台设备</small>
                 </div>
             </div>
             <div class="actions">
+                <button class="pill" @click="router.push('/study/space')">📋 今天的任务</button>
+                <button v-if="!no3d" class="pill" @click="scene?.setInside(!inside)">{{ inside ? '🏡 出门' : '🚪 进屋' }}</button>
                 <button v-if="!no3d" class="pill primary" @click="startDecor">🎨 装扮书屋</button>
-                <button class="pill" title="设置这台设备" @click="router.push('/setup')">{{ kid.bound ? '⚙️' : '🔑 请爸爸妈妈设置' }}</button>
+                <button class="pill" :title="kid.token ? '这台设备' : '登录'" @click="router.push('/setup')">{{ kid.token ? '⚙️' : '🔑 登录' }}</button>
             </div>
         </div>
 
@@ -79,7 +80,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, toRaw, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import DecorPanel from '@/room/DecorPanel.vue';
 import HelperMenu from '@/helper/HelperMenu.vue';
 import HelperChat from '@/helper/HelperChat.vue';
@@ -101,6 +102,39 @@ import { useKidStore } from '@/store/kid';
 
 const kid = useKidStore();
 const router = useRouter();
+const route = useRoute();
+/**
+ * 进屋记在地址上（/?in=1）：iPad 上侧滑后退、浏览器后退就是“出门”，前进又进屋。
+ * pushedIn：这条“进屋”记录是这次进屋时加的，出门按钮就退回去，不在历史里留一串
+ */
+let pushedIn = false;
+function syncInsideUrl(v: boolean) {
+    const has = route.query.in === '1';
+    if (v && !has) {
+        pushedIn = true;
+        void router.push({ query: { ...route.query, in: '1' } });
+    } else if (!v && has) {
+        if (pushedIn) router.back();
+        else {
+            const { in: _in, ...rest } = route.query;
+            void router.replace({ query: rest });
+        }
+        pushedIn = false;
+    }
+}
+watch(
+    () => route.query.in,
+    (q) => {
+        // 离开书屋去别的页面时地址也会变，那不是“出门”
+        if (route.path !== '/') return;
+        const on = q === '1';
+        if (on === inside.value) return;
+        // 装扮时侧滑后退：先结束装扮再出门
+        if (!on && decorating.value) endDecor();
+        if (!on) pushedIn = false;
+        scene.value?.setInside(on);
+    },
+);
 const host = ref<HTMLElement | null>(null);
 const anchor = ref<HTMLElement | null>(null);
 const scene = shallowRef<RoomScene | null>(null);
@@ -109,6 +143,9 @@ const decorating = ref(false);
 const selected = ref<Pick | null>(null);
 const card = ref<{ title: string; empty: string; rows: { icon: string; name: string; sub: string }[] } | null>(null);
 const no3d = ref(false);
+/** 进屋了（平时在外面看房子，点房子或“进屋”按钮进去） */
+const inside = ref(false);
+const INSIDE_KEY = 'sb-room-inside';
 const flatEntries = SLOTS.filter((s) => s.feature);
 const title = computed(() => (kid.child ? `${kid.child.nickname || kid.child.name}的小书屋` : '我的小书屋'));
 
@@ -151,6 +188,7 @@ function onKey(e: KeyboardEvent) {
     if (e.key !== 'Escape') return;
     if (h.chat.value) h.chat.value = false;
     else if (h.menu.value) h.menu.value = false;
+    else if (inside.value && !decorating.value) scene.value?.setInside(false);
 }
 function setupPet() {
     const c = h.tutor.config;
@@ -174,22 +212,21 @@ const CHAT: Record<string, string> = {
 
 // ---------------------------------------------------------------- 点家具
 function needSetup() {
-    h.say('这里要先请爸爸妈妈设置一下这台设备哦。点右上角的「请爸爸妈妈设置」。', 6000);
+    h.say('这里要先登录哦。点右上角的「登录」。', 5000);
 }
 
 function onPick(slot: Slot) {
     switch (slot.feature) {
         case 'textbook':
-            if (!kid.bound) return needSetup();
-            return router.push('/read/textbook');
+            return router.push('/course/book');
         case 'story':
-            return router.push('/read/story');
+            return router.push('/story/hall');
         case 'academy':
-            return router.push('/read/academy');
+            return router.push('/lab/hall');
         case 'video':
-            return h.say('视频库还在准备，以后在这里看动画、学英语。');
+            return router.push('/video/hall');
         case 'words':
-            return h.say('单词宝箱还没打开，以后每学会一个单词就收进一张卡片。');
+            return router.push('/english/words');
         case 'honor':
             return showHonor();
         case 'works':
@@ -265,11 +302,16 @@ function setLayout(l: Layout, at: number) {
     apply();
 }
 
-async function loadLayout() {
-    // 本机这个孩子的；没有就用没绑定时布置的
+/** 本机这个孩子的布局（没有就用没绑定时布置的），马上搭出来，不等网络 */
+function applyLocal() {
     const local = loadLocal(kid.childId) ?? loadLocal(0);
     if (local) setLayout(local.layout, local.updated);
     else apply();
+    return local;
+}
+/** 再取后端的，比本机新就换上；reapply：孩子变了（第一次打开没有缓存），先换成这个孩子的本机布局 */
+async function loadLayout(reapply: boolean) {
+    const local = reapply ? applyLocal() : loadLocal(kid.childId) ?? loadLocal(0);
     if (!kid.bound) return;
     try {
         const remote = await roomLayout(kid.childId);
@@ -317,18 +359,37 @@ onMounted(async () => {
             onSelect: (p) => (selected.value = p),
             onPet: h.onPet,
             onTapOther: () => (h.menu.value = false),
+            onInside: (v) => {
+                inside.value = v;
+                syncInsideUrl(v);
+                // 记住在屋里：去书桌、书架这些页面再回来，还在屋里（关掉重开才回到外面）
+                try {
+                    sessionStorage.setItem(INSIDE_KEY, v ? '1' : '');
+                } catch {
+                    /* 隐私模式下忽略 */
+                }
+            },
             onFrame: follow,
         });
     } catch {
         no3d.value = true;
     }
+    try {
+        if (route.query.in === '1' || sessionStorage.getItem(INSIDE_KEY)) scene.value?.setInside(true, true);
+    } catch {
+        /* 隐私模式下忽略 */
+    }
+    // 房子先用本机的布局搭出来（服务器慢、连不上也不会只看到天空），再等网络
+    const firstId = kid.childId;
+    applyLocal();
     await kid.load();
-    if (kid.bound) await h.tutor.load(kid.childId).catch(() => undefined);
-    await loadLayout();
+    const tutorReady = kid.bound ? h.tutor.load(kid.childId).catch(() => undefined) : Promise.resolve();
+    await loadLayout(kid.childId !== firstId);
+    await tutorReady;
     setupPet();
     void loadDyn();
     const name = kid.child?.nickname || kid.child?.name || '';
-    welcomeTimer = window.setTimeout(() => !h.bubble.value && h.react({ key: 'wave', prop: '👋' }, name ? `${name}，欢迎回到小书屋！点一点我，或者点房间里的东西。` : '欢迎来到小书屋！点一点我，或者点房间里的东西。', 5000), 900);
+    welcomeTimer = window.setTimeout(() => !h.bubble.value && h.react({ key: 'wave', prop: '👋' }, name ? `${name}，欢迎回到小书屋！点一点我，或者点房子进屋看看。` : '欢迎来到小书屋！点一点我，或者点房子进屋看看。', 5000), 900);
 });
 onBeforeUnmount(() => {
     window.removeEventListener('keydown', onKey);

@@ -49,17 +49,11 @@
                 <n-form-item-gi label="家长" :span="2">
                     <n-select v-model:value="form.parent_ids" multiple :options="parentOptions" placeholder="选择家长（在「家长账户」中先创建）" />
                 </n-form-item-gi>
-                <n-form-item-gi label="登录账号" span="2 400:1">
-                    <n-input v-model:value="form.username" :maxlength="32" placeholder="留空则不开通" :disabled="!!form.sys_user_id" />
-                </n-form-item-gi>
-                <n-form-item-gi label="密码" span="2 400:1">
-                    <n-input v-model:value="form.password" type="password" show-password-on="click" :maxlength="32" :placeholder="form.sys_user_id ? '留空不修改' : '6~32 位'" />
-                </n-form-item-gi>
                 <n-form-item-gi label="状态" span="2 400:1">
                     <n-switch v-model:value="form.status" :checked-value="1" :unchecked-value="0" />
                 </n-form-item-gi>
             </n-grid>
-            <div class="muted">开通登录账号后，会在后台创建一个「孩子」角色的用户，孩子登录后进入儿童模式（学习空间、成长看板、学习助手）。</div>
+            <div class="muted">孩子不用账号密码，也不登录后台：在孩子端（小书屋）右上角点「登录」，爸爸妈妈登录后选这个孩子、设置好设备就行，孩子的账号会自动建好。</div>
         </n-form>
         <template #footer>
             <n-space justify="end">
@@ -111,7 +105,7 @@ const columns: DataTableColumns<Child> = [
         render: (r) => h(NSpace, { size: 4 }, () => r.interests.map((i) => h(NTag, { size: 'small', bordered: false, round: true }, () => i))),
     },
     { title: '家长', key: 'parents', width: 150, render: (r) => r.parents.map((p) => `${p.name}（${p.relation}）`).join('、') || '-' },
-    { title: '登录账号', key: 'username', width: 110, render: (r) => r.username || h('span', { class: 'muted' }, '未开通') },
+    { title: '孩子端', key: 'username', width: 120, render: (r) => (r.sys_user_id ? '已开通' : h('span', { class: 'muted' }, '设置设备时自动开通')) },
     { title: '积分', key: 'points', width: 70 },
     { title: '连续打卡', key: 'streak', width: 90, render: (r) => `🔥 ${r.streak} 天` },
     { title: '勋章', key: 'badge_count', width: 70, render: (r) => `🏅 ${r.badge_count}` },
@@ -168,10 +162,6 @@ const openForm = (row?: Child) => {
 const save = () =>
     formRef.value?.validate(async (errors) => {
         if (errors) return;
-        if (form.username && !form.sys_user_id && form.password.length < 6) {
-            message.warning('开通登录账号需要设置 6 位以上的密码');
-            return;
-        }
         saving.value = true;
         try {
             await (form.id ? editChild(form) : addChild(form));

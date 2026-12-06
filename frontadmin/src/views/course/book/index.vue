@@ -90,6 +90,19 @@
                         <!-- 作业 -->
                         <LessonPractice v-else-if="view === 'practice' && curUnit" :child-id="family.currentId" :unit-id="curUnit.id" :lesson-id="curLesson?.id ?? 0" :title="pageTitle" :text="lessonText" :has-file="!!file" :book-id="bookId" :from="talkTarget.from" :to="talkTarget.to" />
 
+                        <!-- 孩子端（web/）：这一课有立体书脚本，就翻开立体书讲 -->
+                        <div v-else-if="curUnit && family.currentId && popCourse && popCourse.has(book.subject, curLesson?.title ?? '') && !whiteboard" class="pop-card">
+                            <div class="pop-book" aria-hidden="true">📖</div>
+                            <div class="pop-text">
+                                <b>翻开立体书，听这一课「{{ curLesson?.title }}」</b>
+                                <span>纸片人物会动起来，一步一步讲；讲到关键的地方停下来，请你动手转一转、拉一拉、答一答；最后在书里做作业。</span>
+                            </div>
+                            <div class="pop-acts">
+                                <n-button type="primary" size="large" @click="openPopCourse">翻开书 ▶</n-button>
+                                <n-button quaternary size="small" @click="whiteboard = true">看白板课</n-button>
+                            </div>
+                        </div>
+
                         <!-- 讲一讲：老师在白板上边讲边写 -->
                         <TalkPlayer v-else-if="curUnit && family.currentId" :target="talkTarget" :title="pageTitle" :subject="book.subject" :can-edit="canEdit" :has-pdf="!!file" :homework="!isOral" @homework="view = 'practice'" @page="openPdfPage" />
 
@@ -126,7 +139,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useDialog, useMessage } from 'naive-ui';
 import PdfBook from '@/components/course/PdfBook.vue';
@@ -176,6 +189,16 @@ type Book = CourseBookItem & { done: number; planned: number };
 const books = ref<Book[]>([]);
 const bookId = ref(0);
 const book = ref<CourseBookDetail | null>(null);
+/** 孩子端提供：有立体书脚本的课用立体书讲（书里自带作业）；后台里没有，照旧白板课 */
+const popCourse = inject<{ has: (subject: string, title: string) => boolean; open: (subject: string, title: string) => Promise<boolean> } | null>('sb-pop-course', null);
+const whiteboard = ref(false);
+async function openPopCourse() {
+    if (!popCourse || !book.value) return;
+    // 立体书盖在整个页面上：开着全屏（全屏的只是阅读区）会看不见书，先退出来
+    if (fullscreen.value) await toggleFullscreen();
+    // 立体书课自带作业（在书里做完），合上书就回到这一课
+    await popCourse.open(book.value.subject, curLesson.value?.title ?? '');
+}
 const loading = ref(false);
 const bookLoading = ref(false);
 const progress = ref(new Map<number, PointProgress>());
@@ -721,6 +744,8 @@ const lessonReady = computed(() => {
 const firstStart = computed(() => pageStarts.value[0]?.pg ?? 0);
 /** 口语交际：讲一讲里练说话，没有作业 */
 const isOral = computed(() => curLesson.value?.kind === 'oral');
+// 换了一课：有立体书的话默认还是先翻开书
+watch(() => curLesson.value?.id, () => (whiteboard.value = false));
 const studyHidden = computed(() => {
     if (!file.value) return false;
     if (!lessonReady.value) return true;
@@ -1217,4 +1242,37 @@ watch(studyHidden, (h) => {
     height: calc(100vh - 150px);
 }
 
+.pop-card {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin: 12px 0;
+    padding: 22px 24px;
+    border-radius: 16px;
+    background: var(--sb-primary-soft);
+    box-shadow: inset 0 0 0 1px var(--sb-primary-border);
+}
+.pop-book {
+    font-size: 54px;
+}
+.pop-text {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.pop-text b {
+    font-size: 18px;
+}
+.pop-text span {
+    font-size: 14px;
+    color: var(--sb-text-2);
+    line-height: 1.6;
+}
+.pop-acts {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
 </style>

@@ -17,7 +17,33 @@ const pending = new Set<string>();
 
 const base = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '');
 
+/**
+ * 学习助手当纸偶：素材库里没有每种助手的图，用它的表情符号画在一张奶油色纸片上（emoji:🦉）；
+ * 自定义形象直接用图片地址（img:https://...）
+ */
+export const helperAsset = (emoji: string, imageUrl = '') => (imageUrl ? `img:${imageUrl}` : `emoji:${emoji}`);
+function localAsset(k: string): LoadedAsset | null {
+  if (k.startsWith('img:')) return { url: k.slice(4), ratio: 1, name: '学习助手' };
+  if (!k.startsWith('emoji:')) return null;
+  const e = k.slice(6).replace(/[<>&"]/g, '');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 140"><ellipse cx="60" cy="132" rx="34" ry="6" fill="#8a6a44" opacity="0.25"/><rect x="6" y="6" width="108" height="122" rx="40" fill="#fffaf0" stroke="#e7d6b8" stroke-width="3"/><text x="60" y="88" font-size="72" text-anchor="middle" font-family="Apple Color Emoji,Segoe UI Emoji,Noto Color Emoji,sans-serif">${e}</text></svg>`;
+  return { url: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), ratio: 120 / 140, name: '学习助手' };
+}
+
 export async function loadAssets(keys: string[]) {
+  for (const k of keys)
+    if (k && !(k in assetCache) && (k.startsWith('emoji:') || k.startsWith('img:'))) {
+      assetCache[k] = localAsset(k);
+      // 自定义形象的图片：读到实际宽高比再换上，不拉变形
+      if (k.startsWith('img:')) {
+        const img = new Image();
+        img.onload = () => {
+          const a = assetCache[k];
+          if (a && img.naturalWidth && img.naturalHeight) assetCache[k] = { ...a, ratio: img.naturalWidth / img.naturalHeight };
+        };
+        img.src = k.slice(4);
+      }
+    }
   const need = [...new Set(keys)].filter((k) => k && !(k in assetCache) && !pending.has(k));
   if (!need.length) return;
   need.forEach((k) => pending.add(k));

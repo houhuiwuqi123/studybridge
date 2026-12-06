@@ -564,6 +564,8 @@ const routes: Record<string, Handler> = {
     const u = D.users.find((x) => x.username === p.username && x.password === p.password);
     if (!u) fail('账号或密码错误');
     if (!u!.status) fail('账号已停用');
+    // 和后端一致：孩子账号不登录后台（孩子用孩子端）
+    if (D.children.some((c) => c.sys_user_id === u!.id)) fail('孩子账号不用登录：孩子在孩子端（小书屋）学习，请爸爸妈妈在小书屋右上角“登录”，把设备设置给孩子');
     u!.login_on = now();
     return { token: `mock-${u!.id}`, expire: now() + 43200 };
   },

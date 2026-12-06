@@ -25,7 +25,7 @@ const inHouse = (x: number, z: number) => Math.abs(x) < 5.6 && Math.abs(z) < 5.6
 export class Ambience {
   readonly group = new THREE.Group();
   private sky: THREE.Mesh;
-  private skyMat = new THREE.MeshBasicMaterial({ toneMapped: false, depthWrite: true });
+  private skyMat = new THREE.MeshBasicMaterial({ toneMapped: false, depthWrite: true, fog: false });
   private clouds: THREE.Sprite[] = [];
   private fall: THREE.Points | null = null;
   private fallVel: Float32Array = new Float32Array(0);

@@ -1,8 +1,10 @@
 package controller
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"fmt"
 	"strings"
 	"time"
 
@@ -10,6 +12,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"studybridge/internal/library/resp"
+	"studybridge/internal/library/store"
 	"studybridge/internal/library/token"
 	"studybridge/internal/service/account"
 )
@@ -29,7 +32,37 @@ type deviceRow struct {
 }
 
 // DeviceBind POST auth/device/bind：child_id、name（设备名）；返回孩子账号的长期凭证。
-// 孩子要有自己的登录账号（家长账号的凭证不放在孩子的设备上）
+// 凭证签给孩子自己的账号（家长账号的凭证不放在孩子的设备上），孩子还没有账号就自动建一个
+
+// autoChildAccount 给孩子自动建账号（账号名 kid<孩子id>-<随机>，随机密码），写回 family_child.sys_user_id
+func autoChildAccount(ctx context.Context, c *account.Child) (int64, error) {
+	b := make([]byte, 18)
+	_, _ = rand.Read(b)
+	nick := c.Nickname
+	if nick == "" {
+		nick = c.Name
+	}
+	username := fmt.Sprintf("kid%d-%s", c.Id, hex.EncodeToString(b[:3]))
+	id, err := createAccount(ctx, username, hex.EncodeToString(b[3:]), nick, "child")
+	if err != nil {
+		return 0, err
+	}
+	// 只在还没有账号时写回（两台设备同时设置，以先写的为准，另一个多建的账号删掉）
+	res, err := g.Model("family_child").Ctx(ctx).Where("id", c.Id).Where("sys_user_id", 0).Data(g.Map{"sys_user_id": id}).Update()
+	if err != nil {
+		return 0, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		_, _ = store.Sys("sys_user_role").Ctx(ctx).Where("user_id", id).Delete()
+		_, _ = store.Sys("sys_user").Ctx(ctx).Where("id", id).Delete()
+		v, err := g.Model("family_child").Ctx(ctx).Where("id", c.Id).Value("sys_user_id")
+		if err != nil {
+			return 0, err
+		}
+		return v.Int64(), nil
+	}
+	return id, nil
+}
 func DeviceBind(r *ghttp.Request) (any, error) {
 	ctx := r.Context()
 	// 只有家长能给设备发孩子的凭证（孩子自己的凭证不能再签一张）
@@ -41,7 +74,12 @@ func DeviceBind(r *ghttp.Request) (any, error) {
 		return nil, err
 	}
 	if c.SysUserId <= 0 {
-		return nil, resp.Fail("这个孩子还没有自己的登录账号：请先在管理后台「家庭设置」里给孩子开一个账号")
+		// 孩子不用密码登录（也不能登录后台）：第一次设置设备时自动建一个“孩子”角色的账号，密码随机，谁也用不到
+		id, err := autoChildAccount(ctx, c)
+		if err != nil {
+			return nil, err
+		}
+		c.SysUserId = id
 	}
 	if n, err := g.DB().Model("family_child").Ctx(ctx).Where("id", c.Id).Where("status", 1).Count(); err != nil {
 		return nil, err

@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import vue from '@vitejs/plugin-vue';
+import Components from 'unplugin-vue-components/vite';
+import { NaiveUiResolver } from 'unplugin-vue-components/resolvers';
 
 /**
  * 孩子端（我的小书房）：和 frontadmin 共用同一个 Go 后端、同一套孩子账号。
@@ -90,10 +92,15 @@ export default defineConfig(async ({ command }) => ({
       '/media': { target: process.env.API_PROXY || 'http://127.0.0.1:8005' },
     },
   },
-  plugins: [sharedSrc(), vue()],
+  plugins: [
+    sharedSrc(),
+    vue(),
+    // 星辰学院等页面直接用 frontadmin 的组件（模板里的 <n-button> 等按需引入 Naive UI）；孩子端自己的页面不用它
+    Components({ resolvers: [NaiveUiResolver()], dts: false, dirs: [] }),
+  ],
   resolve: {
     // frontadmin 的文件里 import 'vue' 会先找到 frontadmin/node_modules：统一用孩子端自己的，避免两份 Vue
-    dedupe: ['vue', 'vue-router', 'pinia', 'three', 'axios'],
+    dedupe: ['vue', 'vue-router', 'pinia', 'three', 'axios', 'naive-ui', '@vicons/ionicons5'],
   },
   build: {
     chunkSizeWarningLimit: 1500,

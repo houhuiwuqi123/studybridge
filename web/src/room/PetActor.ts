@@ -9,10 +9,16 @@ import { GROUND, PET_DOOR, PET_HOUSE, PET_INSIDE, YARD } from './yard';
  * 表情、心情、小动作由外面的“大脑”（helper/useHelper）通过 setPose 设置；走路、被拎、飞这些由这里管
  */
 
-const HEIGHT = 1.35;
+/** 在院子里的身高（比家具高一些，正脸看得清） */
+const HEIGHT = 1.9;
+/** 往后仰一点：镜头从斜上方往下看，仰一点脸就正对着镜头 */
+const LEAN = 0.42;
+/** 身体最多偏离“面朝镜头”多少（走路时也基本看得到正脸） */
+const FACE_MAX = 0.75;
+const CAM = Math.PI / 4;
 const SPEED = 1.5;
 /** 身体半径：离篱笆、小屋墙至少这么远，免得身体嵌进去 */
-const BODY = 0.45;
+const BODY = 0.55;
 const GRAVITY = 22;
 
 type Point = { x: number; z: number };
@@ -125,6 +131,7 @@ export class PetActor {
 
   /** 缩放到院子里的大小（大约到书桌那么高） */
   private fit() {
+    this.pet.holder.rotation.x = 0;
     this.pet.holder.scale.setScalar(1);
     this.pet.holder.updateMatrixWorld(true);
     const box = new THREE.Box3();
@@ -134,6 +141,7 @@ export class PetActor {
     });
     const h = box.isEmpty() ? 3.6 : box.max.y - box.min.y;
     this.pet.holder.scale.setScalar(HEIGHT / Math.max(0.5, h));
+    this.pet.holder.rotation.x = -LEAN;
     this.height = HEIGHT;
     this.markShadows();
   }
@@ -358,7 +366,7 @@ export class PetActor {
     const c = this.card!;
     const b = this.brain;
     // 转圈（晕了、跳舞）时整张转，平时正对镜头
-    c.rotation.y = Math.PI / 4 - this.heading + (b.action === 'spin' || b.action === 'dance' ? t * 8 : 0);
+    c.rotation.y = CAM - this.faced() + (b.action === 'spin' || b.action === 'dance' ? t * 8 : 0);
     const hop = walking ? Math.abs(Math.sin(t * 9)) * 0.14 : b.action === 'jump' || b.action === 'play' ? Math.abs(Math.sin(t * 6)) * 0.3 : 0;
     c.position.y = hop;
     const sway = this.held || this.fly ? Math.sin(t * 7) * 0.25 : b.petted || b.action === 'wiggle' ? Math.sin(t * 12) * 0.12 : walking ? Math.sin(t * 9) * 0.06 : Math.sin(t * 1.6) * 0.02;
@@ -379,12 +387,31 @@ export class PetActor {
 
   private place() {
     this.group.position.set(this.pos.x, GROUND + this.lift, this.pos.y);
-    this.body.rotation.y = this.heading;
+    // 进出小屋：门和墙都比助手矮，走到门口附近慢慢弯腰变小，在小屋里一直保持小的；被拎着、飞着、跟着走时不缩
+    let duck = 1;
+    if (!this.held && !this.fly && !this.following) {
+      const H = PET_HOUSE;
+      const inHut = this.pos.x > H.x0 && this.pos.x < H.x1 && this.pos.y > H.z0 && this.pos.y < H.z1;
+      const dDoor = Math.hypot(this.pos.x - PET_DOOR.x, this.pos.y - PET_DOOR.z);
+      duck = inHut ? 0.68 : dDoor < 1.2 ? 0.68 + 0.32 * (dDoor / 1.2) : 1;
+    }
+    // 慢慢变，不一下子跳（拎起来、跟着走出小屋时）
+    const sc = this.group.scale.x;
+    this.group.scale.setScalar(Math.abs(duck - sc) < 0.005 ? duck : sc + (duck - sc) * 0.12);
+    this.body.rotation.y = this.faced();
+  }
+
+  /** 身体的朝向：往要去的方向转，但离“面朝镜头”不超过 FACE_MAX，所以总看得到脸 */
+  private faced() {
+    let d = this.heading - CAM;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    return CAM + Math.max(-FACE_MAX, Math.min(FACE_MAX, d));
   }
 
   /** 头顶在屏幕上的位置（气泡跟着它） */
   headWorld() {
-    return new THREE.Vector3(this.pos.x, GROUND + this.lift + this.height + 0.25, this.pos.y);
+    // 往后仰、弯腰时头顶低一些
+    return new THREE.Vector3(this.pos.x, GROUND + this.lift + this.height * Math.cos(this.card ? 0 : LEAN) * this.group.scale.y + 0.25, this.pos.y);
   }
   where() {
     return { x: this.pos.x, z: this.pos.y };
@@ -398,7 +425,8 @@ export class PetActor {
 
   /** 点到哪：头 / 肚子 / 脚 */
   partAt(y: number): 'head' | 'belly' | 'foot' {
-    const k = (y - (GROUND + this.lift)) / this.height;
+    // 往后仰了，竖直方向的高度短一点；弯腰进门时也变小
+    const k = (y - (GROUND + this.lift)) / (this.height * Math.cos(this.card ? 0 : LEAN) * this.group.scale.y);
     return k > 0.56 ? 'head' : k > 0.16 ? 'belly' : 'foot';
   }
 

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ball, block, cone, cyl, group, mat, rbox } from './kit';
+import { ball, block, canvasTex, cone, cyl, group, mat, rbox } from './kit';
 import type { HouseStyle, YardStyle } from './layout';
 
 /**
@@ -35,13 +35,140 @@ export function buildHouse(h: HouseStyle) {
   left.position.set(-5.0, WALL_TOP + 0.25, 0.3);
   left.rotation.z = 0.5;
   // 屋脊盖住两片接缝；烟囱
-  g.add(back, left, rbox(0.7, 0.4, 0.7, edgeMat, -5.0, WALL_TOP + 0.3, -5.0, 0.1));
+  const ridge = rbox(0.7, 0.4, 0.7, edgeMat, -5.0, WALL_TOP + 0.3, -5.0, 0.1);
+  g.add(back, left, ridge);
+  g.userData.slopes = [back, left, ridge];
   g.add(block(0.8, 1.6, 0.8, h.outer, 2.6, WALL_TOP - 0.2, -6.0, 0.05), block(0.95, 0.2, 0.95, h.roofEdge, 2.6, WALL_TOP + 1.4, -6.0, 0.05));
   // 墙顶的装饰线
   g.add(rbox(10.4, 0.16, 0.42, h.trim, 0.05, WALL_TOP + 0.02, -5.15, 0.05), rbox(0.42, 0.16, 10.4, h.trim, -5.15, WALL_TOP + 0.02, 0.05, 0.05));
   // 房间右边敞开的一侧：两级台阶下到院子
   g.add(block(1.0, 0.16, 2.2, h.base, 5.75, GROUND, 2.6, 0.04), block(0.6, 0.14, 2.2, h.trim, 5.6, GROUND + 0.16, 2.6, 0.04));
   g.traverse((o) => (o.userData.part = 'house'));
+  return g;
+}
+
+/**
+ * 房子正面（平时看到的样子）：朝院子的右墙（门、窗、门灯）、朝前的墙（两扇窗）、整个四坡屋顶。
+ * 点房子“进屋”时，墙往下沉进地里、屋顶往上飘走，露出剖开的房间；出门时再回来。
+ *   userData.walls / roof：分别做动画；userData.glass：窗玻璃（夜里亮灯）；userData.roofMats：屋顶的材质（淡出用）
+ */
+const WALL_H = 5.6;
+export function buildFacade(h: HouseStyle) {
+  const g = new THREE.Group();
+  g.name = 'facade';
+  const walls = new THREE.Group();
+  const roof = new THREE.Group();
+  g.add(walls, roof);
+  // 外墙：淡淡的抹灰纹理 + 一道道横线，比纯色细致
+  const stucco = canvasTex(256, 256, (ctx, w, hh) => {
+    ctx.fillStyle = h.outer;
+    ctx.fillRect(0, 0, w, hh);
+    for (let i = 0; i < 900; i++) {
+      ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.045)';
+      ctx.fillRect((i * 73.7) % w, (i * 151.3) % hh, 2, 2);
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.05)';
+    for (let y = 0; y < hh; y += 32) ctx.fillRect(0, y, w, 2);
+  }, [3, 2]);
+  const wallMat = new THREE.MeshStandardMaterial({ map: stucco, roughness: 0.9 });
+  const glass = new THREE.MeshStandardMaterial({ color: '#cfe6f5', roughness: 0.25, metalness: 0.1, emissive: '#ffcf7a', emissiveIntensity: 0 });
+  const y0 = -0.3;
+  // 右墙（朝院子，x = 5.3 是外表面）、前墙（朝前，z = 5.3）
+  walls.add(rbox(0.3, WALL_H, 10.6, wallMat, 5.15, y0 + WALL_H / 2, 0, 0.04));
+  walls.add(rbox(10.9, WALL_H, 0.3, wallMat, 0.0, y0 + WALL_H / 2, 5.15, 0.04));
+  // 墙角的竖条、墙根的勒脚、墙顶的檐线
+  walls.add(rbox(0.42, WALL_H + 0.1, 0.42, h.trim, 5.2, y0 + WALL_H / 2, 5.2, 0.06));
+  walls.add(rbox(0.36, 0.5, 10.7, h.base, 5.36, y0 + 0.25, 0, 0.05), rbox(10.9, 0.5, 0.36, h.base, 0, y0 + 0.25, 5.36, 0.05));
+  walls.add(rbox(0.4, 0.22, 10.9, h.trim, 5.32, WALL_TOP - 0.05, 0, 0.05), rbox(10.9, 0.22, 0.4, h.trim, 0.05, WALL_TOP - 0.05, 5.32, 0.05));
+
+  const win = (w: number, hh: number) => {
+    const o = new THREE.Group();
+    o.add(rbox(w + 0.28, hh + 0.28, 0.14, h.trim, 0, 0, 0, 0.05));
+    o.add(rbox(w, hh, 0.06, glass, 0, 0, 0.06, 0.02));
+    o.add(rbox(0.08, hh, 0.1, h.trim, 0, 0, 0.09, 0.02), rbox(w, 0.08, 0.1, h.trim, 0, 0, 0.09, 0.02));
+    o.add(rbox(0.42, hh + 0.1, 0.08, h.roof, -(w / 2 + 0.38), 0, 0.02, 0.03), rbox(0.42, hh + 0.1, 0.08, h.roof, w / 2 + 0.38, 0, 0.02, 0.03));
+    o.add(rbox(w + 0.6, 0.12, 0.32, h.trim, 0, -hh / 2 - 0.16, 0.12, 0.03));
+    // 窗台上的花箱
+    o.add(rbox(w + 0.2, 0.3, 0.3, h.roofEdge, 0, -hh / 2 - 0.4, 0.2, 0.05));
+    const fl = ['#f29bb2', '#f5c542', '#ffffff', '#e8604c'];
+    for (let i = 0; i < 4; i++) o.add(ball(0.13, fl[i], -w / 2 + 0.2 + (i * (w - 0.4)) / 3, -hh / 2 - 0.18, 0.22, 8));
+    return o;
+  };
+  // 右墙：门（对着台阶）+ 一扇窗
+  const right = new THREE.Group();
+  right.position.set(5.32, 0, 0);
+  right.rotation.y = Math.PI / 2;
+  const door = new THREE.Group();
+  door.position.set(-2.6, 0, 0);
+  door.add(rbox(1.8, 3.0, 0.14, h.trim, 0, 1.5, 0, 0.06));
+  door.add(rbox(1.42, 2.7, 0.12, '#a8743f', 0, 1.36, 0.06, 0.05));
+  door.add(rbox(1.0, 0.08, 0.04, '#8a5a30', 0, 2.1, 0.13, 0.02), rbox(1.0, 0.08, 0.04, '#8a5a30', 0, 0.9, 0.13, 0.02));
+  door.add(ball(0.22, glass, 0, 2.2, 0.12, 12));
+  door.add(ball(0.08, '#f5c542', 0.5, 1.3, 0.16, 10));
+  const awn = rbox(2.2, 0.12, 0.9, h.roof, 0, 3.2, 0.4, 0.04);
+  awn.rotation.x = 0.35;
+  door.add(awn);
+  // 门灯
+  door.add(cyl(0.05, 0.05, 0.3, '#5a3a26', 1.15, 2.55, 0.12), ball(0.16, new THREE.MeshStandardMaterial({ color: '#fff3c4', emissive: '#ffcf7a', emissiveIntensity: 0.6 }), 1.15, 2.6, 0.3, 12));
+  right.add(door);
+  const rw = win(1.6, 1.5);
+  rw.position.set(2.0, 2.6, 0);
+  right.add(rw);
+  walls.add(right);
+  // 前墙：两扇窗 + 一个圆窗
+  const front = new THREE.Group();
+  front.position.set(0, 0, 5.32);
+  for (const x of [-2.6, 1.6]) {
+    const w = win(1.6, 1.5);
+    w.position.set(x, 2.6, 0);
+    front.add(w);
+  }
+  front.add(ball(0.42, h.trim, -0.5, 4.5, 0, 16), ball(0.32, glass, -0.5, 4.5, 0.08, 16));
+  walls.add(front);
+
+  // 四坡屋顶：一座方锥，四边伸出屋檐；顶上一颗小球
+  const roofMat = new THREE.MeshStandardMaterial({ color: h.roof, roughness: 0.65, flatShading: true, transparent: true });
+  const edgeMat = new THREE.MeshStandardMaterial({ color: h.roofEdge, roughness: 0.7, transparent: true });
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(8.75, 3.6, 4, 1), roofMat);
+  cap.rotation.y = Math.PI / 4;
+  cap.position.set(0.15, WALL_TOP + 1.8 + 0.12, 0.15);
+  cap.castShadow = cap.receiveShadow = true;
+  roof.add(cap);
+  for (const [w, d, x, z] of [
+    [12.4, 0.3, 0.15, 6.3],
+    [12.4, 0.3, 0.15, -6.0],
+    [0.3, 12.4, 6.3, 0.15],
+    [0.3, 12.4, -6.0, 0.15],
+  ] as const)
+    roof.add(rbox(w, 0.26, d, edgeMat, x, WALL_TOP + 0.1, z, 0.06));
+  roof.add(ball(0.3, edgeMat, 0.15, WALL_TOP + 3.75, 0.15, 12));
+  // 屋顶上的小天窗
+  const dormer = new THREE.Group();
+  // 放在朝前的那面坡上（四坡的棱在对角线上）
+  dormer.position.set(-0.5, WALL_TOP + 1.25, 3.3);
+  // 天窗跟着屋顶一起变淡：用自己的透明材质（墙和窗户玻璃的材质不能透明，墙沉下去时还要实心）
+  const dWallMat = wallMat.clone();
+  dWallMat.transparent = true;
+  const dGlass = glass.clone();
+  dGlass.transparent = true;
+  dormer.add(rbox(1.3, 1.1, 1.0, dWallMat, 0, 0.3, 0, 0.05), rbox(0.8, 0.6, 0.06, dGlass, 0, 0.35, 0.52, 0.02));
+  const dRoof = new THREE.Mesh(new THREE.ConeGeometry(1.05, 0.7, 4, 1), roofMat);
+  dRoof.rotation.y = Math.PI / 4;
+  dRoof.position.y = 1.2;
+  dormer.add(dRoof);
+  roof.add(dormer);
+
+  g.traverse((o) => {
+    o.userData.part = 'facade';
+    const m = o as THREE.Mesh;
+    if (m.isMesh) m.castShadow = m.receiveShadow = true;
+  });
+  g.userData.walls = walls;
+  g.userData.roof = roof;
+  g.userData.glass = glass;
+  g.userData.roofMats = [roofMat, edgeMat, dWallMat, dGlass];
+  /** 天窗玻璃也跟着傍晚 / 夜里亮 */
+  g.userData.glass2 = dGlass;
   return g;
 }
 
@@ -91,7 +218,19 @@ export function buildYard(y: YardStyle) {
   const g = new THREE.Group();
   g.name = 'yard';
   g.position.y = GROUND;
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshStandardMaterial({ color: y.ground, roughness: 1 }));
+  // 地面不是一整块纯色：白底上细细的深浅点子和短草纹，乘上地面颜色（草地 / 雪地 / 沙滩都能用）
+  const grain = (rep: number) =>
+    canvasTex(256, 256, (ctx, w, hh) => {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, hh);
+      for (let i = 0; i < 1400; i++) {
+        const x = (i * 97.3) % w;
+        const yy = (i * 61.7 + (i % 7) * 13) % hh;
+        ctx.fillStyle = i % 3 ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.5)';
+        ctx.fillRect(x, yy, 2, i % 5 === 0 ? 5 : 2);
+      }
+    }, [rep, rep]);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshStandardMaterial({ color: y.ground, roughness: 1, map: grain(48) }));
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   ground.userData.ground = true;
@@ -105,7 +244,7 @@ export function buildYard(y: YardStyle) {
     g.add(patch(y.ground2, 0.8 + R(i + 9) * 1.6, x, z));
   }
   // 院子里稍微深一点，看得出范围
-  const lawn = new THREE.Mesh(new THREE.PlaneGeometry(YARD.x1 - YARD.x0 + 1.4, YARD.z1 - YARD.z0 + 1.4), new THREE.MeshStandardMaterial({ color: y.ground2, roughness: 1 }));
+  const lawn = new THREE.Mesh(new THREE.PlaneGeometry(YARD.x1 - YARD.x0 + 1.4, YARD.z1 - YARD.z0 + 1.4), new THREE.MeshStandardMaterial({ color: y.ground2, roughness: 1, map: grain(3) }));
   lawn.rotation.x = -Math.PI / 2;
   lawn.position.set((YARD.x0 + YARD.x1) / 2, 0.004, (YARD.z0 + YARD.z1) / 2);
   lawn.receiveShadow = true;

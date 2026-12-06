@@ -1,9 +1,12 @@
 package cmd
 
 import (
+	"encoding/json"
 	"io/fs"
 	"strings"
 	"testing"
+
+	"github.com/gogf/gf/v2/frame/g"
 
 	"studybridge/internal/service/academy"
 	"studybridge/manifest"
@@ -22,8 +25,8 @@ func TestSplitSQL(t *testing.T) {
 			total++
 		}
 	}
-	if total != 64 {
-		t.Errorf("want 64 tables, got %d", total)
+	if total != 68 {
+		t.Errorf("want 68 tables, got %d", total)
 	}
 }
 
@@ -43,5 +46,28 @@ func TestAcademy(t *testing.T) {
 	}
 	if len(academy.LabNodes("纸做的桥：能撑住几本书？")) == 0 {
 		t.Fatal("lab challenge not mapped to a star")
+	}
+}
+
+// 后端藏起来的菜单和前端导出的 seed.json 一致（搬到孩子端的页面）
+func TestKidMovedMenus(t *testing.T) {
+	raw, _ := manifest.Data.ReadFile("data/seed.json")
+	var d seedData
+	if err := json.Unmarshal(raw, &d); err != nil {
+		t.Fatal(err)
+	}
+	hidden := map[int]bool{}
+	for _, m := range d.Menus {
+		if g.NewVar(m["visible"]).Int() == 0 {
+			hidden[g.NewVar(m["id"]).Int()] = true
+		}
+	}
+	if len(hidden) != len(kidMovedMenus) {
+		t.Fatalf("seed.json hides %d menus, kidMovedMenus has %d", len(hidden), len(kidMovedMenus))
+	}
+	for _, id := range kidMovedMenus {
+		if !hidden[id] {
+			t.Errorf("menu %d should be hidden in seed.json", id)
+		}
 	}
 }

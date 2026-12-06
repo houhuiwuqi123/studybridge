@@ -1,13 +1,15 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { SLOTS, styleOf, type Dyn, type Slot } from './catalog';
 import { canvasTex, label } from './kit';
 import { FLOORS, HALF, HOUSES, WALLS, YARDS, type Layout } from './layout';
 import { Ambience } from './ambience';
 import { PetActor } from './PetActor';
-import { buildHouse, buildPetHouse, buildYard, GROUND } from './yard';
+import { buildFacade, buildHouse, buildPetHouse, buildYard, GROUND } from './yard';
 
 /**
- * 3D 书屋场景（three.js），铺满整个屏幕：左边是剖开的房子（看得到屋里），右边是院子，院子里有学习助手的小屋。
+ * 3D 书屋场景（three.js），铺满整个屏幕：左边是房子，右边是院子，院子里有学习助手的小屋。
+ *   平时看到的是房子外面（墙、门窗、屋顶）；点房子“进屋”：墙沉下去、屋顶飘走、镜头推近，看到剖开的房间，家具才能点；setInside(false) 出门
  *   平时：点家具 → onPick；点助手 → onPet（点一下 / 双击戳一戳 / 按住拎起来 / 来回摸）；拖空白处小幅转动，双指 / 滚轮缩放
  *   装扮：点家具 / 墙 / 地板 / 房子 / 院子，onSelect 告诉界面选的是什么（只换款式，不挪位置）
  */
@@ -16,6 +18,9 @@ const WALL_H = 5.6;
 const YAW0 = Math.PI / 4;
 /** 镜头对着的地方：房子和院子的中间 */
 const TARGET = new THREE.Vector3(4.2, 0.6, -0.4);
+/** 进屋后镜头对着房间中间、推近一些 */
+const INSIDE_TARGET = new THREE.Vector3(0.2, 1.0, 0.2);
+const INSIDE_ZOOM = 1.45;
 
 export type Pick = { kind: 'slot'; id: string } | { kind: 'wall' | 'floor' | 'house' | 'yard' | 'pet' };
 export type PetEvent =
@@ -40,6 +45,8 @@ export interface SceneEvents {
   onPet?: (e: PetEvent) => void;
   /** 平时点到助手以外的地方（界面用来收起助手的菜单） */
   onTapOther?: () => void;
+  /** 进屋 / 出门了 */
+  onInside?: (inside: boolean) => void;
   /** 每画一帧（界面跟着更新气泡位置） */
   onFrame?: () => void;
 }
@@ -55,6 +62,13 @@ export class RoomScene {
   private house: THREE.Group | null = null;
   private yard: THREE.Group | null = null;
   private petHouse: THREE.Group | null = null;
+  /** 房子外面那层（墙、门窗、屋顶）；open 0 = 关着（平时），1 = 打开（进屋了） */
+  private facade: THREE.Group | null = null;
+  private open = 0;
+  private openTarget = 0;
+  private look = TARGET.clone();
+  private zoomBase = 1;
+  private facadeShadow = true;
   private floorMat = new THREE.MeshStandardMaterial({ roughness: 0.85 });
   private wallMat = new THREE.MeshStandardMaterial({ roughness: 0.95 });
   private outerMat = new THREE.MeshStandardMaterial({ roughness: 0.9, color: '#f6e7cf' });
@@ -80,6 +94,7 @@ export class RoomScene {
   private hoverAt = 0;
   /** 拎着助手时最近的地面位置（算松手速度，快就甩出去） */
   private trail: { x: number; z: number; sx: number; sy: number; t: number }[] = [];
+  private envTex: THREE.Texture | null = null;
   private reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   /** 外面的天：天空、太阳月亮、云、落叶雪花、萤火虫 */
   private amb = new Ambience(TARGET, this.reduced);
@@ -103,6 +118,11 @@ export class RoomScene {
 
     this.camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 300);
     this.scene.add(this.hemi, this.sun, this.sun.target, this.shell, this.amb.group);
+    // 柔和的环境光照（一间虚拟的白房间反射过来的光）：圆角、软陶质感更立体，不再是一块块平涂的颜色
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+    this.scene.environment = this.envTex;
     this.amb.setPixelRatio(this.renderer.getPixelRatio());
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
@@ -203,7 +223,11 @@ export class RoomScene {
     this.outerMat.color.set(h.outer);
     if (this.house) this.disposeObj(this.house);
     if (this.petHouse) this.disposeObj(this.petHouse);
+    if (this.facade) this.disposeObj(this.facade);
     this.house = buildHouse(h);
+    this.facade = buildFacade(h);
+    this.scene.add(this.facade);
+    this.facadeShadow = true;
     this.petHouse = buildPetHouse(h, this.petName);
     for (const g of [this.house, this.petHouse])
       g.traverse((o) => {
@@ -211,6 +235,9 @@ export class RoomScene {
         if (m.isMesh) m.castShadow = m.receiveShadow = true;
       });
     this.scene.add(this.house, this.petHouse);
+    // 新的房子、小屋都建好了再摆开合、上灯光（小屋窗户夜里才会亮）
+    this.applyOpen();
+    this.applyLight();
   }
 
   /** 勋章 / 作品变了：重搭荣誉墙和作品架 */
@@ -363,7 +390,14 @@ export class RoomScene {
       this.sun.position.set(T.x + 4, 14, T.z + 10);
     }
     this.nodes.forEach((n) => this.applyGlow(n));
+    this.scene.environmentIntensity = mode === 'night' ? 0.12 : mode === 'dusk' ? 0.25 : 0.38;
     this.pet?.setLight(mode);
+    // 房子窗户：傍晚、夜里亮（屋里开着灯）
+    const glass = this.facade?.userData.glass as THREE.MeshStandardMaterial | undefined;
+    const glow = mode === 'night' ? 0.9 : mode === 'dusk' ? 0.35 : 0;
+    if (glass) glass.emissiveIntensity = glow;
+    const glass2 = this.facade?.userData.glass2 as THREE.MeshStandardMaterial | undefined;
+    if (glass2) glass2.emissiveIntensity = glow;
     // 助手小屋的窗户夜里亮
     this.petHouse?.traverse((o) => {
       if (o.userData.petWindow) ((o as THREE.Mesh).material as THREE.MeshStandardMaterial).emissiveIntensity = mode === 'night' ? 1 : 0;
@@ -379,9 +413,54 @@ export class RoomScene {
   // ---------------------------------------------------------------- 装扮：选中谁
   setDecorating(on: boolean) {
     this.decorating = on;
+    if (on) this.setInside(true);
     this.nodes.forEach((n) => n.tag && (n.tag.visible = !on));
     if (!on) this.select(null);
     this.yawTarget = YAW0;
+  }
+
+  // ---------------------------------------------------------------- 进屋 / 出门
+  get inside() {
+    return this.openTarget === 1;
+  }
+  /** instant：不播动画，直接到位（从别的页面回来时还在屋里） */
+  setInside(on: boolean, instant = false) {
+    const t = on ? 1 : 0;
+    if (t === this.openTarget) return;
+    this.openTarget = t;
+    if (this.reduced || instant) {
+      this.open = t;
+      this.applyOpen();
+    }
+    this.ev.onInside?.(on);
+  }
+  /** 按 open 摆好外墙和屋顶：墙往下沉进地里，屋顶往上飘、变淡；全打开了就藏起来（也不挡点击） */
+  private applyOpen() {
+    const f = this.facade;
+    if (!f) return;
+    const k = this.open;
+    const e = k * k * (3 - 2 * k);
+    (f.userData.walls as THREE.Group).position.y = -e * 6.2;
+    const roof = f.userData.roof as THREE.Group;
+    roof.position.y = e * 7;
+    roof.rotation.z = e * 0.12;
+    for (const m of f.userData.roofMats as THREE.MeshStandardMaterial[]) {
+      m.opacity = 1 - e;
+      m.depthWrite = e < 0.5;
+    }
+    f.visible = k < 0.999;
+    // 影子不会跟着变淡：开始打开就不再投影（不然墙和屋顶飘走时地上还有一大块黑影）
+    const shadow = e < 0.3;
+    if (shadow !== this.facadeShadow) {
+      this.facadeShadow = shadow;
+      f.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) o.castShadow = shadow;
+      });
+    }
+    // 剖开时的两片斜屋檐：关着门时藏起来，免得戳出四坡屋顶
+    for (const o of (this.house?.userData.slopes as THREE.Object3D[] | undefined) ?? []) o.visible = k > 0.6;
+    this.look.lerpVectors(TARGET, INSIDE_TARGET, e);
+    this.zoomBase = 1 + (INSIDE_ZOOM - 1) * e;
   }
 
   select(p: Pick | null) {
@@ -440,9 +519,10 @@ export class RoomScene {
   private placeCamera() {
     const r = 40;
     const pitch = 0.62;
-    this.camera.position.set(TARGET.x + Math.sin(this.yaw) * Math.cos(pitch) * r, TARGET.y + Math.sin(pitch) * r, TARGET.z + Math.cos(this.yaw) * Math.cos(pitch) * r);
-    this.camera.lookAt(TARGET);
-    this.camera.zoom = this.zoom;
+    const T = this.look;
+    this.camera.position.set(T.x + Math.sin(this.yaw) * Math.cos(pitch) * r, T.y + Math.sin(pitch) * r, T.z + Math.cos(this.yaw) * Math.cos(pitch) * r);
+    this.camera.lookAt(T);
+    this.camera.zoom = this.zoom * this.zoomBase;
     this.camera.updateProjectionMatrix();
   }
 
@@ -453,6 +533,12 @@ export class RoomScene {
     const dt = Math.min(0.1, t - this.last);
     this.last = t;
     this.yaw += (this.yawTarget - this.yaw) * 0.12;
+    if (this.open !== this.openTarget) {
+      this.open += Math.sign(this.openTarget - this.open) * Math.min(Math.abs(this.openTarget - this.open), dt * 0.9);
+      this.applyOpen();
+    }
+    // 家具的名字牌：进屋了才显示（装扮时也不显示）
+    const tags = this.open > 0.95 && !this.decorating;
     if (!this.down && this.yawTarget !== YAW0 && !this.decorating) this.yawTarget += (YAW0 - this.yawTarget) * 0.01;
     this.placeCamera();
     this.nodes.forEach((n) => {
@@ -463,6 +549,7 @@ export class RoomScene {
         if (c.userData.spin) c.rotation.y = t * 0.6;
       });
       if (n.tag) {
+        n.tag.visible = tags;
         const base = n.tag.userData.base as THREE.Vector2;
         const k = this.hoverTag === n.slot.id ? 1.15 : 1;
         n.tag.scale.set(base.x * k, base.y * k, 1);
@@ -491,12 +578,15 @@ export class RoomScene {
     const objs: THREE.Object3D[] = [...[...this.nodes.values()].map((n) => n.obj), this.shell];
     if (this.pet && !this.pet.inside) objs.push(this.pet.group);
     if (this.house) objs.push(this.house);
+    if (this.facade?.visible) objs.push(this.facade);
     if (this.petHouse) objs.push(this.petHouse);
     if (this.yard) objs.push(this.yard);
     const hits = this.ray.intersectObjects(objs, true);
     for (const h of hits) {
       const o = h.object;
       if (this.pet?.owns(o)) return { pick: { kind: 'pet' }, point: h.point };
+      // 还在外面：点到房子（外墙、屋顶、地基、屋里露出来的东西）就是要进屋
+      if (!this.inside && !this.decorating && (o.userData.part === 'facade' || o.userData.part === 'house' || o.userData.part === 'wall' || o.userData.part === 'floor' || o.userData.slot)) return { pick: { kind: 'house' }, point: h.point, enter: true };
       const sid = o.userData.slot as string | undefined;
       if (sid) {
         // 平时地毯不挡上面的东西
@@ -571,7 +661,7 @@ export class RoomScene {
         const h = this.hit(e);
         const slot = h?.pick.kind === 'slot' ? this.nodes.get(h.pick.id)?.slot : null;
         this.hoverTag = slot?.feature ? slot.id : null;
-        this.renderer.domElement.style.cursor = (slot && (slot.feature || this.decorating)) || h?.pick.kind === 'pet' ? 'pointer' : 'grab';
+        this.renderer.domElement.style.cursor = (slot && (slot.feature || this.decorating)) || h?.pick.kind === 'pet' || h?.enter ? 'pointer' : 'grab';
         // 鼠标在助手身上来回摸
         if (h?.pick.kind === 'pet' && !h.house) this.rub(e.clientX);
       }
@@ -672,6 +762,7 @@ export class RoomScene {
     }
     if (!hit || hit.pick.kind !== 'pet') this.ev.onTapOther?.();
     if (!hit) return;
+    if (hit.enter) return this.setInside(true);
     if (hit.pick.kind === 'slot') {
       const n = this.nodes.get(hit.pick.id);
       if (n) {
@@ -731,7 +822,9 @@ export class RoomScene {
     this.pet?.dispose();
     this.pet = null;
     this.amb.dispose();
-    for (const g of [this.house, this.petHouse, this.yard, this.shell, this.ring]) if (g) this.disposeObj(g);
+    this.envTex?.dispose();
+    this.scene.environment = null;
+    for (const g of [this.house, this.petHouse, this.facade, this.yard, this.shell, this.ring]) if (g) this.disposeObj(g);
     for (const m of [this.floorMat, this.wallMat, this.outerMat]) {
       m.map?.dispose();
       m.dispose();
@@ -748,4 +841,6 @@ interface Hit {
   point: THREE.Vector3;
   /** 点到的是助手的小屋 */
   house?: boolean;
+  /** 在外面点到了房子：进屋 */
+  enter?: boolean;
 }

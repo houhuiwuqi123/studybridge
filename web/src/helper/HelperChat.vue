@@ -11,7 +11,7 @@
         </header>
 
         <div ref="listRef" class="list" aria-live="polite">
-            <div v-if="!childId" class="hint">请爸爸妈妈先设置这台设备，{{ cfg.name }}就能陪你聊天啦</div>
+            <div v-if="!childId" class="hint">登录以后，{{ cfg.name }}就能陪你聊天啦</div>
             <template v-for="(m, i) in messages" :key="i">
                 <div v-if="m.role === 'assistant'" class="row bot">
                     <TutorAvatar :avatar="cfg.avatar" :url="cfg.avatar_url" :size="30" />
@@ -40,7 +40,7 @@
                 <div class="interim">
                     <VoiceWave v-if="listening" :levels="levels" />
                     <span v-else-if="interim" class="interim-text">{{ interim }}</span>
-                    <span v-else class="muted">{{ canRecognize ? '点一下大按钮，说出你的问题' : '当前浏览器不支持语音识别，请点左边的键盘打字' }}</span>
+                    <span v-else class="hint-text">{{ canRecognize ? '点一下大按钮，说出你的问题' : '当前浏览器不支持语音识别，请点左边的键盘打字' }}</span>
                     <span v-if="listening && interim" class="interim-text live">{{ interim }}</span>
                 </div>
                 <div class="voice-row">
@@ -432,7 +432,7 @@ defineExpose({ greetAloud: () => messages.value[0] && say(messages.value[0].text
     gap: 8px;
     align-items: center;
 }
-.muted {
+.hint-text {
     color: #a3a3a3;
 }
 @keyframes pop {
