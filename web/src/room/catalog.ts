@@ -1,6 +1,37 @@
 import * as THREE from 'three';
-import { ball, block, canvasTex, cone, cyl, emojiTex, FONT, group, mat, plane, rbox, torus } from './kit';
+import { ball, block as kBlock, canvasTex, cone, cyl as kCyl, emojiTex, FONT, group, mat, plane, rbox as kRbox, torus } from './kit';
 import { woodTex, wovenRugTex } from './cozy';
+
+/**
+ * 暖木小屋的家具（2026-12-07，照图1）：
+ *   木头颜色的部件自动换成木纹材质（下面 WOOD 里的颜色；漆成别的颜色的不变）；
+ *   方块的圆角按大小放大、分段更多，看起来更圆润（细小的东西圆角也跟着小，不会变形）。
+ * 这个文件里的 block / rbox / cyl 都是包过一层的，原来的写法不用改。
+ */
+const WOOD = new Set(['#d99a62', '#a86c3d', '#e0a875', '#7a4a2a', '#c98a55', '#8b5a3c', '#5a3a26', '#9a6438', '#b07a45']);
+let grainTex: THREE.Texture | null = null;
+/** 木头颜色 → 带木纹的材质；别的照旧 */
+function woodOr(c: string | number | THREE.Material) {
+  if (typeof c !== 'string' || !WOOD.has(c.toLowerCase())) return c;
+  // 木纹贴图共用一张（家具换款式时被释放了，下次用到 three 会自己重新上传）
+  grainTex ??= woodTex([1, 1], { seed: 31 });
+  return new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, map: grainTex });
+}
+const matOf = (c: string | number | THREE.Material) => {
+  const m = woodOr(c);
+  return m instanceof THREE.Material ? m : mat(m);
+};
+/** 圆角：至少是最短边的 22%（最大 0.12，再大抽屉这类贴在正面的会悬在圆边外），比原来圆 */
+const soft = (w: number, h: number, d: number, r?: number) => Math.min(0.12, Math.max(r ?? 0.06, Math.min(w, h, d) * 0.22));
+function rbox(w: number, h: number, d: number, c: string | number | THREE.Material, x = 0, y = 0, z = 0, r?: number) {
+  return kRbox(w, h, d, woodOr(c), x, y, z, soft(w, h, d, r), 3);
+}
+function block(w: number, h: number, d: number, c: string | number | THREE.Material, x = 0, y = 0, z = 0, r?: number) {
+  return kBlock(w, h, d, woodOr(c), x, y, z, soft(w, h, d, r), 3);
+}
+function cyl(rTop: number, rBottom: number, h: number, c: string | number | THREE.Material, x = 0, y = 0, z = 0, seg = 16) {
+  return kCyl(rTop, rBottom, h, woodOr(c), x, y, z, seg);
+}
 
 /**
  * 书屋里的家具：每件家具的位置是固定的（一个“位子”），装扮时只换款式。
@@ -102,8 +133,8 @@ function desk(top: string, body: string, drawer: string, knob: string) {
     group(
       stickyNote(),
       block(2.4, 0.12, 1.2, top, 0, 1.0, 0, 0.04),
-      block(0.12, 1.0, 0.12, body, -1.08, 0, -0.48),
-      block(0.12, 1.0, 0.12, body, -1.08, 0, 0.48),
+      cyl(0.065, 0.055, 1.0, body, -1.06, 0, -0.46, 12),
+      cyl(0.065, 0.055, 1.0, body, -1.06, 0, 0.46, 12),
       block(0.9, 0.98, 1.0, body, 0.66, 0, 0),
       block(0.76, 0.36, 0.06, drawer, 0.66, 0.52, 0.5),
       block(0.76, 0.36, 0.06, drawer, 0.66, 0.1, 0.5),
@@ -232,7 +263,7 @@ function tv(cabinet: string, body: string, screenA: string) {
 
 function chest(box: string, lidColor: string, band: string) {
   return () => {
-    const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1.4, 16, 1, false, 0, Math.PI), mat(lidColor));
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1.4, 16, 1, false, 0, Math.PI), matOf(lidColor));
     lid.rotation.set(0, Math.PI / 2, Math.PI / 2);
     lid.position.set(0, 0.7, 0);
     lid.castShadow = true;
@@ -393,11 +424,23 @@ function roundWindow(frame: string) {
   };
 }
 
+/** 床头上面的圆拱（半个扁圆盘） */
+function headArch(frame: string) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 0.98, 0.16, 32, 1, false, -Math.PI / 2, Math.PI), matOf(frame));
+  // 圆柱的半边（z > 0）转到上面去，变成竖着的半圆
+  m.rotation.x = -Math.PI / 2;
+  m.scale.set(1, 1, 0.42);
+  m.position.set(0, 1.26, -1.42);
+  m.castShadow = m.receiveShadow = true;
+  return m;
+}
+
 function bed(frame: string, blanket: string, dotsColor: string) {
   return () =>
     group(
       block(2, 0.5, 3, frame, 0, 0, 0),
       block(2, 1.3, 0.16, frame, 0, 0, -1.42, 0.06),
+      headArch(frame),
       block(1.9, 0.3, 2.8, '#fffaf0', 0, 0.5, 0.05, 0.1),
       block(1.0, 0.22, 0.55, '#ffffff', 0, 0.8, -1.0, 0.1),
       block(1.95, 0.24, 1.9, blanket, 0, 0.62, 0.48, 0.1),
@@ -418,6 +461,25 @@ function chair(seat: string, leg: string) {
         [-0.32, 0.32],
         [0.32, 0.32],
       ].map(([x, z]) => block(0.08, 0.6, 0.08, leg, x, 0, z, 0.02)),
+    );
+}
+
+/** 木头小椅子：圆腿、圆角靠背、红格子坐垫（图1 那种暖暖的） */
+function woodChair(wood: string, cushion: string) {
+  return () =>
+    group(
+      block(0.84, 0.1, 0.8, wood, 0, 0.52, 0.02, 0.05),
+      block(0.72, 0.1, 0.68, cushion, 0, 0.62, 0.04, 0.05),
+      ...[
+        [-0.32, -0.3],
+        [0.32, -0.3],
+        [-0.32, 0.34],
+        [0.32, 0.34],
+      ].map(([x, z]) => cyl(0.05, 0.042, 0.52, wood, x, 0, z, 10)),
+      cyl(0.045, 0.045, 0.62, wood, -0.34, 0.6, -0.34, 10),
+      cyl(0.045, 0.045, 0.62, wood, 0.34, 0.6, -0.34, 10),
+      rbox(0.84, 0.36, 0.09, wood, 0, 1.18, -0.34, 0.16),
+      cyl(0.03, 0.03, 0.34, wood, 0, 0.62, -0.34, 8),
     );
 }
 
@@ -606,7 +668,7 @@ export const SLOTS: Slot[] = [
   },
   {
     id: 'seat', name: '椅子', emoji: '🪑', place: 'floor', x: -2.6, z: -3.0, rot: 2, w: 0.9, d: 0.9,
-    styles: [S('green', '绿色小椅子', '#5bb36a', 0, chair('#5bb36a', '#3f8a4c')), S('yellow', '黄色小椅子', '#f5c542', 0, chair('#f5c542', '#c99a1f')), S('beanbag', '懒人沙发', '#f5a742', 50, beanbag('#f5a742')), S('beanbag2', '紫色懒人沙发', '#8e6cc9', 90, beanbag('#8e6cc9'))],
+    styles: [S('wood', '木头小椅子', '#c98a55', 0, woodChair('#c98a55', '#e0775a')), S('green', '绿色小椅子', '#5bb36a', 0, chair('#5bb36a', '#3f8a4c')), S('yellow', '黄色小椅子', '#f5c542', 0, chair('#f5c542', '#c99a1f')), S('beanbag', '懒人沙发', '#f5a742', 50, beanbag('#f5a742')), S('beanbag2', '紫色懒人沙发', '#8e6cc9', 90, beanbag('#8e6cc9'))],
   },
   {
     id: 'bookshelf', name: '书架', emoji: '📖', place: 'floor', x: 3.6, z: -4.45, w: 2, d: 0.8, feature: 'story', label: '故事馆',

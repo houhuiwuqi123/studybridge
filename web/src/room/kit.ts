@@ -28,14 +28,15 @@ function mesh(geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0)
 }
 
 /** 圆角方块：中心在 (x, y, z) */
-export function rbox(w: number, h: number, d: number, color: string | number | THREE.Material, x = 0, y = 0, z = 0, r = 0.06) {
+/** seg：圆角分几段（越多越圆滑，家具用 3） */
+export function rbox(w: number, h: number, d: number, color: string | number | THREE.Material, x = 0, y = 0, z = 0, r = 0.06, seg = 2) {
   const radius = Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001);
   const m = color instanceof THREE.Material ? color : mat(color);
-  return mesh(new RoundedBoxGeometry(w, h, d, 2, Math.max(0.001, radius)), m, x, y, z);
+  return mesh(new RoundedBoxGeometry(w, h, d, seg, Math.max(0.001, radius)), m, x, y, z);
 }
 
 /** 放在地上的圆角方块：底面在 y */
-export const block = (w: number, h: number, d: number, color: string | number | THREE.Material, x = 0, y = 0, z = 0, r = 0.06) => rbox(w, h, d, color, x, y + h / 2, z, r);
+export const block = (w: number, h: number, d: number, color: string | number | THREE.Material, x = 0, y = 0, z = 0, r = 0.06, seg = 2) => rbox(w, h, d, color, x, y + h / 2, z, r, seg);
 
 export function cyl(rTop: number, rBottom: number, h: number, color: string | number | THREE.Material, x = 0, y = 0, z = 0, seg = 16) {
   const m = color instanceof THREE.Material ? color : mat(color);
