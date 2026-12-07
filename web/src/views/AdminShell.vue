@@ -59,6 +59,8 @@ import { dateZhCN, zhCN } from 'naive-ui';
 import PopLessonPlayer from '@/book/PopLessonPlayer.vue';
 import { getTutorConfig } from '@/api/ai';
 import { findPopLesson } from '@/book/lessons/observe';
+import { storyLesson } from '@/book/lessons/story';
+import { storyGet, storyList, type CourseStory } from '@/api/course';
 import { starLesson } from '@/book/academy';
 import { useThemeStore } from '@/store/theme';
 import { useKidStore } from '@/store/kid';
@@ -139,15 +141,39 @@ function finish(done: boolean) {
 }
 provide('sb-pop-lesson', openPop);
 
-/** 课本：这一课有立体书脚本就用立体书讲（以后由大模型按脚本格式写，现在只有样课），没有就用原来的白板课 */
+/**
+ * 课本：这一课有图画书故事课（后台生成、确认过的，course_story）就翻开图画书讲，有手写样课（观察物体）的用样课，都没有用原来的白板课。
+ * 课本页换一本书时 load 一次，知道这本书哪些课有故事课；has 按 单元名 + 课名 对（单元页课名是空的）
+ */
+const stories = shallowRef<{ book: number; list: CourseStory[] }>({ book: 0, list: [] });
+const storyOf = (title: string, unitTitle = '') => stories.value.list.find((s) => s.lesson_title === title && (!unitTitle || s.unit_title === unitTitle)) ?? null;
 provide('sb-pop-course', {
-    has: (subject: string, title: string) => !!findPopLesson(subject, title),
-    open: (subject: string, title: string) =>
-        new Promise<boolean>((resolve) => {
-            const lesson = findPopLesson(subject, title);
-            if (!lesson) return resolve(false);
-            // 课本的立体书课用书里自带的作业，做完才算讲完
-            pop.value = { lesson, emoji: '📚', sub: lesson.goal ? '一节立体书课' : '', homework: true, resolve };
+    // 每次选书都重新取（很小的列表）：孩子端开着的时候后台新确认的故事，换一下书就能看到
+    load: async (bookId: number) => {
+        if (stories.value.book !== bookId) stories.value = { book: bookId, list: [] };
+        if (!bookId) return;
+        const res = await storyList(bookId).catch(() => null);
+        if (res && stories.value.book === bookId) stories.value = { book: bookId, list: res.list.filter((s) => s.status === 'done' && s.confirmed) };
+    },
+    has: (subject: string, title: string, unitTitle?: string) => !!storyOf(title, unitTitle) || !!findPopLesson(subject, title),
+    open: (subject: string, title: string, unitTitle?: string) =>
+        new Promise<boolean>((resolve, reject) => {
+            const row = storyOf(title, unitTitle);
+            // 故事取不到、演不了：有样课用样课，都没有就抛错（课本页改看白板课）
+            const fallback = () => {
+                const lesson = findPopLesson(subject, title);
+                if (!lesson) return reject(new Error('这一课的故事打不开'));
+                // 课本的立体书课用书里自带的作业，做完才算讲完
+                pop.value = { lesson, emoji: '📚', sub: lesson.goal ? '一节立体书课' : '', homework: true, resolve };
+            };
+            if (!row) return fallback();
+            storyGet(row.id)
+                .then((r) => {
+                    const lesson = storyLesson(r.script, `story:${r.id}`, subject);
+                    if (!lesson) return fallback();
+                    pop.value = { lesson, emoji: '📖', sub: '一个图画书故事', homework: lesson.homework.length > 0, resolve };
+                })
+                .catch(fallback);
         }),
 });
 

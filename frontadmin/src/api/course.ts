@@ -493,3 +493,39 @@ export const courseTalkSource = (t: TalkTarget): TalkSource => ({
   make: (regen) => makeLessonTalk(regen ? { ...t, regen } : t),
   ask: (question, context) => askLessonTalk({ ...t, question, context }),
 });
+
+// ---------------------------------------------------------------- 图画书故事课（孩子端演出来；本地生成、确认、导出，生产导入）
+
+export type StoryStatus = 'none' | 'working' | 'done' | 'failed';
+export interface CourseStory {
+  id: number;
+  book_key: string;
+  unit_title: string;
+  /** 空 = 整个单元的故事 */
+  lesson_title: string;
+  title: string;
+  /** 故事课脚本（JSON 字符串，格式同孩子端 PopLesson）；列表里不带 */
+  script?: string;
+  /** 还没有插图的场景（JSON 字符串 [{name, desc}]） */
+  scenes?: string;
+  status: StoryStatus;
+  error: string;
+  confirmed: 0 | 1;
+  model: string;
+  modified_on: number;
+}
+export interface StoryFile {
+  format: string;
+  version: number;
+  book: { key: string; title: string; edition: string; subject: string; grade: number; term: number };
+  stories: { unit_title: string; lesson_title: string; title: string; script: unknown }[];
+}
+export const storyList = (book_id: number) => getQuiet<{ list: CourseStory[]; editable: boolean; model_ready: boolean }>('course/story/list', { book_id });
+/** token：预览还没确认的稿子（后台 storyPreview 签的限时令牌）；管理员自己取不用 */
+export const storyGet = (id: number, token = '') => get<CourseStory>('course/story/get', token ? { id, token } : { id });
+/** 给还没确认的稿子签预览令牌（24 小时内有效），拼进孩子端预览地址 */
+export const storyPreview = (id: number) => get<{ id: number; token: string; hours: number }>('course/story/preview', { id });
+export const makeStory = (data: { book_id: number; unit_id: number; lesson_id: number }) => post<{ id: number }>('course/story/make', data);
+export const saveStory = (data: { id: number; script?: string; confirmed?: boolean }) => post<CourseStory>('course/story/save', data);
+export const exportStories = (book_id: number) => get<StoryFile>('course/story/export', { book_id });
+export const importStories = (book_id: number, file: StoryFile) => post<{ saved: number; skipped: number; unmatched: string[]; busy: string[] }>('course/story/import', { book_id, file });

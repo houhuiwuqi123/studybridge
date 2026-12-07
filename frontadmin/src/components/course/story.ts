@@ -1,0 +1,146 @@
+import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue';
+import { useMessage } from 'naive-ui';
+import { exportStories, importStories, makeStory, saveStory, storyGet, storyList, storyPreview, type CourseBookDetail, type CourseStory, type StoryFile } from '@/api/course';
+import { downloadText } from '@/utils/courseImport';
+
+/**
+ * 课程库里的图画书故事课（2026-12-07）：每一课生成 / 预览 / 改脚本 / 确认，整本导出、导入。
+ *   本地：导入教材表格 → 一课一课生成 → 在 iPad 上预览 → 确认 → 导出文件
+ *   生产：选同一本教材 → 导入文件（直接算确认过，孩子的课本里就能翻开）
+ * 两边按 教材（版本|学科|年级|学期）+ 单元名 + 课名 对上同一课，所以单元名、课名两边要一样。
+ */
+
+/** 孩子端的地址：生产是后台地址下的 kid/；本地开发孩子端在另一个端口，用 VITE_KID_URL 指过去（如 http://192.168.1.5:5190/） */
+export function kidUrl(hash: string) {
+    const base = (import.meta.env.VITE_KID_URL as string | undefined) || new URL('kid/', location.href.split('#')[0]).href;
+    return base.replace(/#.*$/, '').replace(/\/?$/, '/') + hash;
+}
+
+export const STORY_STATE: Record<string, { label: string; type: 'default' | 'info' | 'success' | 'warning' | 'error' }> = {
+    none: { label: '还没有故事', type: 'default' },
+    working: { label: '正在写故事…', type: 'info' },
+    failed: { label: '没写成', type: 'error' },
+    draft: { label: '待确认', type: 'warning' },
+    confirmed: { label: '已确认', type: 'success' },
+};
+export const storyState = (row: CourseStory | null) => (!row ? 'none' : row.status === 'done' ? (row.confirmed ? 'confirmed' : 'draft') : row.status);
+
+export function useCourseStory(book: Ref<CourseBookDetail | null>, enabled: Ref<boolean>) {
+    const message = useMessage();
+    const list = ref<CourseStory[]>([]);
+    const modelReady = ref(false);
+    const editable = ref(false);
+    const busy = ref<Record<string, boolean>>({});
+    const keyOf = (unitTitle: string, lessonTitle: string) => `${unitTitle}\u0000${lessonTitle}`;
+    const rows = computed(() => new Map(list.value.map((r) => [keyOf(r.unit_title, r.lesson_title), r])));
+    const rowOf = (unitTitle: string, lessonTitle = '') => rows.value.get(keyOf(unitTitle, lessonTitle)) ?? null;
+    const confirmedCount = computed(() => list.value.filter((r) => r.status === 'done' && r.confirmed).length);
+
+    let timer = 0;
+    let alive = true;
+    async function load() {
+        clearTimeout(timer);
+        const b = book.value;
+        if (!b || !enabled.value) {
+            list.value = [];
+            return;
+        }
+        const res = await storyList(b.id).catch(() => null);
+        if (!alive || book.value?.id !== b.id || !enabled.value) return;
+        if (res) {
+            list.value = res.list;
+            modelReady.value = res.model_ready;
+            editable.value = res.editable;
+        }
+        // 有正在写的：过一会儿再看（写一课要一两分钟）；这次没取到也再试，不然一直显示“正在写”
+        clearTimeout(timer);
+        if (list.value.some((r) => r.status === 'working')) timer = window.setTimeout(load, 6000);
+    }
+    watch([() => book.value?.id, enabled], load, { immediate: true });
+    onBeforeUnmount(() => {
+        alive = false;
+        clearTimeout(timer);
+    });
+
+    async function make(unitId: number, lessonId: number, unitTitle: string, lessonTitle: string) {
+        const b = book.value;
+        if (!b) return;
+        const k = keyOf(unitTitle, lessonTitle);
+        busy.value = { ...busy.value, [k]: true };
+        try {
+            await makeStory({ book_id: b.id, unit_id: unitId, lesson_id: lessonId });
+            message.info('开始写故事了，一两分钟后好');
+            await load();
+        } finally {
+            busy.value = { ...busy.value, [k]: false };
+        }
+    }
+    async function confirm(row: CourseStory, on: boolean) {
+        await saveStory({ id: row.id, confirmed: on });
+        message.success(on ? '已确认：孩子的课本里能翻开了' : '已取消确认');
+        await load();
+    }
+    /** 预览：后台签一个限时令牌（孩子端登录的是孩子 / 体验账号，没确认的稿子要令牌才给看）。先开窗口再填地址，免得被拦截弹窗 */
+    async function preview(row: CourseStory) {
+        const w = window.open('', '_blank');
+        try {
+            const { token } = await storyPreview(row.id);
+            const url = kidUrl(`#/sample?story=${row.id}&t=${encodeURIComponent(token)}`);
+            if (w) w.location.href = url;
+            else window.open(url, '_blank');
+        } catch {
+            w?.close();
+        }
+    }
+    /** 改脚本：取完整脚本（列表里不带） */
+    async function script(row: CourseStory) {
+        const r = await storyGet(row.id);
+        try {
+            return JSON.stringify(JSON.parse(r.script || '{}'), null, 2);
+        } catch {
+            return r.script || '';
+        }
+    }
+    async function saveScript(row: CourseStory, text: string) {
+        try {
+            JSON.parse(text);
+        } catch (e) {
+            message.error('不是正确的 JSON：' + (e as Error).message);
+            return false;
+        }
+        await saveStory({ id: row.id, script: text });
+        message.success('已保存（要重新确认）');
+        await load();
+        return true;
+    }
+    async function exportFile() {
+        const b = book.value;
+        if (!b) return;
+        const f = await exportStories(b.id);
+        if (!f.stories.length) {
+            message.warning('这本教材还没有确认过的故事课');
+            return;
+        }
+        downloadText(`故事课-${b.title}（${b.edition}）.json`, JSON.stringify(f, null, 1), 'application/json;charset=utf-8');
+        message.success(`导出了 ${f.stories.length} 课`);
+    }
+    async function importFile(file: File) {
+        const b = book.value;
+        if (!b) return;
+        let data: StoryFile;
+        try {
+            data = JSON.parse(await file.text());
+        } catch {
+            message.error('这个文件打不开（不是导出的故事课文件）');
+            return;
+        }
+        const res = await importStories(b.id, data);
+        if (res.busy?.length) message.warning(`这些课正在生成，没有导入（写完再导一次）：${res.busy.join('、')}`, { duration: 10000 });
+        if (res.unmatched.length) message.warning(`导入了 ${res.saved} 课；这些课在这本教材里没找到（单元名、课名对不上，改成一样就能用）：${res.unmatched.join('、')}`, { duration: 10000 });
+        else message.success(`导入了 ${res.saved} 课${res.skipped ? `，${res.skipped} 课脚本有问题跳过了` : ''}`);
+        await load();
+    }
+    return { list, modelReady, editable, busy, keyOf, rowOf, confirmedCount, load, make, confirm, preview, script, saveScript, exportFile, importFile };
+}
+
+export type CourseStoryApi = ReturnType<typeof useCourseStory>;

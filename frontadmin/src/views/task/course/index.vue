@@ -8,6 +8,16 @@
             <n-button v-if="book" @click="exportBook">导出表格</n-button>
             <n-button v-if="book && (book.editable || canImport)" type="error" ghost @click="removeBookAsk">🗑 删除教材</n-button>
             <n-button v-if="hiddenList.length" text type="primary" @click="hiddenShow = true">已移除 {{ hiddenList.length }} 本 · 恢复</n-button>
+            <template v-if="book && canManage">
+                <n-switch v-model:value="storyOn" size="small" />
+                <span class="small">📖 故事课</span>
+                <template v-if="storyOn">
+                    <n-button size="small" @click="story.exportFile()">导出故事课</n-button>
+                    <n-button size="small" @click="storyFileRef?.click()">导入故事课</n-button>
+                    <input ref="storyFileRef" type="file" accept=".json,application/json" hidden @change="onStoryFile" />
+                    <span class="muted small">已确认 {{ story.confirmedCount.value }} 课</span>
+                </template>
+            </template>
             <span class="spacer" />
             <span v-if="book" class="muted">{{ [book.edition, book.version].filter(Boolean).join(' · ') }} · {{ book.units.length }} 个单元 · {{ pointTotal }} 个知识点</span>
         </div>
@@ -43,6 +53,10 @@
                         </template>
                     </div>
                     <div v-if="u.goal" class="goal">🎯 {{ u.goal }}</div>
+                    <!-- 没有分课的单元：整个单元一个故事 -->
+                    <div v-if="storyOn && !u.lessons.length" class="story-row">
+                        <StoryCell :api="story" :unit-id="u.id" :unit-title="u.title" :lesson-id="0" lesson-title="" @edit="openStoryEdit" />
+                    </div>
 
                     <!-- 单元级知识点 -->
                     <div v-if="unitPoints(u).length" class="points">
@@ -72,6 +86,9 @@
                                 <n-button size="tiny" text type="error" @click="removeRow('lesson', l.id, l.title)">删除</n-button>
                             </template>
                         </div>
+                        <div v-if="storyOn" class="story-row">
+                            <StoryCell :api="story" :unit-id="u.id" :unit-title="u.title" :lesson-id="l.id" :lesson-title="l.title" @edit="openStoryEdit" />
+                        </div>
                         <pre v-if="shownContent.has(l.id)" class="content">{{ l.content }}</pre>
                         <div v-for="p in lessonPoints(u, l.id)" :key="p.id" class="point">
                             <span class="kind" :style="{ color: POINT_KINDS[p.kind].color, background: `${POINT_KINDS[p.kind].color}14` }">{{ POINT_KINDS[p.kind].label }}</span>
@@ -96,6 +113,20 @@
     </n-card>
 
     <CourseImport v-model:show="importShow" :books="books" :grade="gradeFilter || family.current?.grade" :replace-id="importReplace" :child-id="family.currentId || undefined" :child-name="family.current?.nickname || family.current?.name" @done="onImported" />
+
+    <!-- 故事课：改脚本（JSON，格式同孩子端 PopLesson；保存后要重新预览、确认） -->
+    <n-modal v-model:show="storyEditShow" preset="card" :title="`改脚本：${storyEditRow?.title || ''}`" style="width: 860px; max-width: calc(100vw - 24px)">
+        <n-alert type="default" :show-icon="false" class="tip">
+            能改讲的话（say）、选项（options / answer）、作业（homework）等。纸片坐标：右页 x 650～1150、y 260～600。保存后孩子端会再检查一遍，不认识的内容不演。
+        </n-alert>
+        <n-input v-model:value="storyEditText" type="textarea" :autosize="{ minRows: 16, maxRows: 28 }" style="font-family: ui-monospace, Consolas, monospace; font-size: 12px" />
+        <template #footer>
+            <n-space justify="end">
+                <n-button @click="storyEditShow = false">取消</n-button>
+                <n-button type="primary" :loading="saving" @click="submitStoryEdit">保存</n-button>
+            </n-space>
+        </template>
+    </n-modal>
 
     <!-- 从自己家移除的平台教材 -->
     <n-modal v-model:show="hiddenShow" preset="card" title="已移除的平台教材" style="width: 480px; max-width: calc(100vw - 24px)">
@@ -256,6 +287,9 @@ import { useUserStore } from '@/store/user';
 import { useFamilyStore } from '@/store/family';
 import { GRADES, gradeLabel, subjectMeta, subjectOptions } from '@/utils/study';
 import CourseImport from '@/components/course/CourseImport.vue';
+import StoryCell from '@/components/course/StoryCell.vue';
+import { useCourseStory } from '@/components/course/story';
+import type { CourseStory } from '@/api/course';
 import { bookToCsv, downloadText } from '@/utils/courseImport';
 import { ITEM_TIPS, LESSON_KINDS, POINT_KINDS, POINT_LEVELS, TERMS, lessonKindOptions, pointKindOptions, pointLevelOptions, termOptions } from '@/utils/course';
 
@@ -371,6 +405,34 @@ const loadBook = async () => {
         bookLoading.value = false;
     }
 };
+// ---------------------------------------------------------------- 图画书故事课（管理员：本地生成、预览、确认、导出；生产导入）
+const storyOn = ref(false);
+const story = useCourseStory(book, storyOn);
+const storyFileRef = ref<HTMLInputElement | null>(null);
+const onStoryFile = async (e: Event) => {
+    const input = e.target as HTMLInputElement;
+    const f = input.files?.[0];
+    input.value = '';
+    if (f) await story.importFile(f);
+};
+const storyEditShow = ref(false);
+const storyEditRow = ref<CourseStory | null>(null);
+const storyEditText = ref('');
+const openStoryEdit = async (row: CourseStory) => {
+    storyEditRow.value = row;
+    storyEditText.value = await story.script(row);
+    storyEditShow.value = true;
+};
+const submitStoryEdit = async () => {
+    if (!storyEditRow.value) return;
+    saving.value = true;
+    try {
+        if (await story.saveScript(storyEditRow.value, storyEditText.value)) storyEditShow.value = false;
+    } finally {
+        saving.value = false;
+    }
+};
+
 const reloadBook = async () => {
     await loadBook();
     books.value = await listBooks();
@@ -583,6 +645,9 @@ const submitPoint = async () => {
     align-items: center;
     gap: 6px;
     flex-wrap: wrap;
+}
+.story-row {
+    margin: 4px 0 2px 26px;
 }
 .content {
     margin: 2px 0 4px;

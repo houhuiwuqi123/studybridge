@@ -1,6 +1,6 @@
 import { reactive } from 'vue';
 import { assetsByKeys } from '@/api/asset';
-import type { PopItem, Print, Spread } from './types';
+import type { PopItem, PopStep, Print, Spread } from './types';
 import { artUrl } from './art';
 
 /**
@@ -115,5 +115,7 @@ export function spreadAssets(s: Spread): string[] {
   (s.items ?? []).forEach(add);
   for (const p of [...(s.left.prints ?? []), ...(s.right.prints ?? [])]) keys.push(...printAssets(p));
   for (const a of [s.art, s.left.art, s.right.art]) if (a) keys.push(a);
+  // 讲课的跨页还带着步骤：选择题选项里的图（emoji:🍐）也先备好，不然提问卡上是空白框
+  for (const st of (s as Spread & { steps?: PopStep[] }).steps ?? []) for (const o of st.ask?.options ?? []) if ('asset' in o) keys.push(o.asset);
   return keys;
 }

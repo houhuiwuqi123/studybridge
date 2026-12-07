@@ -124,8 +124,63 @@ ${seams}
   );
 }
 
+/** 大草地：远山、树、一条小河弯过右页，野花（野餐、小动物、果园、数一数都能用） */
+function meadow() {
+  const defs = `
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe0f2"/><stop offset="1" stop-color="#fdf0d8"/></linearGradient>
+<radialGradient id="sun"><stop offset="0" stop-color="#fff8d8"/><stop offset="0.35" stop-color="#ffe08a"/><stop offset="1" stop-color="#ffe08a" stop-opacity="0"/></radialGradient>
+<linearGradient id="grass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b3d48a"/><stop offset="1" stop-color="#c8e09c"/></linearGradient>
+<linearGradient id="river" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9fd0e8"/><stop offset="1" stop-color="#bfe0f2"/></linearGradient>`;
+  const tree = (x: number, y: number, s: number) =>
+    `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-9" y="-10" width="18" height="60" rx="8" fill="#9a6438"/><circle cx="0" cy="-40" r="46" fill="#7fae5c"/><circle cx="-30" cy="-18" r="30" fill="#8fbd68"/><circle cx="30" cy="-20" r="32" fill="#76a653"/></g>`;
+  return svg(
+    `
+<rect width="1200" height="420" fill="url(#sky)"/>
+<circle cx="1040" cy="90" r="120" fill="url(#sun)"/>
+${cloud(300, 90, 1.1)}${cloud(720, 70, 0.8, 0.85)}
+<path d="M0 300 C150 220 300 240 420 290 C560 220 720 230 860 286 C980 240 1100 250 1200 280 V420 H0Z" fill="#c4dea6"/>
+<path d="M0 340 C250 310 520 330 700 346 C900 322 1060 330 1200 336 V460 H0Z" fill="#a9cf86"/>
+<rect y="360" width="1200" height="440" fill="url(#grass)"/>
+${tree(110, 330, 1)}${tree(250, 300, 0.7)}${tree(1130, 320, 0.85)}
+<path d="M760 360 C700 430 860 480 820 560 C790 620 900 700 880 800 H1000 C1010 700 920 640 950 560 C990 470 840 430 880 360 Z" fill="url(#river)" opacity="0.9"/>
+<path d="M800 420 c20 6 40 6 60 0 M840 520 c20 6 40 6 60 0 M880 640 c20 6 40 6 60 0" stroke="#fffaf0" stroke-width="4" stroke-linecap="round" fill="none" opacity="0.7"/>
+${flowers(11, 22, 40, 560, 420, 600)}${flowers(5, 18, 960, 1180, 420, 640)}${flowers(9, 10, 620, 760, 600, 760)}
+`,
+    defs,
+  );
+}
+
+/** 教室：黑板、窗户、木地板和两排小课桌（课桌放在远处，近处空着摆纸片） */
+function classroom() {
+  const defs = `
+<linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cf9560"/><stop offset="1" stop-color="#d9a066"/></linearGradient>
+<linearGradient id="win" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fdf0d8"/><stop offset="1" stop-color="#bfe0f2"/></linearGradient>`;
+  const seams = Array.from({ length: 6 }, (_, i) => `<path d="M0 ${300 + i * 92} H1200" stroke="#9a6438" stroke-width="3" opacity="0.3"/>`).join('');
+  const desk = (x: number, y: number) =>
+    `<g transform="translate(${x} ${y})"><rect x="-56" y="-30" width="112" height="22" rx="8" fill="#c98a55"/><rect x="-48" y="-10" width="10" height="34" rx="4" fill="#9a6438"/><rect x="38" y="-10" width="10" height="34" rx="4" fill="#9a6438"/></g>`;
+  return svg(
+    `
+<rect width="1200" height="270" fill="#f0d3ad"/>
+<rect y="248" width="1200" height="26" fill="#9a6438"/>
+<!-- 黑板（在右页，左页是窗户） -->
+<rect x="700" y="40" width="400" height="170" rx="14" fill="#4f7a5a" stroke="#9a6438" stroke-width="12"/>
+<path d="M740 90 h120 M740 130 h80" stroke="#fffaf0" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+<rect x="760" y="214" width="280" height="10" rx="4" fill="#b07a45"/>
+<rect x="120" y="44" width="150" height="170" rx="16" fill="url(#win)" stroke="#9a6438" stroke-width="10"/>
+<rect x="320" y="44" width="150" height="170" rx="16" fill="url(#win)" stroke="#9a6438" stroke-width="10"/>
+<path d="M195 44 V214 M395 44 V214" stroke="#9a6438" stroke-width="6"/>
+<rect y="274" width="1200" height="526" fill="url(#floor)"/>
+${seams}
+${desk(140, 320)}${desk(300, 320)}${desk(460, 320)}
+`,
+    defs,
+  );
+}
+
 const SCENES: Record<string, () => string> = {
   校园早晨: schoolyard,
+  教室: classroom,
+  草地: meadow,
   小明的房间: () => room(false),
   小明的房间傍晚: () => room(true),
 };

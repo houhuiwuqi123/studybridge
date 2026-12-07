@@ -1,0 +1,193 @@
+package controller
+
+import (
+	"encoding/json"
+	"strings"
+
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/net/ghttp"
+
+	"studybridge/internal/library/resp"
+	"studybridge/internal/service/course"
+)
+
+// 课本的图画书故事课（2026-12-07）：大模型把一课写成一个连着的故事，孩子端图画书演出来
+//
+//	看：登录了就能看（孩子端课本里翻开、管理员预览还没确认的稿子）
+//	写、改、确认、导出、导入：要「编辑教材内容」权限（course:manage:edit），只管平台的故事课
+//	本地生成 → 预览、确认 → 导出文件 → 生产导入；两边按 教材（版本|学科|年级|学期）+ 单元名 + 课名 对上同一课
+
+// storyBook 按 book_id 取教材并检查能不能看 / 能不能改
+func storyBook(r *ghttp.Request, edit bool) (*bookAccess, *course.Book, error) {
+	a, err := accessOf(r)
+	if err != nil {
+		return nil, nil, err
+	}
+	b, err := bookByID(r.Context(), r.Get("book_id").Int64())
+	if err != nil {
+		return nil, nil, err
+	}
+	if b == nil || !a.visible(b) {
+		return nil, nil, resp.Fail("教材不存在")
+	}
+	if edit && !a.manage {
+		return nil, nil, resp.Fail("没有编辑故事课的权限")
+	}
+	return a, b, nil
+}
+
+// CourseStoryList GET course/story/list?book_id=：这本教材有故事课的课。能编辑的看到全部（含没写好、没确认的），孩子只看到确认过的
+func CourseStoryList(r *ghttp.Request) (any, error) {
+	ctx := r.Context()
+	a, b, err := storyBook(r, false)
+	if err != nil {
+		return nil, err
+	}
+	list, err := course.LoadStories(ctx, course.BookKey(b), !a.manage)
+	if err != nil {
+		return nil, err
+	}
+	if list == nil {
+		list = []course.StoryRow{}
+	}
+	if !a.manage {
+		for i := range list {
+			list[i].Scenes, list[i].Error, list[i].Model = "", "", ""
+		}
+	}
+	return g.Map{"list": list, "editable": a.manage, "model_ready": a.manage && modelReady(ctx)}, nil
+}
+
+// CourseStoryGet GET course/story/get?id=：一个故事课的脚本（script 是 JSON 字符串）
+func CourseStoryGet(r *ghttp.Request) (any, error) {
+	a, err := accessOf(r)
+	if err != nil {
+		return nil, err
+	}
+	row, err := course.LoadStory(r.Context(), r.Get("id").Int64())
+	if err != nil {
+		return nil, err
+	}
+	if row == nil || row.Status != "done" || strings.TrimSpace(row.Script) == "" {
+		return nil, resp.Fail("这个故事还没写好")
+	}
+	// 没确认的稿子：能编辑的人直接看；孩子端预览页（登录的是孩子 / 体验账号）要带后台签的限时令牌
+	if row.Confirmed != 1 && !a.manage && !course.PreviewOK(r.Context(), row.Id, r.Get("token").String()) {
+		return nil, resp.Fail("这个故事还没确认（预览链接过期了的话，回后台再点一次“预览”）")
+	}
+	return row, nil
+}
+
+// CourseStoryPreview GET course/story/preview?id=：给还没确认的稿子签一个预览令牌（24 小时内有效），后台“预览”打开孩子端时带上
+func CourseStoryPreview(r *ghttp.Request) (any, error) {
+	a, err := accessOf(r)
+	if err != nil {
+		return nil, err
+	}
+	if !a.manage {
+		return nil, resp.Fail("没有编辑故事课的权限")
+	}
+	id := r.Get("id").Int64()
+	row, err := course.LoadStory(r.Context(), id)
+	if err != nil {
+		return nil, err
+	}
+	if row == nil {
+		return nil, resp.Fail("故事不存在")
+	}
+	return g.Map{"id": id, "token": course.PreviewToken(r.Context(), id), "hours": course.PreviewHours}, nil
+}
+
+// CourseStoryMake POST course/story/make {book_id, unit_id, lesson_id}：生成 / 重新生成这一课的故事（后台写几分钟，前端轮询 list）
+func CourseStoryMake(r *ghttp.Request) (any, error) {
+	ctx := r.Context()
+	a, b, err := storyBook(r, true)
+	if err != nil {
+		return nil, err
+	}
+	if !modelReady(ctx) {
+		return nil, resp.Fail("还没有配置大模型：请在「AI 模型管理」里添加并填好 API Key")
+	}
+	t, err := course.Load(ctx, b.Id)
+	if err != nil {
+		return nil, err
+	}
+	s := t.Scope(r.Get("unit_id").Int64(), r.Get("lesson_id").Int64())
+	if s == nil {
+		return nil, resp.Fail("课不存在")
+	}
+	in := course.TalkInput{Subject: b.Subject, Edition: b.Edition, Grade: b.Grade, Term: b.Term, BookTitle: b.Title, UnitNo: s.Unit.No, UnitTitle: s.Unit.Title, UnitGoal: s.Unit.Goal, Points: s.Points}
+	if l := s.Lesson; l != nil {
+		in.LessonNo, in.LessonTitle, in.LessonKind, in.Author = l.No, l.Title, l.Kind, l.Author
+		if strings.TrimSpace(l.Content) != "" {
+			in.Material = l.Content
+		}
+	}
+	id, err := course.MakeStory(ctx, course.BookKey(b), in, course.StoryScenes(ctx), course.StoryAssets(ctx), a.s.User.Id)
+	if err != nil {
+		return nil, err
+	}
+	return g.Map{"id": id}, nil
+}
+
+// CourseStorySave POST course/story/save {id, script?, confirmed?}：手改脚本、确认 / 取消确认
+func CourseStorySave(r *ghttp.Request) (any, error) {
+	a, err := accessOf(r)
+	if err != nil {
+		return nil, err
+	}
+	if !a.manage {
+		return nil, resp.Fail("没有编辑故事课的权限")
+	}
+	var in struct {
+		Id        int64   `json:"id"`
+		Script    *string `json:"script"`
+		Confirmed *bool   `json:"confirmed"`
+	}
+	if err := json.Unmarshal(r.GetBody(), &in); err != nil || in.Id <= 0 {
+		return nil, resp.Fail("参数不对")
+	}
+	if err := course.SaveStory(r.Context(), in.Id, in.Script, in.Confirmed); err != nil {
+		return nil, resp.Fail(err.Error())
+	}
+	return course.LoadStory(r.Context(), in.Id)
+}
+
+// CourseStoryExport GET course/story/export?book_id=：导出这本教材确认过的故事课（前端存成文件）
+func CourseStoryExport(r *ghttp.Request) (any, error) {
+	_, b, err := storyBook(r, true)
+	if err != nil {
+		return nil, err
+	}
+	return course.ExportStories(r.Context(), b)
+}
+
+// CourseStoryImport POST course/story/import {book_id, file}：把导出的文件导进这本教材（学科、年级、学期要对得上）
+func CourseStoryImport(r *ghttp.Request) (any, error) {
+	ctx := r.Context()
+	var in struct {
+		BookId int64            `json:"book_id"`
+		File   course.StoryFile `json:"file"`
+	}
+	if err := json.Unmarshal(r.GetBody(), &in); err != nil {
+		return nil, resp.Fail("导入的文件格式不对")
+	}
+	r.SetParam("book_id", in.BookId)
+	a, b, err := storyBook(r, true)
+	if err != nil {
+		return nil, err
+	}
+	fb := in.File.Book
+	if fb.Subject != b.Subject || fb.Grade != b.Grade || fb.Term != b.Term {
+		return nil, resp.Fail("文件里是「" + fb.Title + "」，和现在选的教材对不上（学科、年级、学期要一样）")
+	}
+	t, err := course.Load(ctx, b.Id)
+	if err != nil {
+		return nil, err
+	}
+	res, err := course.ImportStories(ctx, b, t, &in.File, a.s.User.Id)
+	if err != nil {
+		return nil, resp.Fail(err.Error())
+	}
+	return res, nil
+}

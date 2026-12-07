@@ -178,8 +178,11 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
       await guard(b.tweenVal(t.id, t.value, 1300));
       await sleep(300);
     } else {
+      // 点一点：替孩子点（藏着的先让它出场），点完任务才算做完
+      b.shown[t.id] = true;
       b.focus = [t.id];
       await sleep(700);
+      st.tapped = t.id;
     }
   }
   async function act(a: PopAct) {

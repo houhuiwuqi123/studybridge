@@ -160,6 +160,14 @@ func Run(ctx context.Context) error {
 			group.POST("/course/book/file/setting", resp.H(c.CourseBookFileSetting))
 			group.POST("/course/book/file/remove", resp.H(c.CourseBookFileRemove))
 			// 课本：进度、排课、讲一讲、作业
+			// 图画书故事课：看（登录就行）、生成 / 改 / 确认 / 导出 / 导入（要编辑教材内容的权限）
+			group.GET("/course/story/list", resp.H(c.CourseStoryList))
+			group.GET("/course/story/get", resp.H(c.CourseStoryGet))
+			group.GET("/course/story/preview", resp.H(c.CourseStoryPreview))
+			group.POST("/course/story/make", resp.H(c.CourseStoryMake))
+			group.POST("/course/story/save", resp.H(c.CourseStorySave))
+			group.GET("/course/story/export", resp.H(c.CourseStoryExport))
+			group.POST("/course/story/import", resp.H(c.CourseStoryImport))
 			group.GET("/course/lesson/talk", resp.H(c.CourseLessonTalk))
 			group.POST("/course/lesson/talk/make", resp.H(resp.Async(c.CourseLessonTalkMake)))
 			group.POST("/course/lesson/talk/ask", resp.H(resp.Async(c.CourseLessonTalkAsk)))
