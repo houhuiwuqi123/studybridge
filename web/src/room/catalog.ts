@@ -711,7 +711,7 @@ export const SLOTS: Slot[] = [
     styles: [S('woven', '编织圆地毯', '#d8bf94', 0, rugWoven('#e2cc9f', '#c9a874', '#d9b98a')), S('round', '紫色圆地毯', '#8e6cc9', 0, rugRound('#f29bb2', '#8e6cc9', '#f5c542')), S('sea', '海蓝圆地毯', '#4a90d9', 0, rugRound('#bfe0fa', '#4a90d9', '#fffaf0')), S('square', '草绿方地毯', '#9fd39a', 60, rugSquare('#9fd39a', '#cfeec8'))],
   },
   {
-    id: 'corner', name: '角落', emoji: '🪴', place: 'floor', x: -4.4, z: -4.4, w: 0.8, d: 0.8,
+    id: 'corner', name: '角落', emoji: '🪴', place: 'floor', x: -4.0, z: -4.0, w: 0.8, d: 0.8,
     styles: [S('plant', '盆栽', '#5bb36a', 0, plant), S('cactus', '仙人掌', '#6cc47a', 0, cactus), S('globe', '地球仪', '#4a90d9', 80, globe), S('rocket', '火箭模型', '#e85d4a', 200, rocket)],
   },
   {

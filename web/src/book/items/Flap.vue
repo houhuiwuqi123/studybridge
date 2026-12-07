@@ -1,7 +1,7 @@
 <template>
     <div class="flap" :class="{ focus: isFocus, open: isOpen }" :style="wrapStyle">
         <!-- 盖子下面印的内容 -->
-        <div class="under">
+        <div class="under" :class="fit">
             <PrintBlock :print="item.under" compact />
         </div>
         <div class="cover" :style="coverStyle" :data-hit="flat ? undefined : 1" @click="!flat && item.id && book.toggle(item.id)">
@@ -29,6 +29,12 @@ const isFocus = computed(() => !!props.item.id && book.focus.value.includes(prop
 const wrapStyle = computed(() => {
     const { x, y, w, h } = props.item;
     return { left: `${x - w / 2}px`, top: `${y - h / 2}px`, width: `${w}px`, height: `${h}px` };
+});
+/** 盖子下面的字长了就缩小（放不下会被截掉；书是左右滑翻页，翻盖里不能滚） */
+const fit = computed(() => {
+    const u = props.item.under;
+    const n = u && u.t === 'text' ? [...u.text].length : 0;
+    return n > 110 ? 'tiny' : n > 60 ? 'small' : '';
 });
 const coverStyle = computed(() => ({
     transform: `rotateX(${isOpen.value ? 165 : 0}deg) translateZ(1px)`,
@@ -105,10 +111,18 @@ const coverStyle = computed(() => ({
     }
 }
 /* 盖子下面的字：居中，字小一点、行距紧一点，免得挤到一边或溢出 */
-.under :deep(.p-text) {
+.flap .under :deep(.p-text) {
     width: 100%;
     font-size: 15px;
     line-height: 1.5;
     text-align: center;
+}
+.flap .under.small :deep(.p-text) {
+    font-size: 13px;
+    line-height: 1.4;
+}
+.flap .under.tiny :deep(.p-text) {
+    font-size: 11.5px;
+    line-height: 1.35;
 }
 </style>

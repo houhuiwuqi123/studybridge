@@ -33,6 +33,33 @@ const PITCH_OUT = (() => {
 })();
 const PITCH_IN = PITCH_OUT + 6 * (Math.PI / 180);
 
+/** 暖木架子（见 timber）：墙顶 top、横梁高 BEAM_H、木撑半径 BRACE_R；木柱中心和半边宽 */
+const TOP = WALL_H - 0.3;
+const BEAM_H = 0.42;
+const BRACE_R = 1.05;
+const IN = -HALF + 0.24;
+const POST_HALF = 0.2;
+const POSTS = [
+  { x: IN, z: IN },
+  { x: HALF - 0.2, z: IN },
+  { x: IN, z: HALF - 0.2 },
+];
+/** 沿墙方向，两头木柱的内侧面（木撑从这里起） */
+const POST_LO = IN + POST_HALF;
+const POST_HI = HALF - 0.4;
+/** 压到木柱了：从靠墙的那边推到屋里那边（ox / oz 哪个陷得浅往哪个方向推） */
+function clearPosts(x: number, z: number, hw: number, hd: number) {
+  for (const q of POSTS) {
+    const ox = hw + POST_HALF - Math.abs(x - q.x);
+    const oz = hd + POST_HALF - Math.abs(z - q.z);
+    if (ox <= 0 || oz <= 0) continue;
+    if (ox < oz) x = q.x - Math.sign(q.x) * (hw + POST_HALF + 0.001);
+    else z = q.z - Math.sign(q.z) * (hd + POST_HALF + 0.001);
+  }
+  return { x, z };
+}
+const hitsPost = (x: number, z: number, hw: number, hd: number) => POSTS.some((q) => Math.abs(x - q.x) < hw + POST_HALF && Math.abs(z - q.z) < hd + POST_HALF);
+
 export type Pick = { kind: 'slot'; id: string } | { kind: 'wall' | 'floor' | 'house' | 'yard' | 'pet' | 'note' };
 /** 屏幕上的位置（相对页面，弹出款式框用） */
 export type At = { x: number; y: number };
@@ -220,19 +247,21 @@ export class RoomScene {
     const g = new THREE.Group();
     const wood = new THREE.MeshStandardMaterial({ color: '#9a6438', roughness: 0.75, map: woodTex([1, 4]) });
     const beamWood = new THREE.MeshStandardMaterial({ color: '#9a6438', roughness: 0.75, map: woodTex([8, 1], { horizontal: true }) });
-    const top = WALL_H - 0.3;
-    const bh = 0.42;
+    const top = TOP;
+    const bh = BEAM_H;
     const by = top - bh / 2;
     const bottom = top - bh;
-    const zIn = -HALF + 0.24;
-    const xIn = -HALF + 0.24;
-    // 横梁：后墙沿 x、左墙沿 z
-    g.add(rbox(HALF * 2 + 0.2, bh, 0.48, beamWood, 0.1, by, zIn, 0.08), rbox(0.48, bh, HALF * 2 + 0.2, beamWood, xIn, by, 0.1, 0.08));
-    // 木柱：墙角一根、后墙右头一根、左墙前头一根
-    const post = (x: number, z: number) => rbox(0.4, top, 0.4, wood, x, top / 2, z, 0.06);
-    g.add(post(xIn, zIn), post(HALF - 0.2, zIn), post(xIn, HALF - 0.2));
+    const zIn = IN;
+    const xIn = IN;
+    // 横梁：左墙沿 z 一整根；后墙的从左墙横梁的里侧开始（墙角不叠两层，免得闪）
+    const bx0 = xIn + 0.24;
+    const bx1 = HALF + 0.1;
+    g.add(rbox(bx1 - bx0, bh, 0.48, beamWood, (bx0 + bx1) / 2, by, zIn, 0.08), rbox(0.48, bh, HALF * 2 + 0.2, beamWood, xIn, by, 0.1, 0.08));
+    // 木柱：墙角一根、后墙右头一根、左墙前头一根；只顶进横梁一点（柱顶不和横梁顶面重在一起）
+    const ph = bottom + 0.02;
+    g.add(...POSTS.map((q) => rbox(POST_HALF * 2, ph, POST_HALF * 2, wood, q.x, ph / 2, q.z, 0.06)));
     // 弧形木撑：后墙在 XY 平面，左墙转 90°（转过去以后本地的 -x 朝 +z）
-    const R = 1.05;
+    const R = BRACE_R;
     const onBack = (x: number, dir: 1 | -1) => {
       const b = brace(R, wood, dir);
       b.position.set(x, bottom, zIn);
@@ -244,7 +273,7 @@ export class RoomScene {
       b.position.set(xIn, bottom, z);
       return b;
     };
-    g.add(onBack(xIn + 0.2, 1), onBack(HALF - 0.4, -1), onLeft(zIn + 0.2, -1), onLeft(HALF - 0.4, 1));
+    g.add(onBack(POST_LO, 1), onBack(POST_HI, -1), onLeft(POST_LO, -1), onLeft(POST_HI, 1));
     // 藤蔓：沿着横梁爬，三处垂下来（避开窗户、荣誉墙、作品架的中间）
     const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
     const vy = top + 0.02;
@@ -378,6 +407,7 @@ export class RoomScene {
       if (!m.isMesh && !(x as THREE.Sprite).isSprite) return;
       // 精灵（Sprite）共用同一份几何体，只释放材质和贴图
       if (m.isMesh) m.geometry.dispose();
+      if ((x as THREE.InstancedMesh).isInstancedMesh) (x as THREE.InstancedMesh).dispose();
       (Array.isArray(m.material) ? m.material : [m.material]).forEach((mt) => {
         (mt as THREE.MeshStandardMaterial).map?.dispose();
         mt.dispose();
@@ -589,7 +619,7 @@ export class RoomScene {
     const hw = (odd ? s.d : s.w) / 2 + 0.05;
     const hd = (odd ? s.w : s.d) / 2 + 0.05;
     const spot = (x: number, z: number) => Math.hypot(Math.max(0, Math.abs(x - ROOM_SPOT.x) - hw), Math.max(0, Math.abs(z - ROOM_SPOT.z) - hd)) < 0.75;
-    const free = (x: number, z: number) => Math.abs(x) <= mx && Math.abs(z) <= mz && !rects.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1) && !hitsPet(x, z) && !spot(x, z);
+    const free = (x: number, z: number) => Math.abs(x) <= mx && Math.abs(z) <= mz && !rects.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1) && !hitsPet(x, z) && !spot(x, z) && !hitsPost(x, z, hw, hd);
     // 分几小步走，快的时候也不穿过家具
     const steps = 4;
     for (let i = 0; i < steps; i++) {
@@ -1142,8 +1172,16 @@ export class RoomScene {
     if (s.place === 'wall') {
       const h = s.h ?? 1;
       // 顶上让开木横梁、两头让开木柱（见 timber）
-      const y = Math.max(h / 2 + 0.4, Math.min(WALL_H - 0.8 - h / 2, p.y));
-      return s.wall === 'left' ? { x: s.x, z: lim(p.z, s.w / 2 + 0.45), y } : { x: lim(p.x, s.w / 2 + 0.45), z: s.z, y };
+      const u = s.wall === 'left' ? lim(p.z, s.w / 2 + 0.45) : lim(p.x, s.w / 2 + 0.45);
+      // 弧形木撑：离柱子 t 远的地方，弧的下沿在 (横梁底 - R) + √(R² - (R - t)²)（再让开木头的粗细）
+      const d = Math.min(u - s.w / 2 - POST_LO, POST_HI - (u + s.w / 2));
+      let yMax = TOP - BEAM_H - 0.08 - h / 2;
+      if (d < BRACE_R) {
+        const t = Math.max(0, d);
+        yMax = Math.min(yMax, TOP - BEAM_H - BRACE_R + Math.sqrt(BRACE_R * BRACE_R - (BRACE_R - t) ** 2) - 0.16 - h / 2);
+      }
+      const y = Math.max(h / 2 + 0.4, Math.min(yMax, p.y));
+      return s.wall === 'left' ? { x: s.x, z: u, y } : { x: u, z: s.z, y };
     }
     const odd = (s.rot ?? 0) % 2 === 1;
     const hw = (odd ? s.d : s.w) / 2 + 0.05;
@@ -1167,6 +1205,7 @@ export class RoomScene {
           .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
         if (tries[0]) ({ x, z } = tries[0]);
       }
+      ({ x, z } = clearPosts(x, z, hw, hd));
     }
     return { x, z };
   }

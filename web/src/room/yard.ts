@@ -136,10 +136,10 @@ export function buildFacade(h: HouseStyle) {
   {
     const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
     walls.add(
-      // 檐线下面一点（再高就钻进屋檐里看不见了）
-      vine([V(5.45, 0.2, 5.47), V(5.47, 2.2, 5.45), V(5.45, 4.2, 5.47), V(5.45, WALL_TOP - 0.3, 5.45), V(3.4, WALL_TOP - 0.32, 5.5), V(1.4, WALL_TOP - 0.4, 5.5), V(1.1, WALL_TOP - 1.1, 5.52)], 11, 8),
-      vine([V(5.5, WALL_TOP - 0.3, 4.9), V(5.52, WALL_TOP - 0.34, 2.6), V(5.52, WALL_TOP - 0.45, 1.0), V(5.54, WALL_TOP - 1.2, 0.8)], 12, 8),
-      vine([V(-4.6, WALL_TOP - 0.3, 5.5), V(-3.2, WALL_TOP - 0.32, 5.52), V(-3.0, WALL_TOP - 1.0, 5.54)], 13, 8),
+      // 屋檐伸出来约 0.84，默认角度下会挡住檐下约 0.6 高：沿檐走的那段放在檐线下 0.7 以下
+      vine([V(5.45, 0.2, 5.47), V(5.47, 2.2, 5.45), V(5.45, 4.2, 5.47), V(5.45, WALL_TOP - 0.7, 5.45), V(3.4, WALL_TOP - 0.72, 5.5), V(1.4, WALL_TOP - 0.8, 5.5), V(1.1, WALL_TOP - 1.5, 5.52)], 11, 8),
+      vine([V(5.5, WALL_TOP - 0.7, 4.9), V(5.52, WALL_TOP - 0.74, 2.6), V(5.52, WALL_TOP - 0.85, 1.0), V(5.54, WALL_TOP - 1.6, 0.8)], 12, 8),
+      vine([V(-4.6, WALL_TOP - 0.7, 5.5), V(-3.2, WALL_TOP - 0.72, 5.52), V(-3.0, WALL_TOP - 1.4, 5.54)], 13, 8),
     );
   }
 

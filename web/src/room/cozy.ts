@@ -66,11 +66,12 @@ function grain(ctx: CanvasRenderingContext2D, x0: number, x1: number, h: number,
     const x = x0 + r() * (x1 - x0);
     const amp = 1 + r() * 3;
     const ph = r() * 6.28;
+    const k = 1 + Math.floor(r() * 2);
     ctx.globalAlpha = 0.08 + r() * 0.14;
     ctx.lineWidth = 0.6 + r() * 1.2;
     ctx.beginPath();
     for (let y = 0; y <= h; y += 8) {
-      const xx = x + Math.sin(y / 34 + ph) * amp;
+      const xx = x + Math.sin((y / h) * Math.PI * 2 * k + ph) * amp;
       if (y === 0) ctx.moveTo(xx, y);
       else ctx.lineTo(xx, y);
     }
@@ -122,10 +123,12 @@ export const warmPlanks =
         ctx.globalAlpha = 1;
       }
       ctx.restore();
-      // 接头缝
+      // 接头缝（画布上下边也算一道：重复铺时上下两段颜色不同，正好是板头）
       ctx.fillStyle = dark;
       ctx.globalAlpha = 0.5;
       ctx.fillRect(x, cut - 1, pw, 2);
+      ctx.fillRect(x, 0, pw, 1);
+      ctx.fillRect(x, h - 1, pw, 1);
       ctx.globalAlpha = 1;
       // 板缝：深色一道 + 旁边一丝亮边（像有一点倒角）
       ctx.fillStyle = dark;
