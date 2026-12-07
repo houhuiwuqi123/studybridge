@@ -29,6 +29,8 @@ var Categories = []g.Map{
 	{"value": "animal", "label": "动物"},
 	{"value": "math", "label": "数学"},
 	{"value": "decor", "label": "装饰"},
+	// 图画书铺满跨页的整幅插图（3:2），立体书脚本的 Spread.art 用
+	{"value": "scene", "label": "场景插图"},
 }
 
 // ValidCategory 分类是不是认识的

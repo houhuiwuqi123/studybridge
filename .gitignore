@@ -11,3 +11,9 @@
 # 本地语音服务编译出的程序和动态库、模型（在部署的机器上编译和下载）
 /voice/bin/
 /voice/models/
+
+# AI 生图的原图和抠图中间文件（/extract-alpha、/extract-alpha-prompt），抠好的图传素材库，不提交
+/art-work/
+
+# Python 缓存
+__pycache__/
