@@ -1,6 +1,7 @@
 import { reactive } from 'vue';
 import { assetsByKeys } from '@/api/asset';
 import type { PopItem, Print, Spread } from './types';
+import { artUrl } from './art';
 
 /**
  * 素材缓存：页面脚本里按 key 引用素材库，用到哪些一次取回来，之后都从内存里拿。
@@ -24,6 +25,10 @@ const base = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '');
 /** 学习助手做成纸偶的素材（星辰学院的书里现在不放助手；课本的立体书课以后可能用） */
 export const helperAsset = (emoji: string, imageUrl = '') => (imageUrl ? `img:${imageUrl}` : `emoji:${emoji}`);
 function localAsset(k: string): LoadedAsset | null {
+  if (k.startsWith('art:')) {
+    const url = artUrl(k.slice(4));
+    return url ? { url, ratio: 1.5, name: k.slice(4) } : null;
+  }
   if (k.startsWith('img:')) return { url: k.slice(4), ratio: 1, name: '学习助手' };
   if (!k.startsWith('emoji:')) return null;
   const e = k.slice(6).replace(/[<>&"]/g, '');
@@ -31,10 +36,39 @@ function localAsset(k: string): LoadedAsset | null {
   return { url: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), ratio: 120 / 140, name: '学习助手' };
 }
 
+/**
+ * 代码画的插图转成一张 JPEG 位图（1800 × 1200，iPad 高清屏够用）：翻页时 12 条纸 × 正反面都要画插图，位图比 SVG 省事得多。
+ * 转不成（旧 Safari 认为画布“不干净”）就继续用 SVG
+ */
+function rasterize(k: string, svgUrl: string) {
+  const img = new Image();
+  img.onload = () => {
+    try {
+      const c = document.createElement('canvas');
+      c.width = 1800;
+      c.height = 1200;
+      c.getContext('2d')?.drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(
+        (b) => {
+          const a = assetCache[k];
+          if (b && a) assetCache[k] = { ...a, url: URL.createObjectURL(b) };
+        },
+        'image/jpeg',
+        0.9,
+      );
+    } catch {
+      /* 继续用 SVG */
+    }
+  };
+  img.src = svgUrl;
+}
+
 export async function loadAssets(keys: string[]) {
   for (const k of keys)
-    if (k && !(k in assetCache) && (k.startsWith('emoji:') || k.startsWith('img:'))) {
+    if (k && !(k in assetCache) && (k.startsWith('emoji:') || k.startsWith('img:') || k.startsWith('art:'))) {
       assetCache[k] = localAsset(k);
+      const art = assetCache[k];
+      if (k.startsWith('art:') && art) rasterize(k, art.url);
       // 自定义形象的图片：读到实际宽高比再换上，不拉变形
       if (k.startsWith('img:')) {
         const img = new Image();
@@ -80,5 +114,6 @@ export function spreadAssets(s: Spread): string[] {
   };
   (s.items ?? []).forEach(add);
   for (const p of [...(s.left.prints ?? []), ...(s.right.prints ?? [])]) keys.push(...printAssets(p));
+  for (const a of [s.art, s.left.art, s.right.art]) if (a) keys.push(a);
   return keys;
 }

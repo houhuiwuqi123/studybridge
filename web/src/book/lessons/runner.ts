@@ -56,7 +56,34 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
     countdown: 0,
     tapped: '',
     praise: '',
+    /** 书包：故事里一路得到的东西（gain） */
+    bag: [] as { emoji: string; name: string }[],
+    /** 刚放进书包的那样（屏幕中间闪一下） */
+    justGot: null as { emoji: string; name: string } | null,
+    /** 提问卡上的一句：选错时为什么不对 */
+    note: '',
   });
+  /** 选错时演后果把书转走了：记下原来的角度，答完转回来 */
+  let turnedFrom: View | null = null;
+  /** 第几次选：选错的那句说完时，只处理最近一次选的 */
+  let pickToken = 0;
+  let gotTimer = 0;
+  function gain(a: { emoji: string; name: string }, show: boolean) {
+    if (!st.bag.some((x) => x.name === a.name)) st.bag.push({ emoji: a.emoji, name: a.name });
+    if (!show) return;
+    st.justGot = { emoji: a.emoji, name: a.name };
+    clearTimeout(gotTimer);
+    gotTimer = window.setTimeout(() => (st.justGot = null), 2200);
+  }
+  /** 到第 si 页第 k 步之前，书包里该有的东西（往回翻、跳步时重新算） */
+  function bagAt(lesson: PopLesson, si: number, k: number) {
+    st.bag = [];
+    lesson.spreads.forEach((sp, i) => {
+      if (i > si) return;
+      const steps = i < si ? sp.steps : sp.steps.slice(0, k);
+      for (const s of steps) for (const a of s.acts ?? []) if (a.op === 'gain') gain(a, false);
+    });
+  }
 
   // ---------------------------------------------------------------- 可以随时打断的等待
   let epoch = 0;
@@ -113,8 +140,8 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
           }
         };
         speak(text, { voice: opts.voice() || undefined, onEnd: fin });
-        // 万一朗读没有回音，也别卡住
-        setTimeout(fin, 5000 + text.length * 400);
+        // 万一朗读没有回音，也别卡住（服务器慢时前端最多等 8 秒才改用浏览器语音，所以至少等 9 秒）
+        setTimeout(fin, 9000 + text.length * 400);
       }),
     );
   }
@@ -164,6 +191,7 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
     else if (a.op === 'show' || a.op === 'hide') await guard(b.show(a.id, a.op === 'show'));
     else if (a.op === 'hop') await guard(b.hop(a.id));
     else if (a.op === 'wait') await sleep(a.ms);
+    else if (a.op === 'gain') gain(a, true);
     else b.opened[a.id] = a.op === 'open';
   }
   /** 往回跳步 / 从中间开始讲：前面几步的动作直接摆到结果 */
@@ -174,6 +202,31 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
     else if (a.op === 'move' && a.to) b.placeNow(a.id, a.to);
     else if (a.op === 'show' || a.op === 'hide') b.shown[a.id] = a.op === 'show';
     else if (a.op === 'open' || a.op === 'close') b.opened[a.id] = a.op === 'open';
+  }
+  /** 演完“选错的后果”以后，把书转回这一步原来的角度 */
+  function turnBack() {
+    const b = getBook();
+    const v = turnedFrom;
+    turnedFrom = null;
+    if (b && v) b.setView(v);
+  }
+  /** 说一句插话（选错、拉错时）：打断上一句插话，不打断讲课流程；onEnd 在说完或被打断时调用一次 */
+  function aside(text: string, onEnd?: () => void) {
+    st.say = text;
+    stopSpeak();
+    let done = false;
+    const fin = () => {
+      if (done) return;
+      done = true;
+      onEnd?.();
+    };
+    if (st.muted) {
+      if (onEnd) window.setTimeout(fin, 800 + text.length * 170);
+      return;
+    }
+    speak(text, { voice: opts.voice() || undefined, onEnd: fin });
+    // 朗读没回音也别卡住
+    if (onEnd) window.setTimeout(fin, 9000 + text.length * 400);
   }
 
   // ---------------------------------------------------------------- 一步
@@ -206,7 +259,36 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
         st.task = t;
         st.phase = 'task';
         st.tapped = '';
-        if (st.mode === 'interactive') await until(() => taskDone(t) || st.mode === 'lecture');
+        // 拉条停在不对的格子上：停稳了（0.6 秒）就说说为什么不对
+        let stopWrong: (() => void) | null = null;
+        if (t.type === 'set' && t.wrong) {
+          const said = new Set<number>();
+          let timer = 0;
+          const w = watch(
+            () => Math.round(b.vals[t.id] ?? 0),
+            (v) => {
+              clearTimeout(timer);
+              const text = t.wrong?.[v];
+              if (v === t.value || !text) return;
+              timer = window.setTimeout(() => {
+                if (st.task !== t || st.mode !== 'interactive') return;
+                // 同一个格子第二次只提示一句短的
+                aside(said.has(v) ? '这个试过啦，换一个。' : text);
+                said.add(v);
+              }, 600);
+            },
+          );
+          stopWrong = () => {
+            clearTimeout(timer);
+            w();
+          };
+          aborts.push(stopWrong);
+        }
+        try {
+          if (st.mode === 'interactive') await until(() => taskDone(t) || st.mode === 'lecture');
+        } finally {
+          stopWrong?.();
+        }
         if (!taskDone(t)) await doTask(t);
         st.task = null;
         if (st.mode === 'interactive') {
@@ -219,6 +301,7 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
     if (step.ask) {
       const q = step.ask;
       st.ask = q;
+      st.note = '';
       st.picked = -1;
       st.wrong = 0;
       st.revealed = false;
@@ -229,6 +312,8 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
         for (st.countdown = 3; st.countdown > 0; st.countdown--) await sleep(900);
         st.revealed = true;
       }
+      stopSpeak();
+      turnBack();
       if (st.picked === q.answer && !st.revealed) await say(pickOne(RIGHT) + q.explain);
       else await say('答案是第 ' + (q.answer + 1) + ' 个。' + q.explain);
       await sleep(400);
@@ -245,6 +330,9 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
     try {
       const sp = lesson.spreads[st.si];
       const b = getBook();
+      // 选错演后果把书转走了、还没转回来就跳步 / 暂停：先转回来
+      turnBack();
+      bagAt(lesson, st.si, st.k);
       if (b) {
         b.resetActors();
         for (const step of sp.steps.slice(0, st.k)) for (const a of step.acts ?? []) actNow(a);
@@ -273,6 +361,8 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
     const lesson = st.lesson;
     if (!lesson) return;
     interrupt();
+    // 换页了：上一页演后果前的角度不用再转回去
+    turnedFrom = null;
     const dir = i >= st.si ? 1 : -1;
     st.si = Math.max(0, Math.min(lesson.spreads.length, i));
     st.k = 0;
@@ -348,11 +438,27 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
       st.picked = i;
       if (i === q.answer) return;
       st.wrong++;
-      if (st.wrong >= 2) st.revealed = true;
-      else {
-        stopSpeak();
-        void speak('再想想，换个方向看看？', { voice: opts.voice() || undefined });
+      const w = q.wrong?.[i];
+      const e = epoch;
+      const token = ++pickToken;
+      // 选错的后果：先演出来（比如把书转过去，让孩子自己看到），同时说为什么
+      const b = getBook();
+      if (w?.acts?.length && b) {
+        turnedFrom ??= { ...b.view };
+        void (async () => {
+          for (const a of w.acts ?? []) await act(a);
+        })().catch(() => undefined);
       }
+      // 那句话说完（或被打断）：书转回原来的角度让孩子再选；错两次就公布答案。跳步、暂停、又选了一次的都不算
+      const after = () => {
+        if (e !== epoch || token !== pickToken || st.ask !== q) return;
+        turnBack();
+        if (st.wrong >= 2 && st.picked !== q.answer) st.revealed = true;
+      };
+      const text = w ? w.say : st.wrong < 2 ? '再想想，换个方向看看？' : '';
+      st.note = text;
+      if (text) aside(text, after);
+      else after();
     },
     onTap(id?: string) {
       if (id) st.tapped = id;

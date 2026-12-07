@@ -1,5 +1,5 @@
 <template>
-    <div class="lesson-ui">
+    <div class="lesson-ui" :class="{ compact }">
         <!-- 提问卡 -->
         <transition name="pop">
             <div v-if="st.ask" class="ask" data-hit="1">
@@ -18,6 +18,7 @@
                         <span v-if="o.text" class="txt">{{ o.text }}</span>
                     </button>
                 </div>
+                <p v-if="st.note" class="note">{{ st.note }}</p>
                 <p v-if="st.countdown && st.mode === 'lecture'" class="count">{{ st.countdown }} 秒后公布答案</p>
             </div>
         </transition>
@@ -39,11 +40,17 @@
             </div>
         </transition>
 
+        <!-- 图画书转着看的时候：书页底下的字看不清，在屏幕下面浮一条 -->
+        <div v-if="compact && floatSay && !st.ask" class="float-say" data-hit="1">
+            {{ sayText }}
+            <b v-if="st.task && st.mode === 'interactive'" class="float-todo">👆 {{ st.task.hint }}</b>
+        </div>
+
         <!-- 字幕 + 控制 -->
         <div class="bar" data-hit="1">
             <div class="say">
                 <span v-if="avatar" class="who">{{ avatar }}</span>
-                <span class="text">{{ st.praise && st.phase !== 'say' ? st.praise : st.say || '……' }}</span>
+                <span class="text">{{ sayText }}</span>
             </div>
             <div class="ctrl">
                 <button class="icon" title="上一步" @click="runner.prevStep()">⏮</button>
@@ -60,13 +67,18 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue';
 import PaperImg from '../items/PaperImg.vue';
 import ViewsGrid from '../pages/ViewsGrid.vue';
 import type { Runner } from './runner';
 
-/** 讲课时屏幕下方的纸条：字幕、上一步 / 暂停 / 下一步、互动 / 讲座、静音；上面浮着提问卡和动手任务 */
-const props = defineProps<{ runner: Runner; avatar: string }>();
+/**
+ * 讲课时屏幕下方的纸条：字幕、上一步 / 暂停 / 下一步、互动 / 讲座、静音；上面浮着提问卡和动手任务。
+ * compact（图画书）：字印在书页底下，这里只剩右上角一排按钮；floatSay：书转着看、页上的字看不清时，屏幕下面浮一条字幕
+ */
+const props = defineProps<{ runner: Runner; avatar: string; compact?: boolean; floatSay?: boolean }>();
 const st = props.runner.st;
+const sayText = computed(() => (st.praise && st.phase !== 'say' ? st.praise : st.say || '……'));
 </script>
 
 <style scoped>
@@ -262,6 +274,81 @@ const st = props.runner.st;
 .pop-leave-to {
     opacity: 0;
     transform: translateY(20px) scale(0.96);
+}
+/* 图画书：按钮挪到右上角，提问卡在屏幕中间偏上 */
+.compact {
+    top: max(12px, env(safe-area-inset-top));
+    bottom: auto;
+    right: max(14px, env(safe-area-inset-right));
+    left: auto;
+    flex-direction: column-reverse;
+    align-items: flex-end;
+}
+.compact .bar {
+    width: auto;
+    padding: 6px 8px;
+}
+.compact .say,
+.compact .task .hand,
+.compact .task b {
+    display: none;
+}
+/* 提问卡贴在屏幕最下面（书页底下印的就是这句问题）：中间留给转过去看的东西 */
+.compact .ask {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    margin: 0 auto;
+    padding: 12px 16px;
+}
+.compact .q {
+    margin-bottom: 10px;
+    font-size: 20px;
+}
+.compact .opt {
+    min-height: 76px;
+    padding: 8px 12px;
+}
+.compact .pic {
+    width: 92px;
+    height: 70px;
+}
+.compact .pic :deep(.paper-img) {
+    max-height: 70px;
+}
+/* 一页讲完的按钮放右下角（右页底下这时没有要做的事），不和书上方的换角度按钮挤 */
+.compact .end {
+    position: fixed;
+    right: max(16px, env(safe-area-inset-right));
+    bottom: max(16px, env(safe-area-inset-bottom));
+}
+.note {
+    margin: 10px 0 0;
+    color: #b0683e;
+    font-size: 18px;
+    font-weight: 700;
+}
+.float-todo {
+    display: block;
+    margin-top: 4px;
+    color: #9a6438;
+}
+.float-say {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    width: fit-content;
+    max-width: min(720px, 64vw);
+    margin: 0 auto;
+    padding: 12px 22px;
+    border-radius: 16px;
+    background: rgba(255, 250, 240, 0.95);
+    box-shadow: 0 3px 0 var(--paper-edge);
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.5;
 }
 @keyframes shake {
     25% {

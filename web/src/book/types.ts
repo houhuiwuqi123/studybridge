@@ -44,6 +44,10 @@ export type Print =
 export interface PageSpec {
   /** 纸的颜色 */
   bg?: string;
+  /** 整页插图（素材 key，或者 art:场景名，见 art.ts）：铺满这一页，印刷内容浮在上面 */
+  art?: string;
+  /** 一幅跨页大图只显示哪一半（Spread.art 用，脚本里不用写） */
+  artHalf?: 'left' | 'right';
   prints?: Print[];
   /** 需要交互的页（书架、目录……）用组件 */
   component?: Component;
@@ -175,6 +179,10 @@ export interface Spread {
   view?: View;
   /** 能不能拖动转书：范围和松手后是否弹回 */
   free?: { yaw?: [number, number]; pitch?: [number, number]; spring?: boolean };
+  /** 跨页大插图：铺满左右两页（左页左半、右页右半） */
+  art?: string;
+  /** 从前面 / 左边 / 上面看的时候对着哪儿（不写就用 view 的中心和放大倍数）：整本书摆正时中心在两页中间，转着看要对准右页的东西 */
+  lookAt?: { pivot: [number, number]; zoom?: number };
 }
 
 // ---------------------------------------------------------------- 讲课脚本
@@ -192,13 +200,16 @@ export type PopAct =
   | { op: 'view'; view: Dir | View }
   | { op: 'move'; id: string; to?: [number, number]; from?: [number, number]; ms?: number; walk?: boolean }
   | { op: 'show' | 'hide' | 'hop'; id: string }
-  | { op: 'wait'; ms: number };
+  | { op: 'wait'; ms: number }
+  /** 故事里得到一样东西，放进书包（翻到后面的页还在，后面的故事要用它） */
+  | { op: 'gain'; emoji: string; name: string };
 
 /** 互动模式下请孩子动手做的事 */
 export type PopTask =
   | { type: 'view'; dir: Dir; hint: string }
   | { type: 'open'; id: string; hint: string }
-  | { type: 'set'; id: string; value: number; hint: string }
+  /** wrong：停在别的格子上时演出后果、说为什么不对（拉条的格子序号 → 一句话） */
+  | { type: 'set'; id: string; value: number; hint: string; wrong?: Record<number, string> }
   | { type: 'tap'; id: string; hint: string };
 
 /** 停下来问孩子：选项可以是字，也可以是小正方体的形状图 */
@@ -207,6 +218,11 @@ export interface PopAsk {
   options: ({ text: string } | { views: { cubes: number[][]; dir: Dir }; text?: string } | { asset: string; text?: string })[];
   answer: number;
   explain: string;
+  /**
+   * 选错时演出后果（按选项序号，正确的那个不填）：先做 acts（比如把书转到后面，让孩子自己看到藏着的方块），再说 say。
+   * 不填就只说“再想想”。演完书会转回这一页原来的角度
+   */
+  wrong?: ({ say: string; acts?: PopAct[] } | null)[];
 }
 
 export interface PopStep {
@@ -241,6 +257,11 @@ export interface PopLesson {
   subject: string;
   title: string;
   goal: string;
+  /**
+   * picture：图画书（2026-12-07）——每跨页一幅整图，讲的话印在左页底下、要做的事印在右页底下（和朗读同步）；
+   * 一课是一个连着的故事，每翻一页故事往前走一步，前一页得到的东西（gain）后一页接着用
+   */
+  layout?: 'picture';
   spreads: LessonSpread[];
   homework: PopHomework[];
 }

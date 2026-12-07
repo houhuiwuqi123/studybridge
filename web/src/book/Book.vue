@@ -1,7 +1,7 @@
 <template>
     <div ref="stageRef" class="stage" @pointerdown="onDown" @pointerup="onUp" @pointercancel="onUp">
         <!-- 能换角度看的跨页：点按钮换角度（不用手指拖着转书，拖动只用来翻页） -->
-        <div v-if="viewDirs.length && !closed" class="views" data-hit>
+        <div v-if="viewDirs.length && !closed" class="views" :class="{ top: picture }" data-hit>
              <button v-for="d in viewDirs" :key="d.label" :class="['vbtn', { on: d.dir && isNow(d.dir) }]" @click.stop="lookFrom(d.dir)">{{ d.label }}</button>
         </div>
         <div class="world" :style="{ transform: `translate(-50%, -50%) scale(${scale})` }">
@@ -14,9 +14,18 @@
 
                 <div v-show="!closed || opening" class="page left">
                     <PageFace v-if="leftSpec" :spec="leftSpec.spec" side="left" :flat-items="leftSpec.items" :flat="!!flip" />
+                    <!-- 图画书：讲的话印在左页底下（和朗读同步），翻页时不显示 -->
+                    <div v-if="captions && !flip && !closed" class="cap say">
+                        <p>{{ captions.left }}</p>
+                        <small v-if="captions.page">{{ captions.page }}</small>
+                    </div>
                 </div>
                 <div class="page right">
                     <PageFace v-if="rightSpec" :spec="rightSpec.spec" side="right" :flat-items="rightSpec.items" :flat="!!flip" />
+                    <!-- 要孩子做的事印在右页底下 -->
+                    <div v-if="captions?.right && !flip && !closed" class="cap todo">
+                        <p><span class="hand">👆</span>{{ captions.right }}</p>
+                    </div>
                 </div>
 
                 <PopLayer v-if="cur && !flip && !closed" :items="cur.items ?? []" :f="fold" />
@@ -53,7 +62,13 @@ import { PAGE_W, type Dir, type PageSpec, type PopItem, type Spread, type View }
  *   go(下一跨页, 1 / -1)：纸片先倒下 → 翻一张纸 → 新的纸片立起来
  *   setView：转书 / 换角度（观察物体）；能不能用手拖着转由跨页的 free 决定
  */
-const props = withDefaults(defineProps<{ coverColor?: string }>(), { coverColor: '#e8604c' });
+/** captions：图画书的字（left 讲的话、right 要做的事、page 页码）；不给就不印 */
+/** picture：图画书（换角度的按钮固定在书的上方，不跟着字幕有没有跳来跳去） */
+const props = withDefaults(defineProps<{ coverColor?: string; captions?: { left: string; right: string; page?: string } | null; picture?: boolean }>(), {
+    coverColor: '#e8604c',
+    captions: null,
+    picture: false,
+});
 const emit = defineEmits<{ open: []; tap: [item: PopItem]; swipe: [dir: 1 | -1]; view: [v: View] }>();
 
 const DEFAULT_VIEW: View = { pitch: 30, yaw: 0 };
@@ -72,8 +87,10 @@ const busy = ref(false);
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const half = (s: Spread | null | undefined, side: 'left' | 'right'): PopItem[] => (s?.items ?? []).filter((it) => (side === 'left' ? it.x < PAGE_W : it.x >= PAGE_W));
+/** 跨页大插图分给左右两页（页自己有插图的用页自己的） */
+const pageSpec = (s: Spread, side: 'left' | 'right'): PageSpec => (s.art && !s[side].art ? { ...s[side], art: s.art, artHalf: side } : s[side]);
 const face = (s: Spread | null | undefined, side: 'left' | 'right', withItems: boolean): { spec: PageSpec; items?: PopItem[] } | null =>
-    s ? { spec: s[side], items: withItems ? half(s, side) : undefined } : null;
+    s ? { spec: pageSpec(s, side), items: withItems ? half(s, side) : undefined } : null;
 
 // 下面静止的两页：翻页时一边是旧的、一边是新的（新旧的纸片都平躺着画在纸上）
 const leftSpec = computed(() => (flip.value ? (flip.value.dir === 1 ? face(cur.value, 'left', true) : face(flip.value.next, 'left', true)) : face(cur.value, 'left', false)));
@@ -104,7 +121,9 @@ const bookStyle = computed(() => {
 });
 
 function setView(v: View | Dir) {
-    const t = typeof v === 'string' ? { ...DIR_VIEW[v], pivot: cur.value?.view?.pivot, zoom: cur.value?.view?.zoom } : v;
+    // 转着看的时候对准 lookAt（图画书整本摆正，中心在两页中间；转着看要对准右页的东西）
+    const at = cur.value?.lookAt ?? cur.value?.view;
+    const t = typeof v === 'string' ? { ...DIR_VIEW[v], pivot: at?.pivot, zoom: at?.zoom } : v;
     // 转书走近路（不要从 170° 绕一大圈转到 -170°）
     let yaw = t.yaw;
     while (yaw - view.yaw > 180) yaw -= 360;
@@ -345,6 +364,70 @@ void props;
     border-radius: 999px;
     background: rgba(251, 245, 233, 0.92);
     box-shadow: 0 3px 0 rgba(0, 0, 0, 0.15);
+}
+/* 图画书：书页底下印着字，换角度的按钮挪到上面 */
+.views.top {
+    top: max(84px, calc(env(safe-area-inset-top) + 74px));
+    bottom: auto;
+}
+.cap {
+    position: absolute;
+    bottom: 26px;
+    transform: translateZ(1px);
+    display: flex;
+    align-items: center;
+    padding: 14px 24px;
+    border-radius: 18px;
+    background: rgba(255, 250, 240, 0.93);
+    box-shadow:
+        0 3px 0 rgba(122, 74, 42, 0.16),
+        0 8px 18px rgba(70, 45, 20, 0.16);
+    pointer-events: none;
+}
+.cap p {
+    margin: 0;
+    color: #3a2c1c;
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 1.45;
+    letter-spacing: 1px;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.cap.say {
+    left: 36px;
+    right: 44px;
+    min-height: 112px;
+    padding-right: 64px;
+}
+.cap.say small {
+    position: absolute;
+    right: 14px;
+    bottom: 6px;
+    color: #9a7a58;
+    font-size: 15px;
+    font-weight: 800;
+}
+.cap.todo {
+    left: 50px;
+    right: 36px;
+    min-height: 84px;
+    background: rgba(255, 240, 190, 0.95);
+}
+.cap.todo p {
+    font-size: 25px;
+}
+.cap .hand {
+    display: inline-block;
+    margin-right: 8px;
+    animation: cap-tap 1s ease-in-out infinite;
+}
+@keyframes cap-tap {
+    50% {
+        transform: translateY(-5px);
+    }
 }
 .vbtn {
     min-height: 44px;

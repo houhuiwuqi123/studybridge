@@ -1,6 +1,6 @@
 <template>
     <div class="pop-player">
-        <Book ref="bookRef" :cover-color="coverColor" @open="openBook" @tap="onTap" @swipe="onSwipe">
+        <Book ref="bookRef" :cover-color="coverColor" :captions="captions" :picture="picture" @open="openBook" @tap="onTap" @swipe="onSwipe">
             <template #cover>
                 <div class="cover">
                     <div class="cover-stars">✦ ✧ ✦</div>
@@ -15,8 +15,17 @@
             <button class="tab" @click="close">✕ 合上书</button>
             <span v-if="title" class="tab title">{{ title }}</span>
             <span v-if="hint" class="tab hint">{{ hint }}</span>
+            <!-- 书包：故事里一路得到的东西 -->
+            <span v-if="picture && runner.st.bag.length" class="tab bag" :title="runner.st.bag.map((x) => x.name).join('、')">
+                🎒<i v-for="x in runner.st.bag" :key="x.name">{{ x.emoji }}</i>
+            </span>
         </div>
-        <LessonBar v-if="runner.st.lesson" :runner="runner" :avatar="helper" />
+        <transition name="got">
+            <div v-if="runner.st.justGot" class="got">
+                <small>放进书包</small><b>{{ runner.st.justGot.emoji }} {{ runner.st.justGot.name }}</b>
+            </div>
+        </transition>
+        <LessonBar v-if="runner.st.lesson" :runner="runner" :avatar="picture ? '' : helper" :compact="picture" :float-say="picture && onLesson && !atHome" />
     </div>
 </template>
 
@@ -54,6 +63,31 @@ function onHomework() {
 }
 const cur = ref(0);
 const title = computed(() => (bookRef.value?.closed ? '' : pages.value[cur.value]?.title ?? ''));
+
+// ---------------------------------------------------------------- 图画书：字印在书页底下
+const picture = computed(() => props.lesson.layout === 'picture');
+/** 正在讲某一跨页（不是作业页、书翻开着） */
+const onLesson = computed(() => !!bookRef.value && !bookRef.value.closed && runner.st.si < props.lesson.spreads.length);
+/** 书摆在这一页原来的角度（转着看的时候页上的字看不清，改成屏幕下面浮一条） */
+const atHome = computed(() => {
+    const b = bookRef.value;
+    const h = b?.cur?.view;
+    if (!b || !h) return true;
+    const v = b.view;
+    const yaw = Math.abs(((((v.yaw - h.yaw) % 360) + 540) % 360) - 180);
+    const [px, py] = h.pivot ?? [600, 400];
+    const [vx, vy] = v.pivot ?? [600, 400];
+    return Math.abs(v.pitch - h.pitch) < 3 && yaw < 3 && Math.abs((v.zoom ?? 1) - (h.zoom ?? 1)) < 0.02 && Math.abs(px - vx) < 2 && Math.abs(py - vy) < 2;
+});
+const captions = computed(() => {
+    if (!picture.value || !onLesson.value || !atHome.value) return null;
+    const st = runner.st;
+    return {
+        left: (st.praise && st.phase !== 'say' ? st.praise : st.say) || props.lesson.spreads[st.si]?.title || '',
+        right: st.task && st.mode === 'interactive' ? st.task.hint : '',
+        page: `${st.si + 1} / ${props.lesson.spreads.length}`,
+    };
+});
 let finished = false;
 let doneTimer = 0;
 const hint = ref('');
@@ -171,6 +205,67 @@ button.tab {
 }
 .tab.title {
     background: rgba(251, 245, 233, 0.85);
+}
+.tab.bag {
+    gap: 4px;
+    font-size: 22px;
+}
+.tab.bag i {
+    font-style: normal;
+    animation: bag-in 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes bag-in {
+    from {
+        transform: scale(0.2);
+    }
+}
+.got {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 16%;
+    width: fit-content;
+    margin: 0 auto;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 14px 30px 16px;
+    border-radius: 20px;
+    background: #fff4c9;
+    box-shadow:
+        0 4px 0 #eedc9a,
+        0 14px 30px rgba(70, 45, 20, 0.3);
+    color: #3a2c1c;
+    pointer-events: none;
+}
+.got small {
+    font-size: 16px;
+    font-weight: 800;
+    color: #9a7a58;
+}
+.got b {
+    font-size: 30px;
+}
+.got-enter-active {
+    transition:
+        opacity 0.25s,
+        transform 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.got-leave-active {
+    transition:
+        opacity 0.4s,
+        transform 0.6s ease-in;
+}
+.got-enter-from {
+    opacity: 0;
+    transform: scale(0.6);
+}
+/* 飞进左上角的书包 */
+.got-leave-to {
+    opacity: 0;
+    transform: translate(-38vw, -12vh) scale(0.3);
 }
 .cover {
     position: absolute;
