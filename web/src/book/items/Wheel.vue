@@ -132,15 +132,24 @@ function onUp() {
     font-weight: 800;
     color: var(--ink-2);
 }
-.focus .disc {
+/* 要看的东西：外面一圈暖光一闪一闪（只变透明度；iPad 上 3D 里每帧重画阴影会闪） */
+.focus .disc::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: 0 0 0 12px rgba(255, 196, 60, 0.85), 0 6px 20px 8px rgba(255, 180, 40, 0.5);
+    opacity: 0;
     animation: glow 1.1s ease-in-out infinite;
+    pointer-events: none;
 }
 @keyframes glow {
+    0%,
+    100% {
+        opacity: 0;
+    }
     50% {
-        box-shadow:
-            0 0 0 6px #fffaf0,
-            0 0 0 12px rgba(255, 196, 60, 0.85),
-            0 6px 20px 8px rgba(255, 180, 40, 0.5);
+        opacity: 1;
     }
 }
 </style>

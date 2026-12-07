@@ -419,15 +419,10 @@ void props;
 .cap.todo p {
     font-size: 25px;
 }
+/* 小手不做动画：书页在 3D 里，字幕里一动整页都要重画，iPad 上会闪 */
 .cap .hand {
     display: inline-block;
     margin-right: 8px;
-    animation: cap-tap 1s ease-in-out infinite;
-}
-@keyframes cap-tap {
-    50% {
-        transform: translateY(-5px);
-    }
 }
 .vbtn {
     min-height: 44px;

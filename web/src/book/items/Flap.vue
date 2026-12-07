@@ -100,14 +100,24 @@ const coverStyle = computed(() => ({
     transform: rotateY(180deg) rotateZ(180deg);
     background: #efe4cf var(--grain);
 }
-.focus .front {
+/* 要看的东西：外面一圈暖光一闪一闪（只变透明度；iPad 上 3D 里每帧重画阴影会闪） */
+.focus .front::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: 0 0 0 4px rgba(255, 196, 60, 0.9), 0 4px 16px rgba(255, 180, 40, 0.6);
+    opacity: 0;
     animation: glow 1.1s ease-in-out infinite;
+    pointer-events: none;
 }
 @keyframes glow {
+    0%,
+    100% {
+        opacity: 0;
+    }
     50% {
-        box-shadow:
-            0 0 0 4px rgba(255, 196, 60, 0.9),
-            0 4px 16px rgba(255, 180, 40, 0.6);
+        opacity: 1;
     }
 }
 /* 盖子下面的字：居中，字小一点、行距紧一点，免得挤到一边或溢出 */

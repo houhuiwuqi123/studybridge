@@ -114,8 +114,22 @@ const backStyle = computed(() => {
         0 2px 0 var(--paper-edge),
         0 3px 8px rgba(60, 40, 20, 0.2);
 }
+/* 要看的纸片：身后一圈暖光一闪一闪（只变透明度；iPad 上 3D 里做滤镜动画会让画面闪） */
 .focus .front {
+    isolation: isolate;
+}
+.focus .front::before {
+    content: '';
+    position: absolute;
+    left: -14%;
+    right: -14%;
+    top: -10%;
+    bottom: -6%;
+    z-index: -1;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(255, 205, 70, 0.85), rgba(255, 205, 70, 0));
     animation: glow 1.2s ease-in-out infinite;
+    pointer-events: none;
 }
 .shadow {
     position: absolute;
@@ -139,10 +153,10 @@ const backStyle = computed(() => {
 @keyframes glow {
     0%,
     100% {
-        filter: drop-shadow(0 0 0 rgba(255, 200, 60, 0));
+        opacity: 0;
     }
     50% {
-        filter: drop-shadow(0 0 10px rgba(255, 190, 40, 0.95));
+        opacity: 1;
     }
 }
 </style>

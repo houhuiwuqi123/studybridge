@@ -102,8 +102,15 @@ const shadowStyle = computed(() => {
     pointer-events: auto;
     cursor: pointer;
 }
-.focus .face {
+.focus .face::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: #fff3c4;
+    opacity: 0;
     animation: glow 1.2s ease-in-out infinite;
+    pointer-events: none;
 }
 .shadow {
     position: absolute;
@@ -114,7 +121,7 @@ const shadowStyle = computed(() => {
 }
 @keyframes glow {
     50% {
-        filter: brightness(1.15);
+        opacity: 0.32;
     }
 }
 </style>

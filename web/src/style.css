@@ -44,12 +44,15 @@ body {
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
+  touch-action: pan-x pan-y;
   overscroll-behavior: none;
 }
 
-/* touch-action 不继承：每个元素都设成 manipulation（双击不放大），优先级为 0，组件里自己设的（none、pan-y）照样生效 */
+/* touch-action 不继承：每个元素都设成只能滑动（pan-x pan-y：不能两指缩放、不能双击放大；manipulation 还允许两指缩放），
+   优先级为 0，组件里自己设的（none、pan-y）照样生效 */
 :where(*) {
   touch-action: manipulation;
+  touch-action: pan-x pan-y;
 }
 
 button {
