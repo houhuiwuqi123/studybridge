@@ -31,14 +31,13 @@ const SCENE: Record<CourseKey, { sky: string; props: PopItem[] }> = {
     sky: '#2c3e66',
     props: [
       { kind: 'stand', asset: 'academy.screen', x: 760, y: 360, w: 150 },
-      { kind: 'stand', asset: 'decor.star', x: 1110, y: 250, w: 40, lift: 150 },
     ],
   },
   science: {
     sky: '#7a4a2a',
     props: [
       { kind: 'stand', asset: 'academy.gears', x: 1080, y: 360, w: 130 },
-      { kind: 'stand', asset: 'academy.bulb', x: 750, y: 350, w: 70, lift: 60 },
+      { kind: 'stand', asset: 'academy.bulb', x: 750, y: 350, w: 70 },
     ],
   },
   robot: {
@@ -46,7 +45,6 @@ const SCENE: Record<CourseKey, { sky: string; props: PopItem[] }> = {
     props: [
       { kind: 'stand', asset: 'academy.rover', x: 830, y: 380, w: 170 },
       { kind: 'stand', asset: 'academy.rock', x: 1090, y: 360, w: 110 },
-      { kind: 'stand', asset: 'academy.planet', x: 1060, y: 250, w: 110, lift: 140 },
     ],
   },
   ethics: {
@@ -82,6 +80,8 @@ export function starLesson(key: CourseKey, node: KNode, l: Lesson): PopLesson {
   const plate = (i: number) => `${c.code} · ${node.en} · PLATE ${String(i).padStart(2, '0')}`;
   // 书摆在正中间（以两页的中缝为中心；原来对着右页中间，整本书偏左）
   const PIVOT: [number, number] = [600, 520];
+  // 整本书一个角度，翻页时不转、不歪，也不能拖着换角度（2026-12-06：课本固定下来）
+  const VIEW = { pitch: 32, yaw: 0, pivot: PIVOT };
   const spreads: LessonSpread[] = [];
   /** 左页是一幅图 + 一句话（长的话交给朗读和字幕），像图画书 */
   const picture = (asset: string, caption: string, w = 300): Print[] => [
@@ -99,8 +99,7 @@ export function starLesson(key: CourseKey, node: KNode, l: Lesson): PopLesson {
     },
     right: { bg: '#f3ead7' },
     items: [backdrop(scene.sky), ...scene.props, { kind: 'stand', id: GO, asset: 'decor.star', x: 900, y: 690, w: 70 }],
-    view: { pitch: 46, yaw: -6, pivot: PIVOT },
-    free: { yaw: [-60, 60], pitch: [15, 75] },
+    view: VIEW,
     steps: [
       { say: '从前有一天晚上，我们趴在书屋的窗边看星星，看着看着，想起了一件事……' },
       ...hook.map((s): PopStep => ({ say: s })),
@@ -123,8 +122,7 @@ export function starLesson(key: CourseKey, node: KNode, l: Lesson): PopLesson {
       backdrop(scene.sky, [node.name]),
       ...points.map((pt, i): PopItem => ({ kind: 'flap', id: `pt${i}`, x: flapX[i], y: 560, w: 170, h: 240, cover: NUM[i], color: COLORS[i], under: { t: 'text', text: pt, size: 'small' } })),
     ],
-    view: { pitch: 38, yaw: 0, pivot: PIVOT },
-    free: { yaw: [-40, 40], pitch: [10, 70] },
+    view: VIEW,
     steps: points.flatMap((pt, i): PopStep[] => [
       {
         say:
@@ -150,12 +148,9 @@ export function starLesson(key: CourseKey, node: KNode, l: Lesson): PopLesson {
       items: [
         backdrop(NIGHT),
         { kind: 'stand', id: 'rocket', asset: 'academy.rocket', x: 900, y: 470, w: 100 },
-        { kind: 'stand', asset: 'academy.planet', x: 1080, y: 250, w: 110, lift: 150 },
-        { kind: 'stand', asset: 'decor.star', x: 720, y: 240, w: 40, lift: 180 },
         { kind: 'flap', id: 'reveal', x: 900, y: 680, w: 420, h: 150, cover: '揭晓：真实发生了什么', color: '#2c3e66', under: { t: 'text', text: m.reveal, size: 'small' } },
       ],
-      view: { pitch: 42, yaw: 8, pivot: PIVOT },
-      free: { yaw: [-50, 50], pitch: [10, 72] },
+      view: VIEW,
       steps: [
         { say: `我们接着往前飞，看见远处有一枚火箭。给你讲一件真实发生过的事——${m.title}。`, focus: ['rocket'], acts: [{ op: 'hop', id: 'rocket' }] },
         ...sentences(m.setup).map((s): PopStep => ({ say: s, focus: ['rocket'] })),
@@ -186,8 +181,7 @@ export function starLesson(key: CourseKey, node: KNode, l: Lesson): PopLesson {
       left: { bg: PAPER, prints: [{ t: 'kicker', text: plate(4), color: c.color }, { t: 'title', text: '真实世界里' }, ...picture('academy.gears', l.role ? l.role.name : `「${node.name}」用在哪儿`, 240)] },
       right: { bg: '#f3ead7' },
       items,
-      view: { pitch: 40, yaw: -6, pivot: PIVOT },
-      free: { yaw: [-40, 40], pitch: [10, 70] },
+      view: VIEW,
       steps,
     });
   }
@@ -199,13 +193,12 @@ export function starLesson(key: CourseKey, node: KNode, l: Lesson): PopLesson {
     right: { bg: '#f3ead7' },
     items: [
       backdrop(scene.sky),
-      { kind: 'stand', asset: 'academy.bulb', x: 760, y: 360, w: 66, lift: 60 },
+      { kind: 'stand', asset: 'academy.bulb', x: 760, y: 360, w: 66 },
       { kind: 'pull', id: 'go', x: 900, y: 650, len: 420, stops: ['准备', '动手', '说说发现'], color: c.color },
       // 完整做法藏在翻盖里：家长照着准备材料时能看到
       { kind: 'flap', id: 'how', x: 1060, y: 420, w: 200, h: 220, cover: '📋 怎么做', color: '#5bb36a', under: { t: 'text', text: l.tryit, size: 'small' } },
     ],
-    view: { pitch: 40, yaw: 0, pivot: PIVOT },
-    free: { yaw: [-40, 40], pitch: [10, 70] },
+    view: VIEW,
     steps: [
       { say: '回到书屋，天已经亮了。故事讲完啦，现在轮到你当小科学家！' },
       { say: '掀开「怎么做」，看看要准备什么。', focus: ['how'], task: { type: 'open', id: 'how', hint: '掀开“怎么做”' } },

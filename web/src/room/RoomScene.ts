@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { SLOTS, styleOf, type Dyn, type Slot } from './catalog';
-import { canvasTex, label } from './kit';
+import { canvasTex, label, rbox } from './kit';
 import { FLOORS, HALF, HOUSES, WALLS, YARDS, type Layout, type Pos } from './layout';
 import { Ambience } from './ambience';
 import { PetActor, ROOM_SPOT } from './PetActor';
 import { buildFacade, buildHouse, buildPetHouse, buildYard, GROUND } from './yard';
+import { brace, vine, woodTex } from './cozy';
 
 /**
  * 3D 书屋场景（three.js），铺满整个屏幕：左边是房子，右边是院子，院子里有学习助手的小屋。
@@ -23,12 +24,12 @@ const TARGET = new THREE.Vector3(4.2, 0.6, -0.4);
 const INSIDE_TARGET = new THREE.Vector3(0.2, 1.0, 0.2);
 const INSIDE_ZOOM = 1.45;
 /**
- * 镜头往下看的角度（度）：越小越平视。外面 24°（原来 35.5° 偏俯视），进屋 30°（太平了看不到地板）。
+ * 镜头往下看的角度（度）：越小越平视。外面 28°（原来 35.5° 偏俯视；2026-12-06 用户试过定 28），进屋多 6°（太平了看不到地板）。
  * 试效果：地址上加 ?pitch=20（外面的角度，屋里自动多 6°），比如 /kid/?pitch=20#/
  */
 const PITCH_OUT = (() => {
   const q = Number(new URLSearchParams(location.search).get('pitch'));
-  return (Number.isFinite(q) && q >= 8 && q <= 60 ? q : 24) * (Math.PI / 180);
+  return (Number.isFinite(q) && q >= 8 && q <= 60 ? q : 28) * (Math.PI / 180);
 })();
 const PITCH_IN = PITCH_OUT + 6 * (Math.PI / 180);
 
@@ -129,6 +130,7 @@ export class RoomScene {
   private petTapAt = 0;
   private petTapTimer = 0;
   private hoverRub: { x: number; dir: number; turns: number; t: number } = { x: 0, dir: 0, turns: 0, t: 0 };
+  private vignette = document.createElement('div');
 
   constructor(host: HTMLElement, ev: SceneEvents = {}) {
     this.host = host;
@@ -142,6 +144,9 @@ export class RoomScene {
     this.renderer.toneMappingExposure = 1.05;
     host.appendChild(this.renderer.domElement);
     this.renderer.domElement.style.touchAction = 'none';
+    // 画面四角一圈很淡的暖色暗角（像图1 那样暖暖的、中间亮），不挡点击
+    this.vignette.style.cssText = 'position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 75% 70% at 50% 48%, rgba(0,0,0,0) 55%, rgba(120,62,20,0.22) 100%)';
+    host.appendChild(this.vignette);
 
     this.camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 300);
     this.scene.add(this.hemi, this.sun, this.sun.target, this.shell, this.amb.group);
@@ -198,13 +203,59 @@ export class RoomScene {
     left.receiveShadow = true;
     left.castShadow = true;
     left.userData.part = 'wall';
-    const skirtMat = edge('#fffaf0');
+    const skirtMat = new THREE.MeshStandardMaterial({ color: '#a8703f', roughness: 0.8, map: woodTex([6, 1], { horizontal: true }) });
     const s1 = new THREE.Mesh(new THREE.BoxGeometry(HALF * 2, 0.25, 0.06), skirtMat);
     s1.position.set(0, 0.125, -HALF + 0.03);
     const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.25, HALF * 2), skirtMat);
     s2.position.set(-HALF + 0.03, 0.125, 0);
     s1.userData.part = s2.userData.part = 'wall';
-    this.shell.add(floor, back, left, s1, s2);
+    this.shell.add(floor, back, left, s1, s2, this.timber());
+  }
+
+  /**
+   * 暖木小屋的木头架子（图1 那种弧形木梁）：两面墙顶上一根粗横梁、墙角和两头各一根木柱、柱子和横梁之间弯弯的木撑；
+   * 横梁上爬着藤蔓，有几处垂下来。都算“墙”（点了换墙纸）。
+   */
+  private timber() {
+    const g = new THREE.Group();
+    const wood = new THREE.MeshStandardMaterial({ color: '#9a6438', roughness: 0.75, map: woodTex([1, 4]) });
+    const beamWood = new THREE.MeshStandardMaterial({ color: '#9a6438', roughness: 0.75, map: woodTex([8, 1], { horizontal: true }) });
+    const top = WALL_H - 0.3;
+    const bh = 0.42;
+    const by = top - bh / 2;
+    const bottom = top - bh;
+    const zIn = -HALF + 0.24;
+    const xIn = -HALF + 0.24;
+    // 横梁：后墙沿 x、左墙沿 z
+    g.add(rbox(HALF * 2 + 0.2, bh, 0.48, beamWood, 0.1, by, zIn, 0.08), rbox(0.48, bh, HALF * 2 + 0.2, beamWood, xIn, by, 0.1, 0.08));
+    // 木柱：墙角一根、后墙右头一根、左墙前头一根
+    const post = (x: number, z: number) => rbox(0.4, top, 0.4, wood, x, top / 2, z, 0.06);
+    g.add(post(xIn, zIn), post(HALF - 0.2, zIn), post(xIn, HALF - 0.2));
+    // 弧形木撑：后墙在 XY 平面，左墙转 90°（转过去以后本地的 -x 朝 +z）
+    const R = 1.05;
+    const onBack = (x: number, dir: 1 | -1) => {
+      const b = brace(R, wood, dir);
+      b.position.set(x, bottom, zIn);
+      return b;
+    };
+    const onLeft = (z: number, dir: 1 | -1) => {
+      const b = brace(R, wood, dir);
+      b.rotation.y = Math.PI / 2;
+      b.position.set(xIn, bottom, z);
+      return b;
+    };
+    g.add(onBack(xIn + 0.2, 1), onBack(HALF - 0.4, -1), onLeft(zIn + 0.2, -1), onLeft(HALF - 0.4, 1));
+    // 藤蔓：沿着横梁爬，三处垂下来（避开窗户、荣誉墙、作品架的中间）
+    const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+    const vy = top + 0.02;
+    g.add(
+      vine([V(-HALF + 0.6, vy, zIn + 0.1), V(-3.2, vy - 0.1, zIn + 0.22), V(-1.2, vy, zIn + 0.18), V(-0.6, vy - 0.5, zIn + 0.3), V(-0.5, vy - 1.1, zIn + 0.26)], 1),
+      vine([V(1.6, vy, zIn + 0.15), V(2.4, vy - 0.15, zIn + 0.25), V(3.6, vy - 0.05, zIn + 0.2), V(4.4, vy - 0.7, zIn + 0.3), V(4.5, vy - 1.6, zIn + 0.3)], 2),
+      vine([V(xIn + 0.1, vy, -HALF + 0.8), V(xIn + 0.22, vy - 0.1, -2.4), V(xIn + 0.3, vy - 0.6, -0.6), V(xIn + 0.28, vy - 1.2, -0.4)], 3),
+      vine([V(xIn + 0.15, vy, 3.4), V(xIn + 0.25, vy - 0.08, 4.4)], 4),
+    );
+    g.traverse((o) => (o.userData.part = 'wall'));
+    return g;
   }
 
   // ---------------------------------------------------------------- 款式
@@ -615,11 +666,11 @@ export class RoomScene {
     const mode = this.layout?.light ?? 'day';
     const T = TARGET;
     if (mode === 'day') {
-      this.hemi.color.set(0xffffff);
-      this.hemi.groundColor.set(0xd9c6a5);
-      this.hemi.intensity = 1.15;
-      this.sun.color.set(0xfff4e0);
-      this.sun.intensity = 1.7;
+      this.hemi.color.set(0xfff1dc);
+      this.hemi.groundColor.set(0xc99a6a);
+      this.hemi.intensity = 1.1;
+      this.sun.color.set(0xffe2b4);
+      this.sun.intensity = 1.8;
       this.sun.position.set(T.x + 6, 16, T.z + 10);
     } else if (mode === 'dusk') {
       this.hemi.color.set(0xffd2a8);
@@ -637,7 +688,7 @@ export class RoomScene {
       this.sun.position.set(T.x + 4, 14, T.z + 10);
     }
     this.nodes.forEach((n) => this.applyGlow(n));
-    this.scene.environmentIntensity = mode === 'night' ? 0.12 : mode === 'dusk' ? 0.25 : 0.38;
+    this.scene.environmentIntensity = mode === 'night' ? 0.12 : mode === 'dusk' ? 0.22 : 0.3;
     this.pet?.setLight(mode);
     // 房子窗户：傍晚、夜里亮（屋里开着灯）
     const glass = this.facade?.userData.glass as THREE.MeshStandardMaterial | undefined;
@@ -1090,8 +1141,9 @@ export class RoomScene {
     const lim = (v: number, half: number) => Math.max(-HALF + half, Math.min(HALF - half, v));
     if (s.place === 'wall') {
       const h = s.h ?? 1;
-      const y = Math.max(h / 2 + 0.4, Math.min(WALL_H - 0.5 - h / 2, p.y));
-      return s.wall === 'left' ? { x: s.x, z: lim(p.z, s.w / 2 + 0.1), y } : { x: lim(p.x, s.w / 2 + 0.1), z: s.z, y };
+      // 顶上让开木横梁、两头让开木柱（见 timber）
+      const y = Math.max(h / 2 + 0.4, Math.min(WALL_H - 0.8 - h / 2, p.y));
+      return s.wall === 'left' ? { x: s.x, z: lim(p.z, s.w / 2 + 0.45), y } : { x: lim(p.x, s.w / 2 + 0.45), z: s.z, y };
     }
     const odd = (s.rot ?? 0) % 2 === 1;
     const hw = (odd ? s.d : s.w) / 2 + 0.05;
@@ -1183,6 +1235,7 @@ export class RoomScene {
       m.map?.dispose();
       m.dispose();
     }
+    this.vignette.remove();
     this.renderer.dispose();
     // 马上交还 WebGL 上下文（Safari 同时能开的上下文很少，来回进出书屋会用完）
     this.renderer.forceContextLoss();

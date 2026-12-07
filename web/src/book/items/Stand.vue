@@ -70,7 +70,7 @@ const backStyle = computed(() => {
     position: absolute;
     transform-origin: 50% 100%;
     transform-style: preserve-3d;
-    transition: transform 0.6s cubic-bezier(0.3, 1.45, 0.5, 1);
+    transition: transform 0.8s cubic-bezier(0.25, 1.12, 0.4, 1);
     pointer-events: none;
 }
 .face {

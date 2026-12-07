@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { ball, block, canvasTex, cone, cyl, group, mat, rbox } from './kit';
+import { ball, block, canvasTex, cone, cyl, group, mat, rbox, torus } from './kit';
+import { plaster, shingleTex, vine, woodTex } from './cozy';
 import type { HouseStyle, YardStyle } from './layout';
 
 /**
@@ -59,17 +60,8 @@ export function buildFacade(h: HouseStyle) {
   const walls = new THREE.Group();
   const roof = new THREE.Group();
   g.add(walls, roof);
-  // 外墙：淡淡的抹灰纹理 + 一道道横线，比纯色细致
-  const stucco = canvasTex(256, 256, (ctx, w, hh) => {
-    ctx.fillStyle = h.outer;
-    ctx.fillRect(0, 0, w, hh);
-    for (let i = 0; i < 900; i++) {
-      ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.045)';
-      ctx.fillRect((i * 73.7) % w, (i * 151.3) % hh, 2, 2);
-    }
-    ctx.fillStyle = 'rgba(0,0,0,0.05)';
-    for (let y = 0; y < hh; y += 32) ctx.fillRect(0, y, w, 2);
-  }, [3, 2]);
+  // 外墙：手抹的灰泥（一块块很淡的深浅斑，见 cozy.ts）
+  const stucco = canvasTex(256, 256, plaster(h.outer, 13), [3, 2]);
   const wallMat = new THREE.MeshStandardMaterial({ map: stucco, roughness: 0.9 });
   const glass = new THREE.MeshStandardMaterial({ color: '#cfe6f5', roughness: 0.25, metalness: 0.1, emissive: '#ffcf7a', emissiveIntensity: 0 });
   const y0 = -0.3;
@@ -100,14 +92,30 @@ export function buildFacade(h: HouseStyle) {
   right.rotation.y = Math.PI / 2;
   const door = new THREE.Group();
   door.position.set(-2.6, 0, 0);
-  door.add(rbox(1.8, 3.0, 0.14, h.trim, 0, 1.5, 0, 0.06));
-  door.add(rbox(1.42, 2.7, 0.12, '#a8743f', 0, 1.36, 0.06, 0.05));
-  door.add(rbox(1.0, 0.08, 0.04, '#8a5a30', 0, 2.1, 0.13, 0.02), rbox(1.0, 0.08, 0.04, '#8a5a30', 0, 0.9, 0.13, 0.02));
-  door.add(ball(0.22, glass, 0, 2.2, 0.12, 12));
-  door.add(ball(0.08, '#f5c542', 0.5, 1.3, 0.16, 10));
-  const awn = rbox(2.2, 0.12, 0.9, h.roof, 0, 3.2, 0.4, 0.04);
-  awn.rotation.x = 0.35;
-  door.add(awn);
+  // 拱形木门（图1 那种）：圆顶门框、竖木板门、小圆窗、铜门把
+  const arch = (w: number, straight: number) => {
+    const s = new THREE.Shape();
+    s.moveTo(-w / 2, 0);
+    s.lineTo(w / 2, 0);
+    s.lineTo(w / 2, straight);
+    s.absarc(0, straight, w / 2, 0, Math.PI, false);
+    s.lineTo(-w / 2, 0);
+    return s;
+  };
+  const ext = (s: THREE.Shape, depth: number, m: THREE.Material) => {
+    const o = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2, curveSegments: 16 }), m);
+    o.castShadow = o.receiveShadow = true;
+    return o;
+  };
+  const frameMat = new THREE.MeshStandardMaterial({ color: h.trim, roughness: 0.8, map: woodTex([1, 1], { seed: 21 }) });
+  const panelMat = new THREE.MeshStandardMaterial({ color: '#b07a45', roughness: 0.8, map: woodTex([1, 1], { planks: 2, seed: 23 }) });
+  const frame = ext(arch(1.8, 2.1), 0.1, frameMat);
+  frame.position.z = -0.05;
+  const panel = ext(arch(1.42, 1.99), 0.1, panelMat);
+  panel.position.z = 0.04;
+  door.add(frame, panel);
+  door.add(ball(0.2, glass, 0, 2.0, 0.12, 12), torus(0.22, 0.045, h.trim, 0, 2.0, 0.17));
+  door.add(ball(0.08, '#d9a441', 0.5, 1.2, 0.2, 10));
   // 门灯
   door.add(cyl(0.05, 0.05, 0.3, '#5a3a26', 1.15, 2.55, 0.12), ball(0.16, new THREE.MeshStandardMaterial({ color: '#fff3c4', emissive: '#ffcf7a', emissiveIntensity: 0.6 }), 1.15, 2.6, 0.3, 12));
   right.add(door);
@@ -125,9 +133,18 @@ export function buildFacade(h: HouseStyle) {
   }
   front.add(ball(0.42, h.trim, -0.5, 4.5, 0, 16), ball(0.32, glass, -0.5, 4.5, 0.08, 16));
   walls.add(front);
+  {
+    const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+    walls.add(
+      // 檐线下面一点（再高就钻进屋檐里看不见了）
+      vine([V(5.45, 0.2, 5.47), V(5.47, 2.2, 5.45), V(5.45, 4.2, 5.47), V(5.45, WALL_TOP - 0.3, 5.45), V(3.4, WALL_TOP - 0.32, 5.5), V(1.4, WALL_TOP - 0.4, 5.5), V(1.1, WALL_TOP - 1.1, 5.52)], 11, 8),
+      vine([V(5.5, WALL_TOP - 0.3, 4.9), V(5.52, WALL_TOP - 0.34, 2.6), V(5.52, WALL_TOP - 0.45, 1.0), V(5.54, WALL_TOP - 1.2, 0.8)], 12, 8),
+      vine([V(-4.6, WALL_TOP - 0.3, 5.5), V(-3.2, WALL_TOP - 0.32, 5.52), V(-3.0, WALL_TOP - 1.0, 5.54)], 13, 8),
+    );
+  }
 
   // 四坡屋顶：一座方锥，四边伸出屋檐；顶上一颗小球
-  const roofMat = new THREE.MeshStandardMaterial({ color: h.roof, roughness: 0.65, flatShading: true, transparent: true });
+  const roofMat = new THREE.MeshStandardMaterial({ color: h.roof, roughness: 0.7, flatShading: true, transparent: true, map: shingleTex([8, 5]) });
   const edgeMat = new THREE.MeshStandardMaterial({ color: h.roofEdge, roughness: 0.7, transparent: true });
   const cap = new THREE.Mesh(new THREE.ConeGeometry(8.75, 3.6, 4, 1), roofMat);
   cap.rotation.y = Math.PI / 4;
@@ -292,6 +309,28 @@ export function buildYard(y: YardStyle) {
       g.add(f);
     });
   }
+  if (y.tree !== 'pine') {
+    const mush = (x: number, z: number, s: number) => {
+      const cap = ball(0.2, '#e0553f', 0, 0.24, 0, 12);
+      cap.scale.y = 0.6;
+      const m = group(cyl(0.07, 0.09, 0.24, '#fff3dc', 0, 0, 0, 8), cap, ball(0.035, '#ffffff', 0.08, 0.33, 0.08, 6), ball(0.03, '#ffffff', -0.09, 0.31, 0.04, 6), ball(0.03, '#ffffff', 0.0, 0.35, -0.09, 6));
+      m.scale.setScalar(s);
+      m.position.set(x, 0, z);
+      return m;
+    };
+    for (const [x, z, s] of [
+      [6.8, -4.1, 1],
+      [7.15, -3.85, 0.7],
+      [13.3, 1.9, 0.9],
+      [-6.7, -2.6, 1.1],
+      [-6.4, -2.3, 0.75],
+      [-6.9, 3.8, 0.9],
+    ] as const)
+      g.add(mush(x, z, s));
+  }
+  // 台阶边的小灯笼（木杆 + 暖光的灯罩）
+  g.add(cyl(0.05, 0.06, 1.3, '#7a4a2a', 6.35, 0, 4.1, 8), rbox(0.5, 0.08, 0.08, '#7a4a2a', 6.5, 1.3, 4.1, 0.02));
+  g.add(rbox(0.26, 0.34, 0.26, mat('#fff1c4', { emissive: '#ffc670', emissiveIntensity: 0.7 }), 6.65, 1.06, 4.1, 0.05), cone(0.2, 0.14, '#7a4a2a', 6.65, 1.22, 4.1, 4));
   if (y.tree === 'pine') {
     // 雪地：几个小雪堆
     [
@@ -316,7 +355,7 @@ export function buildYard(y: YardStyle) {
 export function buildPetHouse(h: HouseStyle, name: string) {
   const g = new THREE.Group();
   g.name = 'pet-house';
-  const wall = '#fff3d6';
+  const wall = new THREE.MeshStandardMaterial({ roughness: 0.9, map: canvasTex(256, 256, plaster('#f8e6c8', 17)) });
   g.add(block(2.6, 0.18, 2.4, h.base, 0, 0, 0, 0.04));
   g.add(block(2.3, 1.5, 2.1, wall, 0, 0.18, 0, 0.06));
   // 人字形屋顶

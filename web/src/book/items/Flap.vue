@@ -44,8 +44,12 @@ const coverStyle = computed(() => ({
 .under {
     position: absolute;
     inset: 0;
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 12px;
+    overflow: hidden;
+    text-align: center;
     border-radius: 10px;
     background: #fffdf6;
     box-shadow: inset 0 0 0 2px #e6d7bb;
@@ -99,5 +103,12 @@ const coverStyle = computed(() => ({
             0 0 0 4px rgba(255, 196, 60, 0.9),
             0 4px 16px rgba(255, 180, 40, 0.6);
     }
+}
+/* 盖子下面的字：居中，字小一点、行距紧一点，免得挤到一边或溢出 */
+.under :deep(.p-text) {
+    width: 100%;
+    font-size: 15px;
+    line-height: 1.5;
+    text-align: center;
 }
 </style>

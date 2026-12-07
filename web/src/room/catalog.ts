@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ball, block, canvasTex, cone, cyl, emojiTex, FONT, group, mat, plane, rbox, torus } from './kit';
+import { woodTex, wovenRugTex } from './cozy';
 
 /**
  * 书屋里的家具：每件家具的位置是固定的（一个“位子”），装扮时只换款式。
@@ -308,9 +309,9 @@ function worksShelf(board: string, frame: string) {
 }
 
 // ---------------------------------------------------------------- 其他家具
-function windowFrame(curtain: string, frame: string) {
-  return (dyn: Dyn) => {
-    const sky = canvasTex(256, 256, (ctx, w, h) => {
+/** 窗外的天（白天云、夜里月亮星星）+ 远处的小山 */
+function windowSky(dyn: Dyn) {
+  return canvasTex(256, 256, (ctx, w, h) => {
       const gr = ctx.createLinearGradient(0, 0, 0, h);
       gr.addColorStop(0, dyn.night ? '#1d2b55' : '#8fd0ff');
       gr.addColorStop(1, dyn.night ? '#3c5288' : '#d9f1ff');
@@ -345,7 +346,12 @@ function windowFrame(curtain: string, frame: string) {
       ctx.ellipse(70, 270, 140, 70, 0, 0, Math.PI * 2);
       ctx.ellipse(220, 280, 120, 60, 0, 0, Math.PI * 2);
       ctx.fill();
-    });
+  });
+}
+
+function windowFrame(curtain: string, frame: string) {
+  return (dyn: Dyn) => {
+    const sky = windowSky(dyn);
     const glass = new THREE.MeshStandardMaterial({ map: sky, emissive: 0xffffff, emissiveMap: sky, emissiveIntensity: dyn.night ? 0.5 : 0.85 });
     return group(
       rbox(2.2, 2.2, 0.12, frame, 0, 0, 0.06),
@@ -355,6 +361,34 @@ function windowFrame(curtain: string, frame: string) {
       rbox(2.4, 0.14, 0.3, '#c98a55', 0, -1.14, 0.15),
       rbox(0.5, 2.5, 0.08, curtain, -1.25, 0.05, 0.2, 0.04),
       rbox(0.5, 2.5, 0.08, curtain, 1.25, 0.05, 0.2, 0.04),
+    );
+  };
+}
+
+/** 圆木窗（图1 那种）：粗木圈 + 十字窗棂，窗台上一小盆绿植 */
+function roundWindow(frame: string) {
+  return (dyn: Dyn) => {
+    const sky = windowSky(dyn);
+    const glass = new THREE.MeshStandardMaterial({ map: sky, emissive: 0xffffff, emissiveMap: sky, emissiveIntensity: dyn.night ? 0.5 : 0.85 });
+    const wood = new THREE.MeshStandardMaterial({ color: frame, roughness: 0.75, map: woodTex([3, 1]) });
+    const pane = new THREE.Mesh(new THREE.CircleGeometry(0.92, 40), glass);
+    pane.position.z = 0.06;
+    pane.receiveShadow = true;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.14, 10, 40), wood);
+    ring.position.z = 0.1;
+    ring.castShadow = ring.receiveShadow = true;
+    const back = new THREE.Mesh(new THREE.CircleGeometry(1.1, 40), wood);
+    back.position.z = 0.02;
+    return group(
+      back,
+      pane,
+      ring,
+      rbox(0.09, 1.84, 0.07, wood, 0, 0, 0.12, 0.02),
+      rbox(1.84, 0.09, 0.07, wood, 0, 0, 0.12, 0.02),
+      rbox(1.5, 0.12, 0.32, wood, 0, -1.08, 0.15, 0.03),
+      cyl(0.13, 0.1, 0.2, '#c98a55', 0.45, -1.02, 0.2, 10),
+      ball(0.16, '#6cae4a', 0.45, -0.72, 0.2, 10),
+      ball(0.11, '#5a9a3c', 0.32, -0.8, 0.27, 8),
     );
   };
 }
@@ -397,6 +431,15 @@ function beanbag(color: string) {
   };
 }
 
+/** 编织圆地毯（图1 那种麻绳辫子圈）：顶面贴辫子纹 */
+const rugWoven = (a: string, b: string, c: string) => () => {
+  const m = new THREE.MeshStandardMaterial({ map: wovenRugTex(a, b, c), roughness: 0.95 });
+  const side = mat(b, { rough: 0.95 });
+  const r = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.04, 48), [side, m, side]);
+  r.position.y = 0.02;
+  r.receiveShadow = true;
+  return group(r);
+};
 const rugRound = (a: string, b: string, c: string) => () => group(cyl(1.5, 1.5, 0.03, a, 0, 0, 0, 40), cyl(1.15, 1.15, 0.035, b, 0, 0, 0, 40), cyl(0.7, 0.7, 0.04, c, 0, 0, 0, 32));
 const rugSquare = (a: string, b: string) => () => group(block(3, 0.03, 2.4, a, 0, 0, 0, 0.01), block(2.6, 0.035, 2.0, b, 0, 0, 0, 0.01), block(2.2, 0.04, 1.6, a, 0, 0, 0, 0.01));
 
@@ -591,7 +634,7 @@ export const SLOTS: Slot[] = [
   },
   {
     id: 'window', name: '窗户', emoji: '🪟', place: 'wall', wall: 'back', x: 0.6, z: 0, y: 3.0, w: 2.2, d: 0.2, h: 2.2,
-    styles: [S('red', '红窗帘', '#e8604c', 0, windowFrame('#e8604c', '#fffaf0')), S('blue', '蓝窗帘', '#4a90d9', 0, windowFrame('#4a90d9', '#fffaf0')), S('yellow', '黄窗帘', '#f5c542', 20, windowFrame('#f5c542', '#c98a55')), S('purple', '紫窗帘', '#8e6cc9', 70, windowFrame('#8e6cc9', '#fffaf0'))],
+    styles: [S('round', '圆木窗', '#9a6438', 0, roundWindow('#9a6438')), S('red', '红窗帘', '#e8604c', 0, windowFrame('#e8604c', '#fffaf0')), S('blue', '蓝窗帘', '#4a90d9', 0, windowFrame('#4a90d9', '#fffaf0')), S('yellow', '黄窗帘', '#f5c542', 20, windowFrame('#f5c542', '#c98a55')), S('purple', '紫窗帘', '#8e6cc9', 70, windowFrame('#8e6cc9', '#fffaf0'))],
   },
   {
     id: 'clock', name: '墙上挂的', emoji: '🕰️', place: 'wall', wall: 'back', x: 2.9, z: 0, y: 4.2, w: 1.0, d: 0.12, h: 1.0,
@@ -603,7 +646,7 @@ export const SLOTS: Slot[] = [
   },
   {
     id: 'rug', name: '地毯', emoji: '🟣', place: 'flat', x: 0.4, z: 0.6, w: 3, d: 3,
-    styles: [S('round', '紫色圆地毯', '#8e6cc9', 0, rugRound('#f29bb2', '#8e6cc9', '#f5c542')), S('sea', '海蓝圆地毯', '#4a90d9', 0, rugRound('#bfe0fa', '#4a90d9', '#fffaf0')), S('square', '草绿方地毯', '#9fd39a', 60, rugSquare('#9fd39a', '#cfeec8'))],
+    styles: [S('woven', '编织圆地毯', '#d8bf94', 0, rugWoven('#e2cc9f', '#c9a874', '#d9b98a')), S('round', '紫色圆地毯', '#8e6cc9', 0, rugRound('#f29bb2', '#8e6cc9', '#f5c542')), S('sea', '海蓝圆地毯', '#4a90d9', 0, rugRound('#bfe0fa', '#4a90d9', '#fffaf0')), S('square', '草绿方地毯', '#9fd39a', 60, rugSquare('#9fd39a', '#cfeec8'))],
   },
   {
     id: 'corner', name: '角落', emoji: '🪴', place: 'floor', x: -4.4, z: -4.4, w: 0.8, d: 0.8,

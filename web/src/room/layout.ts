@@ -1,4 +1,5 @@
 import { SLOT_MAP, SLOTS } from './catalog';
+import { plaster, warmPlanks } from './cozy';
 
 /**
  * 书屋的样子：每件家具的款式和位置（长按挪）、墙纸和地板的花样 + 颜色、房子外观（院子、灯光跟着季节和时间，不存）。
@@ -94,6 +95,8 @@ const stars = (a: string, b: string) => (ctx: CanvasRenderingContext2D, w: numbe
 };
 
 export const WALLS: Theme[] = [
+  // 暖木小屋（图1 的样子）：手抹的暖色灰泥
+  { id: 'plaster', name: '暖灰泥', unlock: 0, swatch: '#f0d3ad', draw: plaster('#f0d3ad'), paint: (c) => plaster(c) },
   { id: 'lilac', name: '小圆点', unlock: 0, swatch: '#c9b3ea', draw: dots('#cdb8ee', '#dccbf5'), paint: (c) => dots(c, accent(c)) },
   { id: 'cream', name: '宽条纹', unlock: 0, swatch: '#f6e3c0', draw: stripes('#f6e3c0', '#fbeed6'), paint: (c) => stripes(c, accent(c)) },
   { id: 'mint', name: '纯色', unlock: 0, swatch: '#bfe8d5', draw: plain('#bfe8d5'), paint: (c) => plain(c) },
@@ -133,6 +136,7 @@ const tiles = (a: string, b: string) => (ctx: CanvasRenderingContext2D, w: numbe
 };
 
 export const FLOORS: Theme[] = [
+  { id: 'warm', name: '暖木宽板', unlock: 0, swatch: '#c98a55', draw: warmPlanks('#c98a55', '#7a4a2a'), paint: (c) => warmPlanks(c, tone(c, -0.45)) },
   { id: 'oak', name: '木地板', unlock: 0, swatch: '#e6c08a', draw: planks('#e6c08a', '#d3a96f'), paint: (c) => planks(c, tone(c, -0.12)) },
   { id: 'walnut', name: '深木地板', unlock: 0, swatch: '#b07a4f', draw: planks('#b98459', '#9f6b43'), paint: (c) => planks(tone(c, -0.15), tone(c, -0.3)) },
   { id: 'check', name: '棋盘格', unlock: 40, swatch: '#f3ead8', draw: tiles('#f3ead8', '#d9c9a8'), paint: (c) => tiles(c, tone(c, -0.15)) },
@@ -163,6 +167,7 @@ export interface HouseStyle {
   trim: string;
 }
 export const HOUSES: HouseStyle[] = [
+  { id: 'cottage', name: '暖木小屋', unlock: 0, swatch: '#a0603a', outer: '#efd6b0', roof: '#b0683e', roofEdge: '#7a4a2a', base: '#b8a58c', trim: '#9a6438' },
   { id: 'cream', name: '奶油小屋', unlock: 0, swatch: '#e8604c', outer: '#f6e7cf', roof: '#e8604c', roofEdge: '#c94a37', base: '#c9b8a0', trim: '#fffaf0' },
   { id: 'mint', name: '薄荷小屋', unlock: 0, swatch: '#3fb5a8', outer: '#e3f4ec', roof: '#3fb5a8', roofEdge: '#2e8f84', base: '#b9c9bd', trim: '#fffaf0' },
   { id: 'blue', name: '蓝白小屋', unlock: 40, swatch: '#4a90d9', outer: '#f4f8fc', roof: '#4a90d9', roofEdge: '#2f6fb3', base: '#b8c4d2', trim: '#ffffff' },
@@ -187,10 +192,10 @@ export interface YardStyle {
 }
 /** 院子的四季：不让孩子选，跟着设备日期走（见 clock.ts） */
 export const YARDS: YardStyle[] = [
-  { id: 'spring', name: '春天草地', unlock: 0, swatch: '#8fd17f', ground: '#9fd88a', ground2: '#8bcb78', path: '#ead7b0', fence: '#fffaf0', tree: 'round', flowers: ['#f29bb2', '#f5c542', '#ffffff'], sky: ['#bfe6ff', '#eaf7ff'] },
+  { id: 'spring', name: '春天草地', unlock: 0, swatch: '#8fd17f', ground: '#9fd88a', ground2: '#8bcb78', path: '#ead7b0', fence: '#c98a55', tree: 'round', flowers: ['#f29bb2', '#f5c542', '#ffffff'], sky: ['#bfe6ff', '#eaf7ff'] },
   { id: 'autumn', name: '秋天果园', unlock: 0, swatch: '#e9a54a', ground: '#d8c27a', ground2: '#cdb46a', path: '#e9d3a8', fence: '#c98a55', tree: 'autumn', flowers: ['#e85d4a', '#f5a742'], sky: ['#ffe2bd', '#fff4e3'] },
   { id: 'snow', name: '冬天雪地', unlock: 0, swatch: '#e9f2fa', ground: '#f4f8fc', ground2: '#e3edf6', path: '#cfdbe6', fence: '#a86c3d', tree: 'pine', flowers: [], sky: ['#cfe2f3', '#f1f6fb'] },
-  { id: 'summer', name: '夏天草地', unlock: 0, swatch: '#78c260', ground: '#86cf6e', ground2: '#78c260', path: '#e6d2a6', fence: '#fffaf0', tree: 'round', flowers: ['#f5c542', '#e85d4a', '#ffffff'], sky: ['#9fd6ff', '#e3f4ff'] },
+  { id: 'summer', name: '夏天草地', unlock: 0, swatch: '#78c260', ground: '#86cf6e', ground2: '#78c260', path: '#e6d2a6', fence: '#c98a55', tree: 'round', flowers: ['#f5c542', '#e85d4a', '#ffffff'], sky: ['#9fd6ff', '#e3f4ff'] },
 ];
 
 export const LIGHTS: { id: Layout['light']; name: string; emoji: string }[] = [
@@ -201,7 +206,7 @@ export const LIGHTS: { id: Layout['light']; name: string; emoji: string }[] = [
 
 /** 第一次打开的书屋：每件家具用第一个款式 */
 export function defaultLayout(): Layout {
-  return { v: 2, wall: 'lilac', floor: 'oak', wallColor: '', floorColor: '', house: 'cream', yard: 'spring', light: 'day', styles: {}, pos: {} };
+  return { v: 2, wall: 'plaster', floor: 'warm', wallColor: '', floorColor: '', house: 'cottage', yard: 'spring', light: 'day', styles: {}, pos: {} };
 }
 
 const pickId = <T extends { id: string }>(list: T[], id: unknown, def: string) => (list.some((t) => t.id === id) ? (id as string) : def);
