@@ -416,6 +416,8 @@ function playUrl(url: string, my: number, rate = 1): Promise<boolean> {
  */
 /** 正在读的那一段的结束回调：被新的朗读或 stopSpeak 打断时也要调用（和浏览器语音被 cancel 时一样） */
 let currentEnd: (() => void) | null = null;
+/** 服务器合成一段最多等多久（毫秒） */
+const SLOW_MS = 8000;
 const finishCurrent = () => {
   const f = currentEnd;
   currentEnd = null;
@@ -450,8 +452,15 @@ export function speak(text: string, options: SpeakOptions = {}) {
     // 每段单独请求、一起发出去：第一段合成好就先读，后面的边读边合成
     const urls = items.map((x) => ttsUrls([x]).then((u) => u[0] ?? '').catch(() => ''));
     for (let i = 0; i < parts.length; i++) {
-      const url = await urls[i];
+      // 服务器迟迟不给（语音服务刚重启在加载模型、CPU 正忙、卡住了……）：最多等 SLOW_MS，再等孩子就以为没声音了，这一段先用浏览器语音读
+      const url = await Promise.race([urls[i], new Promise<null>((r) => setTimeout(() => r(null), SLOW_MS))]);
       if (my !== speakSeq) return;
+      if (url === null) {
+        // 第一段就等超时：服务器这会儿多半卡着，这几分钟先用浏览器语音，后面的句子不用每句再空等
+        if (i === 0) useBrowserForAWhile();
+        await new Promise<void>((r) => browserSpeak(parts[i], opts, r));
+        continue;
+      }
       const ok = url ? await playUrl(url, my, opts.playbackRate ?? 1) : false;
       if (my !== speakSeq) return;
       // 第一段就没合成出来：服务器多半用不了，这几分钟先用浏览器语音
