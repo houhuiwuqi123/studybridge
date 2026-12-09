@@ -66,6 +66,7 @@ func TestStorySystemPrompt(t *testing.T) {
 	p := strings.ReplaceAll(storySystem, "%[1]s", "一年级")
 	p = strings.ReplaceAll(p, "%[2]s", "x")
 	p = strings.ReplaceAll(p, "%[3]s", "y")
+	p = strings.ReplaceAll(p, "%%", "")
 	if strings.Contains(p, "%") {
 		t.Fatal("系统提示词里有没填的占位符或要转义的 %")
 	}

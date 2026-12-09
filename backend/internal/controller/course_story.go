@@ -52,7 +52,7 @@ func CourseStoryList(r *ghttp.Request) (any, error) {
 	}
 	if !a.manage {
 		for i := range list {
-			list[i].Scenes, list[i].Error, list[i].Model = "", "", ""
+			list[i].Scenes, list[i].Notes, list[i].Error, list[i].Model, list[i].HasOutline = "", "", "", "", false
 		}
 	}
 	return g.Map{"list": list, "editable": a.manage, "model_ready": a.manage && modelReady(ctx)}, nil
@@ -75,7 +75,52 @@ func CourseStoryGet(r *ghttp.Request) (any, error) {
 	if row.Confirmed != 1 && !a.manage && !course.PreviewOK(r.Context(), row.Id, r.Get("token").String()) {
 		return nil, resp.Fail("这个故事还没确认（预览链接过期了的话，回后台再点一次“预览”）")
 	}
+	if !a.manage {
+		row.Outline, row.Notes, row.Scenes, row.Error, row.Model = "", "", "", "", ""
+	}
 	return row, nil
+}
+
+// CourseStoryOutline GET course/story/outline?id=：拆解单（故事没写成也可能有：拆好了、写故事时失败）
+func CourseStoryOutline(r *ghttp.Request) (any, error) {
+	a, err := accessOf(r)
+	if err != nil {
+		return nil, err
+	}
+	if !a.manage {
+		return nil, resp.Fail("没有编辑故事课的权限")
+	}
+	row, err := course.LoadStory(r.Context(), r.Get("id").Int64())
+	if err != nil {
+		return nil, err
+	}
+	if row == nil || !row.HasOutline {
+		return nil, resp.Fail("这一课还没有拆解单")
+	}
+	return g.Map{"id": row.Id, "outline": row.Outline}, nil
+}
+
+// CourseStoryOutlineSave POST course/story/outline/save {id, outline}：改拆解单（JSON 字符串）；下次重新生成故事照它写
+func CourseStoryOutlineSave(r *ghttp.Request) (any, error) {
+	a, err := accessOf(r)
+	if err != nil {
+		return nil, err
+	}
+	if !a.manage {
+		return nil, resp.Fail("没有编辑故事课的权限")
+	}
+	var in struct {
+		Id      int64  `json:"id"`
+		Outline string `json:"outline"`
+	}
+	if err := json.Unmarshal(r.GetBody(), &in); err != nil || in.Id <= 0 {
+		return nil, resp.Fail("参数不对")
+	}
+	o, err := course.SaveOutline(r.Context(), in.Id, in.Outline)
+	if err != nil {
+		return nil, resp.Fail(err.Error())
+	}
+	return g.Map{"id": in.Id, "outline": o}, nil
 }
 
 // CourseStoryPreview GET course/story/preview?id=：给还没确认的稿子签一个预览令牌（24 小时内有效），后台“预览”打开孩子端时带上
@@ -98,7 +143,8 @@ func CourseStoryPreview(r *ghttp.Request) (any, error) {
 	return g.Map{"id": id, "token": course.PreviewToken(r.Context(), id), "hours": course.PreviewHours}, nil
 }
 
-// CourseStoryMake POST course/story/make {book_id, unit_id, lesson_id}：生成 / 重新生成这一课的故事（后台写几分钟，前端轮询 list）
+// CourseStoryMake POST course/story/make {book_id, unit_id, lesson_id, redo_outline?, force?}：生成 / 重新生成这一课的故事（后台写几分钟，前端轮询 list）。
+// 先拆课本（拆解单）再写故事；已有拆解单的沿用，redo_outline 才重新拆；拆解单说适合白板课的不写（状态 board），force 照样写
 func CourseStoryMake(r *ghttp.Request) (any, error) {
 	ctx := r.Context()
 	a, b, err := storyBook(r, true)
@@ -123,7 +169,7 @@ func CourseStoryMake(r *ghttp.Request) (any, error) {
 			in.Material = l.Content
 		}
 	}
-	id, err := course.MakeStory(ctx, course.BookKey(b), in, course.StoryScenes(ctx), course.StoryAssets(ctx), a.s.User.Id)
+	id, err := course.MakeStory(ctx, course.BookKey(b), in, course.StoryScenes(ctx), course.StoryAssets(ctx), a.s.User.Id, course.MakeOptions{RedoOutline: r.Get("redo_outline").Bool(), Force: r.Get("force").Bool()})
 	if err != nil {
 		return nil, err
 	}

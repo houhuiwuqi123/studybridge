@@ -1,6 +1,6 @@
 import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue';
 import { useMessage } from 'naive-ui';
-import { exportStories, importStories, makeStory, saveStory, storyGet, storyList, storyPreview, type CourseBookDetail, type CourseStory, type StoryFile } from '@/api/course';
+import { exportStories, importStories, makeStory, saveStory, saveStoryOutline, storyGet, storyList, storyOutline, storyPreview, type CourseBookDetail, type CourseStory, type StoryFile, type StoryNote, type StoryOutline } from '@/api/course';
 import { downloadText } from '@/utils/courseImport';
 
 /**
@@ -10,9 +10,13 @@ import { downloadText } from '@/utils/courseImport';
  * 两边按 教材（版本|学科|年级|学期）+ 单元名 + 课名 对上同一课，所以单元名、课名两边要一样。
  */
 
-/** 孩子端的地址：生产是后台地址下的 kid/；本地开发孩子端在另一个端口，用 VITE_KID_URL 指过去（如 http://192.168.1.5:5190/） */
+/**
+ * 孩子端的地址：生产是后台地址下的 kid/；本地开发孩子端是另一个 Vite（./local.sh 起在 5190），
+ * 用同一个主机名（localhost、局域网 IP 都行，iPad 上也能打开）；端口不一样时用 VITE_KID_URL 指过去（如 http://192.168.1.5:5191/）
+ */
 export function kidUrl(hash: string) {
-    const base = (import.meta.env.VITE_KID_URL as string | undefined) || new URL('kid/', location.href.split('#')[0]).href;
+    const dev = import.meta.env.DEV ? `${location.protocol}//${location.hostname}:5190/` : '';
+    const base = (import.meta.env.VITE_KID_URL as string | undefined) || dev || new URL('kid/', location.href.split('#')[0]).href;
     return base.replace(/#.*$/, '').replace(/\/?$/, '/') + hash;
 }
 
@@ -20,9 +24,19 @@ export const STORY_STATE: Record<string, { label: string; type: 'default' | 'inf
     none: { label: '还没有故事', type: 'default' },
     working: { label: '正在写故事…', type: 'info' },
     failed: { label: '没写成', type: 'error' },
+    board: { label: '建议用白板课', type: 'default' },
     draft: { label: '待确认', type: 'warning' },
     confirmed: { label: '已确认', type: 'success' },
 };
+/** 程序核对数学的结果 */
+export function storyNotes(row: CourseStory | null): StoryNote[] {
+    try {
+        const v = JSON.parse(row?.notes || '[]');
+        return Array.isArray(v) ? v.filter((n) => n && typeof n.text === 'string') : [];
+    } catch {
+        return [];
+    }
+}
 export const storyState = (row: CourseStory | null) => (!row ? 'none' : row.status === 'done' ? (row.confirmed ? 'confirmed' : 'draft') : row.status);
 
 export function useCourseStory(book: Ref<CourseBookDetail | null>, enabled: Ref<boolean>) {
@@ -62,14 +76,16 @@ export function useCourseStory(book: Ref<CourseBookDetail | null>, enabled: Ref<
         clearTimeout(timer);
     });
 
-    async function make(unitId: number, lessonId: number, unitTitle: string, lessonTitle: string) {
+    /** 生成 / 重新生成：先拆课本再写故事；redo 重新拆课本（默认沿用已有的拆解单） */
+    async function make(unitId: number, lessonId: number, unitTitle: string, lessonTitle: string, redo = false, force = false) {
         const b = book.value;
         if (!b) return;
         const k = keyOf(unitTitle, lessonTitle);
         busy.value = { ...busy.value, [k]: true };
         try {
-            await makeStory({ book_id: b.id, unit_id: unitId, lesson_id: lessonId });
-            message.info('开始写故事了，一两分钟后好');
+            const reuse = !redo && !!rowOf(unitTitle, lessonTitle)?.has_outline;
+            await makeStory({ book_id: b.id, unit_id: unitId, lesson_id: lessonId, redo_outline: redo || undefined, force: force || undefined });
+            message.info(reuse ? '照拆解单写故事了，一两分钟后好' : '先拆课本、再写故事，两三分钟后好');
             await load();
         } finally {
             busy.value = { ...busy.value, [k]: false };
@@ -113,6 +129,19 @@ export function useCourseStory(book: Ref<CourseBookDetail | null>, enabled: Ref<
         await load();
         return true;
     }
+    /** 拆解单（JSON 坏了返回 null） */
+    async function outline(row: CourseStory): Promise<StoryOutline | null> {
+        const r = await storyOutline(row.id);
+        try {
+            return JSON.parse(r.outline) as StoryOutline;
+        } catch {
+            return null;
+        }
+    }
+    async function saveOutline(row: CourseStory, o: StoryOutline) {
+        await saveStoryOutline(row.id, o);
+        message.success('拆解单已保存');
+    }
     async function exportFile() {
         const b = book.value;
         if (!b) return;
@@ -140,7 +169,7 @@ export function useCourseStory(book: Ref<CourseBookDetail | null>, enabled: Ref<
         else message.success(`导入了 ${res.saved} 课${res.skipped ? `，${res.skipped} 课脚本有问题跳过了` : ''}`);
         await load();
     }
-    return { list, modelReady, editable, busy, keyOf, rowOf, confirmedCount, load, make, confirm, preview, script, saveScript, exportFile, importFile };
+    return { list, modelReady, editable, busy, keyOf, rowOf, confirmedCount, load, make, confirm, preview, script, saveScript, outline, saveOutline, exportFile, importFile };
 }
 
 export type CourseStoryApi = ReturnType<typeof useCourseStory>;

@@ -1,0 +1,340 @@
+package course
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+
+	"studybridge/internal/service/llm"
+)
+
+func TestFindEquations(t *testing.T) {
+	cases := []struct {
+		text string
+		n    int
+		ok   bool
+		want string
+	}{
+		{"小明算出 3+4=7。", 1, true, ""},
+		{"3 + 4 = 8 个", 1, false, "7"},
+		{"（3＋4＝7）", 1, true, ""},
+		{"(2+3)×4=20", 1, true, ""},
+		{"7÷2=3……1", 1, true, ""},
+		{"7÷2=3……2", 1, false, "3……1"},
+		{"1/4+2/4=3/4", 1, true, ""},
+		{"0.5×4=2", 1, true, ""},
+		{"1.2+0.3=1.5元", 1, true, ""},
+		{"10-3=6", 1, false, "7"},
+		{"1元=10角，1时=60分", 0, false, ""},
+		{"2026-12-08 是星期二", 0, false, ""},
+		{"第 3 页 4+5=9", 1, true, ""},
+		{"3+( )=7", 0, false, ""},
+		{"8÷0=1", 0, false, ""},
+		{"15÷4=3条船", 1, false, "3……3"},
+		{"13÷4=3盘余1个", 1, true, ""},
+		{"13÷4=3（盘）……1（个）", 1, true, ""},
+		{"13÷4=3盘余2个", 1, false, "3……1"},
+	}
+	for _, c := range cases {
+		got := findEquations(c.text)
+		if len(got) != c.n {
+			t.Errorf("%q: 找到 %d 个算式 %v，应该 %d 个", c.text, len(got), got, c.n)
+			continue
+		}
+		if c.n == 1 && (got[0].ok != c.ok || !c.ok && got[0].want != c.want) {
+			t.Errorf("%q: ok=%v want=%q", c.text, got[0].ok, got[0].want)
+		}
+	}
+}
+
+func TestOptionValue(t *testing.T) {
+	cases := map[string]string{"3 个": "3", "7": "7", "0.5 元": "1/2", "3/4": "3/4", "十二": "12", "二十五个": "25", "两个": "2", "十": "10", "三十": "30", "−3": "-3"}
+	for in, want := range cases {
+		v, ok := optionValue(in)
+		if !ok || v.RatString() != want {
+			t.Errorf("optionValue(%q) = %v %v，应该 %s", in, v, ok, want)
+		}
+	}
+	for _, in := range []string{"3 时 30 分", "小兔", "🍎", "一百零一"} {
+		if _, ok := optionValue(in); ok {
+			t.Errorf("optionValue(%q) 不该当成一个数", in)
+		}
+	}
+}
+
+func TestAskedExpr(t *testing.T) {
+	cases := map[string]string{"9+5=？": "9+5", "第一题：5 - 2 = ( )": "5 - 2", "3×4=□": "3*4", "（2+3）×4 = ?": "(2+3)*4", "7+6=13。": "", "有几个？": "", "3+(4)=?": "3+(4)", "5+3=(8)": ""}
+	for in, want := range cases {
+		if got := askedExpr(in); got != want {
+			t.Errorf("askedExpr(%q) = %q，应该 %q", in, got, want)
+		}
+	}
+}
+
+func TestEvalCalc(t *testing.T) {
+	v, err := evalCalc("(3+4)*2", nil)
+	if err != nil || v.RatString() != "14" {
+		t.Fatalf("(3+4)*2 = %v %v", v, err)
+	}
+	v, err = evalCalc("count(apple) - 2", func(p string) int { return map[string]int{"apple": 5}[p] })
+	if err != nil || v.RatString() != "3" {
+		t.Fatalf("count = %v %v", v, err)
+	}
+	if _, err := evalCalc("count(pear)", func(string) int { return 0 }); err == nil {
+		t.Fatal("数不到纸片应该报出来")
+	}
+	if _, err := evalCalc("count(apple)", nil); err == nil {
+		t.Fatal("作业里不能用 count")
+	}
+	for in, want := range map[string]string{"13//4": "3", "26%4": "2", "13 // 4 + 1": "4", "7÷2": "7/2"} {
+		if v, err := evalCalc(in, nil); err != nil || v.RatString() != want {
+			t.Errorf("evalCalc(%q) = %v %v，应该 %s", in, v, err, want)
+		}
+	}
+	if _, err := evalCalc("7.5//2", nil); err == nil {
+		t.Fatal("// 只能用在整数上")
+	}
+	if _, err := evalCalc("三加四", nil); err == nil {
+		t.Fatal("看不懂的 calc 应该报出来")
+	}
+}
+
+func TestCheckStory(t *testing.T) {
+	script := `{"title":"分苹果","spreads":[{"title":"一","items":[
+		{"kind":"stand","id":"apple1","asset":"emoji:🍎"},{"kind":"stand","id":"apple2","asset":"emoji:🍎"},
+		{"kind":"stand","id":"apple3","asset":"emoji:🍎","hidden":true},{"kind":"stand","id":"rabbit","asset":"emoji:🐰"}],
+	"steps":[
+		{"say":"小兔有两个苹果，2+1=4。"},
+		{"say":"点一点小兔。","task":{"type":"tap","id":"rabbit"}},
+		{"say":"又来了一个。","acts":[{"op":"show","id":"apple3"}],
+		 "ask":{"q":"现在有几个苹果？","options":[{"text":"2 个"},{"text":"3 个"},{"text":"4 个"}],"answer":0,"calc":"count(apple)","explain":"对！","wrong":[null,{"say":"再数数"},{"say":"多了"}]}},
+		{"say":"吃掉一个。","acts":[{"op":"hide","id":"apple1"}],
+		 "ask":{"q":"还剩几个？","options":[{"text":"5"},{"text":"6"}],"answer":0,"calc":"count(apple)"}},
+		{"say":"数一数。","ask":{"q":"有几只？","options":[{"text":"1"},{"text":"2"}],"answer":0}}
+	]}],
+	"homework":[
+		{"type":"choice","stem":"5-2=?","options":["2","3","4"],"answer":2,"calc":"5-2"},
+		{"type":"judge","stem":"6+2=9","answer":1},
+		{"type":"judge","stem":"小明说 6+2=9，他算错了","answer":1}
+	]}`
+	out, notes := checkStory(script, "math")
+	var raw map[string]any
+	if err := json.Unmarshal([]byte(out), &raw); err != nil {
+		t.Fatal(err)
+	}
+	steps := jarr(jobj(jarr(raw, "spreads")[0]), "steps")
+	ask := jobj(jobj(steps[2])["ask"])
+	if ask["answer"] != float64(1) {
+		t.Fatalf("数苹果的答案应该改成 1，是 %v", ask["answer"])
+	}
+	w := jarr(ask, "wrong")
+	if w[1] != nil || jobj(w[0]) == nil {
+		t.Fatalf("选错的解释要跟着换：%v", w)
+	}
+	hw := jarr(raw, "homework")
+	if a := jobj(hw[0])["answer"]; a != float64(1) {
+		t.Fatalf("5-2 的答案应该改成 1，是 %v", a)
+	}
+	if a := jobj(hw[1])["answer"]; a != float64(0) {
+		t.Fatalf("6+2=9 应该判错，是 %v", a)
+	}
+	if a := jobj(hw[2])["answer"]; a != float64(1) {
+		t.Fatalf("题目里还有别的话的判断题不改，是 %v", a)
+	}
+	text := ""
+	fixed, check := 0, 0
+	for _, n := range notes {
+		text += n.Level + " " + n.Text + "\n"
+		if n.Level == "fixed" {
+			fixed++
+		} else {
+			check++
+		}
+	}
+	// 改正：数苹果、5-2、6+2=9；要核对：2+1=4、还剩几个（选项里没有 2）、没写 calc 的、两道题选错没写为什么、选择题 3 道
+	if fixed != 3 || check != 6 {
+		t.Fatalf("fixed %d check %d：\n%s", fixed, check, text)
+	}
+	for _, s := range []string{"第 1 页第 1 步", "2+1=4", "应该是 3", "选项里没有这个数", "没写 calc", "作业第 1 题", "选错「6」", "选错「2」", "有 3 道选择题"} {
+		if !strings.Contains(text, s) {
+			t.Errorf("核对结果里应该有 %q：\n%s", s, text)
+		}
+	}
+
+	// 没有问题的脚本原样返回；语文课选项是数也不要求 calc
+	clean := `{"spreads":[{"steps":[{"say":"一共 3+2=5 个。","ask":{"q":"几画？","options":[{"text":"3"},{"text":"4"}],"answer":0,"wrong":[null,{"say":"再数数"}]}},{"say":"掀开看看。","task":{"type":"open","id":"f1"}}]}]}`
+	if out, notes := checkStory(clean, "chinese"); out != clean || len(notes) != 0 {
+		t.Fatalf("没问题的脚本：%s %v", out, notes)
+	}
+}
+
+func TestNormalizeOutline(t *testing.T) {
+	raw := map[string]any{}
+	_ = json.Unmarshal([]byte(`{
+		"summary": "认识 1～5",
+		"points": [{"name": "数数", "level": "掌握", "teach": "一个一个数"}, {"name": ""}, "坏的"],
+		"words": ["几个", ""],
+		"exercises": [{"tests": "数一数"}, "连一连", {"tests": ""}],
+		"issues": "第 3 页识别乱码"
+	}`), &raw)
+	o, err := NormalizeOutline(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(o.Points) != 1 || len(o.Words) != 1 || len(o.Exercises) != 2 || len(o.Issues) != 1 || o.Figures == nil {
+		t.Fatalf("outline = %+v", o)
+	}
+	txt := outlineText(o)
+	for _, s := range []string{"认识 1～5", "1. 数数（要求：掌握）：一个一个数", "新词、术语：几个", "数一数；连一连", "第 3 页识别乱码"} {
+		if !strings.Contains(txt, s) {
+			t.Errorf("拆解单文字里应该有 %q：\n%s", s, txt)
+		}
+	}
+	if parseOutline(mustJSON(o)) == nil || parseOutline("") != nil || parseOutline("{}") != nil {
+		t.Fatal("parseOutline")
+	}
+	if _, err := NormalizeOutline(map[string]any{"points": []any{}}); err == nil {
+		t.Fatal("一个知识点都没有应该报错")
+	}
+}
+
+func TestOutlineSystemPrompt(t *testing.T) {
+	p := strings.ReplaceAll(outlineSystem, "%[1]s", "数学")
+	if strings.Contains(p, "%") {
+		t.Fatal("拆解提示词里有没填的占位符或要转义的 %")
+	}
+	in := TalkInput{Subject: "math", Grade: 1, Term: 1, BookTitle: "数学一年级上册", UnitNo: "1", UnitTitle: "准备课", Material: "课本原文"}
+	if s := storyPrompt(in, &StoryOutline{Points: []OutlinePoint{{Name: "数数"}}}); strings.Contains(s, "课本原文") || !strings.Contains(s, "【拆解单】") {
+		t.Fatalf("数学写故事不给课本原文：%s", s)
+	}
+	in.Subject = "chinese"
+	if s := storyPrompt(in, &StoryOutline{Points: []OutlinePoint{{Name: "识字"}}}); !strings.Contains(s, "课本原文") {
+		t.Fatalf("语文写故事附课本内容：%s", s)
+	}
+}
+
+// 两步走：先拆课本（拆解单），再照拆解单写故事；核对出问题让大模型改一轮
+func TestBuildStoryFlow(t *testing.T) {
+	old := storyChat
+	defer func() { storyChat = old }()
+	var calls []llm.Request
+	story := func(opts string) string {
+		return `{"title":"分苹果","goal":"会算 5 以内的减法","spreads":[{"title":"一","items":[{"kind":"stand","id":"apple1","asset":"emoji:🍎"}],
+			"steps":[{"say":"点一点苹果。","task":{"type":"tap","id":"apple1"}},{"say":"小兔有 5 个苹果，吃了 2 个。","ask":{"q":"还剩几个？","options":[` + opts + `],"answer":0,"calc":"5-2","wrong":[null,{"say":"再算算"}]}}]}],"homework":[]}`
+	}
+	storyChat = func(_ context.Context, req llm.Request) (*llm.Result, error) {
+		calls = append(calls, req)
+		switch {
+		case req.Scene == "course_story_outline":
+			return &llm.Result{Text: `{"summary":"5 以内的减法","points":[{"name":"减法的含义","level":"理解","teach":"从总数里去掉一部分","mistakes":"把减法算成加法"}],"words":["减号"],"exercises":[{"tests":"看图列减法算式"}],"issues":[]}`, Model: "fake"}, nil
+		case len(req.Messages) == 1:
+			return &llm.Result{Text: story(`{"text":"2 个"},{"text":"4 个"}`), Model: "fake"}, nil // 选项里没有 3
+		default:
+			return &llm.Result{Text: story(`{"text":"4 个"},{"text":"3 个"}`), Model: "fake"}, nil // 改好了，但答案序号标错
+		}
+	}
+	in := TalkInput{Subject: "math", Grade: 1, Term: 1, BookTitle: "数学一年级上册", UnitNo: "1", UnitTitle: "5 以内数的认识和加、减法", Material: "课本原题：树上有 5 只鸟"}
+	o, err := makeOutline(context.Background(), in)
+	if err != nil || len(o.Points) != 1 {
+		t.Fatalf("拆解单：%v %v", o, err)
+	}
+	if !strings.Contains(calls[0].Messages[0].Content, "课本原题") {
+		t.Fatal("拆课本要给课本内容")
+	}
+	script, _, title, _, notes, err := buildStory(context.Background(), in, o, nil, nil)
+	if err != nil || title != "分苹果" {
+		t.Fatalf("写故事：%v %q", err, title)
+	}
+	if len(calls) != 3 {
+		t.Fatalf("应该调 3 次（拆、写、改），调了 %d 次", len(calls))
+	}
+	write := calls[1].Messages[0].Content
+	if strings.Contains(write, "课本原题") || !strings.Contains(write, "减法的含义") || !strings.Contains(write, "把减法算成加法") {
+		t.Fatalf("写数学故事照拆解单写、不给课本原文：%s", write)
+	}
+	fix := calls[2].Messages
+	if len(fix) != 3 || fix[1].Role != "assistant" || !strings.Contains(fix[2].Content, "选项里没有这个数") {
+		t.Fatalf("改一轮要带上原稿和问题：%+v", fix)
+	}
+	if !strings.Contains(script, `"answer":1`) || !strings.Contains(notes, "fixed") || strings.Contains(notes, `"check"`) {
+		t.Fatalf("改过的稿子再核对一遍、改正答案序号：%s\n%s", script, notes)
+	}
+}
+
+func TestCheckOops(t *testing.T) {
+	s := `{"spreads":[{"steps":[{"say":"15÷4=3，3 条船就够了。","oops":true},{"say":"不对，15÷4=3……3，要 4 条船。","task":{"type":"open","id":"f1"}},{"say":"算一算。","ask":{"q":"要几条船？","options":["3","4"],"answer":1,"calc":"15//4+1","wrong":[{"say":"还剩 3 人"},null]}}]}]}`
+	if _, notes := checkStory(s, "math"); len(notes) != 0 {
+		t.Fatalf("故意说错的步骤不核对：%v", notes)
+	}
+}
+
+func TestCheckHands(t *testing.T) {
+	s := `{"spreads":[{"steps":[{"say":"只问不做。","ask":{"q":"对吗？","options":["对","不对"],"answer":0,"wrong":[null,{"say":"再想想"}]}}]},{"steps":[{"say":"点一点。","task":{"type":"tap","id":"a"}}]}]}`
+	_, notes := checkStory(s, "chinese")
+	if len(notes) != 1 || notes[0].Level != "check" || !strings.Contains(notes[0].Text, "第 1 页") || !strings.Contains(notes[0].Text, "动手") {
+		t.Fatalf("没有在书页上动手的页要记下来（只有选择题也算）：%v", notes)
+	}
+}
+
+func TestCheckFind(t *testing.T) {
+	page := func(task string) string {
+		return `{"spreads":[{"items":[{"kind":"stand","id":"tree1"},{"kind":"stand","id":"bird1"},{"kind":"flap","id":"f1"}],"steps":[{"say":"找一找！","task":` + task + `}]}]}`
+	}
+	ok := `{"type":"find","things":[{"id":"tree1","word":"树"},{"id":"bird1","word":"鸟"}],"asks":["bird1","tree1"]}`
+	if _, notes := checkStory(page(ok), "chinese"); len(notes) != 0 {
+		t.Fatalf("好的找一找：%v", notes)
+	}
+	bad := `{"type":"find","things":[{"id":"tree1","word":"树"},{"id":"f1","word":"盖子"}],"asks":["bird1"]}`
+	_, notes := checkStory(page(bad), "chinese")
+	text := fmt.Sprint(notes)
+	for _, s := range []string{"f1 不是这一页立着的纸片", "要找的 bird1 不在 things 里", "太少"} {
+		if !strings.Contains(text, s) {
+			t.Errorf("核对结果里应该有 %q：%s", s, text)
+		}
+	}
+}
+
+func TestCheckMathAsks(t *testing.T) {
+	s := `{"spreads":[{"steps":[{"say":"掀开看答案。","task":{"type":"open","id":"f1"}}]}]}`
+	if _, notes := checkStory(s, "math"); len(notes) != 1 || !strings.Contains(notes[0].Text, "自己算一算") {
+		t.Fatalf("数学课整课没有选择题要记下来：%v", notes)
+	}
+	if _, notes := checkStory(s, "chinese"); len(notes) != 0 {
+		t.Fatalf("语文课不要求：%v", notes)
+	}
+}
+
+func TestSpreadAnswers(t *testing.T) {
+	s := `{"spreads":[{"steps":[{"say":"点。","task":{"type":"tap","id":"a"}}]}],"homework":[
+		{"type":"choice","stem":"50×6=？","options":["300","30","560"],"answer":0,"calc":"50*6"},
+		{"type":"choice","stem":"46×2=？","options":["92","82","812"],"answer":0},
+		{"type":"judge","stem":"对吗","answer":1}]}`
+	out, notes := checkStory(s, "chinese")
+	var raw map[string]any
+	_ = json.Unmarshal([]byte(out), &raw)
+	hw := jarr(raw, "homework")
+	a0, a1 := jobj(hw[0]), jobj(hw[1])
+	if a0["answer"] != float64(1) || jarr(a0, "options")[1] != "300" || a1["answer"] != float64(2) || jarr(a1, "options")[2] != "92" {
+		t.Fatalf("答案要换到不同位置：%v %v", a0, a1)
+	}
+	if len(notes) != 1 || notes[0].Level != "fixed" {
+		t.Fatalf("notes = %v", notes)
+	}
+	// 再核对一遍不再动
+	if out2, notes2 := checkStory(out, "chinese"); out2 != out || len(notes2) != 0 {
+		t.Fatalf("已经分开的不再动：%v", notes2)
+	}
+}
+
+func TestOutlineFit(t *testing.T) {
+	o, _ := NormalizeOutline(map[string]any{"points": []any{map[string]any{"name": "竖式"}}, "fit": "board", "fit_why": "主要是一步一步的笔算"})
+	if o.Fit != FitBoard || o.FitWhy == "" {
+		t.Fatalf("fit = %q %q", o.Fit, o.FitWhy)
+	}
+	o, _ = NormalizeOutline(map[string]any{"points": []any{map[string]any{"name": "数数"}}, "fit": "别的"})
+	if o.Fit != FitStory {
+		t.Fatalf("不认识的讲法按故事：%q", o.Fit)
+	}
+}

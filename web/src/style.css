@@ -18,7 +18,27 @@
   --table: #e9d6b4;
   /* 纸张纹理：一张很淡的噪点图，铺在纸面上 */
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .3 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  /*
+   * 纸艺画风（2026-12-09，参考 xikhar/papercraft）：剪下来的纸边是一圈深棕细线（背光的右下边粗一点，像纸的厚度），
+   * 只在迎光的左上边里面有一道浅色高光，不用一圈白边；阴影是暖棕色，不用灰黑。
+   */
+  --cut-line: rgba(74, 44, 34, 0.78);
+  --cut-lit: rgba(251, 246, 234, 0.7);
+  --cut: inset 1px 1px 0 var(--cut-lit), 0 0 0 1px var(--cut-line), 1px 1px 0 1px var(--cut-line);
+  /* 纸片在书页上的投影（贴着书页那一圈 + 往右下落的一片） */
+  --cut-shadow: 1px 2px 2px rgba(110, 66, 28, 0.38), 6px 9px 14px rgba(122, 74, 32, 0.2);
+  /* 纸的铰链：立起来冲过头一点再晃两下停住（1 秒），倒下去先顿一下再落平（0.6～0.8 秒）；老浏览器用普通的回弹 */
+  --paper-up: cubic-bezier(0.25, 1.12, 0.4, 1);
+  --paper-down: cubic-bezier(0.55, 0, 0.75, 0.95);
   --font: 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif;
+}
+
+/* papercraft 的纸弹簧（FlapSpring size 0.3 每 25ms 取一个点；倒下时 0 = 立着、1 = 平躺） */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --paper-up: linear(0, 0.024, 0.087, 0.18, 0.297, 0.431, 0.574, 0.72, 0.861, 0.993, 1.091, 1.124, 1.095, 1.032, 0.971, 0.936, 0.936, 0.964, 1.003, 1.033, 1.043, 1.032, 1.009, 0.986, 0.974, 0.975, 0.987, 1.002, 1.013, 1.016, 1.011, 1.003, 0.995, 0.992, 0.993, 0.996, 1, 1.002, 1.003, 1.002, 1);
+    --paper-down: linear(0, -0.02, -0.017, 0.003, 0.031, 0.065, 0.105, 0.15, 0.199, 0.251, 0.306, 0.362, 0.419, 0.477, 0.536, 0.594, 0.652, 0.708, 0.764, 0.818, 0.871, 0.922, 0.971, 0.997, 0.989, 0.986, 0.987, 0.991, 0.998, 1, 1, 1, 1);
+  }
 }
 
 * {

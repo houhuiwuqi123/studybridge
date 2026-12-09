@@ -1,6 +1,7 @@
 import { reactive, watch } from 'vue';
 import { prefetchSpeech, speak, stopSpeak } from '@/utils/speech';
 import { angleDiff, isDirView } from '../views';
+import { setPaperMuted } from '../sound';
 import type { Dir, PopAct, PopAsk, PopLesson, PopStep, PopTask, Spread, View } from '../types';
 
 /** Book.vue 暴露出来的东西（组件实例上的 ref 已经自动解包） */
@@ -17,6 +18,8 @@ export interface BookApi {
   resetActors: () => void;
   placeNow: (id: string, to: [number, number]) => void;
   shown: Record<string, boolean>;
+  /** 找一找：纸片上方大字显示的名字 */
+  words: Record<string, string>;
   view: View;
   vals: Record<string, number>;
   opened: Record<string, boolean>;
@@ -39,6 +42,8 @@ const RIGHT = ['答对啦！', '完全正确！', '你真会观察！'];
  *   讲座模式：任务替孩子做、提问倒数 3 秒公布答案，自动翻页。切换模式马上生效。
  */
 export function useRunner(getBook: () => BookApi | null, opts: { voice: () => string; goSpread: (i: number, dir: 1 | -1) => Promise<void> }) {
+  // 新的一课声音是开着的（上一课的静音不带过来）
+  setPaperMuted(false);
   const st = reactive({
     lesson: null as PopLesson | null,
     si: 0,
@@ -55,6 +60,10 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
     revealed: false,
     countdown: 0,
     tapped: '',
+    /** 任务提示换成这一句（找一找：现在要找的东西） */
+    taskHint: '',
+    /** 找一找：已经找到的纸片 */
+    found: [] as string[],
     praise: '',
     /** 书包：故事里一路得到的东西（gain） */
     bag: [] as { emoji: string; name: string }[],
@@ -158,6 +167,8 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
         return !!b.opened[t.id];
       case 'tap':
         return st.tapped === t.id;
+      case 'find':
+        return t.asks.every((id) => st.found.includes(id));
       case 'set': {
         const it = b.cur?.items?.find((x) => x.id === t.id);
         const v = b.vals[t.id] ?? 0;
@@ -168,6 +179,12 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
   async function doTask(t: PopTask) {
     const b = getBook();
     if (!b) return;
+    if (t.type === 'find') {
+      // 帮我做：替孩子点现在要找的那个
+      const id = t.asks.find((x) => !st.found.includes(x));
+      if (id) st.tapped = id;
+      return;
+    }
     if (t.type === 'view') {
       b.setView(t.dir);
       await sleep(1100);
@@ -232,6 +249,92 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
     if (onEnd) window.setTimeout(fin, 9000 + text.length * 400);
   }
 
+  // ---------------------------------------------------------------- 找一找
+  /**
+   * 角色一样一样地要，孩子在画面里点（参考 Papermorph 的 listen-and-find）：
+   *   点到别的：那样东西跳一下、头上冒出名字、念出来，再问一遍（从不说“错”）；错第 2 次要找的跳一下，第 3 次起一闪一闪；
+   *   5 秒没动静要找的跳一下，20 秒还没找到角色说“看，在这儿！”算找到（不会卡住）；讲座模式直接一个个指出来
+   */
+  async function runFind(t: Extract<PopTask, { type: 'find' }>, who: string) {
+    const b = getBook();
+    if (!b) return;
+    const wordOf = (id: string) => t.things.find((x) => x.id === id)?.word ?? '';
+    const asking = (text: string) => {
+      b.setTalk(t.who ?? who);
+      return say(text).finally(() => b.setTalk(''));
+    };
+    // 要点的东西都先出场
+    for (const x of t.things) b.shown[x.id] = true;
+    st.found = [];
+    let wordTimer = 0;
+    const flash = (id: string, word: string) => {
+      b.words[id] = word;
+      clearTimeout(wordTimer);
+      // 点错的那个名字过一会儿收起来；找到的一直留着
+      wordTimer = window.setTimeout(() => {
+        if (!st.found.includes(id)) delete b.words[id];
+      }, 1600);
+    };
+    aborts.push(() => clearTimeout(wordTimer));
+    for (const id of t.asks) {
+      if (st.found.includes(id)) continue;
+      const word = wordOf(id);
+      st.taskHint = `找一找：${word}`;
+      st.tapped = '';
+      await asking(`${word}在哪里？点一点它。`);
+      let misses = 0;
+      let waited = 0;
+      while (!st.found.includes(id)) {
+        if (st.mode === 'lecture') {
+          b.focus = [id];
+          await sleep(900);
+          st.tapped = id;
+        }
+        // 等孩子点；每 5 秒提醒一下，20 秒还没找到就指给他看
+        let timedOut = false;
+        const timer = window.setTimeout(() => (timedOut = true), 5000);
+        aborts.push(() => clearTimeout(timer));
+        try {
+          await until(() => !!st.tapped || timedOut || st.mode === 'lecture');
+        } finally {
+          clearTimeout(timer);
+        }
+        const hit = st.tapped;
+        st.tapped = '';
+        if (!hit) {
+          if (st.mode === 'lecture') continue;
+          waited += 5;
+          if (waited >= 20) {
+            b.focus = [id];
+            await asking(`看，${word}在这儿！`);
+            st.found.push(id);
+          } else void guard(b.hop(id)).catch(() => undefined);
+          continue;
+        }
+        waited = 0;
+        if (hit === id) {
+          st.found.push(id);
+          break;
+        }
+        const other = wordOf(hit);
+        if (!other) continue; // 点到的不是这一页要认的东西
+        misses++;
+        flash(hit, other);
+        void guard(b.hop(hit)).catch(() => undefined);
+        await say(other);
+        if (misses >= 3) b.focus = [id];
+        else if (misses === 2) void guard(b.hop(id)).catch(() => undefined);
+        await asking(`${word}在哪儿呢？`);
+      }
+      // 找到了：跳一下、名字留在头上、念出来
+      b.focus = [];
+      b.words[id] = word;
+      void guard(b.hop(id)).catch(() => undefined);
+      await say(`${word}！${st.mode === 'interactive' ? pickOne(['找到啦！', '对啦！', '真会找！']) : ''}`);
+    }
+    st.taskHint = '';
+  }
+
   // ---------------------------------------------------------------- 一步
   async function runStep(step: PopStep) {
     const b = getBook();
@@ -256,7 +359,21 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
     }
     await acting;
 
-    if (step.task) {
+    if (step.task?.type === 'find') {
+      const t = step.task;
+      st.task = t;
+      st.phase = 'task';
+      try {
+        await runFind(t, step.who ?? '');
+      } finally {
+        st.taskHint = '';
+      }
+      st.task = null;
+      if (st.mode === 'interactive') {
+        st.praise = '全都找到啦！';
+        await say(st.praise);
+      }
+    } else if (step.task) {
       const t = step.task;
       if (!taskDone(t)) {
         st.task = t;
@@ -338,7 +455,11 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
       bagAt(lesson, st.si, st.k);
       if (b) {
         b.resetActors();
-        for (const step of sp.steps.slice(0, st.k)) for (const a of step.acts ?? []) actNow(a);
+        for (const step of sp.steps.slice(0, st.k)) {
+          for (const a of step.acts ?? []) actNow(a);
+          // 找一找让能点的东西都出场了
+          if (step.task?.type === 'find') for (const x of step.task.things) b.shown[x.id] = true;
+        }
       }
       prefetchSpeech(sp.steps.slice(st.k, st.k + 3).map((s) => ({ text: s.say, opts: { voice: opts.voice() || undefined } })));
       while (st.k < sp.steps.length) {
@@ -429,6 +550,7 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
     toggleMute() {
       st.muted = !st.muted;
       if (st.muted) stopSpeak();
+      setPaperMuted(st.muted);
     },
     /** 孩子帮不上忙时：让助手替他做这一步 */
     help() {

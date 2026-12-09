@@ -34,11 +34,16 @@ type StoryRow struct {
 	Title       string `json:"title"`
 	Script      string `json:"script,omitempty"`
 	Scenes      string `json:"scenes,omitempty"`
-	Status      string `json:"status"`
-	Error       string `json:"error"`
-	Confirmed   int    `json:"confirmed"`
-	Model       string `json:"model"`
-	ModifiedOn  int64  `json:"modified_on"`
+	// Outline 拆解单（JSON，见 StoryOutline）；列表里不带，HasOutline 表示有没有
+	Outline    string `json:"outline,omitempty"`
+	HasOutline bool   `json:"has_outline"`
+	// Notes 程序核对的结果：数学算得对不对、每页有没有让孩子动手（JSON [{level, text}]，见 StoryNote）
+	Notes      string `json:"notes,omitempty"`
+	Status     string `json:"status"`
+	Error      string `json:"error"`
+	Confirmed  int    `json:"confirmed"`
+	Model      string `json:"model"`
+	ModifiedOn int64  `json:"modified_on"`
 }
 
 // StoryScene 故事里要用、还没有插图的场景（以后按 /extract-alpha-prompt 出图）
@@ -63,7 +68,7 @@ func BookKey(b *Book) string {
 //	管理员看：正在写的显示 working（重新生成时库里还是旧版，旧版照常给孩子看）；库里是 working 却没人在写的（服务重启过）显示 failed
 //	孩子看（confirmedOnly）：只有确认过、写好的
 func LoadStories(ctx context.Context, bookKey string, confirmedOnly bool) ([]StoryRow, error) {
-	m := g.Model("course_story").Ctx(ctx).Fields("id, book_key, unit_title, lesson_title, title, scenes, status, error, confirmed, model, modified_on").Where("book_key", bookKey)
+	m := g.Model("course_story").Ctx(ctx).Fields("id, book_key, unit_title, lesson_title, title, scenes, notes, status, error, confirmed, model, modified_on").Where("book_key", bookKey)
 	if confirmedOnly {
 		m = m.Where("confirmed", 1).Where("status", "done")
 	}
@@ -74,7 +79,14 @@ func LoadStories(ctx context.Context, bookKey string, confirmedOnly bool) ([]Sto
 	if confirmedOnly {
 		return list, nil
 	}
+	withOutline := map[int64]bool{}
+	if ids, err := g.Model("course_story").Ctx(ctx).Fields("id").Where("book_key", bookKey).WhereNot("outline", "").Array(); err == nil {
+		for _, v := range ids {
+			withOutline[v.Int64()] = true
+		}
+	}
 	for i := range list {
+		list[i].HasOutline = withOutline[list[i].Id]
 		busy := storyBusy(storyKey(list[i].BookKey, list[i].UnitTitle, list[i].LessonTitle))
 		if busy {
 			list[i].Status, list[i].Error = "working", ""
@@ -89,6 +101,9 @@ func LoadStories(ctx context.Context, bookKey string, confirmedOnly bool) ([]Sto
 func LoadStory(ctx context.Context, id int64) (*StoryRow, error) {
 	var r *StoryRow
 	err := g.Model("course_story").Ctx(ctx).Where("id", id).Scan(&r)
+	if r != nil {
+		r.HasOutline = strings.TrimSpace(r.Outline) != ""
+	}
 	return r, err
 }
 
@@ -133,8 +148,9 @@ func storyRowOf(ctx context.Context, bookKey, unitTitle, lessonTitle string) (*S
 
 // MakeStory 开始写一课的故事（后台写一两分钟，写好存进 course_story）。已经在写的不重复写。返回这一行的 id。
 //
+//	两步：先拆课本（拆解单，存进 outline），再照拆解单写故事、程序核对（数学、每页动手）。已有拆解单的沿用（后台可能改过），redoOutline 才重新拆
 //	重新生成：写好之前库里还是旧版（确认过的照常给孩子看）；写好了换成新版、要重新确认；没写成就保留旧版，原因记在 error
-func MakeStory(ctx context.Context, bookKey string, in TalkInput, scenes, assets []Option, userID int64) (int64, error) {
+func MakeStory(ctx context.Context, bookKey string, in TalkInput, scenes, assets []Option, userID int64, opt MakeOptions) (int64, error) {
 	key := storyKey(bookKey, in.UnitTitle, in.LessonTitle)
 	if !storyClaim(key) {
 		row, err := storyRowOf(ctx, bookKey, in.UnitTitle, in.LessonTitle)
@@ -156,8 +172,12 @@ func MakeStory(ctx context.Context, bookKey string, in TalkInput, scenes, assets
 	}
 	var id int64
 	hadScript := false
+	var outline *StoryOutline
 	if row != nil {
 		id, hadScript = row.Id, row.Status == "done" && strings.TrimSpace(row.Script) != ""
+		if !opt.RedoOutline {
+			outline = parseOutline(row.Outline)
+		}
 		// 先记下“没写完”：写成清掉、没写成换成真正的原因；服务中途重启就留着这句（列表里正在写时不显示它）
 		if _, err := g.Model("course_story").Ctx(ctx).Where("id", id).Data(g.Map{"error": "上次重新生成没写完（服务重启过），请再点一次", "modified_on": now}).Update(); err != nil {
 			return 0, err
@@ -178,18 +198,55 @@ func MakeStory(ctx context.Context, bookKey string, in TalkInput, scenes, assets
 				_, _ = g.Model("course_story").Ctx(bg).Where("id", id).Data(storyFail(hadScript, fmt.Sprint("写的时候出错了：", p))).Update()
 			}
 		}()
-		script, scenesOut, title, model, err := buildStory(bg, in, scenes, assets)
 		var data g.Map
+		if outline == nil {
+			o, err := makeOutline(bg, in)
+			if err != nil {
+				data = storyFail(hadScript, err.Error())
+				if _, err := g.Model("course_story").Ctx(bg).Where("id", id).Data(data).Update(); err != nil {
+					g.Log().Warning(bg, "故事课存不进去：", err)
+				}
+				return
+			}
+			outline = o
+			// 拆解单先存上：故事没写成，下次重新生成也能接着用
+			if _, err := g.Model("course_story").Ctx(bg).Where("id", id).Data(g.Map{"outline": mustJSON(o)}).Update(); err != nil {
+				g.Log().Warning(bg, "拆解单存不进去：", err)
+			}
+		}
+		// 拆解单说这一课更适合白板课：不写故事（孩子的课本里这一课用白板课讲），后台可以点“还是写故事”
+		if outline.Fit == FitBoard && !opt.Force {
+			why := "这一课更适合白板课"
+			if outline.FitWhy != "" {
+				why += "：" + outline.FitWhy
+			}
+			if hadScript {
+				data = g.Map{"error": clip(why+"（原来的故事还留着）", 250), "modified_on": time.Now().Unix()}
+			} else {
+				data = g.Map{"status": "board", "error": clip(why, 250), "modified_on": time.Now().Unix()}
+			}
+			if _, err := g.Model("course_story").Ctx(bg).Where("id", id).Data(data).Update(); err != nil {
+				g.Log().Warning(bg, "故事课存不进去：", err)
+			}
+			return
+		}
+		script, scenesOut, title, model, notes, err := buildStory(bg, in, outline, scenes, assets)
 		if err != nil {
 			data = storyFail(hadScript, err.Error())
 		} else {
-			data = g.Map{"status": "done", "error": "", "script": script, "scenes": scenesOut, "title": clip(title, 190), "model": model, "confirmed": 0, "modified_on": time.Now().Unix()}
+			data = g.Map{"status": "done", "error": "", "script": script, "scenes": scenesOut, "notes": notes, "title": clip(title, 190), "model": model, "confirmed": 0, "modified_on": time.Now().Unix()}
 		}
 		if _, err := g.Model("course_story").Ctx(bg).Where("id", id).Data(data).Update(); err != nil {
 			g.Log().Warning(bg, "故事课存不进去：", err)
 		}
 	}()
 	return id, nil
+}
+
+// MakeOptions 生成故事的选项：RedoOutline 重新拆课本（默认沿用已有的拆解单）；Force 拆解单说适合白板课也照样写故事
+type MakeOptions struct {
+	RedoOutline bool
+	Force       bool
 }
 
 // storyFail 没写成：原来有故事的保留原来的（状态不变），只记原因；原来没有的记成 failed
@@ -203,6 +260,13 @@ func storyFail(hadScript bool, reason string) g.Map {
 
 // SaveStory 改脚本 / 确认（脚本先过粗检查）。改了脚本没同时说确认的，要重新确认（改过的内容要再看一遍才给孩子）
 func SaveStory(ctx context.Context, id int64, script *string, confirmed *bool) error {
+	r, err := LoadStory(ctx, id)
+	if err != nil {
+		return err
+	}
+	if r == nil {
+		return errors.New("故事不存在")
+	}
 	data := g.Map{"modified_on": time.Now().Unix()}
 	if script != nil {
 		var raw map[string]any
@@ -213,18 +277,16 @@ func SaveStory(ctx context.Context, id int64, script *string, confirmed *bool) e
 		if err != nil {
 			return err
 		}
-		data["script"], data["scenes"], data["title"], data["status"], data["error"] = s, scenes, clip(title, 190), "done", ""
+		// 手改的也核对一遍数学（答案序号标错的照样改正）
+		s, notes := checkStory(s, subjectOfKey(r.BookKey))
+		data["script"], data["scenes"], data["notes"], data["title"], data["status"], data["error"] = s, scenes, notesJSON(notes), clip(title, 190), "done", ""
 		if confirmed == nil {
 			data["confirmed"] = 0
 		}
 	}
 	if confirmed != nil {
 		if *confirmed {
-			r, err := LoadStory(ctx, id)
-			if err != nil {
-				return err
-			}
-			if r == nil || (r.Status != "done" && script == nil) {
+			if r.Status != "done" && script == nil {
 				return errors.New("故事还没写好，不能确认")
 			}
 			data["confirmed"], data["error"] = 1, ""
@@ -232,8 +294,44 @@ func SaveStory(ctx context.Context, id int64, script *string, confirmed *bool) e
 			data["confirmed"] = 0
 		}
 	}
-	_, err := g.Model("course_story").Ctx(ctx).Where("id", id).Data(data).Update()
+	_, err = g.Model("course_story").Ctx(ctx).Where("id", id).Data(data).Update()
 	return err
+}
+
+// SaveOutline 后台改拆解单（下次重新生成故事照它写）
+func SaveOutline(ctx context.Context, id int64, outline string) (*StoryOutline, error) {
+	var raw map[string]any
+	if err := json.Unmarshal([]byte(outline), &raw); err != nil {
+		return nil, errors.New("拆解单不是正确的 JSON：" + err.Error())
+	}
+	o, err := NormalizeOutline(raw)
+	if err != nil {
+		return nil, err
+	}
+	if n, err := g.Model("course_story").Ctx(ctx).Where("id", id).Count(); err != nil || n == 0 {
+		if err == nil {
+			err = errors.New("故事不存在")
+		}
+		return nil, err
+	}
+	_, err = g.Model("course_story").Ctx(ctx).Where("id", id).Data(g.Map{"outline": mustJSON(o), "modified_on": time.Now().Unix()}).Update()
+	return o, err
+}
+
+// subjectOfKey 教材名字（版本|学科|年级|学期）里的学科
+func subjectOfKey(bookKey string) string {
+	parts := strings.Split(bookKey, "|")
+	if len(parts) == 4 {
+		return parts[1]
+	}
+	return ""
+}
+
+func notesJSON(notes []StoryNote) string {
+	if notes == nil {
+		notes = []StoryNote{}
+	}
+	return mustJSON(notes)
 }
 
 // ---------------------------------------------------------------- 预览还没确认的稿子：后台签一个限时令牌（孩子端登录的是孩子 / 体验账号）
@@ -290,6 +388,8 @@ type StoryFileItem struct {
 	LessonTitle string          `json:"lesson_title"`
 	Title       string          `json:"title"`
 	Script      json.RawMessage `json:"script"`
+	// Outline 拆解单（2026-12-09 起带上；生产不用它，导回本地改的时候有用）
+	Outline json.RawMessage `json:"outline,omitempty"`
 }
 
 // ExportStories 一本教材里确认过、写好了的故事课
@@ -304,7 +404,11 @@ func ExportStories(ctx context.Context, b *Book) (*StoryFile, error) {
 		if !json.Valid([]byte(r.Script)) {
 			continue
 		}
-		f.Stories = append(f.Stories, StoryFileItem{r.UnitTitle, r.LessonTitle, r.Title, json.RawMessage(r.Script)})
+		it := StoryFileItem{UnitTitle: r.UnitTitle, LessonTitle: r.LessonTitle, Title: r.Title, Script: json.RawMessage(r.Script)}
+		if o := parseOutline(r.Outline); o != nil {
+			it.Outline = json.RawMessage(mustJSON(o))
+		}
+		f.Stories = append(f.Stories, it)
 	}
 	return f, nil
 }
@@ -360,7 +464,11 @@ func ImportStories(ctx context.Context, b *Book, t *Tree, f *StoryFile, userID i
 		if !known[it.UnitTitle+"\x00"+it.LessonTitle] {
 			res.Unmatched = append(res.Unmatched, name)
 		}
-		data := g.Map{"book_key": key, "unit_title": it.UnitTitle, "lesson_title": it.LessonTitle, "title": clip(title, 190), "script": script, "scenes": scenes, "status": "done", "error": "", "confirmed": 1, "model": "导入", "modified_on": now}
+		script, notes := checkStory(script, b.Subject)
+		data := g.Map{"book_key": key, "unit_title": it.UnitTitle, "lesson_title": it.LessonTitle, "title": clip(title, 190), "script": script, "scenes": scenes, "notes": notesJSON(notes), "status": "done", "error": "", "confirmed": 1, "model": "导入", "modified_on": now}
+		if o := parseOutline(string(it.Outline)); o != nil {
+			data["outline"] = mustJSON(o)
+		}
 		var id int64
 		if v, err := g.Model("course_story").Ctx(ctx).Fields("id").Where("book_key", key).Where("unit_title", it.UnitTitle).Where("lesson_title", it.LessonTitle).Value(); err == nil && v != nil {
 			id = v.Int64()
@@ -385,13 +493,16 @@ func ImportStories(ctx context.Context, b *Book, t *Tree, f *StoryFile, userID i
 const storySystem = `你是给小学生做立体图画书课的编剧兼老师。把课本里的一课写成一个连着的小故事：孩子在 iPad 上翻一本立体图画书，一边听故事一边动手，把这一课的知识点学会。
 
 【故事】
-- 一课是一个完整的故事，2～4 跨页（翻一页故事往前走一步）。有固定的主角（1～2 个小朋友或小动物），有一个要解决的小问题，最后解决了。
-- 每一跨页都要用上这一课的知识点，按课本的顺序由浅入深；故事是为了把知识点讲明白，不要为了热闹跑题。
+- 一课是一个完整的故事，2～4 跨页（给的是整个单元、下面没有分课时，用 3～4 跨页把单元的主要知识点讲到）（翻一页故事往前走一步）。有固定的主角（1～2 个小朋友或小动物；素材库里有的话，小明用 person.kid-blue、小红用 person.kid-red，名字别换），有一个要解决的小问题，最后解决了。
+- 照下面的拆解单，把要教的知识点按顺序一个一个讲到，由浅入深；“孩子容易错”的地方，让故事里的角色先错一次、再弄明白。故事是为了把知识点讲明白，不要为了热闹跑题。
+- 情境、例题、数字都自己编，不要照搬课本原文和原题（语文要学的字词、古诗、课文原句可以引用）。
 - 给%[1]s的孩子听：句子短（每句不超过 30 个字），口语，温暖有趣，不吓人。
 - 每跨页 5～12 步（steps），每步的 say 是印在书页底下、同时读出来的一句话。
-- 每跨页至少一个让孩子动手的地方：task（点一点、掀翻盖）或 ask（选择题）。选择题每个错误选项都写 wrong：说清为什么不对（wrong 里的 acts 只用 hop 让相关的纸片跳一下、或 wait；不要出场、退场、走动——选错时演的动作不会撤回，会把页上的数量弄乱）。
+- 每跨页都要让孩子在书页上动手（task：一个一个点纸片数一数、掀开翻盖看答案、找一找）。能在画面上做的就别出成选择题：选择题（ask）每跨页最多 1～2 道，用在要孩子想一想、做判断的地方。数学课每跨页最好有 1 道要孩子自己算一算的选择题，翻盖用来看提示或验证，不要光掀翻盖看答案。
+- 一二年级的课、识字课、英语单词课，每课至少用一次“找一找”（find）：角色一样一样地要，孩子在画面里点（识字课 word 写要认的字词，英语课写英文单词）。
+- 选择题每个错误选项都写 wrong：说清为什么不对、提示怎么想，不要直接说出正确答案（wrong 里的 acts 只用 hop 让相关的纸片跳一下、或 wait；不要出场、退场、走动——选错时演的动作不会撤回，会把页上的数量弄乱）。
 - 用书包把各页串起来：前一页得到的东西（gain）后一页接着用。最后一页结尾奖励一枚徽章（gain，比如 🏅 小小数学家）。
-- 数字、算式、数量一定要对，和书页上摆的纸片个数一致。不讲超出课本的内容。
+- 数字、算式、数量一定要对，和书页上摆的纸片个数一致。不讲超出拆解单的内容。
 
 【书页】
 - 跨页坐标 1200 × 800：左页 x 0～600，右页 x 600～1200；y 从远处 0 到近处 800。
@@ -407,13 +518,16 @@ const storySystem = `你是给小学生做立体图画书课的编剧兼老师�
 
 【步骤 steps】每步可以有：
 - "who"：说这句话的角色 id（旁白不写）
+- "oops"：true 表示这一步的话是角色故意说错的（先错一次、下一步再弄明白），程序核对算式时跳过这一步；别的步骤里的算式都必须是对的
 - "focus"：["纸片 id"]，让纸片一闪一闪
 - "acts"：按顺序演：{"op":"show","id":".."} 出场、{"op":"hide","id":".."} 退场、{"op":"hop","id":".."} 跳一下、{"op":"move","id":"..","to":[x,y],"ms":1200,"walk":true} 走过去（walk 只给人和动物）、{"op":"open","id":"翻盖 id"} 掀开、{"op":"wait","ms":600}、{"op":"gain","emoji":"🍎","name":"三个苹果"} 放进书包
 - "task"：{"type":"tap","id":"立着的纸片 id（只能点 stand）","hint":"点一点小兔"} 或 {"type":"open","id":"翻盖 id","hint":"掀开绿色的翻盖"}。要点的纸片在这一步之前要已经出场（不是 hidden，或前面 show 过）
+  找一找：{"type":"find","who":"要东西的角色 id","hint":"找一找","things":[{"id":"apple1","word":"苹果"},{"id":"tree1","word":"树"}],"asks":["tree1","apple1"]}。things 列这一页上 4～8 个立着的纸片（stand），每个都是能一眼认出来、分得开的整样东西，word 是它的名字（孩子点到哪个都会念出名字，所以看得见的都列上）；asks 是要孩子找的 2～4 个（things 里的 id，按顺序要）。这一步的 say 只说一句让孩子做什么（“帮小红找一找！听好了，点她要的东西。”），角色要东西的话由书自己说
 - "ask"：{"q":"问题","options":[{"text":"3 个"},{"text":"4 个"},{"asset":"emoji:🍐","text":"梨"}],"answer":正确选项的序号（从 0 开始）,"explain":"答对后说的话","wrong":[{"say":"为什么不对","acts":[]}, null, ...]}（wrong 和 options 一样长，正确的位置写 null；选项 2～4 个，正确答案的位置要随机）
+  答案是一个数的选择题（算的、数的）都要加 "calc"：得出答案的算式，如 "calc":"5-2"、"calc":"(3+4)*2"、"calc":"3/4-1/4"；要数书页上的东西就写 count(纸片 id 的前缀)，如 "calc":"count(apple)" 数这一步看得见的 apple1、apple2……（所以同一种东西的 id 用同一个英文前缀加序号）。有余数的除法：商写 "a//b"，余数写 "a%%b"。程序会按 calc 算一遍核对答案。
 一步里 task 和 ask 只能用一个。task、ask、focus、acts 里的 id 都必须是这一跨页 items 里有的。
 
-【作业 homework】3～4 道：{"type":"choice","stem":"..","options":["..",".."],"answer":0,"explain":".."} 或 {"type":"judge","stem":"..","answer":1,"explain":".."}（judge 的 answer：1 对、0 错）。
+【作业 homework】3～4 道，照拆解单里“课后练习考的本领”出新题：{"type":"choice","stem":"..","options":["..",".."],"answer":0,"explain":"..","calc":"算式（答案是一个数时写，不能用 count）"} 或 {"type":"judge","stem":"..","answer":1,"explain":".."}（judge 的 answer：1 对、0 错）。
 
 只输出一个 JSON 对象，不要别的字：
 {"title":"故事名","goal":"这一课学会什么（一句话）","scenes":[],"spreads":[{"title":"这一页的小标题","art":"art:草地","left":{"prints":[{"t":"title","text":"这一页的小标题","sub":"课名 · 第一章"}]},"items":[],"steps":[]}],"homework":[]}`
@@ -467,75 +581,74 @@ func optionText(list []Option, quoteKey bool) string {
 	return strings.Join(parts, "、")
 }
 
-// storyPrompt 这一课的材料（课题、知识点、课本内容）
-func storyPrompt(in TalkInput) string {
+// storyPrompt 写故事的材料：出处 + 拆解单。数学不给课本原文（例题要自己编）；语文、英语附一段课本内容，要学的字词、句子可以引用
+func storyPrompt(in TalkInput, o *StoryOutline) string {
 	var b strings.Builder
-	term := map[int]string{1: "上册", 2: "下册"}[in.Term]
-	fmt.Fprintf(&b, "学科：%s；%s%s《%s》", subjectLabel[in.Subject], gradeText(in.Grade), term, in.BookTitle)
-	if in.Edition != "" {
-		b.WriteString("（" + in.Edition + "）")
-	}
-	fmt.Fprintf(&b, "\n单元：%s %s", in.UnitNo, in.UnitTitle)
-	if in.UnitGoal != "" {
-		fmt.Fprintf(&b, "（单元要点：%s）", strings.TrimSuffix(in.UnitGoal, "（参考）"))
-	}
-	b.WriteString("\n")
-	if in.LessonTitle != "" {
-		fmt.Fprintf(&b, "这一课：%s %s\n", in.LessonNo, in.LessonTitle)
-	} else {
-		b.WriteString("这一课：整个单元\n")
-	}
-	if len(in.Points) > 0 {
-		b.WriteString("知识点：\n")
-		for _, p := range in.Points {
-			fmt.Fprintf(&b, "- %s", p.Title)
-			if p.Detail != "" {
-				b.WriteString("：" + p.Detail)
-			}
-			if len(p.Items) > 0 {
-				b.WriteString("（" + strings.Join(p.Items, "、") + "）")
-			}
-			b.WriteString("\n")
-		}
-	}
-	if strings.TrimSpace(in.Material) != "" {
-		b.WriteString("\n课本内容：\n" + clip(in.Material, 8000))
-	} else {
-		ed := in.Edition
-		if ed == "" {
-			ed = map[string]string{"chinese": "统编版", "math": "人教版", "english": "人教版 PEP"}[in.Subject]
-		}
-		fmt.Fprintf(&b, "\n课本内容：（没有电子课本的内容。请按%s%s%s这一课通常教的内容来写：情境、例题可以自己编，但要符合这个年级的水平，紧扣课题和上面的知识点）", ed, gradeText(in.Grade), term)
+	b.WriteString(storyHead(in))
+	b.WriteString("\n【拆解单】\n")
+	b.WriteString(outlineText(o))
+	if in.Subject != "math" && strings.TrimSpace(in.Material) != "" {
+		b.WriteString("\n课本内容（只作参考：要学的字词、古诗、课文原句可以引用，别的不要照抄）：\n" + clip(in.Material, 4000))
 	}
 	return b.String()
 }
 
-func buildStory(ctx context.Context, in TalkInput, scenes, assets []Option) (script, scenesOut, title, model string, err error) {
+// buildStory 照拆解单写故事，程序核对（数学、每页动手）；有要核对的地方，把问题告诉大模型改一轮（改完更少才用改过的）
+func buildStory(ctx context.Context, in TalkInput, o *StoryOutline, scenes, assets []Option) (script, scenesOut, title, model, notes string, err error) {
 	sys := fmt.Sprintf(storySystem, gradeText(in.Grade), optionText(scenes, true), optionText(assets, true))
-	user := storyPrompt(in)
+	msgs := []llm.Message{{Role: "user", Content: storyPrompt(in, o)}}
 	var lastErr error
-	for try := 0; try < 2; try++ {
-		res, err := llm.Chat(ctx, llm.Request{Scene: "course_story", System: sys, Messages: []llm.Message{{Role: "user", Content: user}}, MaxTokens: 12000, JSON: true, Timeout: 8 * time.Minute})
-		if err != nil {
-			if errors.Is(err, llm.ErrNoProvider) {
-				return "", "", "", "", errors.New("还没有配置大模型：请管理员在「AI 模型管理」里添加并填好 API Key")
-			}
-			lastErr = err
-			continue
+	var found []StoryNote
+	for try := 0; try < 2 && script == ""; try++ {
+		script, scenesOut, title, model, lastErr = writeStory(ctx, sys, msgs)
+		if lastErr != nil && errors.Is(lastErr, errNoModel) {
+			return "", "", "", "", "", lastErr
 		}
-		var raw map[string]any
-		if err := llm.DecodeJSON(res.Text, &raw); err != nil {
-			lastErr = errors.New("写出来的故事格式不对")
-			continue
-		}
-		s, sc, t, err := NormalizeStory(raw)
-		if err != nil {
-			lastErr = err
-			continue
-		}
-		return s, sc, t, res.Model, nil
 	}
-	return "", "", "", "", lastErr
+	if script == "" {
+		return "", "", "", "", "", lastErr
+	}
+	script, found = checkStory(script, in.Subject)
+	if n := checkCount(found); n > 0 {
+		var fb strings.Builder
+		fb.WriteString("程序核对发现下面这些问题：\n")
+		for _, x := range found {
+			if x.Level == "check" {
+				fb.WriteString("- " + x.Text + "\n")
+			}
+		}
+		fb.WriteString("请只改这些地方（故事里故意写错、让孩子找错的算式可以保留），别的不要动，输出改好后的完整 JSON。")
+		msgs = append(msgs, llm.Message{Role: "assistant", Content: script}, llm.Message{Role: "user", Content: fb.String()})
+		if s2, sc2, t2, m2, err := writeStory(ctx, sys, msgs); err == nil {
+			s2, f2 := checkStory(s2, in.Subject)
+			if checkCount(f2) < n {
+				script, scenesOut, title, model, found = s2, sc2, t2, m2, f2
+			}
+		}
+	}
+	return script, scenesOut, title, model, notesJSON(found), nil
+}
+
+var errNoModel = errors.New("还没有配置大模型：请管理员在「AI 模型管理」里添加并填好 API Key")
+
+// writeStory 调一次大模型写（改）故事，过粗检查
+func writeStory(ctx context.Context, sys string, msgs []llm.Message) (script, scenes, title, model string, err error) {
+	res, err := storyChat(ctx, llm.Request{Scene: "course_story", System: sys, Messages: msgs, MaxTokens: 12000, JSON: true, Timeout: 8 * time.Minute})
+	if err != nil {
+		if errors.Is(err, llm.ErrNoProvider) {
+			return "", "", "", "", errNoModel
+		}
+		return "", "", "", "", err
+	}
+	var raw map[string]any
+	if err := llm.DecodeJSON(res.Text, &raw); err != nil {
+		return "", "", "", "", errors.New("写出来的故事格式不对")
+	}
+	s, sc, t, err := NormalizeStory(raw)
+	if err != nil {
+		return "", "", "", "", err
+	}
+	return s, sc, t, res.Model, nil
 }
 
 // ---------------------------------------------------------------- 粗检查
@@ -624,4 +737,3 @@ func NormalizeStory(raw map[string]any) (script, scenes, title string, err error
 	out["scenes"] = sc
 	return mustJSON(out), mustJSON(sc), title, nil
 }
-

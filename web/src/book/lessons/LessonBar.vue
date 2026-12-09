@@ -27,7 +27,7 @@
         <transition name="pop">
             <div v-if="st.task && st.mode === 'interactive'" class="task" data-hit="1">
                 <span class="hand">👆</span>
-                <b>{{ st.task.hint }}</b>
+                <b>{{ st.taskHint || st.task.hint }}</b>
                 <button class="paper-btn ghost small" @click="runner.help()">帮我做</button>
             </div>
         </transition>
@@ -43,7 +43,7 @@
         <!-- 图画书转着看的时候：书页底下的字看不清，在屏幕下面浮一条 -->
         <div v-if="compact && floatSay && !st.ask" class="float-say" data-hit="1">
             {{ sayText }}
-            <b v-if="st.task && st.mode === 'interactive'" class="float-todo">👆 {{ st.task.hint }}</b>
+            <b v-if="st.task && st.mode === 'interactive'" class="float-todo">👆 {{ st.taskHint || st.task.hint }}</b>
         </div>
 
         <!-- 字幕 + 控制 -->

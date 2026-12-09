@@ -2,6 +2,7 @@ import { reactive } from 'vue';
 import { assetsByKeys } from '@/api/asset';
 import type { PopItem, PopStep, Print, Spread } from './types';
 import { artUrl } from './art';
+import { bakeEmoji, bakeImage } from './paper';
 
 /**
  * 素材缓存：页面脚本里按 key 引用素材库，用到哪些一次取回来，之后都从内存里拿。
@@ -11,6 +12,11 @@ export interface LoadedAsset {
   url: string;
   ratio: number;
   name: string;
+  /** 印成纸片了（剪口、高光、贴地都在图里，不用再加滤镜） */
+  cut?: boolean;
+  /** 投影图和它四周糊开留的空（纸艺画风，见 paper.ts） */
+  shadow?: string;
+  pad?: [number, number];
 }
 
 export const assetCache = reactive<Record<string, LoadedAsset | null>>({});
@@ -63,12 +69,35 @@ function rasterize(k: string, svgUrl: string) {
   img.src = svgUrl;
 }
 
-export async function loadAssets(keys: string[]) {
+/** 印纸片：每个素材只印一次（印不成的也不再试） */
+const baking = new Map<string, Promise<void>>();
+function bake(k: string) {
+  let p = baking.get(k);
+  if (p) return p;
+  p = (async () => {
+    const a = assetCache[k];
+    if (!a || a.cut || k.startsWith('art:')) return;
+    const card = k.startsWith('emoji:') ? await bakeEmoji(k.slice(6)) : await bakeImage(a.url);
+    const now = assetCache[k];
+    if (card && now) assetCache[k] = { ...now, url: card.url, cut: true, shadow: card.shadow, pad: card.pad };
+  })();
+  baking.set(k, p);
+  return p;
+}
+
+/** keys：要用的素材；cut：其中要印成立体纸片的（立着的、平铺的纸片） */
+export async function loadAssets(keys: string[], cut: string[] = []) {
+  await fetchAssets(keys);
+  await Promise.all([...new Set(cut)].filter((k) => k && assetCache[k]).map(bake));
+}
+
+async function fetchAssets(keys: string[]) {
   for (const k of keys)
     if (k && !(k in assetCache) && (k.startsWith('emoji:') || k.startsWith('img:') || k.startsWith('art:'))) {
       assetCache[k] = localAsset(k);
       const art = assetCache[k];
-      if (k.startsWith('art:') && art) rasterize(k, art.url);
+      // 转位图时用剪纸效果的那一版（滤镜只画这一次）
+      if (k.startsWith('art:') && art) rasterize(k, artUrl(k.slice(4), true) || art.url);
       // 自定义形象的图片：读到实际宽高比再换上，不拉变形
       if (k.startsWith('img:')) {
         const img = new Image();
@@ -103,6 +132,11 @@ export async function loadAssets(keys: string[]) {
 }
 
 const printAssets = (p?: Print) => (p && p.t === 'img' ? [p.asset] : []);
+
+/** 一跨页里要印成纸片的素材：立着的、平铺的纸片 */
+export function cutAssets(s: Spread): string[] {
+  return (s.items ?? []).flatMap((it) => (it.kind === 'stand' || it.kind === 'flat' ? [it.asset] : []));
+}
 
 /** 一跨页用到的素材 */
 export function spreadAssets(s: Spread): string[] {

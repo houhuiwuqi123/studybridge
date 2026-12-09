@@ -23,13 +23,13 @@
         </div>
         <n-alert type="default" :show-icon="false" class="tip">
             教材从文件导入：<b>PDF 电子课本</b>（自动读目录）或 <b>Excel / CSV 表格</b>（连知识点一起），任何年级都可以。
-            <template v-if="!canManage">平台教材由管理员维护；自己家导入的教材只有自己家能看到，可以随时替换、删除。</template>
+            <template v-if="!canManage">教材由平台统一导入和维护。</template>
             现代课文只放篇名，古诗、文言等公版作品可以放原文。导入后到「任务中心 → 自动排课」排进主线任务。
         </n-alert>
         <div v-if="book?.editable" class="own-bar">
             <n-tag v-if="book.owner_id" size="small" type="success" :bordered="false">我家导入</n-tag>
             <n-tag v-else size="small" :bordered="false">平台教材</n-tag>
-            <n-button size="small" quaternary @click="openImport(book.id)">重新导入（替换内容）</n-button>
+            <n-button v-if="canImport" size="small" quaternary @click="openImport(book.id)">重新导入（替换内容）</n-button>
             <n-button size="small" quaternary @click="openBook(book)">教材信息</n-button>
             <span class="spacer" />
             <n-switch v-model:value="tweak" size="small" />
@@ -55,7 +55,7 @@
                     <div v-if="u.goal" class="goal">🎯 {{ u.goal }}</div>
                     <!-- 没有分课的单元：整个单元一个故事 -->
                     <div v-if="storyOn && !u.lessons.length" class="story-row">
-                        <StoryCell :api="story" :unit-id="u.id" :unit-title="u.title" :lesson-id="0" lesson-title="" @edit="openStoryEdit" />
+                        <StoryCell :api="story" :unit-id="u.id" :unit-title="u.title" :lesson-id="0" lesson-title="" @edit="openStoryEdit" @outline="openStoryOutline" />
                     </div>
 
                     <!-- 单元级知识点 -->
@@ -87,7 +87,7 @@
                             </template>
                         </div>
                         <div v-if="storyOn" class="story-row">
-                            <StoryCell :api="story" :unit-id="u.id" :unit-title="u.title" :lesson-id="l.id" :lesson-title="l.title" @edit="openStoryEdit" />
+                            <StoryCell :api="story" :unit-id="u.id" :unit-title="u.title" :lesson-id="l.id" :lesson-title="l.title" @edit="openStoryEdit" @outline="openStoryOutline" />
                         </div>
                         <pre v-if="shownContent.has(l.id)" class="content">{{ l.content }}</pre>
                         <div v-for="p in lessonPoints(u, l.id)" :key="p.id" class="point">
@@ -117,7 +117,7 @@
     <!-- 故事课：改脚本（JSON，格式同孩子端 PopLesson；保存后要重新预览、确认） -->
     <n-modal v-model:show="storyEditShow" preset="card" :title="`改脚本：${storyEditRow?.title || ''}`" style="width: 860px; max-width: calc(100vw - 24px)">
         <n-alert type="default" :show-icon="false" class="tip">
-            能改讲的话（say）、选项（options / answer）、作业（homework）等。纸片坐标：右页 x 650～1150、y 260～600。保存后孩子端会再检查一遍，不认识的内容不演。
+            能改讲的话（say）、选项（options / answer）、作业（homework）等。纸片坐标：右页 x 650～1150、y 260～600。答案是一个数的选择题写 calc（算式，或 count(纸片 id 前缀) 数书页上的纸片），保存时程序会核对数学、改正标错的答案；孩子端还会再检查一遍，不认识的内容不演。
         </n-alert>
         <n-input v-model:value="storyEditText" type="textarea" :autosize="{ minRows: 16, maxRows: 28 }" style="font-family: ui-monospace, Consolas, monospace; font-size: 12px" />
         <template #footer>
@@ -127,6 +127,9 @@
             </n-space>
         </template>
     </n-modal>
+
+    <!-- 故事课：拆解单（先拆课本再写故事；改了可以照它重写） -->
+    <StoryOutline v-model:show="storyOutlineShow" :api="story" :target="storyOutlineTarget" />
 
     <!-- 从自己家移除的平台教材 -->
     <n-modal v-model:show="hiddenShow" preset="card" title="已移除的平台教材" style="width: 480px; max-width: calc(100vw - 24px)">
@@ -288,6 +291,7 @@ import { useFamilyStore } from '@/store/family';
 import { GRADES, gradeLabel, subjectMeta, subjectOptions } from '@/utils/study';
 import CourseImport from '@/components/course/CourseImport.vue';
 import StoryCell from '@/components/course/StoryCell.vue';
+import StoryOutline from '@/components/course/StoryOutline.vue';
 import { useCourseStory } from '@/components/course/story';
 import type { CourseStory } from '@/api/course';
 import { bookToCsv, downloadText } from '@/utils/courseImport';
@@ -299,7 +303,8 @@ const message = useMessage();
 const dialog = useDialog();
 /** 管理员：能改平台教材；家长：能导入自己家的教材 */
 const canManage = computed(() => store.can('course:manage:edit'));
-const canImport = computed(() => canManage.value || store.can('course:manage:import'));
+// 教材只由平台导入（家长不能导入）：要有编辑教材内容的权限
+const canImport = canManage;
 /** 手动微调：默认关着，教材内容以导入的文件为准；打开后才显示逐条修改的按钮 */
 const tweak = ref(false);
 const canEdit = computed(() => !!book.value?.editable && tweak.value);
@@ -422,6 +427,12 @@ const openStoryEdit = async (row: CourseStory) => {
     storyEditRow.value = row;
     storyEditText.value = await story.script(row);
     storyEditShow.value = true;
+};
+const storyOutlineShow = ref(false);
+const storyOutlineTarget = ref<{ row: CourseStory; unitId: number; lessonId: number } | null>(null);
+const openStoryOutline = (t: { row: CourseStory; unitId: number; lessonId: number }) => {
+    storyOutlineTarget.value = t;
+    storyOutlineShow.value = true;
 };
 const submitStoryEdit = async () => {
     if (!storyEditRow.value) return;

@@ -47,12 +47,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
 import PageFace from './pages/PageFace.vue';
 import LeafStrip from './LeafStrip.vue';
 import PopLayer from './items/PopLayer.vue';
-import { loadAssets, spreadAssets } from './assets';
+import { cutAssets, loadAssets, spreadAssets } from './assets';
 import { provideBook } from './context';
+import { paperFlap, unlockPaper } from './sound';
 import { DIR_VIEW, isDirView } from './views';
 import { PAGE_W, type Dir, type PageSpec, type PopItem, type Spread, type View } from './types';
 
@@ -143,7 +144,7 @@ function resetState(s: Spread) {
 
 async function prepare(s: Spread) {
     // 素材最多等 2.5 秒，取不到先用白纸片顶着
-    await Promise.race([loadAssets(spreadAssets(s)), sleep(2500)]);
+    await Promise.race([loadAssets(spreadAssets(s), cutAssets(s)), sleep(2500)]);
 }
 
 async function open(first: Spread) {
@@ -154,6 +155,7 @@ async function open(first: Spread) {
     resetState(first);
     await nextTick();
     coverAngle.value = -180;
+    paperFlap(1, true, 'cover');
     setView(first.view ?? DEFAULT_VIEW);
     await sleep(1000);
     closed.value = false;
@@ -203,6 +205,7 @@ async function go(next: Spread, dir: 1 | -1 = 1) {
         flip.value = { dir, next };
         setView(next.view ?? DEFAULT_VIEW);
         await nextTick();
+        paperFlap(0.95, true, 'leaf');
         if (leafRef.value) await turnLeaf(leafRef.value, dir);
         cur.value = next;
         resetState(next);
@@ -240,6 +243,8 @@ function tweenVal(id: string, to: number, ms = 900) {
 const moves = reactive<Record<string, { dx: number; dy: number; ms: number }>>({});
 const shown = reactive<Record<string, boolean>>({});
 const talk = ref('');
+/** 找一找：纸片上方大字显示的名字 */
+const words = reactive<Record<string, string>>({});
 const actorEl = (id: string) => stageRef.value?.querySelector<HTMLElement>(`.pops:not(.flat) [data-actor="${CSS.escape(id)}"] > .gait`) ?? null;
 const baseOf = (id: string) => cur.value?.items?.find((x) => x.id === id);
 
@@ -278,6 +283,7 @@ function setTalk(id: string) {
 function resetActors() {
     for (const k of Object.keys(moves)) delete moves[k];
     for (const k of Object.keys(shown)) delete shown[k];
+    for (const k of Object.keys(words)) delete words[k];
     talk.value = '';
 }
 /** 一下子摆到位（往回跳步时把前面几步的动作直接摆好） */
@@ -294,6 +300,7 @@ provideBook({
     moves,
     shown,
     talk,
+    words,
     setVal: (id, v) => {
         vals[id] = v;
     },
@@ -304,6 +311,24 @@ provideBook({
     },
     tap: (it) => emit('tap', it),
 });
+
+// ---------------------------------------------------------------- 纸声：纸片一起立起来 / 倒下响一声，掀翻盖、出场退场各响一声
+watch(fold, (v, o) => {
+    if (v !== o && cur.value?.items?.length && !closed.value) paperFlap(0.6, v > o, 'fold');
+});
+// 换页、重讲时清掉的（键没了）不响
+watch(
+    () => ({ ...opened }),
+    (n, o) => {
+        for (const k of Object.keys(n)) if (n[k] !== !!o[k]) return paperFlap(0.4, n[k], `flap:${k}`);
+    },
+);
+watch(
+    () => ({ ...shown }),
+    (n, o) => {
+        for (const k of Object.keys(n)) if (n[k] !== o[k]) return paperFlap(0.35, n[k], `show:${k}`);
+    },
+);
 
 // ---------------------------------------------------------------- 手势：书不跟着手指转（转动很影响体验），左右滑翻页；
 // 要从不同角度看的跨页（观察物体）用按钮换角度
@@ -327,6 +352,8 @@ function lookFrom(d: Dir | null) {
     else setView(cur.value?.view ?? DEFAULT_VIEW);
 }
 function onDown(e: PointerEvent) {
+    // iPad 要点过屏幕才能出声：第一次点书时把纸声准备好
+    unlockPaper();
     if (closed.value || busy.value || (e.target as HTMLElement).closest('[data-hit]')) return;
     start = { x: e.clientX, y: e.clientY, id: e.pointerId };
 }
@@ -347,7 +374,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => window.removeEventListener('resize', fit));
 
-defineExpose({ open, go, replace, setView, tweenVal, move, show, hop, setTalk, resetActors, placeNow, shown, view, vals, opened, focus, busy, cur, closed });
+defineExpose({ open, go, replace, setView, tweenVal, move, show, hop, setTalk, resetActors, placeNow, shown, words, view, vals, opened, focus, busy, cur, closed });
 void props;
 </script>
 

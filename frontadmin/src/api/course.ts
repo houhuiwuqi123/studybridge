@@ -496,7 +496,8 @@ export const courseTalkSource = (t: TalkTarget): TalkSource => ({
 
 // ---------------------------------------------------------------- 图画书故事课（孩子端演出来；本地生成、确认、导出，生产导入）
 
-export type StoryStatus = 'none' | 'working' | 'done' | 'failed';
+/** board：拆解后认为这一课更适合白板课，没写故事（孩子的课本里这一课用白板课讲） */
+export type StoryStatus = 'none' | 'working' | 'done' | 'failed' | 'board';
 export interface CourseStory {
   id: number;
   book_key: string;
@@ -508,11 +509,32 @@ export interface CourseStory {
   script?: string;
   /** 还没有插图的场景（JSON 字符串 [{name, desc}]） */
   scenes?: string;
+  /** 有没有拆解单（先拆课本再写故事；故事没写成也可能有） */
+  has_outline?: boolean;
+  /** 程序核对的结果：数学、每页有没有让孩子动手（JSON 字符串 StoryNote[]） */
+  notes?: string;
   status: StoryStatus;
   error: string;
   confirmed: 0 | 1;
   model: string;
   modified_on: number;
+}
+/** 程序核对：fixed 程序已改正（答案序号标错了），check 要人核对（讲的话里算式不对、选项里没有正确答案、没写 calc、某页没有让孩子动手） */
+export interface StoryNote {
+  level: 'fixed' | 'check';
+  text: string;
+}
+/** 拆解单：这一课教什么、教到多深、孩子容易错在哪（只记教什么，不抄课本原文和原题） */
+export interface StoryOutline {
+  summary: string;
+  points: { name: string; level: string; teach: string; examples: string; mistakes: string }[];
+  words: string[];
+  figures: string[];
+  exercises: { tests: string; level: string }[];
+  issues: string[];
+  /** 讲法：story 图画书故事 / board 白板课 */
+  fit: 'story' | 'board';
+  fit_why: string;
 }
 export interface StoryFile {
   format: string;
@@ -525,7 +547,12 @@ export const storyList = (book_id: number) => getQuiet<{ list: CourseStory[]; ed
 export const storyGet = (id: number, token = '') => get<CourseStory>('course/story/get', token ? { id, token } : { id });
 /** 给还没确认的稿子签预览令牌（24 小时内有效），拼进孩子端预览地址 */
 export const storyPreview = (id: number) => get<{ id: number; token: string; hours: number }>('course/story/preview', { id });
-export const makeStory = (data: { book_id: number; unit_id: number; lesson_id: number }) => post<{ id: number }>('course/story/make', data);
+/** redo_outline：重新拆课本（默认沿用已有的拆解单，后台可能改过） */
+/** force：拆解单说适合白板课也照样写故事 */
+export const makeStory = (data: { book_id: number; unit_id: number; lesson_id: number; redo_outline?: boolean; force?: boolean }) => post<{ id: number }>('course/story/make', data);
+/** outline 是 JSON 字符串 */
+export const storyOutline = (id: number) => get<{ id: number; outline: string }>('course/story/outline', { id });
+export const saveStoryOutline = (id: number, outline: StoryOutline) => post<{ id: number; outline: StoryOutline }>('course/story/outline/save', { id, outline: JSON.stringify(outline) });
 export const saveStory = (data: { id: number; script?: string; confirmed?: boolean }) => post<CourseStory>('course/story/save', data);
 export const exportStories = (book_id: number) => get<StoryFile>('course/story/export', { book_id });
 export const importStories = (book_id: number, file: StoryFile) => post<{ saved: number; skipped: number; unmatched: string[]; busy: string[] }>('course/story/import', { book_id, file });

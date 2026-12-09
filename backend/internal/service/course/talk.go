@@ -620,6 +620,8 @@ func jnum(m map[string]any, k string) (float64, bool) {
 	switch v := m[k].(type) {
 	case float64:
 		return v, true
+	case int:
+		return float64(v), true
 	case string:
 		f, err := strconv.ParseFloat(strings.TrimSpace(v), 64)
 		return f, err == nil

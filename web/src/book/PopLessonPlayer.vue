@@ -84,7 +84,7 @@ const captions = computed(() => {
     const st = runner.st;
     return {
         left: (st.praise && st.phase !== 'say' ? st.praise : st.say) || props.lesson.spreads[st.si]?.title || '',
-        right: st.task && st.mode === 'interactive' ? st.task.hint : '',
+        right: st.task && st.mode === 'interactive' ? st.taskHint || st.task.hint : '',
         page: `${st.si + 1} / ${props.lesson.spreads.length}`,
     };
 });

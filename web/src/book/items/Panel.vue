@@ -1,12 +1,12 @@
 <template>
     <div v-if="!lifted" class="shadow" :style="shadowStyle" />
-    <div class="panel" :class="{ hit: hittable, focus: isFocus }" :style="style" :data-hit="hittable ? 1 : undefined" @click="hittable && book.tap(item)">
+    <div class="panel" :class="{ hit: hittable, focus: isFocus, down: !f }" :style="style" :data-hit="hittable ? 1 : undefined" @click="hittable && book.tap(item)">
         <div class="card front" :class="item.pattern ?? 'plain'" :style="{ backgroundColor: item.color }">
             <span v-if="item.emoji" class="emoji">{{ item.emoji }}</span>
             <b v-if="item.lines?.[0]">{{ item.lines[0] }}</b>
             <small v-for="(l, i) in item.lines?.slice(1) ?? []" :key="i">{{ l }}</small>
         </div>
-        <div class="card back" />
+        <div class="card back" :style="{ '--c': item.color || '#efe4cf' }" />
     </div>
 </template>
 
@@ -35,7 +35,7 @@ const style = computed(() => {
 });
 const shadowStyle = computed(() => {
     const { x, y, w } = props.item;
-    return { left: `${x - w * 0.46}px`, top: `${y - 8}px`, width: `${w * 0.92}px`, height: '16px', opacity: props.f * 0.3 };
+    return { left: `${x - w * 0.46}px`, top: `${y - 8}px`, width: `${w * 0.92}px`, height: '16px', opacity: props.f * 0.38 };
 });
 </script>
 
@@ -44,13 +44,16 @@ const shadowStyle = computed(() => {
     position: absolute;
     transform-origin: 50% 100%;
     transform-style: preserve-3d;
-    transition: transform 0.6s cubic-bezier(0.3, 1.4, 0.5, 1);
+    transition: transform 1s var(--paper-up);
     pointer-events: none;
+}
+.panel.down {
+    transition: transform 0.6s var(--paper-down);
 }
 .card {
     position: absolute;
     inset: 0;
-    border-radius: 8px;
+    border-radius: 7px 10px 8px 11px;
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
 }
@@ -63,9 +66,10 @@ const shadowStyle = computed(() => {
     padding: 10px;
     color: #fff;
     text-align: center;
+    /* 剪口 + 贴地那一段压暗一点（papercraft：底部 11% 压暗 10～14%） */
     box-shadow:
-        inset 0 -6px 0 rgba(0, 0, 0, 0.12),
-        0 1px 2px rgba(60, 40, 20, 0.3);
+        var(--cut),
+        inset 0 -14px 12px -8px rgba(90, 50, 20, 0.16);
 }
 .front.plain {
     background-image: var(--grain);
@@ -93,6 +97,8 @@ const shadowStyle = computed(() => {
 .back {
     transform: rotateY(180deg);
     background: #efe4cf var(--grain);
+    background-color: color-mix(in srgb, var(--c) 55%, #e8d3ac);
+    box-shadow: var(--cut);
 }
 .emoji {
     font-size: 40px;
@@ -130,7 +136,7 @@ small {
 .shadow {
     position: absolute;
     border-radius: 50%;
-    background: radial-gradient(closest-side, rgba(70, 45, 20, 0.9), transparent);
+    background: radial-gradient(closest-side, rgba(90, 50, 20, 0.9), transparent);
     transition: opacity 0.6s;
     pointer-events: none;
 }

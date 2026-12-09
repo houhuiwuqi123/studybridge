@@ -17,8 +17,8 @@ import (
 	"studybridge/internal/service/account"
 	"studybridge/internal/service/asset"
 	"studybridge/internal/service/course"
-	"studybridge/internal/service/story"
 	"studybridge/internal/service/llm"
+	"studybridge/internal/service/story"
 	"studybridge/internal/service/video"
 )
 
@@ -164,6 +164,8 @@ func Run(ctx context.Context) error {
 			group.GET("/course/story/list", resp.H(c.CourseStoryList))
 			group.GET("/course/story/get", resp.H(c.CourseStoryGet))
 			group.GET("/course/story/preview", resp.H(c.CourseStoryPreview))
+			group.GET("/course/story/outline", resp.H(c.CourseStoryOutline))
+			group.POST("/course/story/outline/save", resp.H(c.CourseStoryOutlineSave))
 			group.POST("/course/story/make", resp.H(c.CourseStoryMake))
 			group.POST("/course/story/save", resp.H(c.CourseStorySave))
 			group.GET("/course/story/export", resp.H(c.CourseStoryExport))

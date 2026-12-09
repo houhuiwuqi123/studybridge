@@ -17,6 +17,8 @@ export interface BookCtx {
   shown: Record<string, boolean>;
   /** 正在说话的角色 */
   talk: Ref<string>;
+  /** 找一找：纸片上方大字显示的名字（按纸片 id） */
+  words: Record<string, string>;
   setVal: (id: string, v: number) => void;
   toggle: (id: string) => void;
   tap: (item: PopItem) => void;

@@ -3,7 +3,7 @@ import type { LessonSpread, PopAct, PopAsk, PopHomework, PopItem, PopLesson, Pop
 
 /**
  * 课本的图画书故事课（2026-12-07）：大模型写的脚本（后端 course_story，格式同 PopLesson）在演之前过一遍。
- * 大模型只用一小部分机关：立着的纸片（emoji / 素材库）、翻盖、小牌子、卡片；点一点、掀翻盖、选择题；出场、走动、跳、书包。
+ * 大模型只用一小部分机关：立着的纸片（emoji / 素材库）、翻盖、小牌子、卡片；点一点、掀翻盖、找一找、选择题；出场、走动、跳、书包。
  * 不认识的东西去掉、坐标收进书页（别压住书页底下印的字）、引用了不存在的纸片的动作和任务去掉、选项序号不对的选择题去掉。
  * 去掉以后一页都不剩就返回 null（课本里照旧用白板课）。
  */
@@ -141,13 +141,26 @@ function act(v: unknown, ids: Set<string>, flaps: Set<string>): PopAct | null {
 }
 const acts = (v: unknown, ids: Set<string>, flaps: Set<string>) => arr(v).map((a) => act(a, ids, flaps)).filter((a): a is PopAct => !!a).slice(0, 12);
 
-type TapOrOpen = Extract<PopTask, { type: 'tap' | 'open' }>;
-function task(v: unknown, stands: Set<string>, flaps: Set<string>): TapOrOpen | undefined {
+type StoryTask = Extract<PopTask, { type: 'tap' | 'open' | 'find' }>;
+function task(v: unknown, stands: Set<string>, flaps: Set<string>, ids: Set<string>): StoryTask | undefined {
   const t = obj(v);
   if (!t) return undefined;
   const id = str(t.id, 40);
   if (t.type === 'tap' && stands.has(id)) return { type: 'tap', id, hint: str(t.hint, 24) || '点一点它' };
   if (t.type === 'open' && flaps.has(id)) return { type: 'open', id, hint: str(t.hint, 24) || '掀开翻盖看看' };
+  if (t.type === 'find') {
+    // 能点的东西：这一页立着的纸片，每样一个名字；要找的从里面挑，按顺序
+    const seen = new Set<string>();
+    const things = arr(t.things)
+      .map((x) => obj(x))
+      .map((x) => ({ id: x ? str(x.id, 40) : '', word: x ? str(x.word, 12) : '' }))
+      .filter((x) => stands.has(x.id) && x.word && !seen.has(x.id) && !!seen.add(x.id))
+      .slice(0, 8);
+    const asks = [...new Set(arr(t.asks).map((x) => str(x, 40)))].filter((x) => things.some((y) => y.id === x)).slice(0, 4);
+    if (things.length < 2 || !asks.length) return undefined;
+    const who = str(t.who, 40);
+    return { type: 'find', hint: str(t.hint, 24) || '找一找，点一点', who: ids.has(who) ? who : undefined, things, asks };
+  }
   return undefined;
 }
 
@@ -199,10 +212,12 @@ function spread(v: unknown, n: number): LessonSpread | null {
     const q = ask(o.ask, ids, flaps);
     if (q) step.ask = q;
     else {
-      const t = task(o.task, stands, flaps);
+      const t = task(o.task, stands, flaps, ids);
       if (t) {
         step.task = t;
-        if (!visible.get(t.id)) {
+        // 要点的东西在这一步之前出场（找一找由播放器让所有能点的出场）
+        if (t.type === 'find') for (const x of t.things) visible.set(x.id, true);
+        else if (!visible.get(t.id)) {
           step.acts = [...(step.acts ?? []), { op: 'show', id: t.id }];
           visible.set(t.id, true);
         }

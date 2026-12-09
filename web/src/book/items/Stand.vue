@@ -1,8 +1,12 @@
 <template>
-    <div v-if="!lifted" class="shadow" :style="shadowStyle" />
+    <template v-if="!lifted">
+        <!-- 纸艺画风：纸片的剪影斜着投在身后的书页上（暖棕色，立起来时跟着长出来）+ 底下贴地的一小圈 -->
+        <div v-if="castStyle" class="cast" :class="{ down: !f }" :style="castStyle" />
+        <div class="shadow" :style="shadowStyle" />
+    </template>
     <div
         class="stand"
-        :class="{ hit: hittable, focus: isFocus }"
+        :class="{ hit: hittable, focus: isFocus, down: !f }"
         :style="standStyle"
         :data-hit="hittable ? 1 : undefined"
         @click="hittable && book.tap(item)"
@@ -10,6 +14,8 @@
         <div class="face front">
             <PaperImg :asset="item.asset" />
             <span v-if="item.label" class="tag">{{ item.label }}</span>
+            <!-- 找一找：点到的东西头上冒出它的名字 -->
+            <b v-if="word" :key="word" class="word">{{ word }}</b>
         </div>
         <!-- 纸片背面：同样的形状、纸的颜色（转到后面看时） -->
         <div class="face back">
@@ -33,6 +39,7 @@ const h = computed(() => props.item.h ?? props.item.w / (assetCache[props.item.a
 const lifted = computed(() => (props.item.lift ?? 0) > 0);
 const hittable = computed(() => !props.flat && !!(props.item.go || props.item.say || props.item.id));
 const isFocus = computed(() => !!props.item.id && book.focus.value.includes(props.item.id));
+const word = computed(() => (props.item.id ? book.words[props.item.id] : '') || '');
 
 const standStyle = computed(() => {
     const { x, y, w, rot = 0, lift = 0, angle = 90 } = props.item;
@@ -47,14 +54,36 @@ const standStyle = computed(() => {
         transitionDelay: props.flat ? undefined : `${f ? props.index * 70 : 0}ms`,
     };
 });
+const castStyle = computed(() => {
+    const a = assetCache[props.item.asset];
+    if (!a?.shadow || !a.pad) return null;
+    const { x, y, w, rot = 0 } = props.item;
+    const [px, py] = a.pad;
+    const W = w * (1 + 2 * px);
+    const H = h.value * (1 + 2 * py);
+    const below = h.value * py;
+    return {
+        left: `${x - W / 2}px`,
+        top: `${y - H + below}px`,
+        width: `${W}px`,
+        height: `${H}px`,
+        backgroundImage: `url("${a.shadow}")`,
+        transformOrigin: `50% ${((H - below) / H) * 100}%`,
+        // 光从左前上方来：影子往右后方倒，压扁一半；平躺时没有影子
+        transform: `rotateZ(${rot}deg) skewX(-38deg) scaleY(${0.5 * props.f})`,
+        opacity: props.f ? 0.5 : 0,
+        transition: props.flat ? 'none' : undefined,
+        transitionDelay: props.flat ? undefined : `${props.f ? props.index * 70 : 0}ms`,
+    };
+});
 const shadowStyle = computed(() => {
     const { x, y, w } = props.item;
     return {
-        left: `${x - w * 0.46}px`,
-        top: `${y - 9}px`,
-        width: `${w * 0.92}px`,
-        height: '18px',
-        opacity: props.f * 0.3,
+        left: `${x - w * 0.42}px`,
+        top: `${y - 6}px`,
+        width: `${w * 0.84}px`,
+        height: '12px',
+        opacity: props.f * 0.42,
         transition: props.flat ? 'none' : undefined,
         transitionDelay: props.flat ? undefined : `${props.f ? props.index * 70 : 0}ms`,
     };
@@ -70,8 +99,25 @@ const backStyle = computed(() => {
     position: absolute;
     transform-origin: 50% 100%;
     transform-style: preserve-3d;
-    transition: transform 0.8s cubic-bezier(0.25, 1.12, 0.4, 1);
+    transition: transform 1s var(--paper-up);
     pointer-events: none;
+}
+.stand.down {
+    transition: transform 0.6s var(--paper-down);
+}
+.cast {
+    position: absolute;
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    transition:
+        transform 1s var(--paper-up),
+        opacity 0.6s;
+    pointer-events: none;
+}
+.cast.down {
+    transition:
+        transform 0.6s var(--paper-down),
+        opacity 0.4s;
 }
 .face {
     position: absolute;
@@ -104,15 +150,41 @@ const backStyle = computed(() => {
     bottom: -4px;
     transform: translateX(-50%) rotate(-2deg);
     padding: 3px 12px;
-    border-radius: 999px;
-    background: #fffaf0;
+    border-radius: 5px 7px 6px 8px;
+    background: #fffaf0 var(--grain);
     color: var(--ink);
     font-size: 17px;
     font-weight: 800;
     white-space: nowrap;
-    box-shadow:
-        0 2px 0 var(--paper-edge),
-        0 3px 8px rgba(60, 40, 20, 0.2);
+    box-shadow: var(--cut), 1px 2px 2px rgba(110, 66, 28, 0.3);
+}
+/* 找一找：名字大字冒出来（只动位置和透明度） */
+.word {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 10px);
+    transform: translateX(-50%);
+    padding: 4px 16px 6px;
+    border-radius: 9px 12px 10px 13px;
+    background: #fffaf0 var(--grain);
+    color: var(--ink);
+    font-size: 34px;
+    line-height: 1.15;
+    font-weight: 900;
+    white-space: nowrap;
+    box-shadow: var(--cut), var(--cut-shadow);
+    animation: word-pop 0.45s cubic-bezier(0.3, 1.4, 0.5, 1);
+    pointer-events: none;
+}
+@keyframes word-pop {
+    from {
+        opacity: 0;
+        translate: 0 14px;
+    }
+    to {
+        opacity: 1;
+        translate: 0 0;
+    }
 }
 /* 要看的纸片：身后一圈暖光一闪一闪（只变透明度；iPad 上 3D 里做滤镜动画会让画面闪） */
 .focus .front {
@@ -131,10 +203,11 @@ const backStyle = computed(() => {
     animation: glow 1.2s ease-in-out infinite;
     pointer-events: none;
 }
+/* 贴地的一小圈（暖棕） */
 .shadow {
     position: absolute;
     border-radius: 50%;
-    background: radial-gradient(closest-side, rgba(70, 45, 20, 0.9), transparent);
+    background: radial-gradient(closest-side, rgba(90, 50, 20, 0.9), transparent);
     transition: opacity 0.6s;
     pointer-events: none;
 }

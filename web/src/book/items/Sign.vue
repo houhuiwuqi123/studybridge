@@ -1,5 +1,5 @@
 <template>
-    <div class="sign" :class="{ hit: hittable, focus: isFocus }" :style="style" :data-hit="hittable ? 1 : undefined" @click="hittable && book.tap(item)">
+    <div class="sign" :class="{ hit: hittable, focus: isFocus, down: !f }" :style="style" :data-hit="hittable ? 1 : undefined" @click="hittable && book.tap(item)">
         <div class="board" :style="{ backgroundColor: item.color || '#fffaf0', color: item.color ? '#fff' : 'var(--ink)' }">{{ item.text }}</div>
         <i class="stick" />
     </div>
@@ -31,20 +31,21 @@ const style = computed(() => ({
     position: absolute;
     height: 92px;
     transform-origin: 50% 100%;
-    transition: transform 0.6s cubic-bezier(0.3, 1.45, 0.5, 1);
+    transition: transform 1s var(--paper-up);
     pointer-events: none;
+}
+.sign.down {
+    transition: transform 0.6s var(--paper-down);
 }
 .board {
     height: 52px;
     display: grid;
     place-items: center;
-    border-radius: 10px;
+    border-radius: 9px 12px 10px 13px;
     font-size: 22px;
     font-weight: 800;
     background-image: var(--grain);
-    box-shadow:
-        0 2px 0 rgba(0, 0, 0, 0.12),
-        0 3px 8px rgba(60, 40, 20, 0.22);
+    box-shadow: var(--cut), var(--cut-shadow);
 }
 .stick {
     display: block;
@@ -52,6 +53,7 @@ const style = computed(() => ({
     height: 40px;
     margin: 0 auto;
     background: var(--wood);
+    box-shadow: inset 1px 0 0 var(--cut-lit), 0 0 0 1px var(--cut-line);
 }
 .hit .board {
     pointer-events: auto;

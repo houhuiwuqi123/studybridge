@@ -4,7 +4,7 @@
         <div class="under" :class="fit">
             <PrintBlock :print="item.under" compact />
         </div>
-        <div class="cover" :style="coverStyle" :data-hit="flat ? undefined : 1" @click="!flat && item.id && book.toggle(item.id)">
+        <div class="cover" :class="{ shut: !isOpen }" :style="coverStyle" :data-hit="flat ? undefined : 1" @click="!flat && item.id && book.toggle(item.id)">
             <div class="cover-face front" :style="{ backgroundColor: item.color || '#4a90d9' }">
                 <b>{{ item.cover }}</b>
                 <span class="lift-hint">掀开看看 ↑</span>
@@ -37,8 +37,11 @@ const fit = computed(() => {
     return n > 110 ? 'tiny' : n > 60 ? 'small' : '';
 });
 const coverStyle = computed(() => ({
-    transform: `rotateX(${isOpen.value ? 165 : 0}deg) translateZ(1px)`,
+    // 掀开停在 158°：纸弹簧会冲过头 12%，最多到 177°，不会穿进书页
+    transform: `rotateX(${isOpen.value ? 158 : 0}deg) translateZ(1px)`,
     transition: props.flat ? 'none' : undefined,
+    // 盖子背面：55% 盖子的颜色 + 45% 牛皮纸色（papercraft：纯牛皮纸的背面像空白卡）
+    '--c': props.item.color || '#4a90d9',
 }));
 </script>
 
@@ -57,22 +60,30 @@ const coverStyle = computed(() => ({
     overflow: hidden;
     text-align: center;
     border-radius: 10px;
-    background: #fffdf6;
-    box-shadow: inset 0 0 0 2px #e6d7bb;
+    background: #fffdf6 var(--grain);
+    /* 掀开后露出来的是印在书页上的：压下去一点（里面左上暗、右下亮） */
+    box-shadow:
+        inset 2px 2px 3px rgba(110, 66, 28, 0.28),
+        inset -1px -1px 0 rgba(251, 246, 234, 0.8),
+        inset 0 0 0 2px #e6d7bb;
 }
 .cover {
     position: absolute;
     inset: 0;
     transform-origin: 50% 0;
     transform-style: preserve-3d;
-    transition: transform 0.7s cubic-bezier(0.35, 1.3, 0.5, 1);
+    transition: transform 1s var(--paper-up);
     cursor: pointer;
     pointer-events: auto;
+}
+/* 盖回去：像纸落回书页 */
+.cover.shut {
+    transition: transform 0.7s var(--paper-down);
 }
 .cover-face {
     position: absolute;
     inset: 0;
-    border-radius: 10px;
+    border-radius: 9px 12px 10px 13px;
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
 }
@@ -84,9 +95,8 @@ const coverStyle = computed(() => ({
     gap: 6px;
     color: #fff;
     background-image: var(--grain);
-    box-shadow:
-        0 2px 0 rgba(0, 0, 0, 0.15),
-        0 4px 10px rgba(60, 40, 20, 0.25);
+    text-shadow: 0 1px 0 rgba(74, 44, 34, 0.35);
+    box-shadow: var(--cut), 1px 2px 2px rgba(110, 66, 28, 0.38), 4px 6px 8px rgba(122, 74, 32, 0.18);
 }
 .front b {
     font-size: 22px;
@@ -99,6 +109,8 @@ const coverStyle = computed(() => ({
 .back {
     transform: rotateY(180deg) rotateZ(180deg);
     background: #efe4cf var(--grain);
+    background-color: color-mix(in srgb, var(--c) 55%, #e8d3ac);
+    box-shadow: var(--cut);
 }
 /* 要看的东西：外面一圈暖光一闪一闪（只变透明度；iPad 上 3D 里每帧重画阴影会闪） */
 .focus .front::after {

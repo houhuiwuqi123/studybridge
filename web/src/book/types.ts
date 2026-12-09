@@ -210,7 +210,12 @@ export type PopTask =
   | { type: 'open'; id: string; hint: string }
   /** wrong：停在别的格子上时演出后果、说为什么不对（拉条的格子序号 → 一句话） */
   | { type: 'set'; id: string; value: number; hint: string; wrong?: Record<number, string> }
-  | { type: 'tap'; id: string; hint: string };
+  | { type: 'tap'; id: string; hint: string }
+  /**
+   * 找一找（2026-12-09，一二年级识字、英语单词；参考 Papermorph 的 listen-and-find）：角色一样一样地要（asks 按顺序），孩子在画面里点。
+   * things：这一页能点的纸片和它们的名字（点到别的也跳一下、念出名字，从不说“错”）；who：要东西的角色
+   */
+  | { type: 'find'; hint: string; who?: string; things: { id: string; word: string }[]; asks: string[] };
 
 /** 停下来问孩子：选项可以是字，也可以是小正方体的形状图 */
 export interface PopAsk {

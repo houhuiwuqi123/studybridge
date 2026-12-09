@@ -27,8 +27,9 @@ const style = computed(() => {
     position: absolute;
     pointer-events: none;
 }
+/* 平铺在书页上的纸片：贴着纸面往右下一点点影子 */
 .flat :deep(.paper-img) {
-    filter: drop-shadow(0 1px 0 rgba(90, 60, 30, 0.25));
+    filter: drop-shadow(1px 1px 0 rgba(110, 66, 28, 0.3));
 }
 .hit {
     pointer-events: auto;
