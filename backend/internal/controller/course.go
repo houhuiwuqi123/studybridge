@@ -341,8 +341,9 @@ func CourseBookImport(r *ghttp.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if a.s.IsChild() {
-		return nil, resp.Fail("教材请爸爸妈妈来导入")
+	// 教材只由平台导入（2026-12-08 定）：家长不能导入、不能替换，导入的都是平台教材（所有家庭共用，故事课也按平台教材对上）
+	if !a.manage {
+		return nil, resp.Fail("教材由平台统一导入，家长不能导入")
 	}
 	var units []importUnit
 	var book g.Map
@@ -384,18 +385,15 @@ func CourseBookImport(r *ghttp.Request) (any, error) {
 			return nil, err
 		}
 		owner = b.OwnerId
-	} else if !a.s.Super {
-		owner = a.s.User.Id
 	}
 	// 电子课本先存到临时文件；教材内容写进数据库的同一个事务里再挪到正式位置，任何一步失败都整个撤回
 	var tmp, fileName string
 	var fam int64
 	if pdf != nil {
-		if _, fam, err = familyOfChild(r); err != nil {
-			return nil, err
-		}
-		if a.s.Super && owner == 0 {
+		if owner == 0 {
 			fam = platformFamily
+		} else if _, fam, err = familyOfChild(r); err != nil {
+			return nil, err
 		}
 		if err := checkPDF(pdf); err != nil {
 			return nil, err

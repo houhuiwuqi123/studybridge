@@ -1218,7 +1218,7 @@ const routes: Record<string, Handler> = {
   },
   // 从文件导入：前端已把 PDF 目录 / 表格解析成 单元 → 课 → 知识点；带 id 表示替换那本教材的内容
   'POST course/book/import': async (p, { user }) => {
-    if (memberOf(user)?.role === 'child') fail('教材请爸爸妈妈来导入');
+    if (!canManageCourse(user)) fail('教材由平台统一导入，家长不能导入');
     // 带电子课本一起导入（multipart：payload + file）：先检查文件，不对就什么都不改
     const withFile = typeof p.payload === 'string';
     const fileChild = withFile ? childOr404(user, p.child_id) : null;
@@ -1234,7 +1234,7 @@ const routes: Record<string, Handler> = {
       Object.assign(book, p.book);
       clearBook(book.id);
     } else {
-      book = { ...p.book, id: importId(D.courseBooks), ebook_url: EBOOK_HOME, status: 1, sort: D.courseBooks.length, created_on: now(), owner_id: isSuper(user) ? 0 : user!.id };
+      book = { ...p.book, id: importId(D.courseBooks), ebook_url: EBOOK_HOME, status: 1, sort: D.courseBooks.length, created_on: now(), owner_id: 0 };
       D.courseBooks.push(book);
     }
     const marks: Record<string, number> = {};
