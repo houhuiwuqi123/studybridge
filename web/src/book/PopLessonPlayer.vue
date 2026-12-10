@@ -1,6 +1,7 @@
 <template>
     <div class="pop-player">
-        <Book ref="bookRef" :cover-color="coverColor" :captions="captions" :picture="picture" @open="openBook" @tap="onTap" @swipe="onSwipe">
+        <StageView v-if="stage" ref="bookRef" :scene="stage" :title="lesson.title" :sub="sub" @ready="openBook" @tap="onTap" @swipe="onSwipe" />
+        <Book v-else ref="bookRef" :cover-color="coverColor" :captions="captions" :picture="picture" @open="openBook" @tap="onTap" @swipe="onSwipe">
             <template #cover>
                 <div class="cover">
                     <div class="cover-stars">✦ ✧ ✦</div>
@@ -16,7 +17,7 @@
             <span v-if="title" class="tab title">{{ title }}</span>
             <span v-if="hint" class="tab hint">{{ hint }}</span>
             <!-- 书包：故事里一路得到的东西 -->
-            <span v-if="picture && runner.st.bag.length" class="tab bag" :title="runner.st.bag.map((x) => x.name).join('、')">
+            <span v-if="(picture || stage) && runner.st.bag.length" class="tab bag" :title="runner.st.bag.map((x) => x.name).join('、')">
                 🎒<i v-for="x in runner.st.bag" :key="x.name">{{ x.emoji }}</i>
             </span>
         </div>
@@ -30,13 +31,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import Book from './Book.vue';
 import LessonBar from './lessons/LessonBar.vue';
 import { lessonSpreads } from './chapters';
 import { useRunner, type BookApi } from './lessons/runner';
 import { stopSpeak } from '@/utils/speech';
-import type { PopItem, PopLesson, Spread } from './types';
+import type { PopLesson, Spread } from './types';
+
+/** 3D 纸艺舞台：用到时才加载（里面有单独一份 three.js 和纸艺工具包） */
+const StageView = defineAsyncComponent(() => import('./stage/StageView.vue'));
 
 /**
  * 一节立体书课，盖在当前页面上面（星辰学院“听老师讲”等教学环节用）：书合着出现、自己翻开，一步步讲；
@@ -62,6 +66,8 @@ function onHomework() {
     doneTimer = window.setTimeout(() => emit('done'), 2500);
 }
 const cur = ref(0);
+/** 3D 舞台的场景名：有就不翻书，在场景里演（PopLesson.stage） */
+const stage = computed(() => props.lesson.stage || '');
 const title = computed(() => (bookRef.value?.closed ? '' : pages.value[cur.value]?.title ?? ''));
 
 // ---------------------------------------------------------------- 图画书：字印在书页底下
@@ -127,7 +133,7 @@ async function openBook() {
     opening = false;
     runner.start(props.lesson);
 }
-function onTap(item: PopItem) {
+function onTap(item: { id?: string }) {
     runner.onTap(item.id);
 }
 function onSwipe(dir: 1 | -1) {
@@ -157,7 +163,8 @@ function onKey(e: KeyboardEvent) {
 let openTimer = 0;
 onMounted(() => {
     window.addEventListener('keydown', onKey);
-    openTimer = window.setTimeout(() => void openBook(), 700);
+    // 3D 舞台搭好了自己说（ready），书合着出现 0.7 秒后自己翻开
+    if (!stage.value) openTimer = window.setTimeout(() => void openBook(), 700);
 });
 onBeforeUnmount(() => {
     clearTimeout(openTimer);

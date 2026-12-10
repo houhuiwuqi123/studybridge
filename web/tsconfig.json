@@ -14,7 +14,8 @@
       "@/*": ["./src/*", "../frontadmin/src/*"],
       "vue": ["./node_modules/vue"],
       "pinia": ["./node_modules/pinia"],
-      "three": ["./node_modules/@types/three"]
+      "three": ["./node_modules/@types/three"],
+      "three-stage": ["./node_modules/@types/three"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.vue", "vite.config.ts"]

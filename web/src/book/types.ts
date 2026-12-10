@@ -181,6 +181,8 @@ export interface Spread {
   free?: { yaw?: [number, number]; pitch?: [number, number]; spring?: boolean };
   /** 跨页大插图：铺满左右两页（左页左半、右页右半） */
   art?: string;
+  /** 3D 舞台（PopLesson.stage）：这一页镜头对着场景里的哪儿（场景的镜头名，如“升旗台”；不写就是全景） */
+  place?: string;
   /** 从前面 / 左边 / 上面看的时候对着哪儿（不写就用 view 的中心和放大倍数）：整本书摆正时中心在两页中间，转着看要对准右页的东西 */
   lookAt?: { pivot: [number, number]; zoom?: number };
 }
@@ -267,6 +269,11 @@ export interface PopLesson {
    * 一课是一个连着的故事，每翻一页故事往前走一步，前一页得到的东西（gain）后一页接着用
    */
   layout?: 'picture';
+  /**
+   * 3D 纸艺舞台（2026-12-09）：写了场景名（book/stage/scenes，如 schoolyard）就不翻书，整课在这个 3D 场景里演：
+   * 每页是场景里的一个地点（LessonSpread.place），纸片的坐标还是跨页坐标（按场景的 area 换成地面位置）
+   */
+  stage?: string;
   spreads: LessonSpread[];
   homework: PopHomework[];
 }

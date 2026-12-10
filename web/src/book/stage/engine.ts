@@ -1,0 +1,833 @@
+import * as THREE from 'three-stage';
+import { PAPER_LIGHT, PaperPost, enableSoftShadows, fitShadow, hinge, paperLights, paperMaterial, paperTextures, setPrintScale, windSway, type Hinge, type PaperTextures } from '../vendor/papercraft/paperkit-3d.js';
+import * as P2 from '../vendor/papercraft/paperkit-2d.js';
+
+/**
+ * 3D 纸艺舞台（2026-12-09）：故事课的场景画成一片铺满画面的纸地，上面立着一张张有厚度的纸卡和纸偶，
+ * 隔着微距镜头看（移轴虚化、软影子、纸纹）。纸的材质、灯光、镜头用 papercraft 工具包（vendor/papercraft，MIT）。
+ *
+ * 和工具包自带的 harness 不同：画布放进给定的元素里、跟着元素大小走、能销毁；镜头由故事脚本指挥（换景、跟着说话的人），
+ * 角色能走过去、跳一下、说话时晃动，能点中纸片，画面没在动时降到每秒 20 帧（iPad 省电），太卡自动降画质。
+ * 不依赖 Vue：StageView.vue 把它接到讲课控制器上。
+ *
+ * 坐标：x 向右，z 向近处（镜头在 +z 那边往远处看），y 向上；1 个单位约是纸偶身高的 1/4。
+ */
+
+export interface Shot {
+  /** 镜头对着的点 */
+  target: [number, number, number];
+  /** 离那个点多远 */
+  dist: number;
+  /** 俯视角（度）：40～55，太低会看到地纸的尽头 */
+  pitch: number;
+  /** 绕竖轴转多少度（0 = 从近处往远处看） */
+  yaw?: number;
+}
+export interface Bounds {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+}
+/** printGround 的画笔：在地纸上画（像素坐标；X(x) / Z(z) 把世界坐标换成像素） */
+export interface GroundTools {
+  g: CanvasRenderingContext2D;
+  W: number;
+  H: number;
+  ppu: number;
+  X: (x: number) => number;
+  Z: (z: number) => number;
+  rnd: () => number;
+  /** 三种大小的水彩晕染 */
+  washes: (cols: string[]) => void;
+  /** 撕纸边的一块（跑道、草坪、小路……） */
+  torn: (pts: [number, number][], fill: string, fringe?: string) => void;
+  line: (pts: [number, number][], w: number, col: string) => void;
+}
+export interface PieceOpts {
+  id?: string;
+  x: number;
+  z: number;
+  /** 朝向（弧度，0 = 正面朝 +z）；不写就大致面向镜头 */
+  yaw?: number;
+  /** 立起来有多高：弹簧快慢、名字牌、找一找的字放在多高 */
+  height: number;
+  /** 风吹着摆（0～1） */
+  sway?: number;
+  /** 能点 */
+  pick?: boolean;
+  /** 纸偶走路时摆腿：walked 走了多远，gait 0 站着～1 迈步 */
+  stride?: (walked: number, gait: number) => void;
+  /** 一开始藏着（不跟着一起立起来，show 时才出场） */
+  hidden?: boolean;
+  /** 能打开的（翻盖）：k 0 合着～1 打开，引擎用纸的弹簧推着它 */
+  open?: (k: number) => void;
+}
+
+interface Walk {
+  fx: number;
+  fz: number;
+  tx: number;
+  tz: number;
+  t: number;
+  dur: number;
+  legs: boolean;
+  done: () => void;
+}
+
+export class Piece {
+  readonly id: string;
+  readonly h: Hinge;
+  readonly node: THREE.Object3D;
+  x: number;
+  z: number;
+  /** 站着时的朝向 */
+  yaw: number;
+  heading: number;
+  headingGoal: number;
+  height: number;
+  sway: number;
+  pick: boolean;
+  stride?: (walked: number, gait: number) => void;
+  /** 该不该看得见（show / hide 的目标） */
+  shown: boolean;
+  walk: Walk | null = null;
+  walked = 0;
+  gait = 0;
+  hopT = -1;
+  hopY = 0;
+  talk = false;
+  order = 0;
+  open?: (k: number) => void;
+  openK = 0;
+  openV = 0;
+  openGoal = 0;
+  constructor(id: string, h: Hinge, node: THREE.Object3D, o: PieceOpts, yaw: number) {
+    this.id = id;
+    this.h = h;
+    this.node = node;
+    this.x = o.x;
+    this.z = o.z;
+    this.yaw = this.heading = this.headingGoal = yaw;
+    this.height = o.height;
+    this.sway = o.sway ?? 0;
+    this.pick = !!o.pick;
+    this.stride = o.stride;
+    this.shown = !o.hidden;
+    this.open = o.open;
+  }
+}
+
+const DEG = Math.PI / 180;
+const REF = 16 / 9;
+const wrapA = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** 镜头按 16:9 设计；别的形状保住短边（横屏 4:3 两边少看一点，竖屏把镜头竖过来再拉近一点） */
+function lensFor(fov: number, a: number, closer = 1.33) {
+  const z = a < 1 ? Math.min(1 / a, Math.max(1, closer) ** (Math.log(1 / a) / Math.log(REF))) : 1;
+  const ty0 = Math.tan((fov / 2) * DEG);
+  const ty = a >= 1 ? ty0 : ty0 / a / z;
+  return { fovY: (2 * Math.atan(ty)) / DEG, tall: ty / ty0, mag: z };
+}
+
+/** 画质档：0 原样；1 降分辨率；2 再降、虚化少采样、影子贴图减半 */
+const TIERS = [
+  { pr: 2, taps: 40, shadow: 4096 },
+  { pr: 1.5, taps: 40, shadow: 4096 },
+  { pr: 1, taps: 24, shadow: 2048 },
+];
+
+export interface EngineOpts {
+  /** 地纸的底色（也是画面外的颜色） */
+  ground: string;
+  /** 地纸铺多大：要盖过所有镜头看得到的地方 */
+  bounds: Bounds;
+  /** 开场镜头 */
+  shot: Shot;
+  /** 所有会用到的镜头（只在这些镜头看得到的地方摆东西：inView） */
+  shots?: Shot[];
+  fov?: number;
+  /** 纸的颜色（冷色调的世界用偏冷的纸） */
+  stock?: string;
+  light?: Record<string, unknown>;
+  lens?: Record<string, unknown>;
+  /** 纸偶身高（风吹的幅度按它算） */
+  heroHeight?: number;
+  /** 纸声：size 0～1，up 立起来 / 倒下 */
+  onFlap?: (size: number, up: boolean) => void;
+}
+
+export class StageEngine {
+  readonly THREE = THREE;
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly camera: THREE.PerspectiveCamera;
+  readonly paper: PaperTextures;
+  readonly bounds: Bounds;
+  readonly pieces: Piece[] = [];
+  readonly byId = new Map<string, Piece>();
+  /** 印刷精度（工具包的 setPrintScale）：镜头越近印得越细 */
+  readonly printK: number;
+  time = 0;
+  private host: HTMLElement;
+  private o: EngineOpts;
+  private fov: number;
+  private post: PaperPost | null = null;
+  private lights: ReturnType<typeof paperLights> | null = null;
+  private cur = { target: new THREE.Vector3(), dist: 30, pitch: 47, yaw: 0 };
+  private goal = { target: new THREE.Vector3(), dist: 30, pitch: 47, yaw: 0 };
+  private camSpeed = 2.6;
+  private shadowAt = new THREE.Vector3();
+  private focusGoal = new THREE.Vector3();
+  private steps: ((t: number, dt: number) => void)[] = [];
+  private frameHooks: (() => void)[] = [];
+  private ro: ResizeObserver | null = null;
+  private last = 0;
+  private sinceRender = 0;
+  private tier = 0;
+  private samples: number[] = [];
+  private tierAt = 0;
+  private started = false;
+  private disposed = false;
+  private rings = new Map<string, THREE.Mesh>();
+  private ringGeo = new THREE.RingGeometry(0.78, 1, 48);
+  private lean = P2.rng(7);
+  private turn = P2.rng(11);
+  private seq = 0;
+  private refCams: THREE.PerspectiveCamera[] = [];
+  private ray = new THREE.Raycaster();
+  private v = new THREE.Vector3();
+
+  constructor(host: HTMLElement, o: EngineOpts) {
+    this.host = host;
+    this.o = o;
+    this.bounds = o.bounds;
+    this.fov = o.fov ?? 26;
+    const r = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE.BasicShadowMap; // 工具包的软影子补丁读的是原始深度
+    Object.assign(r.domElement.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', display: 'block', touchAction: 'none' });
+    host.appendChild(r.domElement);
+    this.renderer = r;
+    this.scene.background = new THREE.Color(o.ground);
+    this.camera = new THREE.PerspectiveCamera(this.fov, 16 / 9, 5, 600);
+    this.setShot(o.shot, true);
+    this.placeCamera();
+    this.focusGoal.copy(this.cur.target);
+    // 印刷精度：按 1080 像素短边、开场镜头的距离算（工具包的做法），iPad 上最多 2 倍
+    this.printK = Math.min(2, Math.max(1, 1080 / (2 * o.shot.dist * Math.tan((this.fov / 2) * DEG)) / 35.4));
+    setPrintScale(this.printK);
+    this.paper = paperTextures(r, { color: o.stock ?? '#f7f0e2', seed: 4, unitsPerTile: 5, fibres: 1.5, mottle: 0.08, normalStrength: 3 });
+    for (const s of o.shots ?? [o.shot]) {
+      const c = new THREE.PerspectiveCamera(this.fov, REF, 5, 600);
+      this.place(c, new THREE.Vector3(...s.target), s.dist, s.pitch, s.yaw ?? 0);
+      this.refCams.push(c);
+    }
+  }
+
+  // ---------------------------------------------------------------- 地纸
+  /** 地纸：一整张比画面大得多的纸，draw 在上面画（跑道、草坪、小路……），再把纸纹乘进去 */
+  printGround(draw: (t: GroundTools) => void, { ppu = 22, seed = 20 } = {}) {
+    const G = this.bounds;
+    const gw = G.x1 - G.x0;
+    const gd = G.z1 - G.z0;
+    const W = Math.round(gw * ppu);
+    const H = Math.round(gd * ppu);
+    const rnd = P2.rng(seed);
+    // iPad 的显存有限：地纸最多约 6000 万像素
+    const k = Math.min(this.printK, 16000 / Math.max(W, H), Math.sqrt(6e7 / (W * H)));
+    const c = document.createElement('canvas');
+    c.width = Math.round(W * k);
+    c.height = Math.round(H * k);
+    const g = c.getContext('2d')!;
+    g.setTransform(k, 0, 0, k, 0, 0);
+    const X = (x: number) => (x - G.x0) * ppu;
+    const Z = (z: number) => (z - G.z0) * ppu;
+    g.fillStyle = this.o.ground;
+    g.fillRect(0, 0, W, H);
+    const washes = (cols: string[]) => {
+      const scales: [number, number, number, number][] = [
+        [60, 180, 460, 0.3],
+        [200, 50, 150, 0.2],
+        [700, 10, 34, 0.12],
+      ];
+      for (const [n, r0, r1, a] of scales)
+        for (let i = 0; i < n; i++) {
+          const x = rnd() * W;
+          const y = rnd() * H;
+          const r = r0 + rnd() * (r1 - r0);
+          const col = cols[Math.floor(rnd() * cols.length)];
+          const gr = g.createRadialGradient(x, y, 0, x, y, r);
+          gr.addColorStop(0, P2.rgba(col, a * 0.6));
+          gr.addColorStop(0.78, P2.rgba(col, a));
+          gr.addColorStop(0.9, P2.rgba(P2.shade(col, -0.15), a * 1.2));
+          gr.addColorStop(1, P2.rgba(col, 0));
+          g.fillStyle = gr;
+          g.fillRect(x - r, y - r, 2 * r, 2 * r);
+        }
+    };
+    const torn = (pts: [number, number][], fill: string, fringe = 'rgba(255,248,230,0.7)') => {
+      const out: [number, number][] = [];
+      for (let i = 0; i < pts.length; i++) {
+        const [x0, z0] = pts[i];
+        const [x1, z1] = pts[(i + 1) % pts.length];
+        const L = Math.hypot(x1 - x0, z1 - z0);
+        const n = Math.max(1, Math.ceil(L / 0.18));
+        for (let s = 0; s < n; s++) {
+          const t = s / n;
+          const j = (rnd() - 0.5) * 0.12 + Math.sin((x0 + z0 + t * L) * 1.7) * 0.05;
+          out.push([x0 + (x1 - x0) * t + j, z0 + (z1 - z0) * t + j]);
+        }
+      }
+      g.beginPath();
+      out.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))));
+      g.closePath();
+      g.fillStyle = fill;
+      g.fill();
+      g.strokeStyle = fringe; // 撕开的纸边那一圈白毛边
+      g.lineWidth = 0.15 * ppu;
+      g.stroke();
+    };
+    const line = (pts: [number, number][], w: number, col: string) => {
+      g.strokeStyle = col;
+      g.lineWidth = w * ppu;
+      g.lineCap = 'round';
+      g.lineJoin = 'round';
+      g.beginPath();
+      pts.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))));
+      g.stroke();
+    };
+    draw({ g, W, H, ppu, X, Z, rnd, washes, torn, line });
+    g.globalCompositeOperation = 'multiply';
+    g.fillStyle = g.createPattern(this.paper.sheet, 'repeat')!;
+    g.fillRect(0, 0, W, H);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    const nrm = this.paper.normalMap.clone();
+    nrm.repeat.set(gw / 5, gd / 5);
+    nrm.needsUpdate = true;
+    const mat = paperMaterial({ map: tex, normalMap: nrm, normalScale: 0.9 });
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(gw, gd), mat);
+    sheet.rotation.x = -Math.PI / 2;
+    sheet.position.set((G.x0 + G.x1) / 2, 0, (G.z0 + G.z1) / 2);
+    sheet.receiveShadow = true;
+    const far = this.paper.map.clone();
+    far.repeat.set(160, 160);
+    far.needsUpdate = true;
+    const beyond = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), paperMaterial({ color: this.o.ground, map: far }));
+    beyond.rotation.x = -Math.PI / 2;
+    beyond.position.y = -0.02;
+    beyond.receiveShadow = true;
+    this.scene.add(sheet, beyond);
+  }
+
+  // ---------------------------------------------------------------- 纸片
+  /** 面向镜头的朝向（按要去的镜头算） */
+  faceYaw(x: number, z: number) {
+    const c = this.goalPos();
+    return Math.atan2(c.x - x, c.z - z);
+  }
+  /** 立一张纸卡（或一个纸偶、一座纸房子）：先平躺在地上，rise / show 时立起来 */
+  piece(node: THREE.Object3D, o: PieceOpts): Piece {
+    const id = o.id || `p${++this.seq}`;
+    const yaw = o.yaw ?? this.faceYaw(o.x, o.z) + (this.turn() - 0.5) * 2 * 10 * DEG;
+    const size = Math.min(1, o.height / 12); // 越大的纸片立得越慢
+    const h = hinge(node, { at: new THREE.Vector3(o.x, 0.02 + (o.z - this.bounds.z0) * 0.0006, o.z), yaw, open: 0, size, rest: (this.lean() - 0.5) * 0.07 });
+    const p = new Piece(id, h, node, o, yaw);
+    p.order = (this.bounds.z1 - 13 - o.z) / 5 + this.lean() * 0.4; // 近处的压在上面，先立起来
+    h.group.userData.pieceId = id;
+    h.group.visible = !o.hidden;
+    this.scene.add(h.group);
+    this.pieces.push(p);
+    this.byId.set(id, p);
+    return p;
+  }
+  /** 拿掉一张纸片，释放它的显存 */
+  remove(id: string) {
+    const p = this.byId.get(id);
+    if (!p) return;
+    this.byId.delete(id);
+    this.pieces.splice(this.pieces.indexOf(p), 1);
+    this.focus(Array.from(this.rings.keys()).filter((k) => k !== id));
+    this.scene.remove(p.h.group);
+    const keep = new Set<THREE.Texture>([this.paper.map, this.paper.normalMap]);
+    p.h.group.traverse((obj) => {
+      const m = obj as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.geometry?.dispose();
+      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+        const mm = mat as THREE.MeshLambertMaterial;
+        for (const t of [mm.map, mm.normalMap, mm.alphaMap, mm.emissiveMap]) if (t && !keep.has(t)) t.dispose();
+        mat.dispose();
+      }
+    });
+  }
+  /** 一起立起来（近处的先）：等到最后一张差不多立好 */
+  async rise(list = this.pieces.filter((p) => p.shown), stagger = 0.09) {
+    if (!list.length) return;
+    const min = Math.min(...list.map((p) => p.order));
+    let maxDelay = 0;
+    for (const p of list) {
+      const d = 0.1 + (p.order - min) * stagger;
+      maxDelay = Math.max(maxDelay, d);
+      p.shown = true;
+      p.h.group.visible = true;
+      p.h.set(1, d);
+    }
+    this.o.onFlap?.(0.6, true);
+    await sleep((maxDelay + 0.7) * 1000);
+  }
+  /** 一起倒下去（和立起来的顺序相反，快一倍） */
+  async fall(list = this.pieces.filter((p) => p.shown), stagger = 0.045) {
+    if (!list.length) return;
+    const max = Math.max(...list.map((p) => p.order));
+    let maxDelay = 0;
+    for (const p of list) {
+      const d = (max - p.order) * stagger;
+      maxDelay = Math.max(maxDelay, d);
+      p.shown = false;
+      p.h.set(0, d);
+    }
+    this.o.onFlap?.(0.55, false);
+    await sleep((maxDelay + 0.55) * 1000);
+  }
+  /** 出场 / 退场 */
+  async show(id: string, on: boolean) {
+    const p = this.byId.get(id);
+    if (!p || p.shown === on) return;
+    p.shown = on;
+    if (on) p.h.group.visible = true;
+    p.h.set(on ? 1 : 0, 0);
+    this.o.onFlap?.(0.35, on);
+    await sleep(on ? 650 : 450);
+  }
+  /** 一下子立好 / 藏起来（往回跳步时） */
+  setShownNow(id: string, on: boolean) {
+    const p = this.byId.get(id);
+    if (!p) return;
+    p.shown = on;
+    p.h.reset(on ? 1 : 0);
+    p.h.group.visible = on;
+  }
+  /** 一下子挪到 (x, z) */
+  placeNow(id: string, x: number, z: number) {
+    const p = this.byId.get(id);
+    if (!p) return;
+    p.walk?.done();
+    p.walk = null;
+    p.x = x;
+    p.z = z;
+    p.h.group.position.x = x;
+    p.h.group.position.z = z;
+    p.gait = 0;
+    p.stride?.(p.walked, 0);
+    p.heading = p.headingGoal = p.yaw;
+    p.h.group.rotation.y = p.yaw;
+  }
+  /**
+   * 走过去（legs：迈腿走；不迈腿就是滑过去：车、纸船）。
+   * 纸偶只有正面和背面两张图：往旁边走时身子只侧过去一点（像纸偶戏里横着挪），往远处走时转过去露出背面
+   */
+  walkTo(id: string, x: number, z: number, ms = 1400, legs = true) {
+    const p = this.byId.get(id);
+    if (!p) return Promise.resolve();
+    p.walk?.done();
+    if (Math.hypot(x - p.x, z - p.z) < 0.05 || ms <= 0) {
+      this.placeNow(id, x, z);
+      return Promise.resolve();
+    }
+    return new Promise<void>((done) => {
+      p.walk = { fx: p.x, fz: p.z, tx: x, tz: z, t: 0, dur: ms / 1000, legs, done };
+      const face = this.faceYaw(p.x, p.z);
+      const rel = wrapA(Math.atan2(x - p.x, z - p.z) - face);
+      const lim = 0.6;
+      p.headingGoal = Math.abs(rel) <= Math.PI / 2 ? face + Math.max(-lim, Math.min(lim, rel)) : face + Math.PI + Math.max(-lim, Math.min(lim, wrapA(rel - Math.PI)));
+    });
+  }
+  /** 跳一下 */
+  /** 打开 / 合上翻盖；instant 直接摆到位 */
+  setOpen(id: string, on: boolean, instant = false) {
+    const p = this.byId.get(id);
+    if (!p?.open) return;
+    p.openGoal = on ? 1 : 0;
+    if (instant) {
+      p.openK = p.openGoal;
+      p.openV = 0;
+      p.open(p.openK);
+    }
+  }
+  hop(id: string) {
+    const p = this.byId.get(id);
+    if (!p || !p.shown) return Promise.resolve();
+    p.hopT = 0;
+    return sleep(650);
+  }
+  /** 谁在说话：轻轻晃（'' = 没人说） */
+  setTalk(id: string) {
+    for (const p of this.pieces) p.talk = p.id === id && !!id;
+    const p = id ? this.byId.get(id) : null;
+    if (p) this.focusGoal.set(p.x, p.height * 0.75, p.z);
+    else this.focusGoal.copy(this.goal.target);
+  }
+  /** 提醒孩子看这几样：脚下一圈光，一闪一闪 */
+  focus(ids: string[]) {
+    for (const [id, m] of this.rings) {
+      if (ids.includes(id)) continue;
+      this.scene.remove(m);
+      (m.material as THREE.Material).dispose();
+      this.rings.delete(id);
+    }
+    for (const id of ids) {
+      const p = this.byId.get(id);
+      if (!p || this.rings.has(id)) continue;
+      const m = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.8, depthWrite: false }));
+      m.rotation.x = -Math.PI / 2;
+      m.renderOrder = 2;
+      this.scene.add(m);
+      this.rings.set(id, m);
+    }
+  }
+  /** 点在屏幕 (clientX, clientY)：点中了哪张能点的纸片（没点正就找附近 60 像素以内最近的，小手指点不准） */
+  pickAt(clientX: number, clientY: number): string | null {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = -((clientY - rect.top) / rect.height) * 2 + 1;
+    const cand = this.pieces.filter((p) => p.pick && p.shown && p.h.p > 0.5);
+    this.ray.setFromCamera(new THREE.Vector2(nx, ny), this.camera);
+    const hits = this.ray.intersectObjects(
+      cand.map((p) => p.h.group),
+      true,
+    );
+    for (const hit of hits) {
+      for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) if (o.userData.pieceId) return o.userData.pieceId as string;
+    }
+    let best: string | null = null;
+    let bestD = 60;
+    for (const p of cand) {
+      const s = this.project(p.id, 0.5);
+      if (!s) continue;
+      const d = Math.hypot(s.x - (clientX - rect.left), s.y - (clientY - rect.top));
+      if (d < bestD) {
+        bestD = d;
+        best = p.id;
+      }
+    }
+    return best;
+  }
+  /** 纸片上某个高度（k × 身高）在画面上的位置（相对画布左上角，CSS 像素）；在镜头后面返回 null */
+  project(id: string, k = 1.05): { x: number; y: number } | null {
+    const p = this.byId.get(id);
+    if (!p || !p.h.group.visible) return null;
+    const pos = p.h.group.position;
+    this.v.set(pos.x, pos.y + p.height * k * Math.max(0, p.h.p) + p.hopY, pos.z).project(this.camera);
+    if (this.v.z > 1) return null;
+    const el = this.renderer.domElement;
+    return { x: ((this.v.x + 1) / 2) * el.clientWidth, y: ((1 - this.v.y) / 2) * el.clientHeight };
+  }
+  /** (x, z) 在不在某个镜头的画面里（margin 留边，y 按多高的东西算）：只在看得到的地方摆东西 */
+  inView(x: number, z: number, m = 0.12, y = 1) {
+    return this.refCams.some((c) => {
+      this.v.set(x, y, z).project(c);
+      return Math.abs(this.v.x) < 1 + 2 * m && this.v.y > -1 - m && this.v.y < 1 + m && this.v.z < 1;
+    });
+  }
+  /** 地面上屏幕位置 (sx, sy)（-1～1）对应的点，按开场镜头（16:9）：沿画面下边放大的虚化前景 */
+  groundAt(sx: number, sy: number) {
+    const c = this.refCams[0];
+    this.ray.setFromCamera(new THREE.Vector2(sx, sy), c);
+    const p = new THREE.Vector3();
+    return this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), p) ? p : null;
+  }
+  /** 每帧调用（旗子飘、水波……） */
+  onStep(fn: (t: number, dt: number) => void) {
+    this.steps.push(fn);
+  }
+  /** 每次画完一帧调用（StageView 摆名字牌、气泡） */
+  onFrame(fn: () => void) {
+    this.frameHooks.push(fn);
+  }
+
+  // ---------------------------------------------------------------- 镜头
+  /** 换镜头（instant：一下子切过去；不然慢慢移过去） */
+  setShot(s: Shot, instant = false) {
+    this.goal.target.set(...s.target);
+    this.goal.dist = s.dist;
+    this.goal.pitch = s.pitch;
+    this.goal.yaw = s.yaw ?? 0;
+    this.focusGoal.copy(this.goal.target);
+    if (instant) {
+      this.cur.target.copy(this.goal.target);
+      this.cur.dist = s.dist;
+      this.cur.pitch = s.pitch;
+      this.cur.yaw = this.goal.yaw;
+    }
+  }
+  private goalPos() {
+    const { target: t, dist, pitch, yaw } = this.goal;
+    const y = yaw * DEG;
+    const p = pitch * DEG;
+    return new THREE.Vector3(t.x + Math.sin(y) * Math.cos(p) * dist, t.y + Math.sin(p) * dist, t.z + Math.cos(y) * Math.cos(p) * dist);
+  }
+  private place(cam: THREE.PerspectiveCamera, t: THREE.Vector3, dist: number, pitchDeg: number, yawDeg: number) {
+    const y = yawDeg * DEG;
+    const p = pitchDeg * DEG;
+    cam.position.set(t.x + Math.sin(y) * Math.cos(p) * dist, t.y + Math.sin(p) * dist, t.z + Math.cos(y) * Math.cos(p) * dist);
+    cam.lookAt(t);
+    cam.updateMatrixWorld();
+  }
+  private placeCamera() {
+    const c = this.cur;
+    // 镜头轻轻飘一点，像手持微距
+    this.place(this.camera, c.target, c.dist, c.pitch + Math.sin(this.time * 0.17) * 0.3, c.yaw + Math.sin(this.time * 0.21) * 0.5);
+  }
+
+  // ---------------------------------------------------------------- 开始、每帧、画质
+  /** 灯光、镜头后期都准备好，开始画（场景摆好以后调一次） */
+  start() {
+    if (this.started) return;
+    this.started = true;
+    const L = {
+      keyDir: [-0.8, 0.95, 0.55],
+      key: '#ffdcb2',
+      keyIntensity: 3.0,
+      fill: '#f2dcc2',
+      fillIntensity: 0.8,
+      fillDir: [0.45, 0.5, 1.0],
+      sky: '#fff0da',
+      ground: '#b39a78',
+      skyIntensity: 0.42,
+      shadowExtent: 50,
+      distance: 100,
+      mapSize: TIERS[0].shadow,
+      leak: '#a0602c',
+      softness: 0.26,
+      maxPenumbra: 1.4,
+      ...this.o.light,
+    } as Record<string, unknown> & { leak: string; softness: number; maxPenumbra: number };
+    this.lights = paperLights(this.scene, { ...L, target: this.cur.target.clone() });
+    PAPER_LIGHT.leak.value.set(L.leak);
+    enableSoftShadows(this.lights.key, { softness: L.softness, maxPenumbra: L.maxPenumbra });
+    this.shadowAt.copy(this.cur.target);
+    fitShadow(this.lights, this.shadowAt);
+    this.post = new PaperPost(this.renderer, this.scene, this.camera, {
+      haze: '#d8bf8e',
+      hazeStart: 34,
+      hazeEnd: 95,
+      hazeAmount: 0.3,
+      focusBand: 0.3,
+      ramp: 0.3,
+      maxBlur: 18,
+      tint: [1.03, 0.985, 0.98],
+      saturation: 0.96,
+      greenDesat: 0.3,
+      exposure: 0.82,
+      contrast: 1.18,
+      vignette: 0.03,
+      ...this.o.lens,
+    });
+    this.post.focus.copy(this.focusGoal);
+    this.ro = new ResizeObserver(() => this.resize());
+    this.ro.observe(this.host);
+    this.resize();
+    this.last = performance.now();
+    this.renderer.setAnimationLoop(this.loop);
+  }
+  private resize() {
+    if (this.disposed || !this.post) return;
+    const w = Math.max(2, this.host.clientWidth);
+    const h = Math.max(2, this.host.clientHeight);
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, TIERS[this.tier].pr));
+    this.renderer.setSize(w, h, false);
+    const L = lensFor(this.fov, w / h);
+    this.camera.aspect = w / h;
+    this.camera.fov = L.fovY;
+    this.camera.updateProjectionMatrix();
+    this.post.setSize(w, h);
+    this.post.bandScale = 1 / L.tall;
+    this.post.magnify = L.mag;
+    this.sinceRender = 1;
+  }
+  private setTier(t: number) {
+    if (t === this.tier || t >= TIERS.length || !this.post || !this.lights) return;
+    this.tier = t;
+    const T = TIERS[t];
+    this.post.o.taps = T.taps;
+    const sh = this.lights.key.shadow;
+    if (sh.mapSize.x !== T.shadow) {
+      sh.mapSize.set(T.shadow, T.shadow);
+      sh.map?.dispose();
+      (sh as unknown as { map: unknown }).map = null;
+    }
+    this.resize();
+  }
+  /** 有东西在动（纸片在立 / 倒、有人在走、镜头在移、在说话、在提醒）：每帧都画；不然每秒画 20 帧（风吹、旗子飘） */
+  private busy() {
+    if (this.rings.size) return true;
+    for (const p of this.pieces) if (p.walk || p.hopT >= 0 || p.talk || p.h.pending || Math.abs(p.h.p - p.h.open) > 0.003 || (p.open && (Math.abs(p.openK - p.openGoal) > 0.002 || Math.abs(p.openV) > 0.01))) return true;
+    const c = this.cur;
+    const g = this.goal;
+    return c.target.distanceTo(g.target) > 0.01 || Math.abs(c.dist - g.dist) > 0.01 || Math.abs(c.pitch - g.pitch) > 0.01 || Math.abs(c.yaw - g.yaw) > 0.01;
+  }
+  private loop = (now: number) => {
+    const raw = (now - this.last) / 1000;
+    const dt = Math.min(0.05, Math.max(0, raw));
+    this.last = now;
+    this.step(dt);
+    const busy = this.busy();
+    this.sinceRender += dt;
+    if (!busy && this.sinceRender < 1 / 20) return;
+    if (busy && this.sinceRender < 0.1) this.measure(raw);
+    this.sinceRender = 0;
+    this.render();
+  };
+  /** 连续每帧都画的时候量一量：平均慢于每秒 34 帧就降一档画质（3 秒内不连降） */
+  private measure(dt: number) {
+    if (dt <= 0 || dt > 0.25) return;
+    this.samples.push(dt);
+    if (this.samples.length < 60) return;
+    const avg = this.samples.reduce((a, b) => a + b, 0) / this.samples.length;
+    this.samples = [];
+    if (avg > 1 / 34 && this.time - this.tierAt > 3) {
+      this.tierAt = this.time;
+      this.setTier(this.tier + 1);
+    }
+  }
+  private step(dt: number) {
+    this.time += dt;
+    const t = this.time;
+    const hh = this.o.heroHeight ?? 3.8;
+    for (const p of this.pieces) {
+      p.h.update(dt);
+      p.h.sway = p.sway ? windSway(t, p.x, p.z, { amp: 1.6 * p.sway, heroHeight: hh }) : 0;
+      if (!p.shown && p.h.p < 0.02 && !p.h.pending) p.h.group.visible = false;
+      const w = p.walk;
+      if (w) {
+        w.t += dt;
+        const u = Math.min(1, w.t / w.dur);
+        const e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
+        const nx = w.fx + (w.tx - w.fx) * e;
+        const nz = w.fz + (w.tz - w.fz) * e;
+        p.walked += Math.hypot(nx - p.x, nz - p.z);
+        p.x = nx;
+        p.z = nz;
+        p.h.group.position.x = nx;
+        p.h.group.position.z = nz;
+        if (u >= 1) {
+          p.walk = null;
+          p.yaw = this.faceYaw(nx, nz) + (this.turn() - 0.5) * 0.3;
+          p.headingGoal = p.yaw;
+          w.done();
+        }
+      }
+      if (p.stride) {
+        const want = p.walk?.legs ? 1 : 0;
+        p.gait += (want - p.gait) * (1 - Math.exp(-dt * 10));
+        if (p.gait > 0.002 || want) p.stride(p.walked, p.gait);
+      }
+      if (Math.abs(wrapA(p.headingGoal - p.heading)) > 1e-4) {
+        p.heading = wrapA(p.heading + wrapA(p.headingGoal - p.heading) * (1 - Math.exp(-dt * 8)));
+        p.h.group.rotation.y = p.heading;
+      }
+      if (p.hopT >= 0) {
+        p.hopT += dt;
+        const k = p.hopT;
+        p.hopY = k < 0.5 ? Math.sin((Math.PI * k) / 0.5) * 0.9 : k < 0.65 ? Math.sin((Math.PI * (k - 0.5)) / 0.15) * 0.12 : 0;
+        if (k >= 0.65) p.hopT = -1;
+        p.h.group.position.y = 0.02 + (p.z - this.bounds.z0) * 0.0006 + p.hopY;
+      }
+      // 翻盖：纸的弹簧（打开时冲过头一点再停住，合上时少晃）
+      if (p.open && (Math.abs(p.openK - p.openGoal) > 1e-4 || Math.abs(p.openV) > 1e-3)) {
+        const opening = p.openGoal > 0.5;
+        const kS = opening ? 70 : 90;
+        const kD = opening ? 9 : 15;
+        for (let i = 0, n = Math.ceil(dt / 0.008); i < n; i++) {
+          const h = dt / n;
+          p.openV += (kS * (p.openGoal - p.openK) - kD * p.openV) * h;
+          p.openK += p.openV * h;
+        }
+        if (Math.abs(p.openK - p.openGoal) < 1e-4 && Math.abs(p.openV) < 1e-3) {
+          p.openK = p.openGoal;
+          p.openV = 0;
+        }
+        p.open(p.openK);
+      }
+      // 说话：身子轻轻左右晃、上下点
+      const n = p.node;
+      if (p.talk) {
+        n.rotation.z = Math.sin(t * 9) * 0.035;
+        n.position.y = Math.abs(Math.sin(t * 9)) * 0.06;
+      } else if (n.rotation.z || n.position.y) {
+        n.rotation.z *= 0.8;
+        n.position.y *= 0.8;
+        if (Math.abs(n.rotation.z) < 1e-4) n.rotation.z = n.position.y = 0;
+      }
+      if (p.talk) this.focusGoal.set(p.x, p.height * 0.75, p.z);
+    }
+    // 提醒的光圈跟着纸片走
+    for (const [id, m] of this.rings) {
+      const p = this.byId.get(id);
+      if (!p) continue;
+      const r = Math.max(0.9, Math.min(3, p.height * 0.32)) * (1 + Math.sin(t * 5) * 0.1);
+      m.scale.set(r, r, r);
+      m.position.set(p.x, 0.05, p.z);
+      (m.material as THREE.MeshBasicMaterial).opacity = 0.72 + Math.sin(t * 5) * 0.22;
+      m.visible = p.h.group.visible;
+    }
+    for (const fn of this.steps) fn(t, dt);
+    // 镜头：慢慢移向要去的镜头
+    const k = 1 - Math.exp(-dt * this.camSpeed);
+    const c = this.cur;
+    const g = this.goal;
+    c.target.lerp(g.target, k);
+    c.dist += (g.dist - c.dist) * k;
+    c.pitch += (g.pitch - c.pitch) * k;
+    c.yaw += (g.yaw - c.yaw) * k;
+    this.placeCamera();
+    if (this.lights && c.target.distanceTo(this.shadowAt) > 2) {
+      this.shadowAt.copy(c.target);
+      fitShadow(this.lights, this.shadowAt);
+    }
+    if (this.post) this.post.focus.lerp(this.focusGoal, 1 - Math.exp(-dt * 4));
+  }
+  private render() {
+    if (!this.post) return;
+    this.post.render(this.time);
+    for (const fn of this.frameHooks) fn();
+  }
+  /** 快进 sec 秒并画一帧（测试截图用：不等真实时间） */
+  advance(sec: number, fps = 30) {
+    const n = Math.max(1, Math.round(sec * fps));
+    for (let i = 0; i < n; i++) this.step(sec / n);
+    this.render();
+  }
+
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.renderer.setAnimationLoop(null);
+    this.ro?.disconnect();
+    for (const id of Array.from(this.byId.keys())) this.remove(id);
+    this.focus([]);
+    this.scene.traverse((obj) => {
+      const m = obj as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.geometry?.dispose();
+      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+        const mm = mat as THREE.MeshLambertMaterial;
+        mm.map?.dispose();
+        mm.normalMap?.dispose();
+        mat.dispose();
+      }
+    });
+    this.ringGeo.dispose();
+    this.paper.map.dispose();
+    this.paper.normalMap.dispose();
+    this.lights?.key.shadow.map?.dispose();
+    this.post?.dispose();
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+    this.renderer.domElement.remove();
+  }
+}

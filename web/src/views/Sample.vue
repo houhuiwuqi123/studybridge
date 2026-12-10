@@ -10,6 +10,7 @@
 /**
  * 图画书直达页（不用课本数据）：
  *   #/sample            样课《观察物体》，看翻书和插图效果
+ *   #/sample?stage=1    3D 纸艺舞台样课《我是中国人》（校园操场，2026-12-09）
  *   #/sample?story=12&t=令牌   预览后台生成的故事课（还没确认的要带后台签的限时令牌，后台「课程库」里点“预览”打开这里）
  * 正式入口还是课本里的那一课。朗读用孩子学习助手设置的声音（家长在「学习助手」里选，或录家人的声音）。
  */
@@ -43,12 +44,18 @@ watch(
 const storyId = computed(() => Number(route.query.story) || 0);
 const lesson = shallowRef<PopLesson | null>(null);
 const error = ref('');
-const sub = computed(() => (storyId.value ? '故事课预览' : '图画书样课'));
+const stage = computed(() => !!route.query.stage);
+const sub = computed(() => (storyId.value ? '故事课预览' : stage.value ? '3D 舞台样课' : '图画书样课'));
 watch(
-    storyId,
-    async (id) => {
+    [storyId, stage],
+    async ([id, st]) => {
         lesson.value = null;
         error.value = '';
+        if (!id && st) {
+            // 3D 舞台的样课和场景一起按需加载
+            lesson.value = (await import('@/book/lessons/stage-sample')).stageSampleLesson;
+            return;
+        }
         if (!id) {
             lesson.value = observeLesson;
             return;
