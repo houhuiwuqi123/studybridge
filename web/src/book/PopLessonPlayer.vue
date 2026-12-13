@@ -1,5 +1,5 @@
 <template>
-    <div class="pop-player">
+    <div class="pop-player" @pointerdown.capture="onPointer" @pointerup.capture="unlockFx">
         <StageView v-if="stage" ref="bookRef" :scene="stage" :title="lesson.title" :sub="sub" @ready="openBook" @tap="onTap" @swipe="onSwipe" />
         <Book v-else ref="bookRef" :cover-color="coverColor" :captions="captions" :picture="picture" @open="openBook" @tap="onTap" @swipe="onSwipe">
             <template #cover>
@@ -21,11 +21,8 @@
                 🎒<i v-for="x in runner.st.bag" :key="x.name">{{ x.emoji }}</i>
             </span>
         </div>
-        <transition name="got">
-            <div v-if="runner.st.justGot" class="got">
-                <small>放进书包</small><b>{{ runner.st.justGot.emoji }} {{ runner.st.justGot.name }}</b>
-            </div>
-        </transition>
+        <GotCard :item="runner.st.justGot" @close="runner.closeGot()" />
+        <FxLayer ref="fxRef" />
         <LessonBar v-if="runner.st.lesson" :runner="runner" :avatar="picture ? '' : helper" :compact="picture" :float-say="picture && onLesson && !atHome" />
     </div>
 </template>
@@ -34,8 +31,11 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import Book from './Book.vue';
 import LessonBar from './lessons/LessonBar.vue';
+import FxLayer from './FxLayer.vue';
+import GotCard from './GotCard.vue';
+import { sfxRight, sfxWrong, unlockFx } from './fx-sound';
 import { lessonSpreads } from './chapters';
-import { useRunner, type BookApi } from './lessons/runner';
+import { useRunner, type BookApi, type Fx } from './lessons/runner';
 import { stopSpeak } from '@/utils/speech';
 import type { PopLesson, Spread } from './types';
 
@@ -104,8 +104,22 @@ function showHint(text: string) {
     hintTimer = window.setTimeout(() => (hint.value = ''), 2500);
 }
 
+// ---------------------------------------------------------------- 互动反馈：在孩子刚点的地方闪光 / 出红叉，配音效
+const fxRef = ref<InstanceType<typeof FxLayer> | null>(null);
+let lastPt = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+function onPointer(e: PointerEvent) {
+    lastPt = { x: e.clientX, y: e.clientY };
+    unlockFx(); // iPad 要点过屏幕才能出声
+}
+function playFx(kind: Fx) {
+    fxRef.value?.burst(kind, lastPt.x, lastPt.y);
+    if (kind === 'bad') sfxWrong();
+    else sfxRight(kind === 'good');
+}
+
 const runner = useRunner(() => bookRef.value, {
     voice: () => props.voice,
+    fx: playFx,
     goSpread: async (i, dir) => {
         if (!bookRef.value) return;
         if (i >= pages.value.length) {
@@ -225,54 +239,6 @@ button.tab {
     from {
         transform: scale(0.2);
     }
-}
-.got {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 16%;
-    width: fit-content;
-    margin: 0 auto;
-    z-index: 40;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    padding: 14px 30px 16px;
-    border-radius: 20px;
-    background: #fff4c9;
-    box-shadow:
-        0 4px 0 #eedc9a,
-        0 14px 30px rgba(70, 45, 20, 0.3);
-    color: #3a2c1c;
-    pointer-events: none;
-}
-.got small {
-    font-size: 16px;
-    font-weight: 800;
-    color: #9a7a58;
-}
-.got b {
-    font-size: 30px;
-}
-.got-enter-active {
-    transition:
-        opacity 0.25s,
-        transform 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
-}
-.got-leave-active {
-    transition:
-        opacity 0.4s,
-        transform 0.6s ease-in;
-}
-.got-enter-from {
-    opacity: 0;
-    transform: scale(0.6);
-}
-/* 飞进左上角的书包 */
-.got-leave-to {
-    opacity: 0;
-    transform: translate(-38vw, -12vh) scale(0.3);
 }
 .cover {
     position: absolute;

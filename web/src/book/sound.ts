@@ -9,6 +9,11 @@ import { useTutorStore } from '@/store/tutor';
 let sfx: PaperSound | null = null;
 let lessonMuted = false;
 
+/** 课上的音效音量（0 = 不响：家长关了音效、点了静音、课上点了静音） */
+export function fxVolume() {
+  return lessonMuted ? 0 : volume();
+}
+
 function volume() {
   try {
     const t = useTutorStore();

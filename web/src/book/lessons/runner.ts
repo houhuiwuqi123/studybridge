@@ -41,7 +41,14 @@ const RIGHT = ['答对啦！', '完全正确！', '你真会观察！'];
  *   互动模式：遇到任务停下来等孩子动手（转书、掀翻盖、拧转盘……），遇到提问等孩子选，一页讲完等孩子翻页；
  *   讲座模式：任务替孩子做、提问倒数 3 秒公布答案，自动翻页。切换模式马上生效。
  */
-export function useRunner(getBook: () => BookApi | null, opts: { voice: () => string; goSpread: (i: number, dir: 1 | -1) => Promise<void> }) {
+/** 互动反馈（播放器在孩子刚点的地方演）：good 点对（闪光 + 掌声）、small 找到一样（只闪光）、bad 点错（红叉 + 打断的蜂鸣） */
+export type Fx = 'good' | 'small' | 'bad';
+
+export function useRunner(
+  getBook: () => BookApi | null,
+  opts: { voice: () => string; goSpread: (i: number, dir: 1 | -1) => Promise<void>; fx?: (kind: Fx) => void },
+) {
+  const fx = (k: Fx) => opts.fx?.(k);
   // 新的一课声音是开着的（上一课的静音不带过来）
   setPaperMuted(false);
   const st = reactive({
@@ -80,10 +87,13 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
   function gain(a: { emoji: string; name: string }, show: boolean) {
     if (!st.bag.some((x) => x.name === a.name)) st.bag.push({ emoji: a.emoji, name: a.name });
     if (!show) return;
+    // 全屏出一张卡（GotCard），2 秒后出名字；点一下或 5.2 秒后收进书包
     st.justGot = { emoji: a.emoji, name: a.name };
     clearTimeout(gotTimer);
-    gotTimer = window.setTimeout(() => (st.justGot = null), 2200);
+    gotTimer = window.setTimeout(() => (st.justGot = null), 5200);
   }
+  /** 点一点：点错了几次（每个任务重新数） */
+  let tapMiss = 0;
   /** 到第 si 页第 k 步之前，书包里该有的东西（往回翻、跳步时重新算） */
   function bagAt(lesson: PopLesson, si: number, k: number) {
     st.bag = [];
@@ -211,7 +221,11 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
     else if (a.op === 'show' || a.op === 'hide') await guard(b.show(a.id, a.op === 'show'));
     else if (a.op === 'hop') await guard(b.hop(a.id));
     else if (a.op === 'wait') await sleep(a.ms);
-    else if (a.op === 'gain') gain(a, true);
+    else if (a.op === 'gain') {
+      // 等卡片收进书包再往下演
+      gain(a, true);
+      await until(() => !st.justGot);
+    }
     else b.opened[a.id] = a.op === 'open';
   }
   /** 往回跳步 / 从中间开始讲：前面几步的动作直接摆到结果 */
@@ -249,10 +263,23 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
     if (onEnd) window.setTimeout(fin, 9000 + text.length * 400);
   }
 
+  /** 点一点时点错了：红叉 + 蜂鸣，打断正在说的话；第一次说一句提示，第二次起要点的那个跳一下、一闪一闪 */
+  function wrongTap(t: Extract<PopTask, { type: 'tap' }>) {
+    fx('bad');
+    stopSpeak();
+    tapMiss++;
+    const b = getBook();
+    if (tapMiss === 1) aside(`不是这个哦，${t.hint}。`);
+    else if (b) {
+      b.focus = [t.id];
+      void guard(b.hop(t.id)).catch(() => undefined);
+    }
+  }
+
   // ---------------------------------------------------------------- 找一找
   /**
    * 角色一样一样地要，孩子在画面里点（参考 Papermorph 的 listen-and-find）：
-   *   点到别的：那样东西跳一下、头上冒出名字、念出来，再问一遍（从不说“错”）；错第 2 次要找的跳一下，第 3 次起一闪一闪；
+   *   点到别的：出红叉、响一声蜂鸣（onTap 里），那样东西跳一下、头上冒出名字、念出来，再问一遍；错第 2 次要找的跳一下，第 3 次起一闪一闪；
    *   5 秒没动静要找的跳一下，20 秒还没找到角色说“看，在这儿！”算找到（不会卡住）；讲座模式直接一个个指出来
    */
   async function runFind(t: Extract<PopTask, { type: 'find' }>, who: string) {
@@ -370,6 +397,7 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
       }
       st.task = null;
       if (st.mode === 'interactive') {
+        fx('good');
         st.praise = '全都找到啦！';
         await say(st.praise);
       }
@@ -379,6 +407,7 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
         st.task = t;
         st.phase = 'task';
         st.tapped = '';
+        tapMiss = 0;
         // 拉条停在不对的格子上：停稳了（0.6 秒）就说说为什么不对
         let stopWrong: (() => void) | null = null;
         if (t.type === 'set' && t.wrong) {
@@ -409,7 +438,10 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
         } finally {
           stopWrong?.();
         }
-        if (!taskDone(t)) await doTask(t);
+        // 孩子自己做到的：闪光 + 掌声（点一点在 onTap 里已经演过了）
+        const byKid = taskDone(t);
+        if (!byKid) await doTask(t);
+        else if (t.type !== 'tap') fx('good');
         st.task = null;
         if (st.mode === 'interactive') {
           st.praise = pickOne(PRAISE);
@@ -522,6 +554,8 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
       st.phase = 'idle';
       st.playing = false;
       st.say = '';
+      clearTimeout(gotTimer);
+      st.justGot = null;
     },
     pause() {
       interrupt();
@@ -561,7 +595,11 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
       const q = st.ask;
       if (!q || st.revealed || st.picked === q.answer) return;
       st.picked = i;
-      if (i === q.answer) return;
+      if (i === q.answer) {
+        fx('good');
+        return;
+      }
+      fx('bad');
       st.wrong++;
       const w = q.wrong?.[i];
       const e = epoch;
@@ -586,7 +624,24 @@ export function useRunner(getBook: () => BookApi | null, opts: { voice: () => st
       else after();
     },
     onTap(id?: string) {
-      if (id) st.tapped = id;
+      if (!id) return;
+      const t = st.task;
+      if (t && st.phase === 'task' && st.mode === 'interactive') {
+        if (t.type === 'tap') {
+          if (id === t.id) fx('good');
+          else wrongTap(t);
+        } else if (t.type === 'find') {
+          const want = t.asks.find((x) => !st.found.includes(x));
+          if (id === want) fx('small');
+          else if (t.things.some((x) => x.id === id)) fx('bad');
+        }
+      }
+      st.tapped = id;
+    },
+    /** 卡片名字出来以后孩子点一下：收进书包，接着讲 */
+    closeGot() {
+      clearTimeout(gotTimer);
+      st.justGot = null;
     },
   };
 }
