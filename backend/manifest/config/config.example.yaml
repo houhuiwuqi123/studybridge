@@ -59,6 +59,9 @@ app:
     local:
       enabled: true
       url: "http://127.0.0.1:8006"
+    # 故事课声音提前合成（CosyVoice 3，voice/cosyvoice，./local.sh cosy-setup 安装）：只在做故事课的电脑上开，线上服务器不用
+    cosyvoice:
+      url: "http://127.0.0.1:8007"
     # 微软 Azure 语音服务（推荐）：晓晓、云希等 Neural 声音，能按角色指定说话风格；在 Azure 门户创建“语音服务”拿 key 和区域
     azure:
       key: ""

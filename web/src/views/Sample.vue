@@ -64,7 +64,7 @@ watch(
             // 后台点“预览”打开的新标签页可能还没有孩子端的登录：等体验账号领到再取（不然第一次打开显示“请先登录”）
             await kid.load();
             const r = await storyGet(id, String(route.query.t || ''));
-            lesson.value = storyLesson(r.script, `story:${id}`, r.book_key.split('|')[1] || 'math');
+            lesson.value = storyLesson(r.script, `story:${id}`, r.book_key.split('|')[1] || 'math', r.voice);
             if (!lesson.value) error.value = '这个故事的脚本有问题，一页都演不了，请回后台重新生成';
         } catch (e) {
             error.value = (e as Error)?.message || '取不到这个故事';

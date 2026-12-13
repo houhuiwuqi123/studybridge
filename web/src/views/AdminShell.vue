@@ -169,7 +169,7 @@ provide('sb-pop-course', {
             if (!row) return fallback();
             storyGet(row.id)
                 .then((r) => {
-                    const lesson = storyLesson(r.script, `story:${r.id}`, subject);
+                    const lesson = storyLesson(r.script, `story:${r.id}`, subject, r.voice);
                     if (!lesson) return fallback();
                     pop.value = { lesson, emoji: '📖', sub: '一个图画书故事', homework: lesson.homework.length > 0, resolve };
                 })

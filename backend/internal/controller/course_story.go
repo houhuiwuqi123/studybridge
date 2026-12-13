@@ -9,6 +9,7 @@ import (
 
 	"studybridge/internal/library/resp"
 	"studybridge/internal/service/course"
+	"studybridge/internal/service/tts"
 )
 
 // 课本的图画书故事课（2026-12-07）：大模型把一课写成一个连着的故事，孩子端图画书演出来
@@ -54,8 +55,10 @@ func CourseStoryList(r *ghttp.Request) (any, error) {
 		for i := range list {
 			list[i].Scenes, list[i].Notes, list[i].Error, list[i].Model, list[i].HasOutline = "", "", "", "", false
 		}
+	} else {
+		course.FillVoiceStat(ctx, list)
 	}
-	return g.Map{"list": list, "editable": a.manage, "model_ready": a.manage && modelReady(ctx)}, nil
+	return g.Map{"list": list, "editable": a.manage, "model_ready": a.manage && modelReady(ctx), "cosy_ready": a.manage && tts.CosyReady(ctx)}, nil
 }
 
 // CourseStoryGet GET course/story/get?id=：一个故事课的脚本（script 是 JSON 字符串）
@@ -78,7 +81,36 @@ func CourseStoryGet(r *ghttp.Request) (any, error) {
 	if !a.manage {
 		row.Outline, row.Notes, row.Scenes, row.Error, row.Model = "", "", "", "", ""
 	}
+	row.Voice = course.StoryVoiceMap(r.Context(), row.Script)
 	return row, nil
+}
+
+// CourseStoryVoice POST course/story/voice {id}：把这一课排进声音合成队列（本地语音服务装了 CosyVoice 才行；确认时会自动排）
+func CourseStoryVoice(r *ghttp.Request) (any, error) {
+	a, err := accessOf(r)
+	if err != nil {
+		return nil, err
+	}
+	if !a.manage {
+		return nil, resp.Fail("没有编辑故事课的权限")
+	}
+	var in struct {
+		Id int64 `json:"id"`
+	}
+	if err := json.Unmarshal(r.GetBody(), &in); err != nil || in.Id <= 0 {
+		return nil, resp.Fail("参数不对")
+	}
+	row, err := course.LoadStory(r.Context(), in.Id)
+	if err != nil {
+		return nil, err
+	}
+	if row == nil || row.Status != "done" {
+		return nil, resp.Fail("这个故事还没写好")
+	}
+	if err := course.QueueStoryVoice(r.Context(), in.Id); err != nil {
+		return nil, resp.Fail(err.Error())
+	}
+	return course.StoryVoiceStatus(r.Context(), in.Id, row.Script), nil
 }
 
 // CourseStoryOutline GET course/story/outline?id=：拆解单（故事没写成也可能有：拆好了、写故事时失败）

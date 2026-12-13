@@ -168,6 +168,7 @@ func Run(ctx context.Context) error {
 			group.POST("/course/story/outline/save", resp.H(c.CourseStoryOutlineSave))
 			group.POST("/course/story/make", resp.H(c.CourseStoryMake))
 			group.POST("/course/story/save", resp.H(c.CourseStorySave))
+			group.POST("/course/story/voice", resp.H(c.CourseStoryVoice))
 			group.GET("/course/story/export", resp.H(c.CourseStoryExport))
 			group.POST("/course/story/import", resp.H(c.CourseStoryImport))
 			group.GET("/course/lesson/talk", resp.H(c.CourseLessonTalk))

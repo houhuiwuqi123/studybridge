@@ -7,6 +7,8 @@
 #   ./local.sh restart    重启（改了 Go 代码后用它：自动重新编译）
 #   ./local.sh status     状态 + 端口 + 接口自检
 #   ./local.sh voice-setup  安装 / 重新编译本地语音服务（Go 程序 + 约 600MB 模型；改了 voice/ 的代码也用它）
+#   ./local.sh cosy-setup   安装故事课声音合成服务（CosyVoice 3，约 1.7GB 模型；纯 Go 不用 C 编译器）：
+#                           装了以后 start 会一起启动（:8007），后台确认一课就在后台一句句合成这一课的声音
 #
 # 编译和运行都放在低优先级，Go 编译最多 2 个并发：不占满本机 CPU。
 # 后端配置：backend/manifest/config/config.yaml（不提交；第一次用从 config.example.yaml 复制）。日志：.run/*.log，框架日志 backend/logs
@@ -27,6 +29,8 @@ KID_KEY="$(basename "$ROOT").web.node_modules.vite"
 KID_PORT="${KID_PORT:-5190}"
 VOICE="$ROOT/voice"
 VOICE_PORT="${VOICE_PORT:-8006}"
+# 故事课声音合成（voice/cosyvoice，CosyVoice 3，可选）
+COSY_PORT="${COSY_PORT:-8007}"
 LINE="----------------------------------------------------------------------------------------"
 mkdir -p "$RUN"
 
@@ -181,7 +185,7 @@ start_voice() {
     warn "端口 $VOICE_PORT 被别的程序占着（PID $pid），本地语音服务没有启动：朗读用浏览器语音"; return 0
   fi
   if ! voice_ready; then warn "本地语音服务还没安装（./local.sh voice-setup 一次）：朗读先用浏览器语音"; return 0; fi
-  if [ -n "$(find "$VOICE" -maxdepth 3 \( -name '*.go' -o -name go.mod \) -newer "$(voice_bin)" -not -path '*/models/*' 2>/dev/null | head -1)" ]; then
+  if [ -n "$(find "$VOICE" -maxdepth 3 \( -name '*.go' -o -name go.mod \) -newer "$(voice_bin)" -not -path '*/models/*' -not -path '*/cosyvoice/*' 2>/dev/null | head -1)" ]; then
     warn "voice/ 的代码改过了，还在用旧的语音程序：./local.sh voice-setup 重新编译"
   fi
   if [ "$OS" = win ]; then spawn voice "$VOICE" "$(cygpath -w "$(voice_bin)")" >/dev/null
@@ -194,6 +198,54 @@ start_voice() {
   done
   warn "本地语音服务没有起来（朗读先用浏览器语音），最后几行日志："
   tail -8 "$RUN/voice.out.log" "$RUN/voice.err.log" 2>/dev/null | sed 's/^/      /'
+  return 0
+}
+
+# ---------------------------------------------------------------- 故事课声音合成服务（voice/cosyvoice：纯 Go 小程序 + cosyvoice.cpp，可选）
+COSY_EXE="sb-cosyvoice"; [ "$OS" = win ] && COSY_EXE="sb-cosyvoice.exe"
+cosy_bin() { echo "$VOICE/bin/$COSY_EXE"; }
+# 装好了：程序、模型、参考声音都在（cosy-setup 装的）
+cosy_ready() { [ -x "$(cosy_bin)" ] && [ -f "$VOICE/models/cosyvoice/CosyVoice3-2512_F16.gguf" ] && [ -f "$VOICE/models/cosyvoice/story.prompt.gguf" ]; }
+
+build_cosy() {
+  command -v go >/dev/null 2>&1 || { bad "没有找到 go，编译不了故事课声音合成服务"; return 1; }
+  local low="nice -n 19"; command -v nice >/dev/null 2>&1 || low=""
+  mkdir -p "$VOICE/bin"
+  ( cd "$VOICE" && CGO_ENABLED=0 GOMAXPROCS=2 $low go build -p 2 -trimpath -ldflags '-s -w' -o "bin/$COSY_EXE.new" ./cosyvoice ) || { bad "故事课声音合成服务编译失败"; return 1; }
+  [ -f "$(cosy_bin)" ] && mv -f "$(cosy_bin)" "$(cosy_bin).old"
+  mv -f "$(cosy_bin).new" "$(cosy_bin)"; rm -f "$(cosy_bin).old" 2>/dev/null || true
+}
+
+cmd_cosy_setup() {
+  echo "${C_B}安装故事课声音合成服务（CosyVoice 3）${C_0}"
+  build_cosy || return 1
+  ok "编译好了：$(cosy_bin)"
+  echo "==> 下载 cosyvoice.cpp、CosyVoice 3 模型（F16 约 1.7GB），把参考声音转成 prompt（只补缺的）"
+  local low="nice -n 19"; command -v nice >/dev/null 2>&1 || low=""
+  $low "$(cosy_bin)" download ${VOICE_MIRROR:+-mirror "$VOICE_MIRROR"} || { bad "没装好，看上面的出错信息"; return 1; }
+  ok "装好了：./local.sh restart 以后，后台确认一课就会在后台合成这一课的声音"
+}
+
+start_cosy() {
+  cosy_ready || return 0   # 没装就不提（只有做故事课的电脑才装）
+  local pid; pid=$(port_pid "$COSY_PORT")
+  if [ -n "$pid" ]; then
+    if proc_cmd "$pid" | grep -q "sb-cosyvoice"; then ok "故事课声音合成服务已经在运行（PID $pid）"; echo "$pid" > "$RUN/cosy.pid"; return 0; fi
+    warn "端口 $COSY_PORT 被别的程序占着（PID $pid），故事课声音合成服务没有启动"; return 0
+  fi
+  # 代码改过就重新编译（纯 Go，很快）
+  if [ -n "$(find "$VOICE/cosyvoice" "$VOICE/internal" -name '*.go' -newer "$(cosy_bin)" 2>/dev/null | head -1)" ]; then build_cosy || return 0; fi
+  if [ "$OS" = win ]; then spawn cosy "$VOICE" "$(cygpath -w "$(cosy_bin)")" >/dev/null
+  else COSY_PORT="$COSY_PORT" spawn cosy "$VOICE" "$(cosy_bin)" >/dev/null; fi
+  pid=$(tr -d '
+ ' < "$RUN/cosy.pid" 2>/dev/null)
+  for _ in $(seq 1 10); do
+    if curl -fsS -m 2 "http://127.0.0.1:$COSY_PORT/health" >/dev/null 2>&1; then ok "故事课声音合成服务已启动：http://127.0.0.1:$COSY_PORT（PID $pid）"; return 0; fi
+    alive "$pid" || break
+    sleep 1
+  done
+  warn "故事课声音合成服务没有起来，最后几行日志："
+  tail -8 "$RUN/cosy.out.log" "$RUN/cosy.err.log" 2>/dev/null | sed 's/^/      /'
   return 0
 }
 
@@ -216,6 +268,7 @@ cmd_start() {
   echo "${C_B}启动 $APP_TITLE（本地开发）${C_0}"
   local rc=0
   start_voice
+  start_cosy
   start_backend || rc=1
   start_web || rc=1
   start_kid || rc=1
@@ -228,6 +281,7 @@ cmd_stop() {
   stop_one web "$WEB_PORT" "$WEB_KEY"
   stop_one backend "$API_PORT" "studybridge"
   stop_one voice "$VOICE_PORT" "voice-server"
+  if cosy_ready || [ -n "$(port_pid "$COSY_PORT")" ]; then stop_one cosy "$COSY_PORT" "sb-cosyvoice"; fi
 }
 
 row() {   # row <标签> <端口> <关键字>
@@ -252,6 +306,7 @@ cmd_status() {
   row "frontend (vite)" "$WEB_PORT" "$WEB_KEY"
   row "kid web  (vite)" "$KID_PORT" "$KID_KEY"
   row "voice    (本地语音)" "$VOICE_PORT" "voice-server"
+  cosy_ready && row "cosy     (故事课声音)" "$COSY_PORT" "sb-cosyvoice"
   echo "$LINE"
   local h
   if h=$(curl -fsS -m 3 "http://127.0.0.1:$API_PORT/admin/health" 2>/dev/null); then
@@ -275,5 +330,6 @@ case "${1:-}" in
   restart) cmd_stop; echo; cmd_start ;;
   status) cmd_status ;;
   voice-setup) bash "$VOICE/setup.sh" ;;
-  *) sed -n '3,9p' "$0" | sed 's/^# \{0,1\}//'; [ -n "${1:-}" ] && exit 1 ;;
+  cosy-setup) cmd_cosy_setup ;;
+  *) sed -n '3,11p' "$0" | sed 's/^# \{0,1\}//'; [ -n "${1:-}" ] && exit 1 ;;
 esac

@@ -518,6 +518,18 @@ export interface CourseStory {
   confirmed: 0 | 1;
   model: string;
   modified_on: number;
+  /** 取一课时给：这句话 → 提前合成好的声音地址（CosyVoice 3） */
+  voice?: Record<string, string>;
+  /** 后台列表给：声音合成到哪儿了 */
+  voice_stat?: StoryVoiceStat;
+}
+/** 一课的声音：一共几句、合成好几句、在排队 / 正在合成、上次失败的原因 */
+export interface StoryVoiceStat {
+  total: number;
+  ready: number;
+  queued: boolean;
+  working: boolean;
+  error?: string;
 }
 /** 程序核对：fixed 程序已改正（答案序号标错了），check 要人核对（讲的话里算式不对、选项里没有正确答案、没写 calc、某页没有让孩子动手） */
 export interface StoryNote {
@@ -541,8 +553,13 @@ export interface StoryFile {
   version: number;
   book: { key: string; title: string; edition: string; subject: string; grade: number; term: number };
   stories: { unit_title: string; lesson_title: string; title: string; script: unknown }[];
+  /** 提前合成好的声音：文件名 → MP3 的 base64 */
+  voice?: Record<string, string>;
 }
-export const storyList = (book_id: number) => getQuiet<{ list: CourseStory[]; editable: boolean; model_ready: boolean }>('course/story/list', { book_id });
+/** cosy_ready：这台电脑的本地语音服务装了 CosyVoice，能提前合成故事课的声音 */
+export const storyList = (book_id: number) => getQuiet<{ list: CourseStory[]; editable: boolean; model_ready: boolean; cosy_ready: boolean }>('course/story/list', { book_id });
+/** 把这一课排进声音合成队列（确认时会自动排） */
+export const storyVoice = (id: number) => post<StoryVoiceStat>('course/story/voice', { id });
 /** token：预览还没确认的稿子（后台 storyPreview 签的限时令牌）；管理员自己取不用 */
 export const storyGet = (id: number, token = '') => get<CourseStory>('course/story/get', token ? { id, token } : { id });
 /** 给还没确认的稿子签预览令牌（24 小时内有效），拼进孩子端预览地址 */
@@ -555,4 +572,4 @@ export const storyOutline = (id: number) => get<{ id: number; outline: string }>
 export const saveStoryOutline = (id: number, outline: StoryOutline) => post<{ id: number; outline: StoryOutline }>('course/story/outline/save', { id, outline: JSON.stringify(outline) });
 export const saveStory = (data: { id: number; script?: string; confirmed?: boolean }) => post<CourseStory>('course/story/save', data);
 export const exportStories = (book_id: number) => get<StoryFile>('course/story/export', { book_id });
-export const importStories = (book_id: number, file: StoryFile) => post<{ saved: number; skipped: number; unmatched: string[]; busy: string[] }>('course/story/import', { book_id, file });
+export const importStories = (book_id: number, file: StoryFile) => post<{ saved: number; skipped: number; unmatched: string[]; busy: string[]; voices: number }>('course/story/import', { book_id, file });

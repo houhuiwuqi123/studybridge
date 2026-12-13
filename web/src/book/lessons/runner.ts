@@ -33,8 +33,10 @@ export type Mode = 'interactive' | 'lecture';
 export type Phase = 'idle' | 'say' | 'task' | 'ask' | 'end' | 'done';
 
 const CANCEL = Symbol('cancel');
+// 讲课时书自己说的话。故事课的声音是提前合成的（后端 course/story_voice.go 按这些话和拼句子的方式列出要合成的句子），改了要两边一起改
 const PRAISE = ['做到了！', '真棒！', '太厉害了！', '对啦！'];
 const RIGHT = ['答对啦！', '完全正确！', '你真会观察！'];
+const FOUND = ['找到啦！', '对啦！', '真会找！'];
 
 /**
  * 立体书讲课：一步一步讲（朗读 + 字幕），纸片跟着动；
@@ -145,7 +147,17 @@ export function useRunner(
     );
   }
 
-  function say(text: string): Promise<void> {
+  /**
+   * 朗读的参数：故事课带着提前合成好的声音（lesson.voice：这句话 → 地址），有就直接放；
+   * 孩子选了家人的声音就都用家人的声音读。parts：拼起来的句子分段读，每段对得上提前合成的一句
+   */
+  function speakOpts(parts?: string[]) {
+    const v = opts.voice() || undefined;
+    const pre = v?.startsWith('clone:') ? undefined : st.lesson?.voice;
+    return { voice: v, parts, preset: pre ? (t: string) => pre[t] : undefined };
+  }
+
+  function say(text: string, parts?: string[]): Promise<void> {
     st.say = text;
     if (!text) return Promise.resolve();
     if (st.muted) return sleep(Math.min(9000, 800 + text.length * 170));
@@ -158,7 +170,7 @@ export function useRunner(
             res();
           }
         };
-        speak(text, { voice: opts.voice() || undefined, onEnd: fin });
+        speak(text, { ...speakOpts(parts), onEnd: fin });
         // 万一朗读没有回音，也别卡住（服务器慢时前端最多等 8 秒才改用浏览器语音，所以至少等 9 秒）
         setTimeout(fin, 9000 + text.length * 400);
       }),
@@ -245,7 +257,7 @@ export function useRunner(
     if (b && v) b.setView(v);
   }
   /** 说一句插话（选错、拉错时）：打断上一句插话，不打断讲课流程；onEnd 在说完或被打断时调用一次 */
-  function aside(text: string, onEnd?: () => void) {
+  function aside(text: string, onEnd?: () => void, parts?: string[]) {
     st.say = text;
     stopSpeak();
     let done = false;
@@ -258,7 +270,7 @@ export function useRunner(
       if (onEnd) window.setTimeout(fin, 800 + text.length * 170);
       return;
     }
-    speak(text, { voice: opts.voice() || undefined, onEnd: fin });
+    speak(text, { ...speakOpts(parts), onEnd: fin });
     // 朗读没回音也别卡住
     if (onEnd) window.setTimeout(fin, 9000 + text.length * 400);
   }
@@ -269,7 +281,7 @@ export function useRunner(
     stopSpeak();
     tapMiss++;
     const b = getBook();
-    if (tapMiss === 1) aside(`不是这个哦，${t.hint}。`);
+    if (tapMiss === 1) aside(`不是这个哦，${t.hint}。`, undefined, ['不是这个哦。', t.hint]);
     else if (b) {
       b.focus = [t.id];
       void guard(b.hop(t.id)).catch(() => undefined);
@@ -357,7 +369,8 @@ export function useRunner(
       b.focus = [];
       b.words[id] = word;
       void guard(b.hop(id)).catch(() => undefined);
-      await say(`${word}！${st.mode === 'interactive' ? pickOne(['找到啦！', '对啦！', '真会找！']) : ''}`);
+      const cheer = st.mode === 'interactive' ? pickOne(FOUND) : '';
+      await say(`${word}！${cheer}`, cheer ? [word, cheer] : [word]);
     }
     st.taskHint = '';
   }
@@ -466,8 +479,8 @@ export function useRunner(
       }
       stopSpeak();
       turnBack();
-      if (st.picked === q.answer && !st.revealed) await say(pickOne(RIGHT) + q.explain);
-      else await say('答案是第 ' + (q.answer + 1) + ' 个。' + q.explain);
+      const head = st.picked === q.answer && !st.revealed ? pickOne(RIGHT) : `答案是第 ${q.answer + 1} 个。`;
+      await say(head + q.explain, [head, q.explain]);
       await sleep(400);
       st.ask = null;
     }
@@ -493,7 +506,8 @@ export function useRunner(
           if (step.task?.type === 'find') for (const x of step.task.things) b.shown[x.id] = true;
         }
       }
-      prefetchSpeech(sp.steps.slice(st.k, st.k + 3).map((s) => ({ text: s.say, opts: { voice: opts.voice() || undefined } })));
+      // 提前合成好的不用再让服务器合成
+      prefetchSpeech(sp.steps.slice(st.k, st.k + 3).filter((s) => !speakOpts().preset?.(s.say)).map((s) => ({ text: s.say, opts: { voice: opts.voice() || undefined } })));
       while (st.k < sp.steps.length) {
         await runStep(sp.steps[st.k]);
         st.k++;

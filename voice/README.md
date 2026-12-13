@@ -58,3 +58,18 @@ sudo ./deploy.sh voice-setup      # 服务器：装好后注册 systemd 服务 s
 ## 家人的声音
 
 学习助手设置 →「声音」→「家人的声音」：照着屏幕上的一段话读一遍（浏览器录音，在本机转成 24kHz 单声道 WAV），起个名字保存。之后学习助手、讲一讲的老师（工具栏「🗣」）都能选这个声音。录音存在 `storage/voices/<家庭>/`，只有自己家能用（后端按家庭校验），删除时录音一起删。录音只在服务器本地用来克隆，不会发到任何外部服务。
+
+## 故事课的声音（CosyVoice 3，可选）
+
+2026-12-13 试听对比（只比免费、开源、能商用的模型）后，故事课的台词选定 **CosyVoice 3**：最像真人，还能按语气读（温柔、好奇、悄悄话、夸奖……）。它在 CPU 上一句要 20～60 秒，所以**只用来提前合成**，线上服务器不装：
+
+1. 做故事课的电脑上装一次：`./local.sh cosy-setup`。编译 `voice/cosyvoice`（纯 Go，不用 C 编译器）成 `voice/bin/sb-cosyvoice`，下载 [cosyvoice.cpp](https://github.com/Lourdle/cosyvoice.cpp)（MIT）的发布包到 `voice/bin/cosyvoice/`、Fun-CosyVoice3-0.5B-2512 的 F16 GGUF 模型（Apache-2.0，约 1.7GB）到 `voice/models/cosyvoice/`，把参考声音转成 `story.prompt.gguf`（转完删掉约 1GB 的前端模型）。
+2. 之后 `./local.sh start` 会一起启动它（只听 `127.0.0.1:8007`）。后台确认一课故事，后端就把这一课会读出来的每句话排队交给它，一句一句合成（最低优先级、2 个线程，`COSY_THREADS` 可改），存在 `backend/storage/media/lesson-voice/`。课程库里每课显示“🔊 声音 12/45”。
+3. 导出故事课时声音跟着文件走（`voice`：文件名 → MP3），生产导入后直接播。没合成到的句子，孩子端照常用服务器朗读或浏览器语音。
+
+- **速度**（4 核、没有显卡的开发机，2 线程、最低优先级实测）：一句 40～75 秒，大部分是每句固定的开销（3 个字也要 40 多秒），4 线程只快两成。一课 40～80 句，大约 30～90 分钟。模型加载只要 2 秒多，所以每句单独跑一次程序就行。同一句每次合成出来一模一样（固定了随机种子）。
+- **GGML**：cosyvoice.cpp 的 Windows / Linux 发布包不带 GGML，按它的 README 从同期的 llama.cpp 发布包（b11495，MIT）里拿 `ggml*.dll`（包括各种 CPU 的 `ggml-cpu-<isa>.dll`）和 `libomp.dll`，放在 `voice/bin/cosyvoice/`（`cosy-setup` 自动做）。Linux 的安装没试过。
+- **声音**：参考录音是 CosyVoice 仓库自带的示例录音（`asset/zero_shot_prompt.wav`，Apache-2.0）。试听时也比过用 Kokoro 童声当参考录音、Q8_0 小模型，都不如这个。
+- **语气**：台词（step）可以写 `mood`，只能是 温柔 / 好奇 / 悄悄话 / 夸奖 / 惊讶 / 着急 / 难过 / 神秘 之一（`backend/internal/service/tts/cosy.go` 的 `LessonMoods`）。平常的话不写，照原声读更自然。
+- **文件名** = sha1(引擎 | 声音 | 语气 | 这句话)：同样的话在哪一课都只合成一次，改了台词只重新合成改了的句子。
+- 要读的句子由后端 `course/story_voice.go` 的 `StoryLines` 列出来。它要和孩子端 `web/src/book/lessons/story.ts`（怎么截字）、`runner.ts`（讲课时自己说的话、拼句子的方式）保持一致，改了要两边一起改。

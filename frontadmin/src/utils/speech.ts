@@ -89,6 +89,13 @@ export interface SpeakOptions {
    * 浏览器语音没法这样，就乘到 rate 上
    */
   playbackRate?: number;
+  /**
+   * 分成这几段读（字幕是整句，声音一段一段接着放）：故事课里拼起来的句子（“答对啦！”+ 讲解）每段都有提前合成好的声音。
+   * 不写就按句子切
+   */
+  parts?: string[];
+  /** 提前合成好的声音（故事课用 CosyVoice 合成好、随课导入的）：这一段有的话直接放它，不用再合成 */
+  preset?: (text: string) => string | undefined;
   onEnd?: () => void;
 }
 
@@ -443,14 +450,19 @@ export function speak(text: string, options: SpeakOptions = {}) {
     opts.onEnd?.();
     return;
   }
+  // 提前合成好的声音按原句找（去掉符号以前的样子）
+  const raw = options.parts?.filter((t) => plain(t)) ?? [];
+  const presets = (raw.length ? raw : [text]).map((t) => options.preset?.(t) ?? '');
   void (async () => {
     const engine = await ttsEngine();
     if (my !== speakSeq) return;
-    if (engine === 'browser' || !player) return browserSpeak(clean, opts);
-    const parts = splitSpeech(clean);
-    const items = parts.map((t) => ttsItem(t, opts));
+    // 服务器没开朗读，但这句有提前合成好的声音：照样放
+    if (!player || (engine === 'browser' && !presets.some(Boolean))) return browserSpeak(clean, opts);
+    const parts = raw.length ? raw.map(plain) : presets[0] ? [clean] : splitSpeech(clean);
     // 每段单独请求、一起发出去：第一段合成好就先读，后面的边读边合成
-    const urls = items.map((x) => ttsUrls([x]).then((u) => u[0] ?? '').catch(() => ''));
+    const urls = parts.map((t, i) =>
+      presets[i] ? Promise.resolve(presets[i]) : engine === 'browser' ? Promise.resolve('') : ttsUrls([ttsItem(t, opts)]).then((u) => u[0] ?? '').catch(() => ''),
+    );
     for (let i = 0; i < parts.length; i++) {
       // 服务器迟迟不给（语音服务刚重启在加载模型、CPU 正忙、卡住了……）：最多等 SLOW_MS，再等孩子就以为没声音了，这一段先用浏览器语音读
       const url = await Promise.race([urls[i], new Promise<null>((r) => setTimeout(() => r(null), SLOW_MS))]);
@@ -464,7 +476,7 @@ export function speak(text: string, options: SpeakOptions = {}) {
       const ok = url ? await playUrl(url, my, opts.playbackRate ?? 1) : false;
       if (my !== speakSeq) return;
       // 第一段就没合成出来：服务器多半用不了，这几分钟先用浏览器语音
-      if (!ok && i === 0 && !url) useBrowserForAWhile();
+      if (!ok && i === 0 && !url && engine !== 'browser') useBrowserForAWhile();
       // 这一段没播成：用浏览器语音读这一段
       if (!ok) await new Promise<void>((r) => browserSpeak(parts[i], opts, r));
     }

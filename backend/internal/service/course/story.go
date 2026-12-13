@@ -17,6 +17,7 @@ import (
 	"github.com/gogf/gf/v2/os/gctx"
 
 	"studybridge/internal/service/llm"
+	"studybridge/internal/service/tts"
 )
 
 // 图画书故事课（2026-12-07）：大模型把课本的一课写成一个连着的小故事，孩子端的图画书演出来
@@ -44,6 +45,10 @@ type StoryRow struct {
 	Confirmed  int    `json:"confirmed"`
 	Model      string `json:"model"`
 	ModifiedOn int64  `json:"modified_on"`
+	// Voice 孩子端用：这句话 → 提前合成好的声音地址（取一课时填，见 story_voice.go）
+	Voice map[string]string `json:"voice,omitempty"`
+	// VoiceStat 后台列表用：声音合成到哪儿了
+	VoiceStat *VoiceStatus `json:"voice_stat,omitempty"`
 }
 
 // StoryScene 故事里要用、还没有插图的场景（以后按 /extract-alpha-prompt 出图）
@@ -294,8 +299,14 @@ func SaveStory(ctx context.Context, id int64, script *string, confirmed *bool) e
 			data["confirmed"] = 0
 		}
 	}
-	_, err = g.Model("course_story").Ctx(ctx).Where("id", id).Data(data).Update()
-	return err
+	if _, err = g.Model("course_story").Ctx(ctx).Where("id", id).Data(data).Update(); err != nil {
+		return err
+	}
+	// 确认了：这台电脑装了 CosyVoice 就在后台把这一课的声音合成好（没装就算了，孩子端照常用服务器朗读）
+	if confirmed != nil && *confirmed && tts.CosyReady(ctx) {
+		_ = QueueStoryVoice(ctx, id)
+	}
+	return nil
 }
 
 // SaveOutline 后台改拆解单（下次重新生成故事照它写）
@@ -372,6 +383,8 @@ type StoryFile struct {
 	Version int             `json:"version"`
 	Book    StoryFileBook   `json:"book"`
 	Stories []StoryFileItem `json:"stories"`
+	// Voice 提前合成好的声音（2026-12-13）：文件名（tts.LessonVoiceKey）→ MP3 的 base64
+	Voice map[string]string `json:"voice,omitempty"`
 }
 
 type StoryFileBook struct {
@@ -400,15 +413,20 @@ func ExportStories(ctx context.Context, b *Book) (*StoryFile, error) {
 		return nil, err
 	}
 	f := &StoryFile{Format: StoryFileFormat, Version: 1, Book: StoryFileBook{key, b.Title, b.Edition, b.Subject, b.Grade, b.Term}, Stories: []StoryFileItem{}}
+	var scripts []string
 	for _, r := range rows {
 		if !json.Valid([]byte(r.Script)) {
 			continue
 		}
+		scripts = append(scripts, r.Script)
 		it := StoryFileItem{UnitTitle: r.UnitTitle, LessonTitle: r.LessonTitle, Title: r.Title, Script: json.RawMessage(r.Script)}
 		if o := parseOutline(r.Outline); o != nil {
 			it.Outline = json.RawMessage(mustJSON(o))
 		}
 		f.Stories = append(f.Stories, it)
+	}
+	if v := exportVoices(ctx, scripts); len(v) > 0 {
+		f.Voice = v
 	}
 	return f, nil
 }
@@ -420,6 +438,8 @@ type ImportResult struct {
 	Unmatched []string `json:"unmatched"`
 	// Busy 这几课正在生成，没有导入（不然写完会把导入的盖掉），写完再导一次
 	Busy []string `json:"busy"`
+	// Voices 存下了几句提前合成的声音
+	Voices int `json:"voices"`
 }
 
 // ImportStories 把导出的文件导进 b 这本教材（直接算确认过）；同一课已有的覆盖
@@ -440,6 +460,12 @@ func ImportStories(ctx context.Context, b *Book, t *Tree, f *StoryFile, userID i
 		}
 	}
 	res := &ImportResult{Unmatched: []string{}, Busy: []string{}}
+	// 先存声音：课存进去以后孩子一打开就能用上
+	n, err := importVoices(ctx, f.Voice)
+	res.Voices = n
+	if err != nil {
+		return res, fmt.Errorf("存声音失败：%w", err)
+	}
 	now := time.Now().Unix()
 	for _, it := range f.Stories {
 		var raw map[string]any
@@ -518,6 +544,7 @@ const storySystem = `你是给小学生做立体图画书课的编剧兼老师�
 
 【步骤 steps】每步可以有：
 - "who"：说这句话的角色 id（旁白不写）
+- "mood"：这句话要特别的语气才写（朗读时按它的语气读），只能是 温柔、好奇、悄悄话、夸奖、惊讶、着急、难过、神秘 之一；平常讲故事、开心、提问都不写（照原来的声音读更自然），一页最多写两三句
 - "oops"：true 表示这一步的话是角色故意说错的（先错一次、下一步再弄明白），程序核对算式时跳过这一步；别的步骤里的算式都必须是对的
 - "focus"：["纸片 id"]，让纸片一闪一闪
 - "acts"：按顺序演：{"op":"show","id":".."} 出场、{"op":"hide","id":".."} 退场、{"op":"hop","id":".."} 跳一下、{"op":"move","id":"..","to":[x,y],"ms":1200,"walk":true} 走过去（walk 只给人和动物）、{"op":"open","id":"翻盖 id"} 掀开、{"op":"wait","ms":600}、{"op":"gain","emoji":"🍎","name":"三个苹果"} 放进书包

@@ -276,4 +276,6 @@ export interface PopLesson {
   stage?: string;
   spreads: LessonSpread[];
   homework: PopHomework[];
+  /** 故事课提前合成好的声音（2026-12-13，CosyVoice 3）：这句话 → 声音地址。后端取课时给，不写在脚本里 */
+  voice?: Record<string, string>;
 }

@@ -246,8 +246,17 @@ function homework(v: unknown): PopHomework | null {
   return options.length >= 2 && Number.isInteger(a) && a >= 0 && a < options.length ? { type: 'choice', stem, options, answer: a, explain: str(h.explain, 80) || undefined } : null;
 }
 
-/** 后端的故事课脚本（JSON 字符串或对象）→ 能演的图画书课；一页都演不了返回 null */
-export function storyLesson(raw: unknown, key: string, subject: string): PopLesson | null {
+/** 提前合成好的声音（后端取课时给的 这句话 → 地址）：只要本站 /media/lesson-voice/ 下的 */
+function voiceMap(v: unknown): Record<string, string> | undefined {
+  const m = obj(v);
+  if (!m) return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, u] of Object.entries(m)) if (typeof u === 'string' && /^\/media\/lesson-voice\/[0-9a-f]{2}\/[0-9a-f]{40}\.mp3$/.test(u)) out[k] = u;
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** 后端的故事课脚本（JSON 字符串或对象）→ 能演的图画书课；一页都演不了返回 null。voice：提前合成好的声音（取课时后端给的） */
+export function storyLesson(raw: unknown, key: string, subject: string, voice?: unknown): PopLesson | null {
   let data: unknown = raw;
   if (typeof raw === 'string') {
     try {
@@ -272,5 +281,6 @@ export function storyLesson(raw: unknown, key: string, subject: string): PopLess
     layout: 'picture',
     spreads,
     homework: arr(m.homework).map(homework).filter((h): h is PopHomework => !!h).slice(0, 5),
+    voice: voiceMap(voice),
   };
 }
