@@ -32,8 +32,10 @@ server {
         proxy_send_timeout 300s;
     }
 
-    # 上传的视频、作品照片（随机文件名）
-    location /media/ {
+    # 上传的视频、作品照片、故事课的纸艺素材图和声音（都在后端 storage/media 里）
+    # 孩子端单独的站点（root 指到 web/dist）也要有这一段，不然图和声音拿回来的是网页
+    # 要写 ^~：宝塔默认带 location ~ .*\.(gif|jpg|jpeg|png|bmp|swf)$ 这种正则块，不加 ^~ 时 .png / .jpg 会被它截走、去网页目录里找
+    location ^~ /media/ {
         proxy_pass http://127.0.0.1:8005;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-Proto $scheme;
