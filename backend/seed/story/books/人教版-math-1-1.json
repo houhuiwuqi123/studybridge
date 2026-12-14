@@ -1,0 +1,5832 @@
+{
+ "format": "studybridge-story",
+ "version": 1,
+ "book": {
+  "key": "人教版|math|1|1",
+  "title": "数学 一年级上册",
+  "edition": "人教版",
+  "subject": "math",
+  "grade": 1,
+  "term": 1
+ },
+ "stories": [
+  {
+   "unit_title": "5 以内数的认识和加、减法",
+   "lesson_title": "",
+   "title": "苹果派对",
+   "script": {
+    "goal": "学会数1到5，会用5以内的加法和减法解决分苹果的问题。",
+    "homework": [
+     {
+      "answer": 1,
+      "explain": "3加1等于4。",
+      "options": [
+       "2",
+       "4",
+       "5"
+      ],
+      "stem": "3 + 1 = ?",
+      "type": "choice"
+     },
+     {
+      "answer": 1,
+      "explain": "5减2等于3。",
+      "options": [
+       "2",
+       "3",
+       "4"
+      ],
+      "stem": "5 - 2 = ?",
+      "type": "choice"
+     },
+     {
+      "answer": 1,
+      "explain": "2和2合起来是4。",
+      "stem": "4可以分成2和2。",
+      "type": "judge"
+     },
+     {
+      "answer": 0,
+      "explain": "任何数减0还是它本身，5-0=5。",
+      "stem": "5 - 0 = 0。",
+      "type": "judge"
+     }
+    ],
+    "layout": "picture",
+    "scenes": [],
+    "spreads": [
+     {
+      "art": "art:草地",
+      "items": [
+       {
+        "asset": "person.kid-blue",
+        "id": "xiaoming",
+        "kind": "stand",
+        "label": "小明",
+        "w": 60,
+        "x": 650,
+        "y": 300
+       },
+       {
+        "asset": "person.kid-red",
+        "id": "xiaohong",
+        "kind": "stand",
+        "label": "小红",
+        "w": 60,
+        "x": 720,
+        "y": 300
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple1",
+        "kind": "stand",
+        "w": 56,
+        "x": 800,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple2",
+        "kind": "stand",
+        "w": 56,
+        "x": 860,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple3",
+        "kind": "stand",
+        "w": 56,
+        "x": 920,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple4",
+        "kind": "stand",
+        "w": 56,
+        "x": 980,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple5",
+        "kind": "stand",
+        "w": 56,
+        "x": 1040,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🐰",
+        "id": "bunny1",
+        "kind": "stand",
+        "label": "小兔",
+        "w": 60,
+        "x": 1120,
+        "y": 400
+       }
+      ],
+      "left": {
+       "prints": [
+        {
+         "sub": "5以内数的认识 · 第1页",
+         "t": "title",
+         "text": "数一数草地上的苹果"
+        }
+       ]
+      },
+      "right": {},
+      "steps": [
+       {
+        "focus": [
+         "apple1"
+        ],
+        "say": "草地上有好多苹果！",
+        "who": "xiaoming"
+       },
+       {
+        "focus": [
+         "apple1",
+         "apple2",
+         "apple3",
+         "apple4",
+         "apple5"
+        ],
+        "say": "我们一个一个数一数。",
+        "who": "xiaohong"
+       },
+       {
+        "acts": [
+         {
+          "id": "apple1",
+          "op": "hop"
+         },
+         {
+          "ms": 400,
+          "op": "wait"
+         }
+        ],
+        "say": "点一点第1个苹果。",
+        "task": {
+         "hint": "点一点第1个苹果",
+         "id": "apple1",
+         "type": "tap"
+        }
+       },
+       {
+        "acts": [
+         {
+          "id": "apple2",
+          "op": "hop"
+         },
+         {
+          "ms": 400,
+          "op": "wait"
+         }
+        ],
+        "say": "点一点第2个苹果。",
+        "task": {
+         "hint": "点一点第2个苹果",
+         "id": "apple2",
+         "type": "tap"
+        }
+       },
+       {
+        "acts": [
+         {
+          "id": "apple3",
+          "op": "hop"
+         },
+         {
+          "ms": 400,
+          "op": "wait"
+         }
+        ],
+        "say": "点一点第3个苹果。",
+        "task": {
+         "hint": "点一点第3个苹果",
+         "id": "apple3",
+         "type": "tap"
+        }
+       },
+       {
+        "acts": [
+         {
+          "id": "apple4",
+          "op": "hop"
+         },
+         {
+          "ms": 400,
+          "op": "wait"
+         }
+        ],
+        "say": "点一点第4个苹果。",
+        "task": {
+         "hint": "点一点第4个苹果",
+         "id": "apple4",
+         "type": "tap"
+        }
+       },
+       {
+        "acts": [
+         {
+          "id": "apple5",
+          "op": "hop"
+         },
+         {
+          "ms": 400,
+          "op": "wait"
+         }
+        ],
+        "say": "点一点第5个苹果。",
+        "task": {
+         "hint": "点一点第5个苹果",
+         "id": "apple5",
+         "type": "tap"
+        }
+       },
+       {
+        "acts": [
+         {
+          "emoji": "🍎",
+          "name": "5个苹果",
+          "op": "gain"
+         }
+        ],
+        "say": "把5个苹果放进书包，等会儿用！",
+        "who": "xiaoming"
+       }
+      ],
+      "title": "数一数草地上的苹果"
+     },
+     {
+      "art": "art:草地",
+      "items": [
+       {
+        "asset": "person.kid-blue",
+        "id": "xiaoming",
+        "kind": "stand",
+        "label": "小明",
+        "w": 60,
+        "x": 650,
+        "y": 300
+       },
+       {
+        "asset": "person.kid-red",
+        "id": "xiaohong",
+        "kind": "stand",
+        "label": "小红",
+        "w": 60,
+        "x": 720,
+        "y": 300
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple1",
+        "kind": "stand",
+        "w": 56,
+        "x": 680,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple2",
+        "kind": "stand",
+        "w": 56,
+        "x": 740,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple3",
+        "kind": "stand",
+        "w": 56,
+        "x": 880,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple4",
+        "kind": "stand",
+        "w": 56,
+        "x": 940,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple5",
+        "kind": "stand",
+        "w": 56,
+        "x": 1000,
+        "y": 400
+       },
+       {
+        "color": "#e0775a",
+        "cover": "另一种分法",
+        "h": 170,
+        "id": "f1",
+        "kind": "flap",
+        "under": {
+         "size": "big",
+         "t": "text",
+         "text": "5可以分成1和4"
+        },
+        "w": 140,
+        "x": 80,
+        "y": 400
+       },
+       {
+        "color": "#e0775a",
+        "cover": "再一种分法",
+        "h": 170,
+        "id": "f2",
+        "kind": "flap",
+        "under": {
+         "size": "big",
+         "t": "text",
+         "text": "5可以分成3和2"
+        },
+        "w": 140,
+        "x": 200,
+        "y": 400
+       },
+       {
+        "color": "#e0775a",
+        "cover": "还有分法",
+        "h": 170,
+        "id": "f3",
+        "kind": "flap",
+        "under": {
+         "size": "big",
+         "t": "text",
+         "text": "5可以分成4和1"
+        },
+        "w": 140,
+        "x": 320,
+        "y": 400
+       }
+      ],
+      "left": {
+       "prints": [
+        {
+         "sub": "5以内数的认识 · 第2页",
+         "t": "title",
+         "text": "分苹果的好办法"
+        }
+       ]
+      },
+      "right": {},
+      "steps": [
+       {
+        "focus": [
+         "apple1",
+         "apple2",
+         "apple3",
+         "apple4",
+         "apple5"
+        ],
+        "say": "我们把5个苹果分成两堆吧。",
+        "who": "xiaoming"
+       },
+       {
+        "focus": [
+         "apple1",
+         "apple2"
+        ],
+        "say": "看，左边这堆有几个？",
+        "who": "xiaohong"
+       },
+       {
+        "acts": [
+         {
+          "id": "apple1",
+          "op": "hop"
+         },
+         {
+          "id": "apple2",
+          "op": "hop"
+         }
+        ],
+        "say": "点一点左边这堆的苹果。",
+        "task": {
+         "hint": "点一点左边这堆的苹果",
+         "id": "apple1",
+         "type": "tap"
+        }
+       },
+       {
+        "focus": [
+         "apple3",
+         "apple4",
+         "apple5"
+        ],
+        "say": "右边这堆有几个？",
+        "who": "xiaohong"
+       },
+       {
+        "acts": [
+         {
+          "id": "apple3",
+          "op": "hop"
+         },
+         {
+          "id": "apple4",
+          "op": "hop"
+         },
+         {
+          "id": "apple5",
+          "op": "hop"
+         }
+        ],
+        "say": "点一点右边这堆的苹果。",
+        "task": {
+         "hint": "点一点右边这堆的苹果",
+         "id": "apple3",
+         "type": "tap"
+        }
+       },
+       {
+        "say": "所以5可以分成2和3。",
+        "who": "xiaoming"
+       },
+       {
+        "say": "5还可以分成1和4。",
+        "task": {
+         "hint": "掀开第一个翻盖",
+         "id": "f1",
+         "type": "open"
+        }
+       },
+       {
+        "say": "5还可以分成3和2。",
+        "task": {
+         "hint": "掀开第二个翻盖",
+         "id": "f2",
+         "type": "open"
+        }
+       },
+       {
+        "say": "5还可以分成4和1。",
+        "task": {
+         "hint": "掀开第三个翻盖",
+         "id": "f3",
+         "type": "open"
+        }
+       },
+       {
+        "acts": [
+         {
+          "emoji": "💡",
+          "name": "分苹果的好办法",
+          "op": "gain"
+         }
+        ],
+        "say": "分苹果的办法真多！",
+        "who": "xiaoming"
+       }
+      ],
+      "title": "分苹果的好办法"
+     },
+     {
+      "art": "art:草地",
+      "items": [
+       {
+        "asset": "person.kid-blue",
+        "id": "xiaoming",
+        "kind": "stand",
+        "label": "小明",
+        "w": 60,
+        "x": 680,
+        "y": 300
+       },
+       {
+        "asset": "person.kid-red",
+        "id": "xiaohong",
+        "kind": "stand",
+        "label": "小红",
+        "w": 60,
+        "x": 740,
+        "y": 300
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple1",
+        "kind": "stand",
+        "w": 56,
+        "x": 700,
+        "y": 420
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple2",
+        "kind": "stand",
+        "w": 56,
+        "x": 760,
+        "y": 420
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple3",
+        "kind": "stand",
+        "label": "小红的苹果",
+        "w": 56,
+        "x": 860,
+        "y": 420
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple4",
+        "kind": "stand",
+        "w": 56,
+        "x": 920,
+        "y": 420
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple5",
+        "kind": "stand",
+        "w": 56,
+        "x": 980,
+        "y": 420
+       },
+       {
+        "color": "#e0775a",
+        "cover": "答案",
+        "h": 170,
+        "id": "f1",
+        "kind": "flap",
+        "under": {
+         "size": "big",
+         "t": "text",
+         "text": "2+3=5"
+        },
+        "w": 140,
+        "x": 200,
+        "y": 400
+       }
+      ],
+      "left": {
+       "prints": [
+        {
+         "sub": "5以内的加法 · 第3页",
+         "t": "title",
+         "text": "合起来是几个"
+        }
+       ]
+      },
+      "right": {},
+      "steps": [
+       {
+        "focus": [
+         "apple1",
+         "apple2"
+        ],
+        "say": "我带来2个苹果。",
+        "who": "xiaoming"
+       },
+       {
+        "focus": [
+         "apple3",
+         "apple4",
+         "apple5"
+        ],
+        "say": "我带来3个苹果。",
+        "who": "xiaohong"
+       },
+       {
+        "acts": [
+         {
+          "id": "apple1",
+          "op": "hop"
+         },
+         {
+          "id": "apple2",
+          "op": "hop"
+         }
+        ],
+        "say": "点一点小明的苹果，数一数。",
+        "task": {
+         "hint": "点一点小明的苹果",
+         "id": "apple1",
+         "type": "tap"
+        }
+       },
+       {
+        "acts": [
+         {
+          "id": "apple3",
+          "op": "hop"
+         },
+         {
+          "id": "apple4",
+          "op": "hop"
+         },
+         {
+          "id": "apple5",
+          "op": "hop"
+         }
+        ],
+        "say": "点一点小红的苹果，数一数。",
+        "task": {
+         "hint": "点一点小红的苹果",
+         "id": "apple3",
+         "type": "tap"
+        }
+       },
+       {
+        "say": "合起来一共几个？",
+        "who": "xiaoming"
+       },
+       {
+        "say": "掀开翻盖，看看加法算式。",
+        "task": {
+         "hint": "掀开翻盖",
+         "id": "f1",
+         "type": "open"
+        }
+       },
+       {
+        "acts": [
+         {
+          "emoji": "🧮",
+          "name": "加法算式2+3=5",
+          "op": "gain"
+         }
+        ],
+        "say": "2+3=5，我们记住这个算式。",
+        "who": "xiaoming"
+       }
+      ],
+      "title": "合起来是几个"
+     },
+     {
+      "art": "art:草地",
+      "items": [
+       {
+        "asset": "person.kid-blue",
+        "id": "xiaoming",
+        "kind": "stand",
+        "label": "小明",
+        "w": 60,
+        "x": 650,
+        "y": 300
+       },
+       {
+        "asset": "person.kid-red",
+        "id": "xiaohong",
+        "kind": "stand",
+        "label": "小红",
+        "w": 60,
+        "x": 720,
+        "y": 300
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple1",
+        "kind": "stand",
+        "w": 56,
+        "x": 700,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple2",
+        "kind": "stand",
+        "w": 56,
+        "x": 760,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple3",
+        "kind": "stand",
+        "w": 56,
+        "x": 820,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple4",
+        "kind": "stand",
+        "w": 56,
+        "x": 880,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple5",
+        "kind": "stand",
+        "w": 56,
+        "x": 940,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🐰",
+        "id": "bunny1",
+        "kind": "stand",
+        "label": "小兔",
+        "w": 60,
+        "x": 1100,
+        "y": 400
+       },
+       {
+        "color": "#e0775a",
+        "cover": "答案",
+        "h": 170,
+        "id": "f1",
+        "kind": "flap",
+        "under": {
+         "size": "big",
+         "t": "text",
+         "text": "5-1=4"
+        },
+        "w": 140,
+        "x": 200,
+        "y": 400
+       }
+      ],
+      "left": {
+       "prints": [
+        {
+         "sub": "5以内的减法 · 第4页",
+         "t": "title",
+         "text": "还剩几个"
+        }
+       ]
+      },
+      "right": {},
+      "steps": [
+       {
+        "focus": [
+         "apple1",
+         "apple2",
+         "apple3",
+         "apple4",
+         "apple5"
+        ],
+        "say": "我们有5个苹果。",
+        "who": "xiaoming"
+       },
+       {
+        "focus": [
+         "bunny1"
+        ],
+        "say": "送给小兔1个吧。",
+        "who": "xiaohong"
+       },
+       {
+        "acts": [
+         {
+          "id": "apple5",
+          "op": "hide"
+         },
+         {
+          "ms": 400,
+          "op": "wait"
+         }
+        ],
+        "say": "点一点小兔，把苹果送给它。",
+        "task": {
+         "hint": "点一点小兔",
+         "id": "bunny1",
+         "type": "tap"
+        }
+       },
+       {
+        "say": "看，苹果少了1个。"
+       },
+       {
+        "say": "掀开翻盖，看减法算式。",
+        "task": {
+         "hint": "掀开翻盖",
+         "id": "f1",
+         "type": "open"
+        }
+       },
+       {
+        "say": "剩下4个，我们每人2个，正好分完。",
+        "who": "xiaohong"
+       },
+       {
+        "acts": [
+         {
+          "emoji": "🏅",
+          "name": "小小数学家",
+          "op": "gain"
+         }
+        ],
+        "say": "太棒了！我们解决了分苹果的问题！",
+        "who": "xiaoming"
+       }
+      ],
+      "title": "还剩几个"
+     }
+    ],
+    "title": "苹果派对"
+   }
+  },
+  {
+   "unit_title": "数学游戏",
+   "lesson_title": "",
+   "title": "草地上的数学游戏",
+   "script": {
+    "goal": "学会数一数、比多少、认识上下位置。",
+    "homework": [
+     {
+      "answer": 1,
+      "explain": "一个一个数，一共5个苹果。",
+      "options": [
+       "4个",
+       "5个",
+       "6个"
+      ],
+      "stem": "数一数，下面有几个🍎？",
+      "type": "choice"
+     },
+     {
+      "answer": 1,
+      "explain": "5比3大，所以苹果多。",
+      "stem": "5个苹果比3个梨多。",
+      "type": "judge"
+     },
+     {
+      "answer": 0,
+      "explain": "苹果在篮子上面。",
+      "options": [
+       "苹果",
+       "梨",
+       "篮子"
+      ],
+      "stem": "苹果放在篮子的上面，梨放在篮子的下面，谁在上面？",
+      "type": "choice"
+     },
+     {
+      "answer": 1,
+      "explain": "都是3个，同样多。",
+      "stem": "3个梨和3个苹果同样多。",
+      "type": "judge"
+     }
+    ],
+    "layout": "picture",
+    "scenes": [],
+    "spreads": [
+     {
+      "art": "art:草地",
+      "items": [
+       {
+        "asset": "person.kid-blue",
+        "id": "ming",
+        "kind": "stand",
+        "label": "小明",
+        "w": 60,
+        "x": 1000,
+        "y": 500
+       },
+       {
+        "asset": "person.kid-red",
+        "id": "hong",
+        "kind": "stand",
+        "label": "小红",
+        "w": 60,
+        "x": 1100,
+        "y": 500
+       },
+       {
+        "asset": "emoji:🍎",
+        "hidden": true,
+        "id": "apple1",
+        "kind": "stand",
+        "w": 56,
+        "x": 700,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "hidden": true,
+        "id": "apple2",
+        "kind": "stand",
+        "w": 56,
+        "x": 760,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "hidden": true,
+        "id": "apple3",
+        "kind": "stand",
+        "w": 56,
+        "x": 820,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "hidden": true,
+        "id": "apple4",
+        "kind": "stand",
+        "w": 56,
+        "x": 730,
+        "y": 480
+       },
+       {
+        "asset": "emoji:🍎",
+        "hidden": true,
+        "id": "apple5",
+        "kind": "stand",
+        "w": 56,
+        "x": 790,
+        "y": 480
+       },
+       {
+        "color": "#e0775a",
+        "cover": "答案",
+        "h": 150,
+        "id": "f1",
+        "kind": "flap",
+        "under": {
+         "size": "big",
+         "t": "text",
+         "text": "5个苹果"
+        },
+        "w": 140,
+        "x": 200,
+        "y": 380
+       }
+      ],
+      "left": {
+       "prints": [
+        {
+         "sub": "数学游戏 · 第一页",
+         "t": "title",
+         "text": "数一数苹果"
+        }
+       ]
+      },
+      "right": {},
+      "steps": [
+       {
+        "acts": [
+         {
+          "id": "apple1",
+          "op": "show"
+         },
+         {
+          "id": "apple2",
+          "op": "show"
+         },
+         {
+          "id": "apple3",
+          "op": "show"
+         },
+         {
+          "id": "apple4",
+          "op": "show"
+         },
+         {
+          "id": "apple5",
+          "op": "show"
+         }
+        ],
+        "say": "小红，草地上有好多红苹果呀！我们去数一数吧。",
+        "who": "ming"
+       },
+       {
+        "acts": [
+         {
+          "id": "apple1",
+          "op": "hop"
+         }
+        ],
+        "focus": [
+         "apple1"
+        ],
+        "say": "我们一个一个有顺序地数，不会数错。",
+        "who": "ming"
+       },
+       {
+        "say": "点一点苹果，跟着小明一起数。",
+        "task": {
+         "hint": "点一点第一个苹果",
+         "id": "apple1",
+         "type": "tap"
+        }
+       },
+       {
+        "say": "真棒！我们再数下一个。",
+        "task": {
+         "hint": "点一点第二个苹果",
+         "id": "apple2",
+         "type": "tap"
+        }
+       },
+       {
+        "say": "继续数，不要停。",
+        "task": {
+         "hint": "点一点第三个苹果",
+         "id": "apple3",
+         "type": "tap"
+        }
+       },
+       {
+        "say": "还有两个，接着数。",
+        "task": {
+         "hint": "点一点第四个苹果",
+         "id": "apple4",
+         "type": "tap"
+        }
+       },
+       {
+        "say": "最后一个啦！",
+        "task": {
+         "hint": "点一点第五个苹果",
+         "id": "apple5",
+         "type": "tap"
+        }
+       },
+       {
+        "acts": [
+         {
+          "id": "apple1",
+          "op": "hop"
+         },
+         {
+          "id": "apple2",
+          "op": "hop"
+         },
+         {
+          "id": "apple3",
+          "op": "hop"
+         },
+         {
+          "id": "apple4",
+          "op": "hop"
+         },
+         {
+          "id": "apple5",
+          "op": "hop"
+         }
+        ],
+        "say": "一共数了5个苹果，对吗？",
+        "who": "hong"
+       },
+       {
+        "say": "掀开翻盖，看看答案。",
+        "task": {
+         "hint": "掀开绿色的翻盖",
+         "id": "f1",
+         "type": "open"
+        }
+       },
+       {
+        "ask": {
+         "answer": 1,
+         "explain": "对啦！一个一个数，一共5个苹果。",
+         "options": [
+          {
+           "text": "3个"
+          },
+          {
+           "text": "5个"
+          },
+          {
+           "text": "4个"
+          }
+         ],
+         "q": "草地上有几个苹果？",
+         "wrong": [
+          {
+           "acts": [
+            {
+             "id": "apple1",
+             "op": "hop"
+            }
+           ],
+           "say": "不对哦，数数时漏掉了苹果。再指着苹果一个一个数一数。"
+          },
+          null,
+          {
+           "acts": [
+            {
+             "id": "apple2",
+             "op": "hop"
+            }
+           ],
+           "say": "不对哦，可能多算了。再指着苹果一个一个数一数。"
+          }
+         ]
+        },
+        "say": "数一数，苹果有几个？"
+       },
+       {
+        "acts": [
+         {
+          "emoji": "🍎",
+          "name": "五个苹果",
+          "op": "gain"
+         }
+        ],
+        "say": "把5个苹果放进书包，继续探险吧！"
+       }
+      ],
+      "title": "数一数苹果"
+     },
+     {
+      "art": "art:草地",
+      "items": [
+       {
+        "asset": "person.kid-blue",
+        "id": "ming",
+        "kind": "stand",
+        "label": "小明",
+        "w": 60,
+        "x": 1000,
+        "y": 550
+       },
+       {
+        "asset": "person.kid-red",
+        "id": "hong",
+        "kind": "stand",
+        "label": "小红",
+        "w": 60,
+        "x": 1100,
+        "y": 550
+       },
+       {
+        "asset": "emoji:🍎",
+        "hidden": true,
+        "id": "apple1",
+        "kind": "stand",
+        "w": 56,
+        "x": 700,
+        "y": 320
+       },
+       {
+        "asset": "emoji:🍎",
+        "hidden": true,
+        "id": "apple2",
+        "kind": "stand",
+        "w": 56,
+        "x": 760,
+        "y": 320
+       },
+       {
+        "asset": "emoji:🍎",
+        "hidden": true,
+        "id": "apple3",
+        "kind": "stand",
+        "w": 56,
+        "x": 820,
+        "y": 320
+       },
+       {
+        "asset": "emoji:🍎",
+        "hidden": true,
+        "id": "apple4",
+        "kind": "stand",
+        "w": 56,
+        "x": 880,
+        "y": 320
+       },
+       {
+        "asset": "emoji:🍎",
+        "hidden": true,
+        "id": "apple5",
+        "kind": "stand",
+        "w": 56,
+        "x": 940,
+        "y": 320
+       },
+       {
+        "asset": "emoji:🍐",
+        "hidden": true,
+        "id": "pear1",
+        "kind": "stand",
+        "w": 56,
+        "x": 700,
+        "y": 450
+       },
+       {
+        "asset": "emoji:🍐",
+        "hidden": true,
+        "id": "pear2",
+        "kind": "stand",
+        "w": 56,
+        "x": 760,
+        "y": 450
+       },
+       {
+        "asset": "emoji:🍐",
+        "hidden": true,
+        "id": "pear3",
+        "kind": "stand",
+        "w": 56,
+        "x": 820,
+        "y": 450
+       },
+       {
+        "color": "#e0775a",
+        "cover": "比一比",
+        "h": 150,
+        "id": "f2",
+        "kind": "flap",
+        "under": {
+         "size": "big",
+         "t": "text",
+         "text": "苹果多，梨少"
+        },
+        "w": 140,
+        "x": 200,
+        "y": 380
+       }
+      ],
+      "left": {
+       "prints": [
+        {
+         "sub": "数学游戏 · 第二页",
+         "t": "title",
+         "text": "苹果和梨比多少"
+        }
+       ]
+      },
+      "right": {},
+      "steps": [
+       {
+        "acts": [
+         {
+          "id": "apple1",
+          "op": "show"
+         },
+         {
+          "id": "apple2",
+          "op": "show"
+         },
+         {
+          "id": "apple3",
+          "op": "show"
+         },
+         {
+          "id": "apple4",
+          "op": "show"
+         },
+         {
+          "id": "apple5",
+          "op": "show"
+         },
+         {
+          "id": "pear1",
+          "op": "show"
+         },
+         {
+          "id": "pear2",
+          "op": "show"
+         },
+         {
+          "id": "pear3",
+          "op": "show"
+         }
+        ],
+        "say": "书包里有5个苹果，草地上还有梨呢！",
+        "who": "ming"
+       },
+       {
+        "acts": [
+         {
+          "id": "pear1",
+          "op": "hop"
+         }
+        ],
+        "focus": [
+         "pear1"
+        ],
+        "say": "苹果和梨，谁多谁少呢？",
+        "who": "hong"
+       },
+       {
+        "say": "我们一个对一个地摆一摆，点一点苹果。",
+        "task": {
+         "hint": "点一点苹果",
+         "id": "apple1",
+         "type": "tap"
+        }
+       },
+       {
+        "say": "再点一点梨，和苹果配成一对。",
+        "task": {
+         "hint": "点一点梨",
+         "id": "pear1",
+         "type": "tap"
+        }
+       },
+       {
+        "acts": [
+         {
+          "id": "apple1",
+          "op": "hop"
+         },
+         {
+          "id": "pear1",
+          "op": "hop"
+         }
+        ],
+        "say": "像这样，每个苹果都配一个梨，最后剩下什么？"
+       },
+       {
+        "acts": [
+         {
+          "id": "apple4",
+          "op": "hop"
+         },
+         {
+          "id": "apple5",
+          "op": "hop"
+         }
+        ],
+        "say": "苹果有5个，梨有3个，配完3对后，苹果还剩2个。"
+       },
+       {
+        "acts": [
+         {
+          "id": "apple4",
+          "op": "hop"
+         }
+        ],
+        "focus": [
+         "apple4"
+        ],
+        "say": "苹果多，梨少。",
+        "who": "hong"
+       },
+       {
+        "say": "掀开翻盖看看结论。",
+        "task": {
+         "hint": "掀开绿色的翻盖",
+         "id": "f2",
+         "type": "open"
+        }
+       },
+       {
+        "ask": {
+         "answer": 0,
+         "explain": "对啦！苹果有5个，梨有3个，5比3多，苹果多。",
+         "options": [
+          {
+           "text": "苹果多"
+          },
+          {
+           "text": "梨多"
+          },
+          {
+           "text": "同样多"
+          }
+         ],
+         "q": "苹果和梨比，谁多？",
+         "wrong": [
+          null,
+          {
+           "acts": [
+            {
+             "id": "pear1",
+             "op": "hop"
+            }
+           ],
+           "say": "不对哦，梨有3个，比5少。再数一数苹果和梨的数量。"
+          },
+          {
+           "acts": [
+            {
+             "id": "apple1",
+             "op": "hop"
+            }
+           ],
+           "say": "不对哦，苹果和梨个数不一样。再数一数。"
+          }
+         ]
+        },
+        "say": "苹果和梨比，谁多谁少？"
+       },
+       {
+        "acts": [
+         {
+          "emoji": "⚖️",
+          "name": "苹果比梨多",
+          "op": "gain"
+         }
+        ],
+        "say": "明白了，苹果比梨多。把这个发现放进书包。"
+       }
+      ],
+      "title": "苹果和梨比多少"
+     },
+     {
+      "art": "art:草地",
+      "items": [
+       {
+        "asset": "person.kid-blue",
+        "id": "ming",
+        "kind": "stand",
+        "label": "小明",
+        "w": 60,
+        "x": 1000,
+        "y": 550
+       },
+       {
+        "asset": "person.kid-red",
+        "id": "hong",
+        "kind": "stand",
+        "label": "小红",
+        "w": 60,
+        "x": 1100,
+        "y": 550
+       },
+       {
+        "asset": "emoji:🧺",
+        "id": "basket1",
+        "kind": "stand",
+        "label": "上面的篮子",
+        "w": 70,
+        "x": 850,
+        "y": 380
+       },
+       {
+        "asset": "emoji:🧺",
+        "id": "basket2",
+        "kind": "stand",
+        "label": "下面的篮子",
+        "w": 70,
+        "x": 850,
+        "y": 520
+       },
+       {
+        "asset": "emoji:🍎",
+        "hidden": true,
+        "id": "apple1",
+        "kind": "stand",
+        "w": 56,
+        "x": 700,
+        "y": 280
+       },
+       {
+        "asset": "emoji:🍎",
+        "hidden": true,
+        "id": "apple2",
+        "kind": "stand",
+        "w": 56,
+        "x": 760,
+        "y": 280
+       },
+       {
+        "asset": "emoji:🍎",
+        "hidden": true,
+        "id": "apple3",
+        "kind": "stand",
+        "w": 56,
+        "x": 820,
+        "y": 280
+       },
+       {
+        "asset": "emoji:🍎",
+        "hidden": true,
+        "id": "apple4",
+        "kind": "stand",
+        "w": 56,
+        "x": 880,
+        "y": 280
+       },
+       {
+        "asset": "emoji:🍎",
+        "hidden": true,
+        "id": "apple5",
+        "kind": "stand",
+        "w": 56,
+        "x": 940,
+        "y": 280
+       },
+       {
+        "asset": "emoji:🍐",
+        "hidden": true,
+        "id": "pear1",
+        "kind": "stand",
+        "w": 56,
+        "x": 700,
+        "y": 590
+       },
+       {
+        "asset": "emoji:🍐",
+        "hidden": true,
+        "id": "pear2",
+        "kind": "stand",
+        "w": 56,
+        "x": 760,
+        "y": 590
+       },
+       {
+        "asset": "emoji:🍐",
+        "hidden": true,
+        "id": "pear3",
+        "kind": "stand",
+        "w": 56,
+        "x": 820,
+        "y": 590
+       },
+       {
+        "color": "#e0775a",
+        "cover": "位置",
+        "h": 150,
+        "id": "f3",
+        "kind": "flap",
+        "under": {
+         "size": "big",
+         "t": "text",
+         "text": "苹果在上面，梨在下面"
+        },
+        "w": 140,
+        "x": 200,
+        "y": 380
+       }
+      ],
+      "left": {
+       "prints": [
+        {
+         "sub": "数学游戏 · 第三页",
+         "t": "title",
+         "text": "水果摆哪里"
+        }
+       ]
+      },
+      "right": {},
+      "steps": [
+       {
+        "acts": [
+         {
+          "id": "basket1",
+          "op": "show"
+         },
+         {
+          "id": "basket2",
+          "op": "show"
+         },
+         {
+          "id": "apple1",
+          "op": "show"
+         },
+         {
+          "id": "apple2",
+          "op": "show"
+         },
+         {
+          "id": "apple3",
+          "op": "show"
+         },
+         {
+          "id": "apple4",
+          "op": "show"
+         },
+         {
+          "id": "apple5",
+          "op": "show"
+         },
+         {
+          "id": "pear1",
+          "op": "show"
+         },
+         {
+          "id": "pear2",
+          "op": "show"
+         },
+         {
+          "id": "pear3",
+          "op": "show"
+         }
+        ],
+        "say": "书包里有5个苹果和3个梨，我们来摆一摆。",
+        "who": "ming"
+       },
+       {
+        "acts": [
+         {
+          "id": "basket1",
+          "op": "hop"
+         }
+        ],
+        "focus": [
+         "basket1"
+        ],
+        "say": "把苹果放在上面的篮子里，梨放在下面的篮子里。",
+        "who": "ming"
+       },
+       {
+        "say": "点一点苹果，看看它们在哪里。",
+        "task": {
+         "hint": "点一点苹果",
+         "id": "apple1",
+         "type": "tap"
+        }
+       },
+       {
+        "acts": [
+         {
+          "id": "apple1",
+          "op": "hop"
+         },
+         {
+          "id": "apple2",
+          "op": "hop"
+         },
+         {
+          "id": "apple3",
+          "op": "hop"
+         },
+         {
+          "id": "apple4",
+          "op": "hop"
+         },
+         {
+          "id": "apple5",
+          "op": "hop"
+         }
+        ],
+        "say": "苹果都在上面的篮子里，对吗？",
+        "who": "hong"
+       },
+       {
+        "say": "点一点梨，看看它们在哪里。",
+        "task": {
+         "hint": "点一点梨",
+         "id": "pear1",
+         "type": "tap"
+        }
+       },
+       {
+        "acts": [
+         {
+          "id": "pear1",
+          "op": "hop"
+         },
+         {
+          "id": "pear2",
+          "op": "hop"
+         },
+         {
+          "id": "pear3",
+          "op": "hop"
+         }
+        ],
+        "say": "梨都在下面的篮子里，对吗？",
+        "who": "hong"
+       },
+       {
+        "say": "掀开翻盖，检查位置。",
+        "task": {
+         "hint": "掀开绿色的翻盖",
+         "id": "f3",
+         "type": "open"
+        }
+       },
+       {
+        "ask": {
+         "answer": 0,
+         "explain": "对啦！苹果在上面的篮子里，梨在下面的篮子里。",
+         "options": [
+          {
+           "text": "上面的篮子"
+          },
+          {
+           "text": "下面的篮子"
+          }
+         ],
+         "q": "苹果放在哪个篮子里？",
+         "wrong": [
+          null,
+          {
+           "acts": [
+            {
+             "id": "basket2",
+             "op": "hop"
+            }
+           ],
+           "say": "下面的篮子里放的是梨。再看看苹果在哪儿。"
+          }
+         ]
+        },
+        "say": "苹果放在哪个篮子里？"
+       },
+       {
+        "acts": [
+         {
+          "emoji": "🏅",
+          "name": "小小数学家",
+          "op": "gain"
+         }
+        ],
+        "say": "太棒了！你学会了上下位置，奖励你一枚徽章！"
+       },
+       {
+        "acts": [
+         {
+          "id": "ming",
+          "op": "hop"
+         },
+         {
+          "id": "hong",
+          "op": "hop"
+         }
+        ],
+        "say": "我们成功啦！",
+        "who": "ming"
+       }
+      ],
+      "title": "水果摆哪里"
+     }
+    ],
+    "title": "草地上的数学游戏"
+   }
+  },
+  {
+   "unit_title": "6～10 的认识和加、减法",
+   "lesson_title": "",
+   "title": "草地上的水果",
+   "script": {
+    "goal": "学会6～10的认识和加、减法，能看懂例题并完成练习。",
+    "homework": [
+     {
+      "answer": 1,
+      "explain": "6加1等于7。",
+      "options": [
+       "6",
+       "7",
+       "8"
+      ],
+      "stem": "6 + 1 = ？",
+      "type": "choice"
+     },
+     {
+      "answer": 2,
+      "explain": "10减3等于7。",
+      "options": [
+       "6",
+       "8",
+       "7"
+      ],
+      "stem": "10 - 3 = ？",
+      "type": "choice"
+     },
+     {
+      "answer": 1,
+      "explain": "8减2等于6，所以对。",
+      "stem": "8个苹果，吃掉2个，还剩6个。",
+      "type": "judge"
+     },
+     {
+      "answer": 1,
+      "explain": "5加5等于10。",
+      "options": [
+       "9",
+       "10",
+       "11"
+      ],
+      "stem": "5 + 5 = ？",
+      "type": "choice"
+     }
+    ],
+    "layout": "picture",
+    "scenes": [],
+    "spreads": [
+     {
+      "art": "art:草地",
+      "items": [
+       {
+        "asset": "person.kid-blue",
+        "id": "xiaoming_p1",
+        "kind": "stand",
+        "label": "小明",
+        "w": 60,
+        "x": 650,
+        "y": 580
+       },
+       {
+        "asset": "person.kid-red",
+        "id": "xiaohong_p1",
+        "kind": "stand",
+        "label": "小红",
+        "w": 60,
+        "x": 720,
+        "y": 580
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple1_p1",
+        "kind": "stand",
+        "w": 56,
+        "x": 880,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple2_p1",
+        "kind": "stand",
+        "w": 56,
+        "x": 940,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple3_p1",
+        "kind": "stand",
+        "w": 56,
+        "x": 1000,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple4_p1",
+        "kind": "stand",
+        "w": 56,
+        "x": 880,
+        "y": 460
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple5_p1",
+        "kind": "stand",
+        "w": 56,
+        "x": 940,
+        "y": 460
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple6_p1",
+        "kind": "stand",
+        "w": 56,
+        "x": 1000,
+        "y": 460
+       },
+       {
+        "asset": "emoji:🍐",
+        "id": "pear1_p1",
+        "kind": "stand",
+        "label": "梨",
+        "w": 56,
+        "x": 1060,
+        "y": 400
+       },
+       {
+        "color": "#e0775a",
+        "cover": "6+1=?",
+        "h": 170,
+        "id": "flap1_p1",
+        "kind": "flap",
+        "under": {
+         "size": "big",
+         "t": "text",
+         "text": "7"
+        },
+        "w": 140,
+        "x": 300,
+        "y": 400
+       }
+      ],
+      "left": {
+       "prints": [
+        {
+         "sub": "6～10的认识和加、减法 · 第1页",
+         "t": "title",
+         "text": "草地上的水果"
+        }
+       ]
+      },
+      "right": {},
+      "steps": [
+       {
+        "focus": [
+         "apple1_p1",
+         "apple2_p1",
+         "apple3_p1",
+         "apple4_p1",
+         "apple5_p1",
+         "apple6_p1"
+        ],
+        "say": "哇，草地上有好多苹果！",
+        "who": "xiaoming_p1"
+       },
+       {
+        "acts": [
+         {
+          "id": "apple1_p1",
+          "op": "hop"
+         },
+         {
+          "ms": 200,
+          "op": "wait"
+         },
+         {
+          "id": "apple2_p1",
+          "op": "hop"
+         },
+         {
+          "ms": 200,
+          "op": "wait"
+         },
+         {
+          "id": "apple3_p1",
+          "op": "hop"
+         },
+         {
+          "ms": 200,
+          "op": "wait"
+         },
+         {
+          "id": "apple4_p1",
+          "op": "hop"
+         },
+         {
+          "ms": 200,
+          "op": "wait"
+         },
+         {
+          "id": "apple5_p1",
+          "op": "hop"
+         },
+         {
+          "ms": 200,
+          "op": "wait"
+         },
+         {
+          "id": "apple6_p1",
+          "op": "hop"
+         }
+        ],
+        "say": "我来数一数苹果。",
+        "who": "xiaohong_p1"
+       },
+       {
+        "focus": [
+         "pear1_p1"
+        ],
+        "say": "这里还有一个梨。"
+       },
+       {
+        "say": "掀开翻盖，看看6和1合起来是几？",
+        "task": {
+         "hint": "掀开绿色的翻盖",
+         "id": "flap1_p1",
+         "type": "open"
+        }
+       },
+       {
+        "ask": {
+         "answer": 1,
+         "explain": "对啦！6个苹果加1个梨，一共7个水果。",
+         "options": [
+          {
+           "text": "6个"
+          },
+          {
+           "text": "7个"
+          },
+          {
+           "text": "8个"
+          }
+         ],
+         "q": "苹果和梨一共有几个水果？",
+         "wrong": [
+          {
+           "acts": [
+            {
+             "id": "pear1_p1",
+             "op": "hop"
+            }
+           ],
+           "say": "你只数了苹果，梨也要算进去哦。"
+          },
+          null,
+          {
+           "acts": [
+            {
+             "id": "apple1_p1",
+             "op": "hop"
+            }
+           ],
+           "say": "多了，再数一数苹果和梨。"
+          }
+         ]
+        },
+        "say": "苹果和梨一共有几个水果？"
+       },
+       {
+        "acts": [
+         {
+          "emoji": "🍎",
+          "name": "7个水果",
+          "op": "gain"
+         }
+        ],
+        "say": "我们把7个水果装进书包吧！"
+       }
+      ],
+      "title": "草地上的水果"
+     },
+     {
+      "art": "art:草地",
+      "items": [
+       {
+        "asset": "person.kid-blue",
+        "id": "xiaoming_p2",
+        "kind": "stand",
+        "label": "小明",
+        "w": 60,
+        "x": 650,
+        "y": 580
+       },
+       {
+        "asset": "person.kid-red",
+        "id": "xiaohong_p2",
+        "kind": "stand",
+        "label": "小红",
+        "w": 60,
+        "x": 720,
+        "y": 580
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple1_p2",
+        "kind": "stand",
+        "w": 56,
+        "x": 880,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple2_p2",
+        "kind": "stand",
+        "w": 56,
+        "x": 940,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple3_p2",
+        "kind": "stand",
+        "w": 56,
+        "x": 1000,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple4_p2",
+        "kind": "stand",
+        "w": 56,
+        "x": 880,
+        "y": 460
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple5_p2",
+        "kind": "stand",
+        "w": 56,
+        "x": 940,
+        "y": 460
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple6_p2",
+        "kind": "stand",
+        "w": 56,
+        "x": 1000,
+        "y": 460
+       },
+       {
+        "asset": "emoji:🍐",
+        "id": "pear1_p2",
+        "kind": "stand",
+        "label": "梨",
+        "w": 56,
+        "x": 1060,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "hidden": true,
+        "id": "apple7_p2",
+        "kind": "stand",
+        "w": 56,
+        "x": 1120,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "hidden": true,
+        "id": "apple8_p2",
+        "kind": "stand",
+        "w": 56,
+        "x": 1120,
+        "y": 460
+       },
+       {
+        "asset": "emoji:🐰",
+        "hidden": true,
+        "id": "rabbit1_p2",
+        "kind": "stand",
+        "label": "小兔",
+        "w": 60,
+        "x": 800,
+        "y": 560
+       },
+       {
+        "asset": "emoji:🐰",
+        "hidden": true,
+        "id": "rabbit2_p2",
+        "kind": "stand",
+        "label": "小兔",
+        "w": 60,
+        "x": 860,
+        "y": 560
+       },
+       {
+        "color": "#e0775a",
+        "cover": "现在有几个水果？",
+        "h": 170,
+        "id": "flap2_p2",
+        "kind": "flap",
+        "under": {
+         "size": "big",
+         "t": "text",
+         "text": "8"
+        },
+        "w": 140,
+        "x": 300,
+        "y": 400
+       }
+      ],
+      "left": {
+       "prints": [
+        {
+         "sub": "6～10的认识和加、减法 · 第2页",
+         "t": "title",
+         "text": "又来了新朋友"
+        }
+       ]
+      },
+      "right": {},
+      "steps": [
+       {
+        "acts": [
+         {
+          "id": "rabbit1_p2",
+          "op": "show"
+         },
+         {
+          "id": "rabbit2_p2",
+          "op": "show"
+         }
+        ],
+        "say": "看，谁来了？"
+       },
+       {
+        "say": "小兔，你们好！",
+        "who": "xiaoming_p2"
+       },
+       {
+        "acts": [
+         {
+          "id": "apple7_p2",
+          "op": "show"
+         },
+         {
+          "id": "apple8_p2",
+          "op": "show"
+         }
+        ],
+        "say": "我再拿2个苹果来。",
+        "who": "xiaohong_p2"
+       },
+       {
+        "ask": {
+         "answer": 1,
+         "explain": "7个水果加2个苹果，是9个。",
+         "options": [
+          {
+           "text": "8个"
+          },
+          {
+           "text": "9个"
+          },
+          {
+           "text": "10个"
+          }
+         ],
+         "q": "现在有几个水果？",
+         "wrong": [
+          {
+           "acts": [
+            {
+             "id": "apple7_p2",
+             "op": "hop"
+            }
+           ],
+           "say": "你忘了加上新拿来的2个苹果。"
+          },
+          null,
+          {
+           "acts": [
+            {
+             "id": "apple1_p2",
+             "op": "hop"
+            }
+           ],
+           "say": "多了，数一数一共有几个水果。"
+          }
+         ]
+        },
+        "say": "现在一共有几个水果？"
+       },
+       {
+        "acts": [
+         {
+          "id": "pear1_p2",
+          "op": "hop"
+         }
+        ],
+        "say": "小兔想吃梨。"
+       },
+       {
+        "acts": [
+         {
+          "id": "pear1_p2",
+          "op": "hide"
+         }
+        ],
+        "say": "小红把梨给了小兔。"
+       },
+       {
+        "say": "现在还剩几个水果？",
+        "task": {
+         "hint": "掀开翻盖，数一数现在有几个水果",
+         "id": "flap2_p2",
+         "type": "open"
+        }
+       },
+       {
+        "say": "9个水果，拿走1个梨，还剩8个。"
+       },
+       {
+        "acts": [
+         {
+          "emoji": "🐰",
+          "name": "2只小兔",
+          "op": "gain"
+         }
+        ],
+        "say": "我们和小兔做朋友吧！"
+       }
+      ],
+      "title": "又来了新朋友"
+     },
+     {
+      "art": "art:草地",
+      "items": [
+       {
+        "asset": "person.kid-blue",
+        "id": "xiaoming_p3",
+        "kind": "stand",
+        "label": "小明",
+        "w": 60,
+        "x": 650,
+        "y": 580
+       },
+       {
+        "asset": "person.kid-red",
+        "id": "xiaohong_p3",
+        "kind": "stand",
+        "label": "小红",
+        "w": 60,
+        "x": 720,
+        "y": 580
+       },
+       {
+        "asset": "emoji:🐰",
+        "id": "rabbit1_p3",
+        "kind": "stand",
+        "label": "小兔",
+        "w": 60,
+        "x": 800,
+        "y": 560
+       },
+       {
+        "asset": "emoji:🐰",
+        "id": "rabbit2_p3",
+        "kind": "stand",
+        "label": "小兔",
+        "w": 60,
+        "x": 860,
+        "y": 560
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple1_p3",
+        "kind": "stand",
+        "w": 56,
+        "x": 700,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple2_p3",
+        "kind": "stand",
+        "w": 56,
+        "x": 760,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple3_p3",
+        "kind": "stand",
+        "w": 56,
+        "x": 820,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple4_p3",
+        "kind": "stand",
+        "w": 56,
+        "x": 880,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple5_p3",
+        "kind": "stand",
+        "w": 56,
+        "x": 940,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple6_p3",
+        "kind": "stand",
+        "w": 56,
+        "x": 700,
+        "y": 460
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple7_p3",
+        "kind": "stand",
+        "w": 56,
+        "x": 760,
+        "y": 460
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple8_p3",
+        "kind": "stand",
+        "w": 56,
+        "x": 820,
+        "y": 460
+       },
+       {
+        "asset": "emoji:🍎",
+        "hidden": true,
+        "id": "apple9_p3",
+        "kind": "stand",
+        "w": 56,
+        "x": 880,
+        "y": 460
+       },
+       {
+        "asset": "emoji:🍎",
+        "hidden": true,
+        "id": "apple10_p3",
+        "kind": "stand",
+        "w": 56,
+        "x": 940,
+        "y": 460
+       },
+       {
+        "color": "#e0775a",
+        "cover": "10可以分成？",
+        "h": 170,
+        "id": "flap3_p3",
+        "kind": "flap",
+        "under": {
+         "size": "big",
+         "t": "text",
+         "text": "5和5"
+        },
+        "w": 140,
+        "x": 300,
+        "y": 400
+       }
+      ],
+      "left": {
+       "prints": [
+        {
+         "sub": "6～10的认识和加、减法 · 第3页",
+         "t": "title",
+         "text": "分水果啦"
+        }
+       ]
+      },
+      "right": {},
+      "steps": [
+       {
+        "acts": [
+         {
+          "id": "apple9_p3",
+          "op": "show"
+         },
+         {
+          "id": "apple10_p3",
+          "op": "show"
+         }
+        ],
+        "say": "小红又拿来2个苹果。"
+       },
+       {
+        "ask": {
+         "answer": 1,
+         "explain": "8个苹果加2个苹果，是10个。",
+         "options": [
+          {
+           "text": "9个"
+          },
+          {
+           "text": "10个"
+          },
+          {
+           "text": "11个"
+          }
+         ],
+         "q": "现在有几个苹果？",
+         "wrong": [
+          {
+           "acts": [
+            {
+             "id": "apple9_p3",
+             "op": "hop"
+            }
+           ],
+           "say": "你忘了加上新拿来的2个苹果。"
+          },
+          null,
+          {
+           "acts": [
+            {
+             "id": "apple1_p3",
+             "op": "hop"
+            }
+           ],
+           "say": "多了，数一数苹果。"
+          }
+         ]
+        },
+        "say": "现在一共有几个苹果？"
+       },
+       {
+        "say": "我们把10个苹果分成两份吧。",
+        "who": "xiaoming_p3"
+       },
+       {
+        "say": "我拿5个，你拿几个？",
+        "who": "xiaohong_p3"
+       },
+       {
+        "say": "掀开翻盖，看看10可以分成几和几。",
+        "task": {
+         "hint": "掀开翻盖，看看答案",
+         "id": "flap3_p3",
+         "type": "open"
+        }
+       },
+       {
+        "acts": [
+         {
+          "emoji": "🏅",
+          "name": "小小数学家",
+          "op": "gain"
+         }
+        ],
+        "say": "10可以分成5和5，我们一样多！",
+        "who": "xiaoming_p3"
+       }
+      ],
+      "title": "分水果啦"
+     }
+    ],
+    "title": "草地上的水果"
+   }
+  },
+  {
+   "unit_title": "认识立体图形",
+   "lesson_title": "",
+   "title": "帮小星分玩具",
+   "script": {
+    "goal": "认识长方体、正方体、圆柱和球，能按形状分类。",
+    "homework": [
+     {
+      "answer": 0,
+      "explain": "骰子方方正正，是正方体。",
+      "options": [
+       "骰子",
+       "皮球",
+       "薯片筒"
+      ],
+      "stem": "下面哪个物体是正方体？",
+      "type": "choice"
+     },
+     {
+      "answer": 0,
+      "explain": "圆柱直直的，上下两个圆一样大。",
+      "options": [
+       "上下一样圆",
+       "方方正正",
+       "圆圆的能到处滚"
+      ],
+      "stem": "圆柱有什么特点？",
+      "type": "choice"
+     },
+     {
+      "answer": 1,
+      "explain": "对，球是圆滚滚的，能到处滚。",
+      "stem": "球没有平平的面，能到处滚。",
+      "type": "judge"
+     },
+     {
+      "answer": 1,
+      "explain": "饼干盒长长的方方的，是长方体。",
+      "options": [
+       "魔方",
+       "饼干盒",
+       "篮球"
+      ],
+      "stem": "下面哪个是长方体？",
+      "type": "choice"
+     }
+    ],
+    "layout": "picture",
+    "scenes": [],
+    "spreads": [
+     {
+      "art": "art:小明的房间",
+      "items": [
+       {
+        "color": "#e0775a",
+        "cover": "长方体",
+        "h": 170,
+        "id": "f1",
+        "kind": "flap",
+        "under": {
+         "size": "big",
+         "t": "text",
+         "text": "长长的方方的"
+        },
+        "w": 140,
+        "x": 180,
+        "y": 400
+       },
+       {
+        "color": "#4a90e2",
+        "cover": "正方体",
+        "h": 170,
+        "id": "f2",
+        "kind": "flap",
+        "under": {
+         "size": "big",
+         "t": "text",
+         "text": "方方正正的"
+        },
+        "w": 140,
+        "x": 370,
+        "y": 400
+       },
+       {
+        "asset": "person.kid-blue",
+        "id": "ming",
+        "kind": "stand",
+        "label": "小明",
+        "w": 60,
+        "x": 680,
+        "y": 580
+       },
+       {
+        "asset": "person.kid-red",
+        "id": "hong",
+        "kind": "stand",
+        "label": "小红",
+        "w": 60,
+        "x": 755,
+        "y": 580
+       },
+       {
+        "asset": "academy.bot",
+        "id": "xiaoxing",
+        "kind": "stand",
+        "label": "小星",
+        "w": 60,
+        "x": 830,
+        "y": 580
+       },
+       {
+        "asset": "emoji:📦",
+        "id": "box1",
+        "kind": "stand",
+        "label": "礼物盒",
+        "w": 80,
+        "x": 700,
+        "y": 450
+       },
+       {
+        "asset": "emoji:📦",
+        "id": "box2",
+        "kind": "stand",
+        "label": "饼干盒",
+        "w": 80,
+        "x": 790,
+        "y": 450
+       },
+       {
+        "asset": "emoji:🎲",
+        "id": "dice1",
+        "kind": "stand",
+        "label": "骰子",
+        "w": 60,
+        "x": 880,
+        "y": 450
+       },
+       {
+        "asset": "emoji:🎲",
+        "id": "dice2",
+        "kind": "stand",
+        "label": "魔方",
+        "w": 60,
+        "x": 960,
+        "y": 450
+       }
+      ],
+      "left": {
+       "prints": [
+        {
+         "sub": "三 认识立体图形",
+         "t": "title",
+         "text": "长方体和正方体"
+        }
+       ]
+      },
+      "right": {},
+      "steps": [
+       {
+        "say": "小明和小红在帮小星整理玩具。"
+       },
+       {
+        "acts": [
+         {
+          "ms": 400,
+          "op": "wait"
+         }
+        ],
+        "say": "小星，这里有好多东西呀！",
+        "who": "ming"
+       },
+       {
+        "focus": [
+         "box1",
+         "dice1"
+        ],
+        "say": "它们长得不一样，我怎么分呀？",
+        "who": "xiaoxing"
+       },
+       {
+        "say": "先看这两个。像📦这样长长的方方的是长方体。",
+        "task": {
+         "hint": "掀开写着“长方体”的翻盖",
+         "id": "f1",
+         "type": "open"
+        },
+        "who": "hong"
+       },
+       {
+        "acts": [
+         {
+          "ms": 300,
+          "op": "wait"
+         }
+        ],
+        "say": "对，长方体就是长长的方方的。",
+        "who": "hong"
+       },
+       {
+        "say": "像🎲这样方方正正的是正方体。",
+        "task": {
+         "hint": "掀开写着“正方体”的翻盖",
+         "id": "f2",
+         "type": "open"
+        },
+        "who": "hong"
+       },
+       {
+        "acts": [
+         {
+          "ms": 300,
+          "op": "wait"
+         }
+        ],
+        "say": "真棒！正方体每个面都一样大。",
+        "who": "hong"
+       },
+       {
+        "say": "请点一点长方体朋友。",
+        "task": {
+         "hint": "点一点礼物盒",
+         "id": "box1",
+         "type": "tap"
+        },
+        "who": "ming"
+       },
+       {
+        "acts": [
+         {
+          "ms": 300,
+          "op": "wait"
+         }
+        ],
+        "say": "对啦！礼物盒是长方体。",
+        "who": "ming"
+       },
+       {
+        "acts": [
+         {
+          "emoji": "📦",
+          "name": "长方体和正方体",
+          "op": "gain"
+         }
+        ],
+        "say": "我们认识了长方体和正方体。"
+       }
+      ],
+      "title": "长方体和正方体"
+     },
+     {
+      "art": "art:草地",
+      "items": [
+       {
+        "color": "#e0775a",
+        "cover": "圆柱",
+        "h": 170,
+        "id": "f3",
+        "kind": "flap",
+        "under": {
+         "size": "big",
+         "t": "text",
+         "text": "上下一样圆"
+        },
+        "w": 140,
+        "x": 180,
+        "y": 400
+       },
+       {
+        "color": "#4a90e2",
+        "cover": "球",
+        "h": 170,
+        "id": "f4",
+        "kind": "flap",
+        "under": {
+         "size": "big",
+         "t": "text",
+         "text": "圆圆的能滚"
+        },
+        "w": 140,
+        "x": 370,
+        "y": 400
+       },
+       {
+        "asset": "person.kid-blue",
+        "id": "ming",
+        "kind": "stand",
+        "label": "小明",
+        "w": 60,
+        "x": 680,
+        "y": 580
+       },
+       {
+        "asset": "person.kid-red",
+        "id": "hong",
+        "kind": "stand",
+        "label": "小红",
+        "w": 60,
+        "x": 755,
+        "y": 580
+       },
+       {
+        "asset": "academy.bot",
+        "id": "xiaoxing",
+        "kind": "stand",
+        "label": "小星",
+        "w": 60,
+        "x": 830,
+        "y": 580
+       },
+       {
+        "asset": "emoji:🥫",
+        "id": "can1",
+        "kind": "stand",
+        "label": "果汁罐",
+        "w": 56,
+        "x": 700,
+        "y": 450
+       },
+       {
+        "asset": "emoji:🥫",
+        "id": "can2",
+        "kind": "stand",
+        "label": "薯片筒",
+        "w": 56,
+        "x": 780,
+        "y": 450
+       },
+       {
+        "asset": "emoji:⚽",
+        "id": "ball1",
+        "kind": "stand",
+        "label": "足球",
+        "w": 60,
+        "x": 860,
+        "y": 450
+       },
+       {
+        "asset": "emoji:🏀",
+        "id": "ball2",
+        "kind": "stand",
+        "label": "篮球",
+        "w": 60,
+        "x": 940,
+        "y": 450
+       }
+      ],
+      "left": {
+       "prints": [
+        {
+         "sub": "三 认识立体图形",
+         "t": "title",
+         "text": "圆柱和球"
+        }
+       ]
+      },
+      "right": {},
+      "steps": [
+       {
+        "say": "野餐啦！草地上有好多东西。",
+        "who": "ming"
+       },
+       {
+        "focus": [
+         "can1",
+         "can2"
+        ],
+        "say": "这两个罐子怎么分？",
+        "who": "xiaoxing"
+       },
+       {
+        "say": "它们是圆柱，上下一样圆。",
+        "task": {
+         "hint": "掀开写着“圆柱”的翻盖",
+         "id": "f3",
+         "type": "open"
+        },
+        "who": "hong"
+       },
+       {
+        "say": "对，圆柱直直的，上下两个圆一样大。",
+        "who": "hong"
+       },
+       {
+        "focus": [
+         "ball1"
+        ],
+        "say": "那这个圆圆的球呢？",
+        "who": "xiaoxing"
+       },
+       {
+        "say": "这是球，随便怎么滚。",
+        "task": {
+         "hint": "掀开写着“球”的翻盖",
+         "id": "f4",
+         "type": "open"
+        },
+        "who": "ming"
+       },
+       {
+        "say": "球没有平平的面，能到处滚。",
+        "who": "ming"
+       },
+       {
+        "say": "请点一点球。",
+        "task": {
+         "hint": "点一点足球",
+         "id": "ball1",
+         "type": "tap"
+        },
+        "who": "ming"
+       },
+       {
+        "acts": [
+         {
+          "ms": 300,
+          "op": "wait"
+         }
+        ],
+        "say": "对啦！足球是球。篮球也是球。",
+        "who": "hong"
+       },
+       {
+        "acts": [
+         {
+          "emoji": "🥫",
+          "name": "圆柱和球",
+          "op": "gain"
+         }
+        ],
+        "say": "我们认识了圆柱和球。"
+       }
+      ],
+      "title": "圆柱和球"
+     },
+     {
+      "art": "art:教室",
+      "items": [
+       {
+        "asset": "person.kid-blue",
+        "id": "ming",
+        "kind": "stand",
+        "label": "小明",
+        "w": 60,
+        "x": 680,
+        "y": 580
+       },
+       {
+        "asset": "person.kid-red",
+        "id": "hong",
+        "kind": "stand",
+        "label": "小红",
+        "w": 60,
+        "x": 755,
+        "y": 580
+       },
+       {
+        "asset": "academy.bot",
+        "id": "xiaoxing",
+        "kind": "stand",
+        "label": "小星",
+        "w": 60,
+        "x": 830,
+        "y": 580
+       },
+       {
+        "asset": "emoji:📦",
+        "id": "box1",
+        "kind": "stand",
+        "label": "礼物盒",
+        "w": 80,
+        "x": 700,
+        "y": 450
+       },
+       {
+        "asset": "emoji:🎲",
+        "id": "dice1",
+        "kind": "stand",
+        "label": "骰子",
+        "w": 60,
+        "x": 790,
+        "y": 450
+       },
+       {
+        "asset": "emoji:🥫",
+        "id": "can1",
+        "kind": "stand",
+        "label": "薯片筒",
+        "w": 56,
+        "x": 870,
+        "y": 450
+       },
+       {
+        "asset": "emoji:⚽",
+        "id": "ball1",
+        "kind": "stand",
+        "label": "足球",
+        "w": 60,
+        "x": 950,
+        "y": 450
+       }
+      ],
+      "left": {
+       "prints": [
+        {
+         "sub": "三 认识立体图形",
+         "t": "title",
+         "text": "形状大闯关"
+        }
+       ]
+      },
+      "right": {},
+      "steps": [
+       {
+        "say": "我把这些玩具都拿来了。",
+        "who": "xiaoxing"
+       },
+       {
+        "say": "小星，你能按形状把它们分开吗？",
+        "who": "ming"
+       },
+       {
+        "say": "请点一点薯片筒。",
+        "task": {
+         "hint": "点一点薯片筒",
+         "id": "can1",
+         "type": "tap"
+        },
+        "who": "hong"
+       },
+       {
+        "say": "对！薯片筒是圆柱。",
+        "who": "hong"
+       },
+       {
+        "say": "我学会了！长方体、正方体、圆柱和球。",
+        "who": "xiaoxing"
+       },
+       {
+        "acts": [
+         {
+          "emoji": "🏅",
+          "name": "小小数学家",
+          "op": "gain"
+         }
+        ],
+        "say": "整理好啦，你们真棒！"
+       }
+      ],
+      "title": "形状大闯关"
+     }
+    ],
+    "title": "帮小星分玩具"
+   }
+  },
+  {
+   "unit_title": "11～ 20 的认识",
+   "lesson_title": "",
+   "title": "数到20的小帮手",
+   "script": {
+    "goal": "认识11～20各数：十几是1个十和几个一，会读，会比大小。",
+    "homework": [
+     {
+      "answer": 0,
+      "explain": "10个一就是1个十。",
+      "options": [
+       "1",
+       "10",
+       "2"
+      ],
+      "stem": "10个一是（ ）个十。",
+      "type": "choice"
+     },
+     {
+      "answer": 0,
+      "explain": "15里面有1个十和5个一。",
+      "options": [
+       "1个十和5个一",
+       "5个十和1个一",
+       "15个十"
+      ],
+      "stem": "15里面有（ ）个十和（ ）个一。",
+      "type": "choice"
+     },
+     {
+      "answer": 1,
+      "explain": "对，20里面有2个十。",
+      "stem": "20里面有2个十。",
+      "type": "judge"
+     },
+     {
+      "answer": 0,
+      "explain": "13读作十三。",
+      "options": [
+       "13",
+       "31",
+       "30"
+      ],
+      "stem": "读作“十三”的数是（ ）。",
+      "type": "choice"
+     }
+    ],
+    "layout": "picture",
+    "scenes": [],
+    "spreads": [
+     {
+      "art": "art:草地",
+      "items": [
+       {
+        "asset": "person.kid-blue",
+        "id": "ming",
+        "kind": "stand",
+        "label": "小明",
+        "w": 52,
+        "x": 1060,
+        "y": 600
+       },
+       {
+        "asset": "person.kid-red",
+        "id": "hong",
+        "kind": "stand",
+        "label": "小红",
+        "w": 52,
+        "x": 1120,
+        "y": 600
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple1",
+        "kind": "stand",
+        "w": 44,
+        "x": 680,
+        "y": 380
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple2",
+        "kind": "stand",
+        "w": 44,
+        "x": 730,
+        "y": 380
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple3",
+        "kind": "stand",
+        "w": 44,
+        "x": 780,
+        "y": 380
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple4",
+        "kind": "stand",
+        "w": 44,
+        "x": 830,
+        "y": 380
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple5",
+        "kind": "stand",
+        "w": 44,
+        "x": 880,
+        "y": 380
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple6",
+        "kind": "stand",
+        "w": 44,
+        "x": 930,
+        "y": 380
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple7",
+        "kind": "stand",
+        "w": 44,
+        "x": 980,
+        "y": 380
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple8",
+        "kind": "stand",
+        "w": 44,
+        "x": 1030,
+        "y": 380
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple9",
+        "kind": "stand",
+        "w": 44,
+        "x": 1080,
+        "y": 380
+       },
+       {
+        "asset": "emoji:🍎",
+        "id": "apple10",
+        "kind": "stand",
+        "w": 44,
+        "x": 1130,
+        "y": 380
+       },
+       {
+        "asset": "emoji:🍎",
+        "hidden": true,
+        "id": "apple11",
+        "kind": "stand",
+        "w": 44,
+        "x": 680,
+        "y": 470
+       },
+       {
+        "color": "#e0775a",
+        "cover": "10个再添1个",
+        "h": 170,
+        "id": "f1",
+        "kind": "flap",
+        "under": {
+         "size": "big",
+         "t": "text",
+         "text": "11"
+        },
+        "w": 160,
+        "x": 300,
+        "y": 500
+       }
+      ],
+      "left": {
+       "prints": [
+        {
+         "sub": "数学 一年级上册 · 11～20 的认识",
+         "t": "title",
+         "text": "数一数，认识11"
+        }
+       ]
+      },
+      "right": {},
+      "steps": [
+       {
+        "say": "小明和小红在草地上摘苹果。"
+       },
+       {
+        "say": "一排苹果，我们一个一个数。",
+        "who": "hong"
+       },
+       {
+        "say": "点一点第一个苹果，从1开始数。",
+        "task": {
+         "hint": "点第1个苹果",
+         "id": "apple1",
+         "type": "tap"
+        }
+       },
+       {
+        "focus": [
+         "apple10"
+        ],
+        "say": "1、2、3……一直数到这一个。",
+        "who": "ming"
+       },
+       {
+        "say": "点一点最后一个，正好10个。",
+        "task": {
+         "hint": "点一点第10个苹果",
+         "id": "apple10",
+         "type": "tap"
+        }
+       },
+       {
+        "acts": [
+         {
+          "id": "apple11",
+          "op": "show"
+         }
+        ],
+        "say": "咚！树上又掉下来1个苹果。"
+       },
+       {
+        "ask": {
+         "answer": 1,
+         "explain": "对！10个添上1个是11个。",
+         "options": [
+          {
+           "text": "10个"
+          },
+          {
+           "text": "11个"
+          },
+          {
+           "text": "12个"
+          }
+         ],
+         "q": "10个苹果再添1个，是几个？",
+         "wrong": [
+          {
+           "acts": [
+            {
+             "id": "apple11",
+             "op": "hop"
+            }
+           ],
+           "say": "10个是上面那一排，下面又添了1个呢？"
+          },
+          null,
+          {
+           "acts": [
+            {
+             "id": "apple11",
+             "op": "hop"
+            }
+           ],
+           "say": "只掉下来1个，不是2个，再看看。"
+          }
+         ]
+        },
+        "say": "10个苹果再添1个，是几个？"
+       },
+       {
+        "say": "掀开翻盖看一看。",
+        "task": {
+         "hint": "掀开红色的翻盖",
+         "id": "f1",
+         "type": "open"
+        }
+       },
+       {
+        "acts": [
+         {
+          "emoji": "🍎",
+          "name": "11个苹果",
+          "op": "gain"
+         }
+        ],
+        "say": "10个和1个合起来是11！",
+        "who": "ming"
+       }
+      ],
+      "title": "数一数，认识11"
+     },
+     {
+      "art": "art:教室",
+      "items": [
+       {
+        "asset": "person.kid-blue",
+        "id": "ming",
+        "kind": "stand",
+        "label": "小明",
+        "w": 52,
+        "x": 1060,
+        "y": 600
+       },
+       {
+        "asset": "person.kid-red",
+        "id": "hong",
+        "kind": "stand",
+        "label": "小红",
+        "w": 52,
+        "x": 1120,
+        "y": 600
+       },
+       {
+        "asset": "emoji:✏️",
+        "id": "pen1",
+        "kind": "stand",
+        "w": 40,
+        "x": 680,
+        "y": 380
+       },
+       {
+        "asset": "emoji:✏️",
+        "id": "pen2",
+        "kind": "stand",
+        "w": 40,
+        "x": 730,
+        "y": 380
+       },
+       {
+        "asset": "emoji:✏️",
+        "id": "pen3",
+        "kind": "stand",
+        "w": 40,
+        "x": 780,
+        "y": 380
+       },
+       {
+        "asset": "emoji:✏️",
+        "id": "pen4",
+        "kind": "stand",
+        "w": 40,
+        "x": 830,
+        "y": 380
+       },
+       {
+        "asset": "emoji:✏️",
+        "id": "pen5",
+        "kind": "stand",
+        "w": 40,
+        "x": 880,
+        "y": 380
+       },
+       {
+        "asset": "emoji:✏️",
+        "id": "pen6",
+        "kind": "stand",
+        "w": 40,
+        "x": 930,
+        "y": 380
+       },
+       {
+        "asset": "emoji:✏️",
+        "id": "pen7",
+        "kind": "stand",
+        "w": 40,
+        "x": 980,
+        "y": 380
+       },
+       {
+        "asset": "emoji:✏️",
+        "id": "pen8",
+        "kind": "stand",
+        "w": 40,
+        "x": 1030,
+        "y": 380
+       },
+       {
+        "asset": "emoji:✏️",
+        "id": "pen9",
+        "kind": "stand",
+        "w": 40,
+        "x": 1080,
+        "y": 380
+       },
+       {
+        "asset": "emoji:✏️",
+        "id": "pen10",
+        "kind": "stand",
+        "w": 40,
+        "x": 1130,
+        "y": 380
+       },
+       {
+        "asset": "emoji:✏️",
+        "hidden": true,
+        "id": "pen11",
+        "kind": "stand",
+        "w": 40,
+        "x": 680,
+        "y": 480
+       },
+       {
+        "asset": "emoji:✏️",
+        "hidden": true,
+        "id": "pen12",
+        "kind": "stand",
+        "w": 40,
+        "x": 730,
+        "y": 480
+       },
+       {
+        "asset": "emoji:✏️",
+        "hidden": true,
+        "id": "pen13",
+        "kind": "stand",
+        "w": 40,
+        "x": 780,
+        "y": 480
+       },
+       {
+        "asset": "emoji:✏️",
+        "hidden": true,
+        "id": "pen14",
+        "kind": "stand",
+        "w": 40,
+        "x": 830,
+        "y": 480
+       },
+       {
+        "asset": "emoji:✏️",
+        "hidden": true,
+        "id": "pen15",
+        "kind": "stand",
+        "w": 40,
+        "x": 880,
+        "y": 480
+       },
+       {
+        "color": "#fbe7c6",
+        "emoji": "✏️",
+        "h": 110,
+        "hidden": true,
+        "id": "bundle",
+        "kind": "panel",
+        "lines": [
+         "1 捆",
+         "10 根 = 1 个十"
+        ],
+        "w": 200,
+        "x": 900,
+        "y": 400
+       },
+       {
+        "color": "#5a9be0",
+        "cover": "1个十和5个一",
+        "h": 170,
+        "id": "f2",
+        "kind": "flap",
+        "under": {
+         "size": "big",
+         "t": "text",
+         "text": "15"
+        },
+        "w": 160,
+        "x": 300,
+        "y": 500
+       }
+      ],
+      "left": {
+       "prints": [
+        {
+         "sub": "数学 一年级上册 · 11～20 的认识",
+         "t": "title",
+         "text": "十根捆一捆"
+        }
+       ]
+      },
+      "right": {},
+      "steps": [
+       {
+        "say": "回到教室，小红拿来一把铅笔。"
+       },
+       {
+        "say": "我们先数出10根。",
+        "who": "hong"
+       },
+       {
+        "say": "点第一根，一根一根数到10。",
+        "task": {
+         "hint": "点一点第1根铅笔",
+         "id": "pen1",
+         "type": "tap"
+        }
+       },
+       {
+        "acts": [
+         {
+          "id": "pen1",
+          "op": "hide"
+         },
+         {
+          "id": "pen2",
+          "op": "hide"
+         },
+         {
+          "id": "pen3",
+          "op": "hide"
+         },
+         {
+          "id": "pen4",
+          "op": "hide"
+         },
+         {
+          "id": "pen5",
+          "op": "hide"
+         },
+         {
+          "id": "pen6",
+          "op": "hide"
+         },
+         {
+          "id": "pen7",
+          "op": "hide"
+         },
+         {
+          "id": "pen8",
+          "op": "hide"
+         },
+         {
+          "id": "pen9",
+          "op": "hide"
+         },
+         {
+          "id": "pen10",
+          "op": "hide"
+         },
+         {
+          "id": "bundle",
+          "op": "show"
+         }
+        ],
+        "say": "数够10根，捆成一捆。"
+       },
+       {
+        "focus": [
+         "bundle"
+        ],
+        "say": "一捆10根，就是1个十。",
+        "who": "ming"
+       },
+       {
+        "acts": [
+         {
+          "id": "pen11",
+          "op": "show"
+         },
+         {
+          "id": "pen12",
+          "op": "show"
+         },
+         {
+          "id": "pen13",
+          "op": "show"
+         },
+         {
+          "id": "pen14",
+          "op": "show"
+         },
+         {
+          "id": "pen15",
+          "op": "show"
+         }
+        ],
+        "say": "旁边还有5根单根的。",
+        "who": "hong"
+       },
+       {
+        "ask": {
+         "answer": 0,
+         "explain": "对！1个十和5个一是15。",
+         "options": [
+          {
+           "text": "15"
+          },
+          {
+           "text": "51"
+          },
+          {
+           "text": "6"
+          }
+         ],
+         "q": "1个十和5个一，合起来是几？",
+         "wrong": [
+          null,
+          {
+           "acts": [
+            {
+             "id": "bundle",
+             "op": "hop"
+            }
+           ],
+           "say": "51是5个十和1个一，这里只有1捆。"
+          },
+          {
+           "acts": [
+            {
+             "id": "bundle",
+             "op": "hop"
+            }
+           ],
+           "say": "那一捆有10根，不是1根哦。"
+          }
+         ]
+        },
+        "say": "1个十和5个一，合起来是几？"
+       },
+       {
+        "say": "掀开翻盖，看看写出来是几。",
+        "task": {
+         "hint": "掀开蓝色的翻盖",
+         "id": "f2",
+         "type": "open"
+        }
+       },
+       {
+        "acts": [
+         {
+          "emoji": "✏️",
+          "name": "1捆铅笔",
+          "op": "gain"
+         }
+        ],
+        "say": "15里面有1个十和5个一。",
+        "who": "ming"
+       }
+      ],
+      "title": "十根捆一捆"
+     },
+     {
+      "art": "art:教室",
+      "items": [
+       {
+        "asset": "person.kid-blue",
+        "id": "ming",
+        "kind": "stand",
+        "label": "小明",
+        "w": 52,
+        "x": 1060,
+        "y": 600
+       },
+       {
+        "asset": "person.kid-red",
+        "id": "hong",
+        "kind": "stand",
+        "label": "小红",
+        "w": 52,
+        "x": 1120,
+        "y": 600
+       },
+       {
+        "color": "#fbe7c6",
+        "h": 110,
+        "id": "card12",
+        "kind": "panel",
+        "lines": [
+         "12",
+         "1个十 2个一"
+        ],
+        "w": 140,
+        "x": 760,
+        "y": 450
+       },
+       {
+        "color": "#fbe7c6",
+        "h": 110,
+        "id": "card18",
+        "kind": "panel",
+        "lines": [
+         "18",
+         "1个十 8个一"
+        ],
+        "w": 140,
+        "x": 940,
+        "y": 450
+       },
+       {
+        "color": "#e0775a",
+        "cover": "11",
+        "h": 170,
+        "id": "f3",
+        "kind": "flap",
+        "under": {
+         "size": "big",
+         "t": "text",
+         "text": "读作 十一"
+        },
+        "w": 160,
+        "x": 180,
+        "y": 500
+       },
+       {
+        "color": "#7bb36a",
+        "cover": "20",
+        "h": 170,
+        "id": "f4",
+        "kind": "flap",
+        "under": {
+         "size": "big",
+         "t": "text",
+         "text": "读作 二十"
+        },
+        "w": 160,
+        "x": 420,
+        "y": 500
+       }
+      ],
+      "left": {
+       "prints": [
+        {
+         "sub": "数学 一年级上册 · 11～20 的认识",
+         "t": "title",
+         "text": "读一读，比一比"
+        }
+       ]
+      },
+      "right": {},
+      "steps": [
+       {
+        "say": "黑板上写着几个数。"
+       },
+       {
+        "say": "掀开11，听听怎么读。",
+        "task": {
+         "hint": "掀开写着11的翻盖",
+         "id": "f3",
+         "type": "open"
+        }
+       },
+       {
+        "say": "11读作十一。",
+        "who": "ming"
+       },
+       {
+        "say": "再掀开20。",
+        "task": {
+         "hint": "掀开写着20的翻盖",
+         "id": "f4",
+         "type": "open"
+        }
+       },
+       {
+        "say": "20读作二十，20里面有2个十。",
+        "who": "hong"
+       },
+       {
+        "focus": [
+         "card12",
+         "card18"
+        ],
+        "say": "这两张卡片，12和18，哪个大？",
+        "who": "ming"
+       },
+       {
+        "ask": {
+         "answer": 1,
+         "explain": "对！都是1个十，18有8个一，比12多，18大。",
+         "options": [
+          {
+           "text": "12"
+          },
+          {
+           "text": "18"
+          }
+         ],
+         "q": "12和18，哪个大？",
+         "wrong": [
+          {
+           "acts": [
+            {
+             "id": "card12",
+             "op": "hop"
+            },
+            {
+             "id": "card18",
+             "op": "hop"
+            }
+           ],
+           "say": "它们都有1个十，再比比有几个一。"
+          },
+          null
+         ]
+        },
+        "say": "12和18，哪个大？"
+       },
+       {
+        "acts": [
+         {
+          "emoji": "📝",
+          "name": "比大小的办法",
+          "op": "gain"
+         }
+        ],
+        "say": "比大小，先比十，再比一。",
+        "who": "hong"
+       }
+      ],
+      "title": "读一读，比一比"
+     },
+     {
+      "art": "art:草地",
+      "items": [
+       {
+        "asset": "person.kid-blue",
+        "id": "ming",
+        "kind": "stand",
+        "label": "小明",
+        "w": 52,
+        "x": 1060,
+        "y": 600
+       },
+       {
+        "asset": "person.kid-red",
+        "id": "hong",
+        "kind": "stand",
+        "label": "小红",
+        "w": 52,
+        "x": 1120,
+        "y": 600
+       },
+       {
+        "asset": "emoji:🐰",
+        "id": "bunny",
+        "kind": "stand",
+        "label": "小兔",
+        "w": 60,
+        "x": 980,
+        "y": 600
+       },
+       {
+        "asset": "emoji:🥕",
+        "id": "carrot1",
+        "kind": "stand",
+        "w": 40,
+        "x": 680,
+        "y": 340
+       },
+       {
+        "asset": "emoji:🥕",
+        "id": "carrot2",
+        "kind": "stand",
+        "w": 40,
+        "x": 730,
+        "y": 340
+       },
+       {
+        "asset": "emoji:🥕",
+        "id": "carrot3",
+        "kind": "stand",
+        "w": 40,
+        "x": 780,
+        "y": 340
+       },
+       {
+        "asset": "emoji:🥕",
+        "id": "carrot4",
+        "kind": "stand",
+        "w": 40,
+        "x": 830,
+        "y": 340
+       },
+       {
+        "asset": "emoji:🥕",
+        "id": "carrot5",
+        "kind": "stand",
+        "w": 40,
+        "x": 880,
+        "y": 340
+       },
+       {
+        "asset": "emoji:🥕",
+        "id": "carrot6",
+        "kind": "stand",
+        "w": 40,
+        "x": 930,
+        "y": 340
+       },
+       {
+        "asset": "emoji:🥕",
+        "id": "carrot7",
+        "kind": "stand",
+        "w": 40,
+        "x": 980,
+        "y": 340
+       },
+       {
+        "asset": "emoji:🥕",
+        "id": "carrot8",
+        "kind": "stand",
+        "w": 40,
+        "x": 1030,
+        "y": 340
+       },
+       {
+        "asset": "emoji:🥕",
+        "id": "carrot9",
+        "kind": "stand",
+        "w": 40,
+        "x": 1080,
+        "y": 340
+       },
+       {
+        "asset": "emoji:🥕",
+        "id": "carrot10",
+        "kind": "stand",
+        "w": 40,
+        "x": 1130,
+        "y": 340
+       },
+       {
+        "asset": "emoji:🥕",
+        "id": "carrot11",
+        "kind": "stand",
+        "w": 40,
+        "x": 680,
+        "y": 460
+       },
+       {
+        "asset": "emoji:🥕",
+        "id": "carrot12",
+        "kind": "stand",
+        "w": 40,
+        "x": 730,
+        "y": 460
+       },
+       {
+        "asset": "emoji:🥕",
+        "id": "carrot13",
+        "kind": "stand",
+        "w": 40,
+        "x": 780,
+        "y": 460
+       },
+       {
+        "color": "#e0a85a",
+        "cover": "一共几根？",
+        "h": 170,
+        "id": "f5",
+        "kind": "flap",
+        "under": {
+         "size": "big",
+         "t": "text",
+         "text": "13"
+        },
+        "w": 160,
+        "x": 300,
+        "y": 500
+       }
+      ],
+      "left": {
+       "prints": [
+        {
+         "sub": "数学 一年级上册 · 11～20 的认识",
+         "t": "title",
+         "text": "帮小兔数胡萝卜"
+        }
+       ]
+      },
+      "right": {},
+      "steps": [
+       {
+        "say": "哎呀，我的胡萝卜撒了一地！",
+        "who": "bunny"
+       },
+       {
+        "say": "别急，先数出上面一排。",
+        "who": "hong"
+       },
+       {
+        "say": "点一点第10根，这一排是1个十。",
+        "task": {
+         "hint": "点一点上面一排最后一根",
+         "id": "carrot10",
+         "type": "tap"
+        }
+       },
+       {
+        "focus": [
+         "carrot11",
+         "carrot12",
+         "carrot13"
+        ],
+        "say": "下面还有几根？",
+        "who": "ming"
+       },
+       {
+        "say": "点一点下面的胡萝卜，数一数。",
+        "task": {
+         "hint": "点一点下面的胡萝卜",
+         "id": "carrot11",
+         "type": "tap"
+        }
+       },
+       {
+        "ask": {
+         "answer": 2,
+         "explain": "对！10根和3根合起来是13根。",
+         "options": [
+          {
+           "text": "4根"
+          },
+          {
+           "text": "31根"
+          },
+          {
+           "text": "13根"
+          }
+         ],
+         "q": "1个十和3个一，一共几根？",
+         "wrong": [
+          {
+           "acts": [
+            {
+             "id": "carrot10",
+             "op": "hop"
+            }
+           ],
+           "say": "上面一排是10根，不是1根。"
+          },
+          {
+           "acts": [
+            {
+             "id": "carrot1",
+             "op": "hop"
+            }
+           ],
+           "say": "31是3个十和1个一，上面只有1排哦。"
+          },
+          null
+         ]
+        },
+        "say": "1个十和3个一，一共几根？"
+       },
+       {
+        "say": "掀开翻盖，对一对答案。",
+        "task": {
+         "hint": "掀开橙色的翻盖",
+         "id": "f5",
+         "type": "open"
+        }
+       },
+       {
+        "say": "13根，一根都不少，谢谢你们！",
+        "who": "bunny"
+       },
+       {
+        "acts": [
+         {
+          "emoji": "🏅",
+          "name": "小小数学家",
+          "op": "gain"
+         }
+        ],
+        "say": "我们会数11到20啦！",
+        "who": "ming"
+       }
+      ],
+      "title": "帮小兔数胡萝卜"
+     }
+    ],
+    "title": "数到20的小帮手"
+   }
+  },
+  {
+   "unit_title": "20 以内的进位加法",
+   "lesson_title": "",
+   "title": "草莓园里的凑十法",
+   "script": {
+    "goal": "学会用凑十法计算20以内的进位加法，并完成练习。",
+    "homework": [
+     {
+      "answer": 0,
+      "explain": "9和1凑成10，5去掉1剩4，10+4=14。",
+      "options": [
+       "14",
+       "15",
+       "13"
+      ],
+      "stem": "9+5=？",
+      "type": "choice"
+     },
+     {
+      "answer": 0,
+      "explain": "8和2凑成10，6去掉2剩4，10+4=14。",
+      "options": [
+       "14",
+       "13",
+       "15"
+      ],
+      "stem": "8+6=？",
+      "type": "choice"
+     },
+     {
+      "answer": 1,
+      "explain": "7+6=13，看到7想到3，6去掉3剩3，10+3=13。",
+      "stem": "7+6=13。",
+      "type": "judge"
+     },
+     {
+      "answer": 0,
+      "explain": "5+8=13，不是12。看到8想到2，5去掉2剩3，10+3=13。",
+      "stem": "5+8=12。",
+      "type": "judge"
+     }
+    ],
+    "layout": "picture",
+    "scenes": [],
+    "spreads": [
+     {
+      "art": "art:草地",
+      "items": [
+       {
+        "asset": "person.kid-blue",
+        "hidden": true,
+        "id": "ming",
+        "kind": "stand",
+        "label": "小明",
+        "w": 60,
+        "x": 720,
+        "y": 560
+       },
+       {
+        "asset": "academy.bot",
+        "hidden": true,
+        "id": "xing",
+        "kind": "stand",
+        "label": "小星",
+        "w": 60,
+        "x": 1080,
+        "y": 560
+       },
+       {
+        "asset": "emoji:🍓",
+        "hidden": true,
+        "id": "s1",
+        "kind": "stand",
+        "w": 40,
+        "x": 680,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍓",
+        "hidden": true,
+        "id": "s2",
+        "kind": "stand",
+        "w": 40,
+        "x": 730,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍓",
+        "hidden": true,
+        "id": "s3",
+        "kind": "stand",
+        "w": 40,
+        "x": 780,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍓",
+        "hidden": true,
+        "id": "s4",
+        "kind": "stand",
+        "w": 40,
+        "x": 830,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍓",
+        "hidden": true,
+        "id": "s5",
+        "kind": "stand",
+        "w": 40,
+        "x": 880,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍓",
+        "hidden": true,
+        "id": "s6",
+        "kind": "stand",
+        "w": 40,
+        "x": 930,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍓",
+        "hidden": true,
+        "id": "s7",
+        "kind": "stand",
+        "w": 40,
+        "x": 980,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍓",
+        "hidden": true,
+        "id": "s8",
+        "kind": "stand",
+        "w": 40,
+        "x": 1030,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍓",
+        "hidden": true,
+        "id": "s9",
+        "kind": "stand",
+        "w": 40,
+        "x": 1080,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🍓",
+        "hidden": true,
+        "id": "s10",
+        "kind": "stand",
+        "w": 40,
+        "x": 700,
+        "y": 480
+       },
+       {
+        "asset": "emoji:🍓",
+        "hidden": true,
+        "id": "s11",
+        "kind": "stand",
+        "w": 40,
+        "x": 760,
+        "y": 480
+       },
+       {
+        "asset": "emoji:🍓",
+        "hidden": true,
+        "id": "s12",
+        "kind": "stand",
+        "w": 40,
+        "x": 820,
+        "y": 480
+       },
+       {
+        "asset": "emoji:🍓",
+        "hidden": true,
+        "id": "s13",
+        "kind": "stand",
+        "w": 40,
+        "x": 880,
+        "y": 480
+       },
+       {
+        "color": "#e0775a",
+        "cover": "凑十法",
+        "h": 170,
+        "id": "f1",
+        "kind": "flap",
+        "under": {
+         "size": "big",
+         "t": "text",
+         "text": "9+4=13\n9和1凑成10\n10+3=13"
+        },
+        "w": 140,
+        "x": 200,
+        "y": 420
+       }
+      ],
+      "left": {
+       "prints": [
+        {
+         "sub": "20以内的进位加法 · 第1页",
+         "t": "title",
+         "text": "9加4：凑十法"
+        }
+       ]
+      },
+      "right": {},
+      "steps": [
+       {
+        "acts": [
+         {
+          "id": "ming",
+          "op": "show"
+         },
+         {
+          "id": "xing",
+          "op": "show"
+         }
+        ],
+        "say": "小明和小星去草地上摘草莓。"
+       },
+       {
+        "acts": [
+         {
+          "id": "s1",
+          "op": "show"
+         },
+         {
+          "id": "s2",
+          "op": "show"
+         },
+         {
+          "id": "s3",
+          "op": "show"
+         },
+         {
+          "id": "s4",
+          "op": "show"
+         },
+         {
+          "id": "s5",
+          "op": "show"
+         },
+         {
+          "id": "s6",
+          "op": "show"
+         },
+         {
+          "id": "s7",
+          "op": "show"
+         },
+         {
+          "id": "s8",
+          "op": "show"
+         },
+         {
+          "id": "s9",
+          "op": "show"
+         }
+        ],
+        "say": "篮子里已经有9颗草莓了。"
+       },
+       {
+        "acts": [
+         {
+          "id": "s10",
+          "op": "show"
+         },
+         {
+          "id": "s11",
+          "op": "show"
+         },
+         {
+          "id": "s12",
+          "op": "show"
+         },
+         {
+          "id": "s13",
+          "op": "show"
+         }
+        ],
+        "say": "小星又摘来4颗。"
+       },
+       {
+        "say": "一共有多少颗？先掀开翻盖看看凑十法。",
+        "task": {
+         "hint": "掀开蓝色的翻盖",
+         "id": "f1",
+         "type": "open"
+        }
+       },
+       {
+        "acts": [
+         {
+          "ms": 600,
+          "op": "wait"
+         }
+        ],
+        "say": "9和1凑成10，10再加剩下的3，等于13。"
+       },
+       {
+        "ask": {
+         "answer": 0,
+         "explain": "对了！9+4=13。",
+         "options": [
+          "13颗",
+          "12颗",
+          "14颗"
+         ],
+         "q": "请你选一选：9加4等于多少？",
+         "wrong": [
+          null,
+          {
+           "acts": [
+            {
+             "id": "s1",
+             "op": "hop"
+            }
+           ],
+           "say": "再数一数：9添上4是13，不是12哦。"
+          },
+          {
+           "acts": [
+            {
+             "ms": 500,
+             "op": "wait"
+            }
+           ],
+           "say": "再数一数：9添上4是13，不是14哦。"
+          }
+         ]
+        },
+        "say": "请你选一选：9加4等于多少？"
+       },
+       {
+        "acts": [
+         {
+          "emoji": "🍓",
+          "name": "13颗草莓",
+          "op": "gain"
+         }
+        ],
+        "say": "太棒了！13颗草莓放进书包。"
+       },
+       {
+        "acts": [
+         {
+          "ms": 500,
+          "op": "wait"
+         }
+        ],
+        "say": "记住凑十法，我们继续走。"
+       }
+      ],
+      "title": "9加4：凑十法"
+     },
+     {
+      "art": "art:草地",
+      "items": [
+       {
+        "asset": "person.kid-blue",
+        "hidden": true,
+        "id": "ming",
+        "kind": "stand",
+        "label": "小明",
+        "w": 60,
+        "x": 720,
+        "y": 560
+       },
+       {
+        "asset": "academy.bot",
+        "hidden": true,
+        "id": "xing",
+        "kind": "stand",
+        "label": "小星",
+        "w": 60,
+        "x": 1080,
+        "y": 560
+       },
+       {
+        "asset": "emoji:🫐",
+        "hidden": true,
+        "id": "b1",
+        "kind": "stand",
+        "w": 40,
+        "x": 680,
+        "y": 380
+       },
+       {
+        "asset": "emoji:🫐",
+        "hidden": true,
+        "id": "b2",
+        "kind": "stand",
+        "w": 40,
+        "x": 730,
+        "y": 380
+       },
+       {
+        "asset": "emoji:🫐",
+        "hidden": true,
+        "id": "b3",
+        "kind": "stand",
+        "w": 40,
+        "x": 780,
+        "y": 380
+       },
+       {
+        "asset": "emoji:🫐",
+        "hidden": true,
+        "id": "b4",
+        "kind": "stand",
+        "w": 40,
+        "x": 830,
+        "y": 380
+       },
+       {
+        "asset": "emoji:🫐",
+        "hidden": true,
+        "id": "b5",
+        "kind": "stand",
+        "w": 40,
+        "x": 880,
+        "y": 380
+       },
+       {
+        "asset": "emoji:🫐",
+        "hidden": true,
+        "id": "b6",
+        "kind": "stand",
+        "w": 40,
+        "x": 930,
+        "y": 380
+       },
+       {
+        "asset": "emoji:🫐",
+        "hidden": true,
+        "id": "b7",
+        "kind": "stand",
+        "w": 40,
+        "x": 980,
+        "y": 380
+       },
+       {
+        "asset": "emoji:🫐",
+        "hidden": true,
+        "id": "b8",
+        "kind": "stand",
+        "w": 40,
+        "x": 1030,
+        "y": 380
+       },
+       {
+        "asset": "emoji:🍒",
+        "hidden": true,
+        "id": "c1",
+        "kind": "stand",
+        "w": 40,
+        "x": 720,
+        "y": 460
+       },
+       {
+        "asset": "emoji:🍒",
+        "hidden": true,
+        "id": "c2",
+        "kind": "stand",
+        "w": 40,
+        "x": 770,
+        "y": 460
+       },
+       {
+        "asset": "emoji:🍒",
+        "hidden": true,
+        "id": "c3",
+        "kind": "stand",
+        "w": 40,
+        "x": 820,
+        "y": 460
+       },
+       {
+        "asset": "emoji:🍒",
+        "hidden": true,
+        "id": "c4",
+        "kind": "stand",
+        "w": 40,
+        "x": 870,
+        "y": 460
+       },
+       {
+        "asset": "emoji:🍒",
+        "hidden": true,
+        "id": "c5",
+        "kind": "stand",
+        "w": 40,
+        "x": 920,
+        "y": 460
+       },
+       {
+        "color": "#e0775a",
+        "cover": "8+5凑十法",
+        "h": 170,
+        "id": "f2",
+        "kind": "flap",
+        "under": {
+         "size": "big",
+         "t": "text",
+         "text": "8+5=13\n8和2凑成10\n10+3=13"
+        },
+        "w": 140,
+        "x": 200,
+        "y": 420
+       }
+      ],
+      "left": {
+       "prints": [
+        {
+         "sub": "20以内的进位加法 · 第2页",
+         "t": "title",
+         "text": "8加5：再来一次"
+        }
+       ]
+      },
+      "right": {},
+      "steps": [
+       {
+        "acts": [
+         {
+          "id": "ming",
+          "op": "show"
+         },
+         {
+          "id": "xing",
+          "op": "show"
+         }
+        ],
+        "say": "小明和小星用刚才的13颗草莓做了果酱。"
+       },
+       {
+        "acts": [
+         {
+          "id": "b1",
+          "op": "show"
+         },
+         {
+          "id": "b2",
+          "op": "show"
+         },
+         {
+          "id": "b3",
+          "op": "show"
+         },
+         {
+          "id": "b4",
+          "op": "show"
+         },
+         {
+          "id": "b5",
+          "op": "show"
+         },
+         {
+          "id": "b6",
+          "op": "show"
+         },
+         {
+          "id": "b7",
+          "op": "show"
+         },
+         {
+          "id": "b8",
+          "op": "show"
+         }
+        ],
+        "say": "现在他们继续摘水果，先摘了8颗蓝莓。"
+       },
+       {
+        "acts": [
+         {
+          "id": "c1",
+          "op": "show"
+         },
+         {
+          "id": "c2",
+          "op": "show"
+         },
+         {
+          "id": "c3",
+          "op": "show"
+         },
+         {
+          "id": "c4",
+          "op": "show"
+         },
+         {
+          "id": "c5",
+          "op": "show"
+         }
+        ],
+        "say": "又摘了5颗樱桃。"
+       },
+       {
+        "say": "先掀开翻盖，看看8加5怎么算。",
+        "task": {
+         "hint": "掀开翻盖",
+         "id": "f2",
+         "type": "open"
+        }
+       },
+       {
+        "acts": [
+         {
+          "ms": 600,
+          "op": "wait"
+         }
+        ],
+        "say": "8和2凑成10，从5里拿2，10再加剩下的3，等于13。"
+       },
+       {
+        "ask": {
+         "answer": 0,
+         "explain": "对了！8+5=13。",
+         "options": [
+          "13颗",
+          "12颗",
+          "14颗"
+         ],
+         "q": "8加5等于多少？",
+         "wrong": [
+          null,
+          {
+           "acts": [
+            {
+             "id": "b1",
+             "op": "hop"
+            }
+           ],
+           "say": "再想想：8和2凑成10，5去掉2剩3，10+3=13。"
+          },
+          {
+           "acts": [
+            {
+             "ms": 500,
+             "op": "wait"
+            }
+           ],
+           "say": "再想想：8和2凑成10，5去掉2剩3，10+3=13。"
+          }
+         ]
+        },
+        "say": "8加5等于多少？"
+       },
+       {
+        "acts": [
+         {
+          "emoji": "🍒",
+          "name": "13颗水果",
+          "op": "gain"
+         }
+        ],
+        "say": "把13颗水果放进书包。"
+       },
+       {
+        "acts": [
+         {
+          "ms": 500,
+          "op": "wait"
+         }
+        ],
+        "say": "你们学得真好。"
+       }
+      ],
+      "title": "8加5：再来一次"
+     },
+     {
+      "art": "art:教室",
+      "items": [
+       {
+        "asset": "person.kid-blue",
+        "hidden": true,
+        "id": "ming",
+        "kind": "stand",
+        "label": "小明",
+        "w": 60,
+        "x": 720,
+        "y": 560
+       },
+       {
+        "asset": "academy.bot",
+        "hidden": true,
+        "id": "xing",
+        "kind": "stand",
+        "label": "小星",
+        "w": 60,
+        "x": 1080,
+        "y": 560
+       },
+       {
+        "color": "#fbe7c6",
+        "emoji": "⭐",
+        "h": 120,
+        "hidden": true,
+        "id": "p1",
+        "kind": "panel",
+        "lines": [
+         "口算闯关",
+         "开始"
+        ],
+        "w": 160,
+        "x": 900,
+        "y": 350
+       }
+      ],
+      "left": {
+       "prints": [
+        {
+         "sub": "20以内的进位加法 · 第3页",
+         "t": "title",
+         "text": "练一练：口算闯关"
+        }
+       ]
+      },
+      "right": {},
+      "steps": [
+       {
+        "acts": [
+         {
+          "id": "ming",
+          "op": "show"
+         },
+         {
+          "id": "xing",
+          "op": "show"
+         },
+         {
+          "id": "p1",
+          "op": "show"
+         }
+        ],
+        "say": "回到教室，老师带来口算闯关。"
+       },
+       {
+        "ask": {
+         "answer": 0,
+         "explain": "9+6=15，看到9想到1，6去掉1剩5，10+5=15。",
+         "options": [
+          "15",
+          "16",
+          "14"
+         ],
+         "q": "第一题：9+6=？",
+         "wrong": [
+          null,
+          {
+           "acts": [
+            {
+             "id": "ming",
+             "op": "hop"
+            }
+           ],
+           "say": "再想想：9和1凑成10，6去掉1剩5，10+5=15。"
+          },
+          {
+           "acts": [
+            {
+             "ms": 500,
+             "op": "wait"
+            }
+           ],
+           "say": "再想想：9和1凑成10，6去掉1剩5，10+5=15。"
+          }
+         ]
+        },
+        "say": "第一题：9加6等于多少？"
+       },
+       {
+        "ask": {
+         "answer": 0,
+         "explain": "7+4=11，看到7想到3，4去掉3剩1，10+1=11。",
+         "options": [
+          "11",
+          "10",
+          "12"
+         ],
+         "q": "第二题：7+4=？",
+         "wrong": [
+          null,
+          {
+           "acts": [
+            {
+             "id": "xing",
+             "op": "hop"
+            }
+           ],
+           "say": "再想想：7和3凑成10，4去掉3剩1，10+1=11。"
+          },
+          {
+           "acts": [
+            {
+             "ms": 500,
+             "op": "wait"
+            }
+           ],
+           "say": "再想想：7和3凑成10，4去掉3剩1，10+1=11。"
+          }
+         ]
+        },
+        "say": "第二题：7加4等于多少？"
+       },
+       {
+        "ask": {
+         "answer": 1,
+         "explain": "6+5=11，看到6想到4，5去掉4剩1，10+1=11。",
+         "options": [
+          "10",
+          "11",
+          "12"
+         ],
+         "q": "第三题：6+5=？",
+         "wrong": [
+          {
+           "acts": [
+            {
+             "id": "ming",
+             "op": "hop"
+            }
+           ],
+           "say": "再想想：6和4凑成10，5去掉4剩1，10+1=11。"
+          },
+          null,
+          {
+           "acts": [
+            {
+             "ms": 500,
+             "op": "wait"
+            }
+           ],
+           "say": "再想想：6和4凑成10，5去掉4剩1，10+1=11。"
+          }
+         ]
+        },
+        "say": "第三题：6加5等于多少？"
+       },
+       {
+        "acts": [
+         {
+          "ms": 500,
+          "op": "wait"
+         }
+        ],
+        "say": "三关全过！你们真棒！"
+       },
+       {
+        "acts": [
+         {
+          "emoji": "🏅",
+          "name": "小小数学家",
+          "op": "gain"
+         }
+        ],
+        "say": "老师奖励一枚徽章。"
+       },
+       {
+        "acts": [
+         {
+          "ms": 500,
+          "op": "wait"
+         }
+        ],
+        "say": "今天我们学会了凑十法，进位加法真简单。"
+       }
+      ],
+      "title": "练一练：口算闯关"
+     }
+    ],
+    "title": "草莓园里的凑十法"
+   }
+  },
+  {
+   "unit_title": "复习与关联",
+   "lesson_title": "",
+   "title": "复习闯关小帮手",
+   "script": {
+    "goal": "学会读例题、讲给家长听，并完成练一练。",
+    "homework": [
+     {
+      "answer": 0,
+      "explain": "5 去掉 1 是 4。",
+      "options": [
+       "4 个",
+       "5 个",
+       "3 个"
+      ],
+      "stem": "数一数：图上有 5 个苹果，吃了 1 个，还剩几个？",
+      "type": "choice"
+     },
+     {
+      "answer": 0,
+      "explain": "先看图再数数。",
+      "options": [
+       "先看图",
+       "先写字",
+       "先睡觉"
+      ],
+      "stem": "讲例题时，第一步要做什么？",
+      "type": "choice"
+     },
+     {
+      "answer": 1,
+      "explain": "3 加 2 等于 5。",
+      "stem": "3 个红气球和 2 个蓝气球合起来是 5 个。",
+      "type": "judge"
+     },
+     {
+      "answer": 0,
+      "explain": "4 减 1 等于 3。",
+      "stem": "从 4 里减去 1 等于 5。",
+      "type": "judge"
+     }
+    ],
+    "layout": "picture",
+    "scenes": [],
+    "spreads": [
+     {
+      "art": "art:教室",
+      "items": [
+       {
+        "asset": "person.kid-blue",
+        "hidden": true,
+        "id": "xiaoming",
+        "kind": "stand",
+        "label": "小明",
+        "w": 60,
+        "x": 700,
+        "y": 500
+       },
+       {
+        "asset": "person.kid-red",
+        "hidden": true,
+        "id": "xiaohong",
+        "kind": "stand",
+        "label": "小红",
+        "w": 60,
+        "x": 880,
+        "y": 500
+       },
+       {
+        "asset": "emoji:🍎",
+        "hidden": true,
+        "id": "apple1",
+        "kind": "stand",
+        "w": 56,
+        "x": 700,
+        "y": 320
+       },
+       {
+        "asset": "emoji:🍎",
+        "hidden": true,
+        "id": "apple2",
+        "kind": "stand",
+        "w": 56,
+        "x": 780,
+        "y": 320
+       },
+       {
+        "asset": "emoji:🍎",
+        "hidden": true,
+        "id": "apple3",
+        "kind": "stand",
+        "w": 56,
+        "x": 860,
+        "y": 320
+       },
+       {
+        "asset": "emoji:🍎",
+        "hidden": true,
+        "id": "apple4",
+        "kind": "stand",
+        "w": 56,
+        "x": 940,
+        "y": 320
+       },
+       {
+        "asset": "emoji:🍎",
+        "hidden": true,
+        "id": "apple5",
+        "kind": "stand",
+        "w": 56,
+        "x": 1020,
+        "y": 320
+       },
+       {
+        "color": "#e0775a",
+        "cover": "答案",
+        "h": 170,
+        "id": "f1",
+        "kind": "flap",
+        "under": {
+         "size": "big",
+         "t": "text",
+         "text": "5 个"
+        },
+        "w": 140,
+        "x": 200,
+        "y": 350
+       }
+      ],
+      "left": {
+       "prints": [
+        {
+         "sub": "复习与关联 · 读例题",
+         "t": "title",
+         "text": "读例题：数一数苹果"
+        }
+       ]
+      },
+      "right": {},
+      "steps": [
+       {
+        "acts": [
+         {
+          "id": "xiaoming",
+          "op": "show"
+         },
+         {
+          "id": "xiaohong",
+          "op": "show"
+         }
+        ],
+        "say": "小明和小红打开数学书，看到一道例题。"
+       },
+       {
+        "acts": [
+         {
+          "id": "apple1",
+          "op": "show"
+         },
+         {
+          "id": "apple2",
+          "op": "show"
+         },
+         {
+          "id": "apple3",
+          "op": "show"
+         },
+         {
+          "id": "apple4",
+          "op": "show"
+         },
+         {
+          "id": "apple5",
+          "op": "show"
+         }
+        ],
+        "focus": [
+         "apple1"
+        ],
+        "say": "有好多苹果呀！",
+        "who": "xiaoming"
+       },
+       {
+        "focus": [
+         "apple1",
+         "apple2",
+         "apple3",
+         "apple4",
+         "apple5"
+        ],
+        "say": "我们一个一个数一数吧。",
+        "who": "xiaohong"
+       },
+       {
+        "say": "请点一点第一个苹果。",
+        "task": {
+         "hint": "点一点苹果",
+         "id": "apple1",
+         "type": "tap"
+        }
+       },
+       {
+        "say": "再点第二个苹果。",
+        "task": {
+         "hint": "点一点第二个苹果",
+         "id": "apple2",
+         "type": "tap"
+        }
+       },
+       {
+        "focus": [
+         "apple1",
+         "apple2",
+         "apple3",
+         "apple4",
+         "apple5"
+        ],
+        "say": "数完了，一共 5 个苹果。",
+        "who": "xiaoming"
+       },
+       {
+        "say": "掀开答案看看，是 5 个吗？",
+        "task": {
+         "hint": "掀开左边的翻盖",
+         "id": "f1",
+         "type": "open"
+        }
+       },
+       {
+        "ask": {
+         "answer": 2,
+         "explain": "对！5 个苹果。",
+         "options": [
+          "4 个",
+          "3 个",
+          "5 个"
+         ],
+         "q": "图上一共有几个苹果？",
+         "wrong": [
+          {
+           "acts": [],
+           "say": "4 个少了，再数一数。"
+          },
+          {
+           "acts": [],
+           "say": "3 个更少啦，点一点苹果。"
+          },
+          null
+         ]
+        },
+        "say": "图上一共有几个苹果？"
+       },
+       {
+        "acts": [
+         {
+          "emoji": "🍎",
+          "name": "数苹果的方法",
+          "op": "gain"
+         }
+        ],
+        "say": "我们学会了读例题：先看图，再数一数。",
+        "who": "xiaohong"
+       }
+      ],
+      "title": "读例题：数一数苹果"
+     },
+     {
+      "art": "art:小明的房间",
+      "items": [
+       {
+        "asset": "person.kid-blue",
+        "hidden": true,
+        "id": "xiaoming",
+        "kind": "stand",
+        "label": "小明",
+        "w": 60,
+        "x": 200,
+        "y": 400
+       },
+       {
+        "asset": "person.kid-red",
+        "hidden": true,
+        "id": "xiaohong",
+        "kind": "stand",
+        "label": "小红",
+        "w": 60,
+        "x": 380,
+        "y": 400
+       },
+       {
+        "color": "#e0775a",
+        "cover": "小提示",
+        "h": 170,
+        "id": "f2",
+        "kind": "flap",
+        "under": {
+         "size": "big",
+         "t": "text",
+         "text": "先看图，再数数，最后说"
+        },
+        "w": 140,
+        "x": 80,
+        "y": 300
+       },
+       {
+        "color": "#fbe7c6",
+        "emoji": "🍎",
+        "h": 120,
+        "hidden": true,
+        "id": "card1",
+        "kind": "panel",
+        "lines": [
+         "5 个苹果",
+         "先数后说"
+        ],
+        "w": 160,
+        "x": 800,
+        "y": 360
+       }
+      ],
+      "left": {
+       "prints": [
+        {
+         "sub": "复习与关联 · 讲例题",
+         "t": "title",
+         "text": "讲给妈妈听"
+        }
+       ]
+      },
+      "right": {},
+      "steps": [
+       {
+        "acts": [
+         {
+          "id": "xiaoming",
+          "op": "show"
+         },
+         {
+          "id": "xiaohong",
+          "op": "show"
+         },
+         {
+          "id": "card1",
+          "op": "show"
+         }
+        ],
+        "say": "回到家，小明要讲例题给妈妈听。"
+       },
+       {
+        "focus": [
+         "card1"
+        ],
+        "say": "我先说图上有 5 个苹果。",
+        "who": "xiaoming"
+       },
+       {
+        "focus": [
+         "card1"
+        ],
+        "say": "再讲我是怎么数的。",
+        "who": "xiaohong"
+       },
+       {
+        "say": "掀开小提示，看看讲例题的顺序。",
+        "task": {
+         "hint": "掀开小提示翻盖",
+         "id": "f2",
+         "type": "open"
+        }
+       },
+       {
+        "ask": {
+         "answer": 1,
+         "explain": "对！先看图再数数。",
+         "options": [
+          "先写字",
+          "先看图",
+          "先跳一跳"
+         ],
+         "q": "讲例题时，第一步做什么？",
+         "wrong": [
+          {
+           "acts": [],
+           "say": "写字不是第一步，先看看图。"
+          },
+          null,
+          {
+           "acts": [],
+           "say": "跳一跳不能算哦，想一想。"
+          }
+         ]
+        },
+        "say": "讲例题时，第一步做什么？"
+       },
+       {
+        "acts": [
+         {
+          "emoji": "🗣️",
+          "name": "讲给妈妈听",
+          "op": "gain"
+         }
+        ],
+        "say": "小明讲给妈妈听，妈妈笑了。",
+        "who": "xiaoming"
+       }
+      ],
+      "title": "讲给妈妈听"
+     },
+     {
+      "art": "art:草地",
+      "items": [
+       {
+        "asset": "person.kid-blue",
+        "hidden": true,
+        "id": "xiaoming",
+        "kind": "stand",
+        "label": "小明",
+        "w": 60,
+        "x": 200,
+        "y": 400
+       },
+       {
+        "asset": "person.kid-red",
+        "hidden": true,
+        "id": "xiaohong",
+        "kind": "stand",
+        "label": "小红",
+        "w": 60,
+        "x": 380,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🌸",
+        "hidden": true,
+        "id": "flower1",
+        "kind": "stand",
+        "w": 56,
+        "x": 700,
+        "y": 320
+       },
+       {
+        "asset": "emoji:🌸",
+        "hidden": true,
+        "id": "flower2",
+        "kind": "stand",
+        "w": 56,
+        "x": 780,
+        "y": 320
+       },
+       {
+        "asset": "emoji:🌸",
+        "hidden": true,
+        "id": "flower3",
+        "kind": "stand",
+        "w": 56,
+        "x": 860,
+        "y": 320
+       },
+       {
+        "asset": "emoji:🌼",
+        "hidden": true,
+        "id": "flower4",
+        "kind": "stand",
+        "label": "黄花",
+        "w": 56,
+        "x": 940,
+        "y": 320
+       },
+       {
+        "asset": "emoji:🌼",
+        "hidden": true,
+        "id": "flower5",
+        "kind": "stand",
+        "label": "黄花",
+        "w": 56,
+        "x": 1020,
+        "y": 320
+       },
+       {
+        "color": "#e0775a",
+        "cover": "加法算式",
+        "h": 170,
+        "id": "f3",
+        "kind": "flap",
+        "under": {
+         "size": "big",
+         "t": "text",
+         "text": "3+2=5"
+        },
+        "w": 140,
+        "x": 80,
+        "y": 300
+       }
+      ],
+      "left": {
+       "prints": [
+        {
+         "sub": "复习与关联 · 练一练",
+         "t": "title",
+         "text": "练一练：加法"
+        }
+       ]
+      },
+      "right": {},
+      "steps": [
+       {
+        "acts": [
+         {
+          "id": "xiaoming",
+          "op": "show"
+         },
+         {
+          "id": "xiaohong",
+          "op": "show"
+         }
+        ],
+        "say": "我们来到草地上练一练。"
+       },
+       {
+        "acts": [
+         {
+          "id": "flower1",
+          "op": "show"
+         },
+         {
+          "id": "flower2",
+          "op": "show"
+         },
+         {
+          "id": "flower3",
+          "op": "show"
+         },
+         {
+          "id": "flower4",
+          "op": "show"
+         },
+         {
+          "id": "flower5",
+          "op": "show"
+         }
+        ],
+        "focus": [
+         "flower1"
+        ],
+        "say": "有 3 朵红花，2 朵黄花。"
+       },
+       {
+        "focus": [
+         "flower1",
+         "flower2",
+         "flower3",
+         "flower4",
+         "flower5"
+        ],
+        "say": "合起来一共有几朵花？",
+        "who": "xiaohong"
+       },
+       {
+        "say": "点一点红花，数一数。",
+        "task": {
+         "hint": "点一点红花",
+         "id": "flower1",
+         "type": "tap"
+        }
+       },
+       {
+        "say": "掀开翻盖，看看加法算式。",
+        "task": {
+         "hint": "掀开加法算式翻盖",
+         "id": "f3",
+         "type": "open"
+        }
+       },
+       {
+        "ask": {
+         "answer": 1,
+         "explain": "对！3+2=5。",
+         "options": [
+          "4 朵",
+          "5 朵",
+          "6 朵"
+         ],
+         "q": "3 朵红花加 2 朵黄花，一共几朵？",
+         "wrong": [
+          {
+           "acts": [],
+           "say": "4 朵少了，红花黄花合起来更多。"
+          },
+          null,
+          {
+           "acts": [],
+           "say": "6 朵多了，再数一数。"
+          }
+         ]
+        },
+        "say": "3 朵红花加 2 朵黄花，一共几朵？"
+       },
+       {
+        "acts": [
+         {
+          "emoji": "➕",
+          "name": "加法练习",
+          "op": "gain"
+         }
+        ],
+        "say": "加法练习完成啦！",
+        "who": "xiaoming"
+       }
+      ],
+      "title": "练一练：加法"
+     },
+     {
+      "art": "art:教室",
+      "items": [
+       {
+        "asset": "person.kid-blue",
+        "hidden": true,
+        "id": "xiaoming",
+        "kind": "stand",
+        "label": "小明",
+        "w": 60,
+        "x": 200,
+        "y": 400
+       },
+       {
+        "asset": "person.kid-red",
+        "hidden": true,
+        "id": "xiaohong",
+        "kind": "stand",
+        "label": "小红",
+        "w": 60,
+        "x": 380,
+        "y": 400
+       },
+       {
+        "asset": "emoji:🎈",
+        "hidden": true,
+        "id": "balloon1",
+        "kind": "stand",
+        "w": 56,
+        "x": 700,
+        "y": 320
+       },
+       {
+        "asset": "emoji:🎈",
+        "hidden": true,
+        "id": "balloon2",
+        "kind": "stand",
+        "w": 56,
+        "x": 780,
+        "y": 320
+       },
+       {
+        "asset": "emoji:🎈",
+        "hidden": true,
+        "id": "balloon3",
+        "kind": "stand",
+        "w": 56,
+        "x": 860,
+        "y": 320
+       },
+       {
+        "asset": "emoji:🎈",
+        "hidden": true,
+        "id": "balloon4",
+        "kind": "stand",
+        "w": 56,
+        "x": 940,
+        "y": 320
+       },
+       {
+        "asset": "emoji:🎈",
+        "hidden": true,
+        "id": "balloon5",
+        "kind": "stand",
+        "w": 56,
+        "x": 1020,
+        "y": 320
+       },
+       {
+        "color": "#e0775a",
+        "cover": "减法算式",
+        "h": 170,
+        "id": "f4",
+        "kind": "flap",
+        "under": {
+         "size": "big",
+         "t": "text",
+         "text": "5-2=3"
+        },
+        "w": 140,
+        "x": 80,
+        "y": 300
+       }
+      ],
+      "left": {
+       "prints": [
+        {
+         "sub": "复习与关联 · 练一练",
+         "t": "title",
+         "text": "练一练：减法"
+        }
+       ]
+      },
+      "right": {},
+      "steps": [
+       {
+        "acts": [
+         {
+          "id": "xiaoming",
+          "op": "show"
+         },
+         {
+          "id": "xiaohong",
+          "op": "show"
+         },
+         {
+          "id": "balloon1",
+          "op": "show"
+         },
+         {
+          "id": "balloon2",
+          "op": "show"
+         },
+         {
+          "id": "balloon3",
+          "op": "show"
+         },
+         {
+          "id": "balloon4",
+          "op": "show"
+         },
+         {
+          "id": "balloon5",
+          "op": "show"
+         }
+        ],
+        "say": "教室里挂着 5 个气球。"
+       },
+       {
+        "acts": [
+         {
+          "id": "balloon4",
+          "op": "hide"
+         },
+         {
+          "id": "balloon5",
+          "op": "hide"
+         }
+        ],
+        "say": "风来了，吹走了 2 个气球。",
+        "who": "xiaohong"
+       },
+       {
+        "focus": [
+         "balloon1",
+         "balloon2",
+         "balloon3"
+        ],
+        "say": "还剩几个气球呢？",
+        "who": "xiaoming"
+       },
+       {
+        "say": "掀开翻盖，看看减法算式。",
+        "task": {
+         "hint": "掀开减法算式翻盖",
+         "id": "f4",
+         "type": "open"
+        }
+       },
+       {
+        "ask": {
+         "answer": 2,
+         "explain": "对！5-2=3。",
+         "options": [
+          "4 个",
+          "2 个",
+          "3 个"
+         ],
+         "q": "5 个气球飞走 2 个，还剩几个？",
+         "wrong": [
+          {
+           "acts": [],
+           "say": "4 个多了，飞走了要减去。"
+          },
+          {
+           "acts": [],
+           "say": "2 个是飞走的，不是剩下的。"
+          },
+          null
+         ]
+        },
+        "say": "5 个气球飞走 2 个，还剩几个？"
+       },
+       {
+        "acts": [
+         {
+          "emoji": "🏅",
+          "name": "小小数学家",
+          "op": "gain"
+         }
+        ],
+        "say": "小明和小红完成了所有练习，真棒！"
+       }
+      ],
+      "title": "练一练：减法"
+     }
+    ],
+    "title": "复习闯关小帮手"
+   }
+  }
+ ]
+}
