@@ -753,6 +753,19 @@ func NormalizeStory(raw map[string]any) (script, scenes, title string, err error
 	if s := jstr(raw, "subject"); s != "" {
 		out["subject"] = s
 	}
+	// 3D 纸艺舞台：stage 是内置场景名（如 "schoolyard"）或数据场景（对象），art 是素材表（key → 图）。
+	// 少了它们孩子端就退回翻书，导入、后台改稿都要原样留着
+	switch v := raw["stage"].(type) {
+	case string:
+		if s := strings.TrimSpace(v); s != "" {
+			out["stage"] = clip(s, 40)
+		}
+	case map[string]any:
+		out["stage"] = v
+	}
+	if a := jobj(raw["art"]); a != nil {
+		out["art"] = a
+	}
 	if hw := jarr(raw, "homework"); len(hw) > 0 {
 		if len(hw) > maxHW {
 			hw = hw[:maxHW]
