@@ -15,6 +15,7 @@
                     <h1>{{ title }}</h1>
                     <p v-if="sub">{{ sub }}</p>
                     <p class="veil-state">{{ phase === 'fail' ? failText : '正在把纸片立起来…' }}</p>
+                    <p v-if="phase === 'fail' && failWhy" class="veil-why">{{ failWhy }}</p>
                 </div>
             </div>
         </transition>
@@ -49,6 +50,8 @@ let director: StageDirector | null = null;
 let loading: Promise<StageDirector | null> | null = null;
 const phase = ref<'load' | 'wait' | 'ready' | 'fail'>('load');
 const failText = ref('');
+/** 没加载出来的原因（哪张图取不到、哪个场景没有），小字给大人看，方便查 */
+const failWhy = ref('');
 
 // ---------------------------------------------------------------- BookApi 的状态
 const closed = ref(true);
@@ -74,7 +77,9 @@ function ensure() {
             return director;
         } catch (e) {
             console.error(e);
-            failText.value = /webgl|context/i.test(String((e as Error)?.message)) ? '这台设备打不开 3D 画面' : '场景没加载出来，请退出再进一次';
+            const why = String((e as Error)?.message ?? e);
+            failText.value = /webgl|context/i.test(why) ? '这台设备打不开 3D 画面' : '场景没加载出来，请退出再进一次';
+            failWhy.value = why.slice(0, 160);
             phase.value = 'fail';
             emit('fail', failText.value);
             return null;
@@ -383,6 +388,12 @@ defineExpose({ open, go, replace, setView, tweenVal, move, show, hop, setTalk, r
     font-size: 22px;
     font-weight: 700;
     color: #7a5f40;
+}
+.veil-card .veil-why {
+    margin-top: 6px;
+    font-size: 12px;
+    opacity: 0.55;
+    word-break: break-all;
 }
 .veil-card .veil-state {
     margin-top: 26px;
