@@ -11,8 +11,6 @@ studybridge-dev
 # 二进制的源码指纹（编译时生成，install 用它判断要不要重新编译）
 /studybridge.src
 # 课程库快照（./deploy.sh build course 导出：电子课本 PDF 有版权、体积大，不进 git，部署时单独上传）
-/seed/*
-# 故事课 + 素材图 + 声音（./deploy.sh build story 导出）要进 git：服务器 git pull 后 install 导入
-!/seed/story/
+seed/
 .course-tool
 .course-tool.exe

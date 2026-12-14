@@ -2,14 +2,12 @@
 # =============================================================================
 # Study Bridges · 生产环境部署脚本（Go + GoFrame 后端 / Vue 网页 / systemd / Nginx）
 #
-#   ./deploy.sh build [all|backend|web|frontadmin|course|story]
+#   ./deploy.sh build [all|backend|web|frontadmin|course]
 #                                                    编译（默认 all；web 和 frontadmin 是同一个：网页 = 后台 frontadmin + 孩子端 web）
 #                                                    孩子端构建进后台产物的 kid/ 子目录（后台网址加 /kid/），同时换上 web/dist（孩子端单独的站点读这里）
 #                                                    course：把本机的课程库（教材 + 电子课本 PDF + 整理好的学习页）导出到 backend/seed/course
-#                                                    story：把本机确认过的故事课连同素材图、声音导出到 backend/seed/story（进 git，提交推送后服务器 git pull 拿到）
 #   ./deploy.sh install [--build] [--course]         安装：二进制、网页、systemd 服务；服务在运行就重启
 #                                                    默认不处理课程库；加 --course 用 backend/seed/course 替换服务器上的平台课程库
-#                                                    backend/seed/story 有变化（git pull 拿到新的故事课）就自动导入：素材图、声音存进 storage，故事课存进数据库
 #   ./deploy.sh start | stop | restart               控制 systemd 服务
 #   ./deploy.sh status                               服务状态 + 监听端口
 #   ./deploy.sh logs [行数]                          跟踪日志（默认最近 100 行）
@@ -49,7 +47,6 @@ UNIT="/etc/systemd/system/$SERVICE.service"
 LOG_DIR="$BACKEND/logs"
 STORAGE="$BACKEND/storage"
 SEED_DIR="$BACKEND/seed/course"                 # 课程库快照（./deploy.sh build course 生成，不进 git）
-STORY_DIR="$BACKEND/seed/story"                 # 故事课 + 素材图 + 声音（./deploy.sh build story 生成，进 git）
 VOICE="$ROOT/voice"                              # 本地语音服务（sherpa-onnx：朗读 + 克隆家人的声音），可选
 VOICE_SERVICE="studybridge-voice"
 VOICE_UNIT="/etc/systemd/system/$VOICE_SERVICE.service"
@@ -484,8 +481,7 @@ cmd_build() {
     backend) build_backend ;;
     web|frontadmin) build_web ;;
     course) build_course ;;
-    story) build_story ;;
-    *) die "build 只认 all | backend | web | frontadmin | course | story" ;;
+    *) die "build 只认 all | backend | web | frontadmin | course" ;;
   esac
 }
 
@@ -520,44 +516,6 @@ seed_course() {   # 只在 install --course 时调用：用传上来的 backend/
     die "课程库导入失败（服务器上的课程库没有改动），看上面的错误"
   fi
   ok "课程库已导入（版本 $ver）"
-}
-
-# ---------------------------------------------------------------- 故事课（随 git 上线）
-# 本机：./deploy.sh build story 把确认过的故事课、用到的素材图、提前合成的声音导出到 backend/seed/story，然后提交推送
-# 服务器：git pull 后 sudo ./deploy.sh install，目录有变化就导入（图和声音存进 storage/media，故事课存进数据库）
-build_story() {
-  info "导出故事课（确认过的故事课 + 素材图 + 声音）→ $STORY_DIR"
-  [ -f "$CONF" ] || die "没有 $CONF：故事课从本机数据库导出，要先有本机配置"
-  command -v go >/dev/null 2>&1 || die "没有找到 go：导出故事课要用本机的 Go 编一个小工具"
-  local tool="$BACKEND/.course-tool"
-  case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) tool="$tool.exe" ;; esac
-  ensure_memory backend-cold
-  ( cd "$BACKEND" && GOOS= GOARCH= CGO_ENABLED=0 GOMEMLIMIT="$GO_SOFT" limited go build -p "$(build_jobs)" -o "$tool" . ) || die "编译导出工具失败"
-  if ! ( cd "$BACKEND" && low "$tool" story export "$STORY_DIR" ); then
-    rm -f "$tool"; die "导出故事课失败，看上面的错误"
-  fi
-  rm -f "$tool"
-  ok "故事课已导出：$STORY_DIR（$(du -sh "$STORY_DIR" 2>/dev/null | cut -f1)）"
-  echo "    接着：git add backend/seed/story && git commit && git push；服务器上 git pull && sudo ./deploy.sh install"
-}
-
-story_version() {   # 故事课目录的指纹：故事课文件的内容 + 图和声音的文件名（图、声音按内容命名）
-  ( cd "$STORY_DIR" && { cat books/*.json; ls art voice; } 2>/dev/null ) | sha1sum | cut -c1-16
-}
-
-seed_story() {   # install 时调用：backend/seed/story 和上次导入的不一样就导入
-  local ver cur
-  ls "$STORY_DIR"/books/*.json >/dev/null 2>&1 || return 0
-  ver=$(story_version)
-  cur=$(tr -d ' \r\n' < "$STORAGE/.story-version" 2>/dev/null || true)
-  if [ "$ver" = "$cur" ]; then ok "故事课没有变化（$ver），不用导入"; return 0; fi
-  info "导入故事课（git 里的 backend/seed/story）：素材图、声音存进 storage，故事课存进数据库"
-  chmod -R a+rX "$STORY_DIR"
-  if ! ( cd "$BACKEND" && runuser -u "$RUN_USER" -- "$BIN" story import "$STORY_DIR" ); then
-    warn "故事课导入失败（看上面的错误），修好后再 sudo ./deploy.sh install"; return 0
-  fi
-  echo "$ver" > "$STORAGE/.story-version"
-  ok "故事课已导入（$ver）"
 }
 
 # ---------------------------------------------------------------- Nginx：有没有托管网页、上传上限
@@ -916,9 +874,6 @@ cmd_install() {
 
   # 课程库默认不处理；要用本机导出的课程库替换服务器上的，加 --course
   if [ "$course" = 1 ]; then seed_course; fi
-
-  # 故事课：git pull 拿到新的 backend/seed/story 就导入
-  seed_story
 
   info "本地语音服务"
   start_voice_service

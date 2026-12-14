@@ -41,14 +41,6 @@ func main() {
 		}
 		return
 	}
-	// 故事课随 git 上线：studybridge story export|import <目录>（deploy.sh build story / install 调用），做完就退出
-	if len(os.Args) > 1 && os.Args[1] == "story" {
-		if err := cmd.StorySeedCLI(ctx, os.Args[2:]); err != nil {
-			fmt.Fprintln(os.Stderr, "错误：", err)
-			os.Exit(1)
-		}
-		return
-	}
 	// 本地写故事、存素材：studybridge story-put … / stage-art add|list …（见 internal/cmd/story_put.go），做完就退出
 	if len(os.Args) > 1 && (os.Args[1] == "story-put" || os.Args[1] == "stage-art") {
 		run := cmd.StoryPutCLI

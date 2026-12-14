@@ -108,35 +108,3 @@ func StageArtCLI(ctx context.Context, args []string) error {
 	fmt.Println(string(out))
 	return nil
 }
-
-// StorySeedCLI 故事课随 git 上线：
-//
-//	studybridge story export <目录>   本机：确认过的故事课 + 素材图 + 声音 → 目录（./deploy.sh build story 调用，目录进 git）
-//	studybridge story import <目录>   服务器：git pull 后 deploy.sh install 调用，存下图和声音、导入故事课
-func StorySeedCLI(ctx context.Context, args []string) error {
-	if len(args) != 2 || (args[0] != "export" && args[0] != "import") {
-		return errors.New("用法：studybridge story export <目录> | studybridge story import <目录>")
-	}
-	if err := migrate(ctx); err != nil {
-		return err
-	}
-	run := course.ExportStorySeed
-	if args[0] == "import" {
-		run = course.ImportStorySeed
-	}
-	sum, err := run(ctx, args[1])
-	if sum != nil {
-		verb := "导出"
-		if args[0] == "import" {
-			verb = "导入"
-		}
-		fmt.Printf("%s故事课 %d 课（%d 本教材），素材图 %d 张，声音 %d 句\n", verb, sum.Stories, len(sum.Books), sum.Arts, sum.Voices)
-		for _, b := range sum.Books {
-			fmt.Println("  ", b)
-		}
-		for _, n := range sum.Notes {
-			fmt.Println("  ! ", n)
-		}
-	}
-	return err
-}
