@@ -1,5 +1,5 @@
 import { reactive, watch } from 'vue';
-import { prefetchSpeech, speak, stopSpeak } from '@/utils/speech';
+import { speak, stopSpeak } from '@/utils/speech';
 import { angleDiff, isDirView } from '../views';
 import { setPaperMuted } from '../sound';
 import type { Dir, PopAct, PopAsk, PopLesson, PopStep, PopTask, Spread, View } from '../types';
@@ -148,13 +148,12 @@ export function useRunner(
   }
 
   /**
-   * 朗读的参数：故事课带着提前合成好的声音（lesson.voice：这句话 → 地址），有就直接放；
-   * 孩子选了家人的声音就都用家人的声音读。parts：拼起来的句子分段读，每段对得上提前合成的一句
+   * 朗读的参数：故事课带着提前合成好的声音（lesson.voice：这句话 → 地址，CosyVoice 3），只放这个；没合成的句子不出声。
+   * parts：拼起来的句子分段读，每段对得上提前合成的一句
    */
   function speakOpts(parts?: string[]) {
-    const v = opts.voice() || undefined;
-    const pre = v?.startsWith('clone:') ? undefined : st.lesson?.voice;
-    return { voice: v, parts, preset: pre ? (t: string) => pre[t] : undefined };
+    const pre = st.lesson?.voice;
+    return { parts, preset: pre ? (t: string) => pre[t] : undefined };
   }
 
   function say(text: string, parts?: string[]): Promise<void> {
@@ -506,8 +505,6 @@ export function useRunner(
           if (step.task?.type === 'find') for (const x of step.task.things) b.shown[x.id] = true;
         }
       }
-      // 提前合成好的不用再让服务器合成
-      prefetchSpeech(sp.steps.slice(st.k, st.k + 3).filter((s) => !speakOpts().preset?.(s.say)).map((s) => ({ text: s.say, opts: { voice: opts.voice() || undefined } })));
       while (st.k < sp.steps.length) {
         await runStep(sp.steps[st.k]);
         st.k++;

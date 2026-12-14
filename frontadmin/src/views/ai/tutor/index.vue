@@ -45,104 +45,6 @@
                         </section>
                     </n-tab-pane>
 
-                    <!-- ================================================================ 陪伴方式 -->
-                    <n-tab-pane name="behave" tab="🐾 陪伴方式">
-                        <section class="group">
-                            <div class="toggle">
-                                <div>
-                                    <b>每个页面都出现</b>
-                                    <p class="hint">孩子可以把它拖到任意位置。关闭后只在「学习空间」页面出现。</p>
-                                </div>
-                                <n-switch v-model:value="form.floating" />
-                            </div>
-                            <div class="toggle">
-                                <div>
-                                    <b>主动互动</b>
-                                    <p class="hint">自己做动作、走动、冒气泡：进度好时调皮可爱；任务拖着没做、到了晚上或很久没动时，变成严师督促。</p>
-                                </div>
-                                <n-switch v-model:value="form.antics" />
-                            </div>
-                            <div v-if="form.antics" class="field indent">
-                                <label>督促程度</label>
-                                <n-radio-group v-model:value="form.strictness">
-                                    <n-radio-button :value="0" label="温和" />
-                                    <n-radio-button :value="1" label="适中" />
-                                    <n-radio-button :value="2" label="严格" />
-                                </n-radio-group>
-                                <p class="hint">{{ STRICT_TIPS[form.strictness] }}</p>
-                            </div>
-                        </section>
-                    </n-tab-pane>
-
-                    <!-- ================================================================ 声音 -->
-                    <n-tab-pane name="sound" tab="🔊 声音">
-                        <n-alert v-if="!canSpeak" type="warning" :show-icon="false" class="notice">当前浏览器不支持语音朗读</n-alert>
-                        <section class="group">
-                            <h3>说话</h3>
-                            <div class="toggle">
-                                <div>
-                                    <b>语音朗读</b>
-                                    <p class="hint">聊天的回复除了显示成气泡，也读出来。</p>
-                                </div>
-                                <n-switch v-model:value="form.tts_enabled" />
-                            </div>
-                            <template v-if="form.tts_enabled">
-                                <div class="field indent wide">
-                                    <label>声音风格</label>
-                                    <div class="styles">
-                                        <button v-for="st in VOICE_STYLES" :key="st.key" type="button" class="style" :class="{ on: form.tts_voice === `style:${st.key}` }" :aria-pressed="form.tts_voice === `style:${st.key}`" @click="pickStyle(st)">
-                                            <span class="style-emoji" aria-hidden="true">{{ st.emoji }}</span>
-                                            <b>{{ st.name }}</b>
-                                            <small>{{ st.desc }}</small>
-                                        </button>
-                                    </div>
-                                    <p class="hint">点一个就能听到。选好以后，下面的语速和音调还可以再微调。</p>
-                                    <FamilyVoices v-model="form.tts_voice" />
-                                    <p v-if="ttsServer !== 'browser'" class="hint ok">🎙️ 已开启服务器真人语音（{{ { local: '本地语音服务', azure: 'Azure 语音', openai: 'OpenAI 兼容语音' }[ttsServer] ?? ttsServer }}）：每种风格是专门设计的声音，所有设备听到的都一样。</p>
-                                    <template v-else>
-                                        <p v-if="ttsDown" class="hint warn">服务器真人语音暂时用不了（{{ ttsDown }}），先用浏览器自带的语音，10 分钟后会再试。</p>
-                                        <p v-if="voicesReady && !hasNatural" class="hint warn">这台设备上能用的语音比较少，几种风格听起来会比较接近。用 <b>Edge 浏览器</b>并保持联网，区别最明显。</p>
-                                        <p class="hint">现在用的是浏览器自带的语音。管理员在服务器配置里接上 Azure 语音或 OpenAI 语音后，所有设备都能用真人感的声音。</p>
-                                    </template>
-                                </div>
-                                <div class="field indent two">
-                                    <div>
-                                        <label>语速 <em>{{ form.tts_rate }}×</em></label>
-                                        <n-slider v-model:value="form.tts_rate" :min="0.6" :max="1.4" :step="0.05" :tooltip="false" />
-                                    </div>
-                                    <div>
-                                        <label>音调 <em>{{ form.tts_pitch }}</em></label>
-                                        <n-slider v-model:value="form.tts_pitch" :min="0.6" :max="1.6" :step="0.05" :tooltip="false" />
-                                    </div>
-                                </div>
-                                <div class="toggle indent">
-                                    <div>
-                                        <b>互动时也说出来</b>
-                                        <p class="hint">戳一戳、喂食、猜拳、讲小知识时，把气泡里的话读出来。它自己冒出来的提醒不出声，免得吵。</p>
-                                    </div>
-                                    <n-switch v-model:value="form.speak_bubbles" />
-                                </div>
-                            </template>
-                        </section>
-                        <section class="group">
-                            <h3>音效</h3>
-                            <div class="toggle">
-                                <div>
-                                    <b>动作音效</b>
-                                    <p class="hint">被戳、被拎起来、吃东西、落地时的小声音。孩子可以在助手菜单右上角随时静音。</p>
-                                </div>
-                                <n-switch v-model:value="form.sfx_enabled" />
-                            </div>
-                            <div v-if="form.sfx_enabled" class="field indent">
-                                <label>音量 <em>{{ Math.round(form.sfx_volume * 100) }}%</em></label>
-                                <div class="inline">
-                                    <n-slider v-model:value="form.sfx_volume" :min="0.1" :max="1" :step="0.05" :tooltip="false" style="max-width: 340px" />
-                                    <n-button @click="trySfx">▶ 试听</n-button>
-                                </div>
-                            </div>
-                        </section>
-                    </n-tab-pane>
-
                     <!-- ================================================================ 对话 -->
                     <n-tab-pane name="chat" tab="💬 对话">
                         <section class="group">
@@ -226,11 +128,8 @@ import { useCurrentChild } from '@/utils/child';
 import { useMessage } from 'naive-ui';
 import TutorAvatar from '@/components/tutor/TutorAvatar.vue';
 import Pet3D from '@/components/tutor/Pet3D.vue';
-import { petSound, type PetSound } from '@/utils/petSound';
 import { getTutorConfig, listAi, saveTutorConfig, tutorPreview, type AiProvider, type TutorConfig, type TutorReply } from '@/api/ai';
 import { DEFAULT_TUTOR, TUTOR_PRESETS, useTutorStore } from '@/store/tutor';
-import FamilyVoices from '@/components/tutor/FamilyVoices.vue';
-import { VOICE_STYLES, canSpeak, isNaturalVoice, onVoicesReady, speak, ttsStatus, zhVoices, type VoiceStyle } from '@/utils/speech';
 import { celebrate } from '@/utils/celebrate';
 import { STRICT_TIPS } from '@/utils/assistant';
 
@@ -277,8 +176,6 @@ const presets = [...TUTOR_PRESETS, { value: 'custom', label: '自定义图片' }
 const form = reactive<TutorConfig>({ ...DEFAULT_TUTOR, system_prompt: DEFAULT_PROMPT });
 const models = ref<AiProvider[]>([]);
 const modelOptions = computed(() => [{ label: '跟随默认模型', value: 0 }, ...models.value.map((m) => ({ label: `${m.name}${m.is_default ? '（默认）' : ''}`, value: m.id }))]);
-const hasNatural = ref(false);
-const voicesReady = ref(false);
 
 // 有没有改动：和上次保存的内容比
 const saved = ref('');
@@ -304,22 +201,8 @@ const save = async () => {
 const varLabel = (v: string) => '{' + '{' + v + '}' + '}';
 const insertVar = (v: string) => (form.system_prompt += varLabel(v));
 
-const TRY_SOUNDS: PetSound[] = ['giggle', 'munch', 'boing', 'purr', 'win'];
-let tryIdx = 0;
-const trySfx = () => petSound(TRY_SOUNDS[tryIdx++ % TRY_SOUNDS.length], form.sfx_volume, form.avatar);
-
 const previewState = ref<'idle' | 'thinking' | 'talking'>('idle');
 const previewText = ref('');
-const sayPreview = (text: string) => {
-    if (!canSpeak || !form.tts_enabled) return;
-    previewState.value = 'talking';
-    speak(text, { voice: form.tts_voice, rate: form.tts_rate, pitch: form.tts_pitch, onEnd: () => (previewState.value = 'idle') });
-};
-/** 选一种声音风格：带上它的语速和音调，并马上说一句听听 */
-const pickStyle = (st: VoiceStyle) => {
-    Object.assign(form, { tts_voice: `style:${st.key}`, tts_rate: st.rate, tts_pitch: st.pitch });
-    sayPreview(`你好呀，我是${form.name}，这是「${st.name}」的声音。`);
-};
 
 const testText = ref('');
 const testing = ref(false);
@@ -334,7 +217,6 @@ const test = async () => {
         previewText.value = r.reply;
         if (r.effect !== 'none') celebrate(r.effect);
         previewState.value = 'idle';
-        sayPreview(r.reply);
     } catch {
         previewState.value = 'idle';
     } finally {
@@ -352,17 +234,7 @@ const loadFor = async (id: number) => {
     testResult.value = null;
 };
 const { family } = useCurrentChild(loadFor);
-const ttsServer = ref('browser');
-const ttsDown = ref('');
 onMounted(async () => {
-    ttsStatus().then((s) => {
-        ttsServer.value = s.engine;
-        ttsDown.value = s.configured !== 'browser' ? s.down : '';
-    });
-    onVoicesReady(() => {
-        hasNatural.value = zhVoices().some(isNaturalVoice);
-        voicesReady.value = true;
-    });
     listAi()
         .then((r) => (models.value = r.list.filter((m) => m.status)))
         .catch(() => undefined);

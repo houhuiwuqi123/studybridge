@@ -385,6 +385,8 @@ type StoryFile struct {
 	Stories []StoryFileItem `json:"stories"`
 	// Voice 提前合成好的声音（2026-12-13）：文件名（tts.LessonVoiceKey）→ MP3 的 base64
 	Voice map[string]string `json:"voice,omitempty"`
+	// Art 故事课 3D 舞台用到的纸艺素材图（2026-12-13）：文件名（<sha1>.<webp|png>）→ 图的 base64
+	Art map[string]string `json:"art,omitempty"`
 }
 
 type StoryFileBook struct {
@@ -425,6 +427,9 @@ func ExportStories(ctx context.Context, b *Book) (*StoryFile, error) {
 		}
 		f.Stories = append(f.Stories, it)
 	}
+	if a := exportArts(ctx, scripts); len(a) > 0 {
+		f.Art = a
+	}
 	if v := exportVoices(ctx, scripts); len(v) > 0 {
 		f.Voice = v
 	}
@@ -440,6 +445,8 @@ type ImportResult struct {
 	Busy []string `json:"busy"`
 	// Voices 存下了几句提前合成的声音
 	Voices int `json:"voices"`
+	// Arts 存下了几张纸艺素材图
+	Arts int `json:"arts"`
 }
 
 // ImportStories 把导出的文件导进 b 这本教材（直接算确认过）；同一课已有的覆盖
@@ -461,6 +468,11 @@ func ImportStories(ctx context.Context, b *Book, t *Tree, f *StoryFile, userID i
 	}
 	res := &ImportResult{Unmatched: []string{}, Busy: []string{}}
 	// 先存声音：课存进去以后孩子一打开就能用上
+	na, err := importArts(ctx, f.Art)
+	res.Arts = na
+	if err != nil {
+		return res, fmt.Errorf("存素材图失败：%w", err)
+	}
 	n, err := importVoices(ctx, f.Voice)
 	res.Voices = n
 	if err != nil {

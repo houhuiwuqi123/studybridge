@@ -1,3 +1,4 @@
+import type { StageArt, StageSceneData } from './stage/scenes/data';
 /**
  * 立体书的“页面脚本”：一跨页 = 左页 + 右页（平铺的印刷内容）+ 立在书上的纸片机关（items）。
  * 坐标都是跨页坐标：整个跨页 1200 × 800，左页 x 0~600、右页 600~1200，y 从上（远处）到下（近处）。
@@ -274,6 +275,10 @@ export interface PopLesson {
    * 每页是场景里的一个地点（LessonSpread.place），纸片的坐标还是跨页坐标（按场景的 area 换成地面位置）
    */
   stage?: string;
+  /** 用数据写的场景（2026-12-13，脚本里 stage 写成对象）：有它就在这个场景里演，不看 stage */
+  stageScene?: StageSceneData;
+  /** 这一课带的纸艺素材（脚本的 art 表）：数据场景的图、stand 纸片 asset 写 art.<key> */
+  stageArt?: Record<string, StageArt>;
   spreads: LessonSpread[];
   homework: PopHomework[];
   /** 故事课提前合成好的声音（2026-12-13，CosyVoice 3）：这句话 → 声音地址。后端取课时给，不写在脚本里 */

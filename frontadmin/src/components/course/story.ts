@@ -1,6 +1,6 @@
 import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue';
 import { useMessage } from 'naive-ui';
-import { exportStories, importStories, makeStory, saveStory, saveStoryOutline, storyGet, storyList, storyOutline, storyPreview, storyVoice, type CourseBookDetail, type CourseStory, type StoryFile, type StoryNote, type StoryOutline } from '@/api/course';
+import { exportStories, importStories, makeStory, saveStory, saveStoryOutline, storyBatch, storyBatchStop, storyGet, storyList, storyOutline, storyPreview, storyVoice, type CourseBookDetail, type CourseStory, type StoryBatch, type StoryFile, type StoryNote, type StoryOutline } from '@/api/course';
 import { downloadText } from '@/utils/courseImport';
 
 /**
@@ -46,6 +46,8 @@ export function useCourseStory(book: Ref<CourseBookDetail | null>, enabled: Ref<
     /** 这台电脑能提前合成故事课的声音（本地语音服务装了 CosyVoice） */
     const cosyReady = ref(false);
     const editable = ref(false);
+    /** 一键任务的进度（没做过是 null） */
+    const batch = ref<{ story: StoryBatch | null; voice: StoryBatch | null }>({ story: null, voice: null });
     const busy = ref<Record<string, boolean>>({});
     const keyOf = (unitTitle: string, lessonTitle: string) => `${unitTitle}\u0000${lessonTitle}`;
     const rows = computed(() => new Map(list.value.map((r) => [keyOf(r.unit_title, r.lesson_title), r])));
@@ -68,11 +70,12 @@ export function useCourseStory(book: Ref<CourseBookDetail | null>, enabled: Ref<
             modelReady.value = res.model_ready;
             cosyReady.value = res.cosy_ready;
             editable.value = res.editable;
+            batch.value = { story: res.batch?.story ?? null, voice: res.batch?.voice ?? null };
         }
         // 有正在写的：过一会儿再看（写一课要一两分钟）；这次没取到也再试，不然一直显示“正在写”。在合成声音的：一句几十秒，慢一点看
         clearTimeout(timer);
-        if (list.value.some((r) => r.status === 'working')) timer = window.setTimeout(load, 6000);
-        else if (list.value.some((r) => r.voice_stat?.working || r.voice_stat?.queued)) timer = window.setTimeout(load, 20000);
+        if (list.value.some((r) => r.status === 'working') || batch.value.story?.running) timer = window.setTimeout(load, 6000);
+        else if (list.value.some((r) => r.voice_stat?.working || r.voice_stat?.queued) || batch.value.voice?.running) timer = window.setTimeout(load, 15000);
     }
     watch([() => book.value?.id, enabled], load, { immediate: true });
     onBeforeUnmount(() => {
@@ -100,10 +103,25 @@ export function useCourseStory(book: Ref<CourseBookDetail | null>, enabled: Ref<
         message.success(on ? `已确认：孩子的课本里能翻开了${cosyReady.value ? '；声音在后台合成（一句几十秒，可以先做别的）' : ''}` : '已取消确认');
         await load();
     }
-    /** 合成声音（CosyVoice 3）：排进后台队列，一句一句合成 */
+    /** 合成声音（CosyVoice 3）：开始合成这本书确认过的课（后端另起进程，一句一句合成） */
     async function voice(row: CourseStory) {
         await storyVoice(row.id);
         message.info('排上队了：声音在后台一句一句合成（一句几十秒）');
+        await load();
+    }
+    /** 一键生成故事 / 一键合成声音：后端另起命令行进程整本书做，网页照常用；做过的跳过，停了再点接着做 */
+    async function startBatch(what: 'story' | 'voice') {
+        const b = book.value;
+        if (!b) return;
+        await storyBatch(b.id, what);
+        message.info(what === 'story' ? '开始一键生成：一课一课写（一课两三分钟），写好的要预览、确认' : '开始一键合成：确认过的课一句一句合成（一句几十秒，一课半小时到一个半小时）');
+        await load();
+    }
+    async function stopBatch(what: 'story' | 'voice') {
+        const b = book.value;
+        if (!b) return;
+        await storyBatchStop(b.id, what);
+        message.info(what === 'story' ? '写完手上这一课就停' : '合成完手上这一句就停');
         await load();
     }
     /** 预览：后台签一个限时令牌（孩子端登录的是孩子 / 体验账号，没确认的稿子要令牌才给看）。先开窗口再填地址，免得被拦截弹窗 */
@@ -161,10 +179,10 @@ export function useCourseStory(book: Ref<CourseBookDetail | null>, enabled: Ref<
             return;
         }
         downloadText(`故事课-${b.title}（${b.edition}）.json`, JSON.stringify(f, null, 1), 'application/json;charset=utf-8');
-        // 声音没合成完的课导出去，孩子端没合成的句子会用别的声音读
+        // 声音没合成完的课导出去，孩子端没合成的句子不出声
         const short = list.value.filter((r) => r.status === 'done' && r.confirmed && r.voice_stat && r.voice_stat.ready < r.voice_stat.total);
         const voices = Object.keys(f.voice ?? {}).length;
-        if (short.length) message.warning(`导出了 ${f.stories.length} 课（带 ${voices} 句声音）；有 ${short.length} 课的声音还没合成完，没合成的句子孩子端会用别的声音读`, { duration: 10000 });
+        if (short.length) message.warning(`导出了 ${f.stories.length} 课（带 ${voices} 句声音）；有 ${short.length} 课的声音还没合成完，没合成的句子孩子端不出声`, { duration: 10000 });
         else message.success(`导出了 ${f.stories.length} 课${voices ? `，带 ${voices} 句声音` : ''}`);
     }
     async function importFile(file: File) {
@@ -180,10 +198,10 @@ export function useCourseStory(book: Ref<CourseBookDetail | null>, enabled: Ref<
         const res = await importStories(b.id, data);
         if (res.busy?.length) message.warning(`这些课正在生成，没有导入（写完再导一次）：${res.busy.join('、')}`, { duration: 10000 });
         if (res.unmatched.length) message.warning(`导入了 ${res.saved} 课；这些课在这本教材里没找到（单元名、课名对不上，改成一样就能用）：${res.unmatched.join('、')}`, { duration: 10000 });
-        else message.success(`导入了 ${res.saved} 课${res.voices ? `、${res.voices} 句声音` : ''}${res.skipped ? `，${res.skipped} 课脚本有问题跳过了` : ''}`);
+        else message.success(`导入了 ${res.saved} 课${res.arts ? `、${res.arts} 张素材图` : ''}${res.voices ? `、${res.voices} 句声音` : ''}${res.skipped ? `，${res.skipped} 课脚本有问题跳过了` : ''}`);
         await load();
     }
-    return { list, modelReady, cosyReady, editable, busy, keyOf, rowOf, confirmedCount, load, make, confirm, voice, preview, script, saveScript, outline, saveOutline, exportFile, importFile };
+    return { list, modelReady, cosyReady, editable, batch, startBatch, stopBatch, busy, keyOf, rowOf, confirmedCount, load, make, confirm, voice, preview, script, saveScript, outline, saveOutline, exportFile, importFile };
 }
 
 export type CourseStoryApi = ReturnType<typeof useCourseStory>;

@@ -55,10 +55,13 @@ func CourseStoryList(r *ghttp.Request) (any, error) {
 		for i := range list {
 			list[i].Scenes, list[i].Notes, list[i].Error, list[i].Model, list[i].HasOutline = "", "", "", "", false
 		}
-	} else {
-		course.FillVoiceStat(ctx, list)
+		return g.Map{"list": list, "editable": false}, nil
 	}
-	return g.Map{"list": list, "editable": a.manage, "model_ready": a.manage && modelReady(ctx), "cosy_ready": a.manage && tts.CosyReady(ctx)}, nil
+	key := course.BookKey(b)
+	course.FillVoiceStat(ctx, list)
+	course.BatchOverlay(ctx, key, list)
+	return g.Map{"list": list, "editable": true, "model_ready": modelReady(ctx), "cosy_ready": tts.CosyReady(ctx),
+		"batch": g.Map{"story": course.BatchStatus(ctx, key, "story"), "voice": course.BatchStatus(ctx, key, "voice")}}, nil
 }
 
 // CourseStoryGet GET course/story/get?id=：一个故事课的脚本（script 是 JSON 字符串）
@@ -194,13 +197,10 @@ func CourseStoryMake(r *ghttp.Request) (any, error) {
 	if s == nil {
 		return nil, resp.Fail("课不存在")
 	}
-	in := course.TalkInput{Subject: b.Subject, Edition: b.Edition, Grade: b.Grade, Term: b.Term, BookTitle: b.Title, UnitNo: s.Unit.No, UnitTitle: s.Unit.Title, UnitGoal: s.Unit.Goal, Points: s.Points}
-	if l := s.Lesson; l != nil {
-		in.LessonNo, in.LessonTitle, in.LessonKind, in.Author = l.No, l.Title, l.Kind, l.Author
-		if strings.TrimSpace(l.Content) != "" {
-			in.Material = l.Content
-		}
+	if course.BatchBusy(ctx, course.BookKey(b)) {
+		return nil, resp.Fail("这本书正在一键生成故事，等它做完（或点“停止”）再单独生成")
 	}
+	in := course.StoryInputOf(b, s)
 	id, err := course.MakeStory(ctx, course.BookKey(b), in, course.StoryScenes(ctx), course.StoryAssets(ctx), a.s.User.Id, course.MakeOptions{RedoOutline: r.Get("redo_outline").Bool(), Force: r.Get("force").Bool()})
 	if err != nil {
 		return nil, err
@@ -268,4 +268,36 @@ func CourseStoryImport(r *ghttp.Request) (any, error) {
 		return nil, resp.Fail(err.Error())
 	}
 	return res, nil
+}
+
+// CourseStoryBatch POST course/story/batch {book_id, what: story|voice}：一键生成故事 / 一键合成声音。
+// 后端另起一个命令行进程（studybridge story-batch）一课一课做，网页照常用；进度在 list 的 batch 里
+func CourseStoryBatch(r *ghttp.Request) (any, error) {
+	ctx := r.Context()
+	_, b, err := storyBook(r, true)
+	if err != nil {
+		return nil, err
+	}
+	what := r.Get("what").String()
+	if what == "story" && !modelReady(ctx) {
+		return nil, resp.Fail("还没有配置大模型：请在「AI 模型管理」里添加并填好 API Key")
+	}
+	st, err := course.StartBatch(ctx, b, what)
+	if err != nil {
+		return nil, resp.Fail(err.Error())
+	}
+	return st, nil
+}
+
+// CourseStoryBatchStop POST course/story/batch/stop {book_id, what}：停下一键任务（写完 / 合成完手上这一点就停，下次点接着做）
+func CourseStoryBatchStop(r *ghttp.Request) (any, error) {
+	ctx := r.Context()
+	_, b, err := storyBook(r, true)
+	if err != nil {
+		return nil, err
+	}
+	if err := course.StopBatch(ctx, course.BookKey(b), r.Get("what").String()); err != nil {
+		return nil, resp.Fail(err.Error())
+	}
+	return g.Map{"ok": true}, nil
 }

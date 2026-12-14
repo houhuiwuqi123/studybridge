@@ -280,6 +280,8 @@ cmd_stop() {
   stop_one kid "$KID_PORT" "$KID_KEY"
   stop_one web "$WEB_PORT" "$WEB_KEY"
   stop_one backend "$API_PORT" "studybridge"
+  # 一键生成故事 / 一键合成声音是后端另起的进程：跟着后端一起停（Windows 上 taskkill /T 已经连带停了），再点一次会接着做
+  [ "$OS" = win ] || pkill -f "story-batch -book" 2>/dev/null || true
   stop_one voice "$VOICE_PORT" "voice-server"
   if cosy_ready || [ -n "$(port_pid "$COSY_PORT")" ]; then stop_one cosy "$COSY_PORT" "sb-cosyvoice"; fi
 }

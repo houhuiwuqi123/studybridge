@@ -13,9 +13,6 @@
                 <n-dropdown trigger="click" :to="false" :options="SPEEDS.map((s) => ({ label: `${s}x`, key: s }))" @select="setSpeed">
                     <button type="button" class="tool" aria-label="语速">{{ speed }}x ▾</button>
                 </n-dropdown>
-                <n-dropdown v-if="voiceOptions.length > 1" trigger="click" :to="false" :options="voiceOptions" @select="setTeacherVoice">
-                    <button type="button" class="tool" aria-label="老师的声音" title="老师的声音">🗣 {{ voiceOptions.find((o) => o.key === teacherVoice)?.label ?? '老师' }} ▾</button>
-                </n-dropdown>
                 <button type="button" class="tool" :aria-label="muted ? '打开声音' : '静音'" :title="muted ? '打开声音' : '静音（只看字幕）'" @click="toggleMute">{{ muted ? '🔇' : '🔊' }}</button>
                 <button type="button" class="tool" :class="{ on: kbOpen }" :disabled="!talk" title="这一课的要点和易错点" @click="kbOpen = !kbOpen">📌 要点</button>
                 <n-dropdown v-if="canEdit && talk" trigger="click" :to="false" :options="[{ label: '让老师重新备课', key: 'regen' }]" @select="regen">
@@ -213,8 +210,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { useDialog, useMessage } from 'naive-ui';
 import TalkItem from './TalkItem.vue';
 import { courseTalkSource, type Talk, type TalkAsk, type TalkSource, type TalkState, type TalkTarget } from '@/api/course';
-import { canRecognize, canSpeak, createRecognizer, prefetchSpeech, speak, stopSpeak, ttsStatus, type Recognizer, type SpeakOptions } from '@/utils/speech';
-import { listFamilyVoices, type FamilyVoice } from '@/api/tts';
+import { canRecognize, canSpeak, createRecognizer, prefetchSpeech, speak, stopSpeak, type Recognizer, type SpeakOptions } from '@/utils/speech';
 import { enMatch, fillRight, flatSteps, hasPendingImage, readMs, speechParts, type SpeechPart } from '@/utils/talk';
 
 /**
@@ -274,22 +270,8 @@ const savePref = (k: string, v: unknown) => {
 };
 const mode = ref<Mode>(pref('mode', 'interact'));
 const speed = ref<number>(pref('speed', 1));
-/** 老师的声音：几种风格，或者家里录的家人的声音（clone:<id>，本地语音服务开着才能用） */
-const teacherVoice = ref<string>(pref('voice', 'style:teacher'));
-const familyVoices = ref<FamilyVoice[]>([]);
-const voiceOptions = computed(() => [
-    { key: 'style:teacher', label: '沉稳老师' },
-    { key: 'style:gentle', label: '温柔姐姐' },
-    { key: 'style:sunny', label: '阳光哥哥' },
-    ...familyVoices.value.map((v) => ({ key: `clone:${v.id}`, label: `${v.name}的声音` })),
-]);
-const setTeacherVoice = (v: string) => savePref('voice', (teacherVoice.value = v));
-onMounted(async () => {
-    const st = await ttsStatus();
-    if (st.clone) familyVoices.value = await listFamilyVoices().catch(() => []);
-    // 选过的家人声音被删了：退回沉稳老师
-    if (teacherVoice.value.startsWith('clone:') && !familyVoices.value.some((v) => `clone:${v.id}` === teacherVoice.value)) teacherVoice.value = 'style:teacher';
-});
+/** 声音只有 CosyVoice 3 一种（提前合成好的才出声），不再选老师的声音 */
+const teacherVoice = ref('');
 const muted = ref<boolean>(pref('muted', false));
 const setMode = (m: Mode) => savePref('mode', (mode.value = m));
 const setSpeed = (s: number) => savePref('speed', (speed.value = s));

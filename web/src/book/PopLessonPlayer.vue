@@ -1,6 +1,6 @@
 <template>
     <div class="pop-player" @pointerdown.capture="onPointer" @pointerup.capture="unlockFx">
-        <StageView v-if="stage" ref="bookRef" :scene="stage" :title="lesson.title" :sub="sub" @ready="openBook" @tap="onTap" @swipe="onSwipe" />
+        <StageView v-if="stage" ref="bookRef" :scene="stage" :art="lesson.stageArt" :title="lesson.title" :sub="sub" @ready="openBook" @tap="onTap" @swipe="onSwipe" />
         <Book v-else ref="bookRef" :cover-color="coverColor" :captions="captions" :picture="picture" @open="openBook" @tap="onTap" @swipe="onSwipe">
             <template #cover>
                 <div class="cover">
@@ -67,7 +67,7 @@ function onHomework() {
 }
 const cur = ref(0);
 /** 3D 舞台的场景名：有就不翻书，在场景里演（PopLesson.stage） */
-const stage = computed(() => props.lesson.stage || '');
+const stage = computed(() => props.lesson.stageScene ?? (props.lesson.stage || ''));
 const title = computed(() => (bookRef.value?.closed ? '' : pages.value[cur.value]?.title ?? ''));
 
 // ---------------------------------------------------------------- 图画书：字印在书页底下

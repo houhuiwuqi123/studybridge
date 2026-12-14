@@ -84,7 +84,6 @@
             </n-layout-content>
         </n-layout>
     </n-layout>
-    <TutorWidget v-if="showTutor" />
     <TeamNotifier v-if="store.isChild() && store.can('lab:hall:view')" />
 </template>
 
@@ -97,7 +96,6 @@ import logo from '@/assets/logo.svg';
 import { useUserStore } from '@/store/user';
 import { useFamilyStore } from '@/store/family';
 import { useTutorStore } from '@/store/tutor';
-import TutorWidget from '@/components/tutor/TutorWidget.vue';
 import TeamNotifier from '@/components/lab/TeamNotifier.vue';
 import { gradeLabel } from '@/utils/study';
 import { THEMES, useThemeStore } from '@/store/theme';
@@ -185,9 +183,6 @@ const breadcrumbs = computed(() => {
 
 const childSelect = computed<SelectOption[]>(() => family.children.map((c) => ({ label: c.nickname || c.name, value: c.id, avatar: c.avatar, grade: c.grade })));
 const renderChild = (o: SelectOption) => h('span', null, `${o.avatar || '🙂'} ${o.label} · ${gradeLabel(o.grade as number)}`);
-
-// 卡通学习助手：配置为常驻时全站显示；关掉常驻后只在学习空间出现
-const showTutor = computed(() => tutor.loaded && (tutor.config.floating || route.path === '/study/space'));
 
 onMounted(async () => {
     await family.load().catch(() => undefined);

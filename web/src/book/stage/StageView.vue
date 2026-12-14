@@ -31,6 +31,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
 import { StageDirector } from './director';
+import { dataScene, type StageArt, type StageSceneData } from './scenes/data';
 import { paperFlap, unlockPaper } from '../sound';
 import type { Spread, View } from '../types';
 
@@ -39,7 +40,8 @@ import type { Spread, View } from '../types';
  * 对讲课控制器（lessons/runner.ts）它就是一本书：实现同一套 BookApi（open / go / move / show / hop / setTalk ……），
  * 所以讲课流程、字幕、提问、作业都不用改。点纸片 → tap，左右滑 → swipe（和书一样）。
  */
-const props = withDefaults(defineProps<{ scene: string; title?: string; sub?: string }>(), { title: '', sub: '' });
+/** scene：做好的场景名，或数据场景（脚本里带的，scenes/data.ts）；art：这一课带的纸艺素材 */
+const props = withDefaults(defineProps<{ scene: string | StageSceneData; art?: Record<string, StageArt>; title?: string; sub?: string }>(), { title: '', sub: '', art: undefined });
 const emit = defineEmits<{ ready: []; tap: [item: { id?: string }]; swipe: [dir: 1 | -1]; fail: [msg: string] }>();
 
 const hostRef = ref<HTMLElement | null>(null);
@@ -66,7 +68,7 @@ function ensure() {
         const host = hostRef.value;
         if (!host) return null;
         try {
-            director = await StageDirector.create(host, props.scene, { base: `${import.meta.env.BASE_URL}stage/`, onFlap: (s, up) => paperFlap(s, up, 'stage') });
+            director = await StageDirector.create(host, typeof props.scene === 'string' ? props.scene : dataScene(props.scene, props.art ?? {}), { base: `${import.meta.env.BASE_URL}stage/`, art: props.art, onFlap: (s, up) => paperFlap(s, up, 'stage') });
             director.engine.onFrame(placeMarks);
             phase.value = 'wait';
             return director;

@@ -1,3 +1,4 @@
+import type { StageArt, StageSceneData } from '../stage/scenes/data';
 import { artUrl } from '../art';
 import type { LessonSpread, PopAct, PopAsk, PopHomework, PopItem, PopLesson, PopStep, PopTask, Print } from '../types';
 
@@ -64,10 +65,88 @@ function print(v: unknown): Print | null {
   return null;
 }
 
+// ---------------------------------------------------------------- 3D 纸艺舞台（2026-12-13）
+/** 故事发生的那一块地面（和 stage/scenes/data.ts、校园操场一样）：跨页坐标 1200 × 800 对着它 */
+const AREA = { x0: -14, x1: 16, z0: -14, z1: 6 };
+/** 做好的场景和它们的地点（和 stage/scenes 里一样；这里不引 three，抄一份地点表） */
+const BUILTIN: Record<string, Record<string, [number, number]>> = {
+  schoolyard: { 升旗台前: [3.5, -3.4], 操场中间: [1.0, 0.8], 跑道上: [2.0, 4.3], 长椅旁: [-7.0, 1.8], 路灯下: [-5.4, -1.0], 樱花树下: [-8.0, -6.2], 花坛边: [8.6, -1.6], 教学楼前: [-7.0, -15.5] },
+};
+/** 正在读的这一课的地点表（纸片写 at: 地点名 时换成坐标） */
+let SPOTS: Record<string, [number, number]> = {};
+const ART_URL = /^\/media\/stage-art\/[0-9a-f]{2}\/[0-9a-f]{40}\.(webp|png|jpg)$/;
+const ART_KEY = /^[a-z0-9-]{1,40}$/;
+
+/** 素材表：key → 图（素材库合成好的纸艺图） */
+function artTable(v: unknown): Record<string, StageArt> | undefined {
+  const m = obj(v);
+  if (!m) return undefined;
+  const out: Record<string, StageArt> = {};
+  for (const [k, x] of Object.entries(m).slice(0, 80)) {
+    const a = obj(x);
+    const url = a ? str(a.url, 120) : '';
+    if (!a || !ART_KEY.test(k) || !ART_URL.test(url)) continue;
+    out[k] = { url, h: num(a.h, 2, 0.3, 12), name: str(a.name, 16) || undefined, cross: a.cross === true || undefined };
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+const xz = (v: unknown): [number, number] | null => {
+  const a = arr(v);
+  return a.length === 2 && typeof a[0] === 'number' && typeof a[1] === 'number' ? [num(a[0], 0, -50, 55), num(a[1], 0, -50, 28)] : null;
+};
+/** 数据场景（scenes/data.ts）：只留认得的、用得上 art 表里图的 */
+function sceneData(v: unknown, art: Record<string, StageArt>): StageSceneData | undefined {
+  const m = obj(v);
+  if (!m) return undefined;
+  const spots: Record<string, [number, number]> = {};
+  for (const [k, p] of Object.entries(obj(m.spots) ?? {}).slice(0, 12)) {
+    const q = xz(p);
+    if (q && str(k, 12)) spots[str(k, 12)] = q;
+  }
+  if (!Object.keys(spots).length) return undefined;
+  const g = obj(m.ground) ?? {};
+  const pieces: StageSceneData['pieces'] = [];
+  for (const x of arr(m.pieces).slice(0, 60)) {
+    const p = obj(x);
+    const at = p ? xz([p.x, p.z]) : null;
+    if (!p || !at || !art[str(p.art, 40)]) continue;
+    const id = str(p.id, 40);
+    pieces.push({ art: str(p.art, 40), x: at[0], z: at[1], h: typeof p.h === 'number' ? num(p.h, 2, 0.3, 14) : undefined, yaw: typeof p.yaw === 'number' ? num(p.yaw, 0, -3.2, 3.2) : undefined, flip: p.flip === true || undefined, id: id ? `place.${id.replace(/^place\./, '')}` : undefined, name: str(p.name, 8) || undefined });
+  }
+  const fill = arr(m.fill)
+    .slice(0, 8)
+    .map((x) => obj(x))
+    .filter((f): f is Obj => !!f && !!art[str(f.art, 40)])
+    .map((f) => ({ art: str(f.art, 40), weight: num(f.weight, 1, 0.1, 10), h: typeof f.h === 'number' ? num(f.h, 2, 0.3, 12) : undefined }));
+  const patches = arr(g.patches)
+    .slice(0, 8)
+    .map((x) => obj(x))
+    .filter((x): x is Obj => !!x)
+    .map((x) => ({ pts: arr(x.pts).slice(0, 40).map(xz).filter((q): q is [number, number] => !!q), color: color(x.color, '#efe2c2') }))
+    .filter((x) => x.pts.length >= 3);
+  const ground = {
+    art: art[str(g.art, 40)] ? str(g.art, 40) : undefined,
+    tile: num(g.tile, 16, 2, 60),
+    tint: color(g.tint, '#d9dcb0'),
+    washes: arr(g.washes).map((c) => color(c, '')).filter(Boolean).slice(0, 4),
+    patches,
+  };
+  return { name: str(m.name, 20) || '场景', ground, spots, pieces, fill, home: str(m.home, 12) || undefined };
+}
+/** 纸片写了 at（地点名，dx / dz 在旁边挪一点）：换成跨页坐标 */
+function atSpot(m: Obj): Obj {
+  const p = SPOTS[str(m.at, 12)];
+  if (!p) return m;
+  const x = p[0] + num(m.dx, 0, -8, 8);
+  const z = p[1] + num(m.dz, 0, -8, 8);
+  return { ...m, x: Math.round(((x - AREA.x0) / (AREA.x1 - AREA.x0)) * 1200), y: Math.round(((z - AREA.z0) / (AREA.z1 - AREA.z0)) * 800) };
+}
+
 /** 纸片：只认这几种，底边收进书页、不压住底下印的字 */
 function item(v: unknown, used: Set<string>): PopItem | null {
-  const m = obj(v);
-  if (!m) return null;
+  const m0 = obj(v);
+  if (!m0) return null;
+  const m = atSpot(m0);
   let id = str(m.id, 40) || undefined;
   if (id && used.has(id)) id = undefined;
   const rawX = num(m.x, 900, 0, 1200);
@@ -230,7 +309,8 @@ function spread(v: unknown, n: number): LessonSpread | null {
   const left = obj(m.left);
   const prints = arr(left?.prints).map(print).filter((p): p is Print => !!p).slice(0, 4);
   if (!prints.some((p) => p.t === 'title')) prints.unshift({ t: 'title', text: title });
-  return { title, art: artKey(m.art), left: { prints }, right: {}, items, view: HOME, steps };
+  const place = str(m.place, 12) || undefined;
+  return { title, art: artKey(m.art), left: { prints }, right: {}, items, view: HOME, steps, place };
 }
 
 function homework(v: unknown): PopHomework | null {
@@ -267,6 +347,11 @@ export function storyLesson(raw: unknown, key: string, subject: string, voice?: 
   }
   const m = obj(data);
   if (!m) return null;
+  // 3D 舞台：stage 写做好的场景名，或者写成数据场景（要和 art 素材表一起）
+  const stageArt = artTable(m.art);
+  const stageScene = obj(m.stage) ? sceneData(m.stage, stageArt ?? {}) : undefined;
+  const stageKey = typeof m.stage === 'string' && BUILTIN[m.stage] ? m.stage : undefined;
+  SPOTS = stageScene?.spots ?? (stageKey ? BUILTIN[stageKey] : {});
   const spreads: LessonSpread[] = [];
   for (const s of arr(m.spreads).slice(0, 5)) {
     const sp = spread(s, spreads.length + 1);
@@ -282,5 +367,8 @@ export function storyLesson(raw: unknown, key: string, subject: string, voice?: 
     spreads,
     homework: arr(m.homework).map(homework).filter((h): h is PopHomework => !!h).slice(0, 5),
     voice: voiceMap(voice),
+    stage: stageKey,
+    stageScene,
+    stageArt,
   };
 }

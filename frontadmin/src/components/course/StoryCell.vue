@@ -11,7 +11,7 @@
         <n-button v-if="state === 'draft'" size="tiny" text type="success" @click="api.confirm(row!, true)">确认</n-button>
         <n-button v-if="state === 'confirmed'" size="tiny" text @click="api.confirm(row!, false)">取消确认</n-button>
         <n-button v-if="state === 'draft' || state === 'confirmed'" size="tiny" text @click="emit('edit', row!)">改脚本</n-button>
-        <n-button v-if="done && api.cosyReady.value && vs && vs.ready < vs.total && !vs.queued && !vs.working" size="tiny" text type="primary" @click="api.voice(row!)">合成声音</n-button>
+        <n-button v-if="done && row!.confirmed && api.cosyReady.value && vs && vs.ready < vs.total && !vs.queued && !vs.working" size="tiny" text type="primary" @click="api.voice(row!)">合成声音</n-button>
         <n-button v-if="row?.has_outline && state !== 'working'" size="tiny" text @click="emit('outline', { row: row!, unitId, lessonId })">拆解单</n-button>
         <n-button v-if="state === 'board'" size="tiny" text type="primary" :loading="api.busy.value[key]" :disabled="!api.modelReady.value" @click="api.make(unitId, lessonId, unitTitle, lessonTitle, false, true)">还是写故事</n-button>
         <n-button v-if="state !== 'working'" size="tiny" text :loading="api.busy.value[key]" :disabled="!api.modelReady.value" :title="api.modelReady.value ? '' : '还没有配置大模型'" @click="regen">{{ state === 'none' ? '生成故事' : '重新生成' }}</n-button>
@@ -65,7 +65,7 @@ const voiceTitle = computed(() => {
     if (!v) return '';
     if (v.error) return `上次没合成完：${v.error}`;
     if (v.ready >= v.total) return '这一课要读的每句话都提前合成好了（CosyVoice 3），导出时一起带上';
-    return `还有 ${v.total - v.ready} 句没合成（一句几十秒）。没合成的句子孩子端用别的声音读` + (props.api.cosyReady.value ? '' : '。这台电脑的本地语音服务没装 CosyVoice，在做故事课的电脑上合成');
+    return `还有 ${v.total - v.ready} 句没合成（一句几十秒）。没合成的句子孩子端不出声` + (props.api.cosyReady.value ? '' : '。这台电脑的本地语音服务没装 CosyVoice，在做故事课的电脑上合成');
 });
 const checks = computed(() => notes.value.filter((n) => n.level === 'check'));
 const fixes = computed(() => notes.value.filter((n) => n.level === 'fixed'));

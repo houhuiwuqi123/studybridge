@@ -8,10 +8,8 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"sync"
 
 	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/os/gctx"
 
 	"studybridge/internal/service/tts"
 )
@@ -179,16 +177,9 @@ func StoryVoiceMap(ctx context.Context, script string) map[string]string {
 	return out
 }
 
-// ---------------------------------------------------------------- 排队合成：一次只合成一句（CPU 上一句几十秒），一课一课按先后来
+// ---------------------------------------------------------------- 合成：在另一个进程里一课一课合成（一键合成声音，见 story_batch.go）
 
-var (
-	voiceMu      sync.Mutex
-	voiceQueue   []int64
-	voiceCurrent int64
-	voiceErr     = map[int64]string{}
-)
-
-// StoryVoiceStatus 这一课的声音：一共几句、合成好几句、是不是在排队 / 正在合成、上次失败的原因
+// StoryVoiceStatus 这一课的声音：一共几句、合成好几句（排队、正在合成由 BatchOverlay 填）
 func StoryVoiceStatus(ctx context.Context, id int64, script string) VoiceStatus {
 	lines := StoryLines(script)
 	s := VoiceStatus{Total: len(lines)}
@@ -197,15 +188,6 @@ func StoryVoiceStatus(ctx context.Context, id int64, script string) VoiceStatus 
 			s.Ready++
 		}
 	}
-	voiceMu.Lock()
-	defer voiceMu.Unlock()
-	s.Working = voiceCurrent == id
-	for _, q := range voiceQueue {
-		if q == id {
-			s.Queued = true
-		}
-	}
-	s.Error = voiceErr[id]
 	return s
 }
 
@@ -236,55 +218,26 @@ func FillVoiceStat(ctx context.Context, list []StoryRow) {
 	}
 }
 
-// QueueStoryVoice 把这一课排进合成队列（已经在排的不重复排）；本地语音服务没装 CosyVoice 返回错误
+// QueueStoryVoice 合成这一课所在教材里确认过的课的声音（另起一个进程，已经在合成的不重复开）；本地没开 CosyVoice 返回错误
 func QueueStoryVoice(ctx context.Context, id int64) error {
-	if !tts.CosyReady(ctx) {
-		return errors.New("这台电脑没开故事课声音合成服务（CosyVoice）：./local.sh cosy-setup 装一次，./local.sh start 会一起启动")
+	row, err := LoadStory(ctx, id)
+	if err != nil {
+		return err
 	}
-	voiceMu.Lock()
-	defer voiceMu.Unlock()
-	delete(voiceErr, id)
-	if voiceCurrent == id {
-		// 正在合成：做完这一轮再来一轮（中间改过脚本的话，新句子也能合成上）
-		voiceQueue = append(voiceQueue, id)
-		return nil
+	if row == nil {
+		return errors.New("这个故事不存在")
 	}
-	for _, q := range voiceQueue {
-		if q == id {
-			return nil
-		}
+	b, err := bookOfKey(ctx, row.BookKey)
+	if err != nil {
+		return err
 	}
-	voiceQueue = append(voiceQueue, id)
-	if voiceCurrent == 0 && len(voiceQueue) == 1 {
-		go voiceWorker()
-	}
-	return nil
+	_, err = StartBatch(ctx, b, "voice")
+	return err
 }
 
-func voiceWorker() {
-	ctx := gctx.New()
-	for {
-		voiceMu.Lock()
-		if len(voiceQueue) == 0 {
-			voiceCurrent = 0
-			voiceMu.Unlock()
-			return
-		}
-		id := voiceQueue[0]
-		voiceQueue = voiceQueue[1:]
-		voiceCurrent = id
-		voiceMu.Unlock()
-		if err := synthStory(ctx, id); err != nil {
-			g.Log().Warning(ctx, "故事课声音合成失败：", id, err)
-			voiceMu.Lock()
-			voiceErr[id] = err.Error()
-			voiceMu.Unlock()
-		}
-	}
-}
-
-// synthStory 一句一句合成这一课还没有的声音；连着 3 句失败就停（语音服务多半出问题了）
-func synthStory(ctx context.Context, id int64) error {
+// synthStory 一句一句合成这一课还没有的声音；连着 3 句失败就停（语音服务多半出问题了）。
+// onLine 每句前后报进度（合成好几句 / 一共几句），返回 false 就停下（一键合成声音时点了停止）
+func synthStory(ctx context.Context, id int64, onLine func(done, total int) bool) error {
 	row, err := LoadStory(ctx, id)
 	if err != nil {
 		return err
@@ -292,10 +245,20 @@ func synthStory(ctx context.Context, id int64) error {
 	if row == nil || row.Status != "done" {
 		return nil
 	}
+	lines := StoryLines(row.Script)
+	ready := 0
+	for _, l := range lines {
+		if tts.HasLessonVoice(ctx, tts.LessonVoiceKey(l.Text, l.Mood)) {
+			ready++
+		}
+	}
 	fails := 0
-	for _, l := range StoryLines(row.Script) {
+	for _, l := range lines {
 		if tts.HasLessonVoice(ctx, tts.LessonVoiceKey(l.Text, l.Mood)) {
 			continue
+		}
+		if onLine != nil && !onLine(ready, len(lines)) {
+			return nil
 		}
 		if err := tts.SynthLessonVoice(ctx, l.Text, l.Mood); err != nil {
 			if fails++; fails >= 3 {
@@ -304,6 +267,10 @@ func synthStory(ctx context.Context, id int64) error {
 			continue
 		}
 		fails = 0
+		ready++
+	}
+	if onLine != nil {
+		onLine(ready, len(lines))
 	}
 	return nil
 }

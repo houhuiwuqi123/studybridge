@@ -33,6 +33,26 @@ func main() {
 		}
 		return
 	}
+	// 一键生成故事 / 一键合成声音：studybridge story-batch -book <id> -what story|voice（后台点按钮时另起进程跑），做完就退出
+	if len(os.Args) > 1 && os.Args[1] == "story-batch" {
+		if err := cmd.StoryBatchCLI(ctx, os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "错误：", err)
+			os.Exit(1)
+		}
+		return
+	}
+	// 本地写故事、存素材：studybridge story-put … / stage-art add|list …（见 internal/cmd/story_put.go），做完就退出
+	if len(os.Args) > 1 && (os.Args[1] == "story-put" || os.Args[1] == "stage-art") {
+		run := cmd.StoryPutCLI
+		if os.Args[1] == "stage-art" {
+			run = cmd.StageArtCLI
+		}
+		if err := run(ctx, os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "错误：", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := cmd.Run(ctx); err != nil {
 		g.Log().Fatal(ctx, err)
 	}

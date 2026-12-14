@@ -5,6 +5,8 @@ import { emojiCard, flapCard, printLines, textCard } from './cards';
 import { FIGURES, figureCard, figureKey } from './figures';
 import { SCENES } from './scenes';
 import { toWorld, type StageScene } from './scenes/types';
+import type { StageArt } from './scenes/data';
+import { imageCard } from '../vendor/papercraft/paperkit-3d.js';
 import type { PopItem, Spread } from '../types';
 
 /**
@@ -20,7 +22,13 @@ export interface DirectorOpts {
   /** public/stage/ 的网址（末尾带 /） */
   base: string;
   onFlap?: (size: number, up: boolean) => void;
+  /** 这一课带的纸艺素材（脚本的 art 表）：数据场景的图、stand 纸片 asset 写 art.<key> 的图 */
+  art?: Record<string, StageArt>;
 }
+
+/** 素材库的图（/media/...）接上接口地址（开发时网页和后端不在一个端口） */
+const mediaUrl = (u: string) => (/^https?:/.test(u) ? u : String(import.meta.env.VITE_API_BASE ?? '').replace(/\/$/, '') + u);
+const ART_RE = /^art\.([a-z0-9-]+)$/i;
 
 interface Placed {
   item: PopItem;
@@ -46,25 +54,32 @@ export class StageDirector {
   /** 整张人物纸卡的图（用到才取） */
   private figImg: Record<string, HTMLImageElement> = {};
   private base: string;
+  private art: Record<string, StageArt>;
+  /** 这一课素材的图（用到才取） */
+  private artImg: Record<string, HTMLImageElement> = {};
   /** 场景已经立起来了（第一页连场景一起立） */
   private opened = false;
 
-  private constructor(engine: StageEngine, scene: StageScene, kidImg: Record<string, Record<KidPart, HTMLImageElement>>, base: string) {
+  private constructor(engine: StageEngine, scene: StageScene, kidImg: Record<string, Record<KidPart, HTMLImageElement>>, base: string, art: Record<string, StageArt>) {
     this.engine = engine;
     this.base = base;
+    this.art = art;
     this.scene = scene;
     this.kidImg = kidImg;
   }
 
   /** 取素材、搭场景、开始画（素材图约 2 MB，iPad 上搭场景一两秒） */
-  static async create(host: HTMLElement, sceneKey: string, o: DirectorOpts) {
-    const sc = SCENES[sceneKey];
-    if (!sc) throw new Error('没有这个场景：' + sceneKey);
+  static async create(host: HTMLElement, scene: string | StageScene, o: DirectorOpts) {
+    const sc = typeof scene === 'string' ? SCENES[scene] : scene;
+    if (!sc) throw new Error('没有这个场景：' + scene);
+    const art = o.art ?? {};
+    // 做好的场景：图在 public/stage/<dir>/；数据场景：图是这一课的素材（art 表的 key）
+    const src = (f: string) => (sc.dir ? `${o.base}${sc.dir}/${f}` : art[f] ? mediaUrl(art[f].url) : '');
     const imgs: Record<string, HTMLImageElement> = {};
     const kidImg: Record<string, Record<KidPart, HTMLImageElement>> = {};
     await Promise.all([
       ...sc.images.map(async (f) => {
-        imgs[f] = await loadImage(`${o.base}${sc.dir}/${f}`);
+        imgs[f] = await loadImage(src(f));
       }),
       ...Object.entries(KIDS).flatMap(([k, d]) =>
         KID_PARTS.map(async (p) => {
@@ -80,7 +95,7 @@ export class StageDirector {
       return i;
     });
     engine.start();
-    return new StageDirector(engine, sc, kidImg, o.base);
+    return new StageDirector(engine, sc, kidImg, o.base, art);
   }
 
   /** 场景本来就有、能点的东西（找一找可以用） */
@@ -163,6 +178,19 @@ export class StageDirector {
   private async loadFigures(items: PopItem[]) {
     const need = new Set<string>();
     for (const it of items) if (it.kind === 'stand' && figureKey(it.asset) && !this.figImg[it.asset]) need.add(it.asset);
+    const arts = new Set<string>();
+    for (const it of items) {
+      const k = it.kind === 'stand' ? ART_RE.exec(it.asset)?.[1] : undefined;
+      if (k && this.art[k] && !this.artImg[k]) arts.add(k);
+    }
+    await Promise.all(
+      [...arts].map((k) =>
+        loadImage(mediaUrl(this.art[k].url)).then(
+          (i) => (this.artImg[k] = i),
+          () => undefined,
+        ),
+      ),
+    );
     await Promise.all(
       [...need].map((k) =>
         loadImage(this.base + FIGURES[k].file).then(
@@ -233,7 +261,13 @@ export class StageDirector {
     if (it.kind === 'stand') {
       const kk = kidKey(it.asset);
       const em = EMOJI_RE.exec(it.asset);
-      if (kk) {
+      const ak = ART_RE.exec(it.asset)?.[1];
+      if (ak && this.artImg[ak]) {
+        // 这一课的纸艺素材：一张图做成有厚度、有剪口的纸卡（人物背面素纸）
+        height = this.art[ak].h;
+        node = imageCard(this.artImg[ak], { height, paper, thickness: 0.05, back: 'kraft', contact: 0.2, cross: !!this.art[ak].cross });
+        sway = this.art[ak].cross ? 0.5 : 0.08;
+      } else if (kk) {
         const m = kidModel(this.kidImg[kk], paper, KIDS[kk].height);
         node = m.node;
         stride = m.stride;

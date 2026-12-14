@@ -21,6 +21,7 @@
             <span class="spacer" />
             <span v-if="book" class="muted">{{ [book.edition, book.version].filter(Boolean).join(' · ') }} · {{ book.units.length }} 个单元 · {{ pointTotal }} 个知识点</span>
         </div>
+        <StoryBatchBar v-if="book && canManage && storyOn && story.editable.value" :story="story" />
         <n-alert type="default" :show-icon="false" class="tip">
             教材从文件导入：<b>PDF 电子课本</b>（自动读目录）或 <b>Excel / CSV 表格</b>（连知识点一起），任何年级都可以。
             <template v-if="!canManage">教材由平台统一导入和维护。</template>
@@ -291,6 +292,7 @@ import { useFamilyStore } from '@/store/family';
 import { GRADES, gradeLabel, subjectMeta, subjectOptions } from '@/utils/study';
 import CourseImport from '@/components/course/CourseImport.vue';
 import StoryCell from '@/components/course/StoryCell.vue';
+import StoryBatchBar from '@/components/course/StoryBatchBar.vue';
 import StoryOutline from '@/components/course/StoryOutline.vue';
 import { useCourseStory } from '@/components/course/story';
 import type { CourseStory } from '@/api/course';
