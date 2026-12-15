@@ -797,6 +797,9 @@ func familyOfChild(r *ghttp.Request) (*account.Child, int64, error) {
 
 // familyForRead 只读电子课本用：孩子端的体验账号没有家长、没有家庭，看平台提供的电子课本（上传、设置、删除仍走 familyOfChild，只给家长）
 func familyForRead(r *ghttp.Request) (int64, error) {
+	if staffView(r) {
+		return platformFamily, nil
+	}
 	c, err := account.ChildOr404(r, r.Get("child_id").Int64())
 	if err != nil {
 		return 0, err
@@ -806,6 +809,12 @@ func familyForRead(r *ghttp.Request) (int64, error) {
 	}
 	_, fam, err := familyOfChild(r)
 	return fam, err
+}
+
+// staffView 管理员（不是家庭成员）不选孩子看「我的课本」：child_id 为 0 时按平台看（平台电子课本、讲一讲、作业题，没有学习记录）
+func staffView(r *ghttp.Request) bool {
+	s := account.Current(r)
+	return s != nil && (s.Super || s.Member == nil) && r.Get("child_id").Int64() == 0
 }
 
 // platformFamily 平台电子课本的 family_id：管理员给平台教材上传的 PDF（以及部署时导入的课程库）放这里，所有家庭共用

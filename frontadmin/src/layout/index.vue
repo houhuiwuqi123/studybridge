@@ -57,7 +57,7 @@
                     </div>
                 </n-popover>
                 <n-select
-                    v-if="family.children.length && !store.isChild()"
+                    v-if="family.children.length && store.member?.role === 'parent'"
                     :value="family.currentId || null"
                     :options="childSelect"
                     :render-label="renderChild"

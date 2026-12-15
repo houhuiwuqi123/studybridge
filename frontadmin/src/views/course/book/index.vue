@@ -1,11 +1,16 @@
 <template>
     <div class="page">
-        <div v-if="!family.currentId" class="card empty">请先在顶部选择一个孩子</div>
-        <div v-else-if="!loading && !gradeBooks.length" class="card empty">课程库里还没有{{ family.current ? gradeLabel(family.current.grade) : '' }}的课本，请爸爸妈妈先在「课程库」里添加</div>
+        <div v-if="!family.currentId && !staff" class="card empty">请先在顶部选择一个孩子</div>
+        <div v-else-if="!loading && !gradeBooks.length && !staff" class="card empty">课程库里还没有{{ family.current ? gradeLabel(family.current.grade) : '' }}的课本，请爸爸妈妈先在「课程库」里添加</div>
 
         <template v-else>
+            <!-- 管理员不选孩子：按年级看平台课本（和孩子端看到的一样） -->
+            <div v-if="staff" class="grade-bar card" role="tablist" aria-label="年级">
+                <button v-for="g in staffGrades" :key="g" type="button" role="tab" class="grade-pill" :class="{ on: staffGrade === g }" :aria-selected="staffGrade === g" @click="pickGrade(g)">{{ gradeLabel(g) }}</button>
+            </div>
+            <div v-if="staff && !loading && !gradeBooks.length" class="card empty">课程库里还没有{{ gradeLabel(staffGrade) }}的平台课本</div>
             <!-- 书架：只放孩子这个年级的课本；放不下就左右滑，常用的排在左边 -->
-            <div class="shelf card">
+            <div v-if="gradeBooks.length" class="shelf card">
                 <div ref="shelfRef" class="shelf-books" role="list" aria-label="课本">
                     <button v-for="b in gradeBooks" :key="b.id" type="button" role="listitem" class="book" :class="{ on: bookId === b.id }" :style="{ '--c': subjectMeta(b.subject).color }" :aria-pressed="bookId === b.id" @click="pickBook(b.id)">
                         <span class="spine">
@@ -16,7 +21,8 @@
                         <span class="book-info">
                             <b>{{ b.title }}</b>
                             <span class="bar"><i :style="{ width: `${percent(b)}%` }" /></span>
-                            <span class="muted">学完 {{ b.done }} / {{ b.point_count }}</span>
+                            <span v-if="!staff" class="muted">学完 {{ b.done }} / {{ b.point_count }}</span>
+                            <span v-else class="muted">{{ b.unit_count }} 个单元</span>
                         </span>
                     </button>
                 </div>
@@ -59,7 +65,7 @@
 
                         <!-- 课本原页 / 讲一讲 / 作业 -->
                         <div class="view-switch" role="tablist" aria-label="显示方式">
-                            <button v-for="v in shownViews" :key="v.key" type="button" role="tab" :aria-selected="view === v.key" :class="{ on: view === v.key }" @click="view = v.key">{{ v.label }}</button>
+                            <button v-for="v in shownViews" :key="v.key" type="button" role="tab" :aria-selected="view === v.key" :class="{ on: view === v.key }" @click="pickView(v.key)">{{ v.label }}</button>
                         </div>
                         <template v-if="view === 'pdf'">
                         <div v-if="file" class="pdf-wrap">
@@ -90,21 +96,27 @@
                         <!-- 作业 -->
                         <LessonPractice v-else-if="view === 'practice' && curUnit" :child-id="family.currentId" :unit-id="curUnit.id" :lesson-id="curLesson?.id ?? 0" :title="pageTitle" :text="lessonText" :has-file="!!file" :book-id="bookId" :from="talkTarget.from" :to="talkTarget.to" />
 
-                        <!-- 孩子端（web/）：这一课有立体书脚本，就翻开立体书讲 -->
-                        <div v-else-if="curUnit && family.currentId && popCourse && popCourse.has(book.subject, curLesson?.title ?? '', curUnit.title) && !whiteboard" class="pop-card">
-                            <div class="pop-book" aria-hidden="true">📖</div>
-                            <div class="pop-text">
-                                <b>翻开立体书，听这一课「{{ curLesson?.title }}」</b>
-                                <span>纸片人物会动起来，一步一步讲；讲到关键的地方停下来，请你动手转一转、拉一拉、答一答；最后在书里做作业。</span>
+                        <!-- 纸艺动画：这一课有故事课（3D 纸艺）。孩子端直接翻开立体书；后台把孩子端的故事页嵌进来 -->
+                        <template v-else-if="view === 'paper' && curUnit">
+                            <div v-if="popCourse" class="pop-card">
+                                <div class="pop-book" aria-hidden="true">🎬</div>
+                                <div class="pop-text">
+                                    <b>纸艺动画「{{ curLesson?.title || curUnit.title }}」</b>
+                                    <span>纸片人物会动起来，一步一步讲；讲到关键的地方停下来，请你动手点一点、翻一翻、答一答；最后在书里做作业。</span>
+                                </div>
+                                <div class="pop-acts">
+                                    <n-button type="primary" size="large" @click="openPopCourse">播放 ▶</n-button>
+                                </div>
                             </div>
-                            <div class="pop-acts">
-                                <n-button type="primary" size="large" @click="openPopCourse">翻开书 ▶</n-button>
-                                <n-button quaternary size="small" @click="whiteboard = true">看白板课</n-button>
+                            <div v-else-if="paperUrl" class="paper-frame">
+                                <iframe :src="paperUrl" title="纸艺动画" allow="autoplay; fullscreen" allowfullscreen />
+                                <a class="paper-open" :href="paperUrl" target="_blank" rel="noopener">新窗口打开 ↗</a>
                             </div>
-                        </div>
+                            <div v-else class="placeholder"><span class="muted">正在打开纸艺动画…</span></div>
+                        </template>
 
                         <!-- 讲一讲：老师在白板上边讲边写 -->
-                        <TalkPlayer v-else-if="curUnit && family.currentId" :target="talkTarget" :title="pageTitle" :subject="book.subject" :can-edit="canEdit" :has-pdf="!!file" :homework="!isOral" @homework="view = 'practice'" @page="openPdfPage" />
+                        <TalkPlayer v-else-if="curUnit && (family.currentId || staff)" :target="talkTarget" :title="pageTitle" :subject="book.subject" :can-edit="canEdit" :has-pdf="!!file" :homework="!isOral" @homework="view = 'practice'" @page="openPdfPage" />
 
                         <!-- 翻页 -->
                         <div class="turn">
@@ -139,7 +151,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useDialog, useMessage } from 'naive-ui';
 import PdfBook from '@/components/course/PdfBook.vue';
@@ -150,6 +162,10 @@ import {
     bookFile,
     childBooks,
     courseProgress,
+    listBooks,
+    storyList,
+    storyPreview,
+    type CourseStory,
     type TalkTarget,
     removeBookFile,
     saveBookFileSetting,
@@ -177,12 +193,13 @@ import { useUserStore } from '@/store/user';
 import { useCurrentChild } from '@/utils/child';
 import { gradeLabel, subjectMeta } from '@/utils/study';
 import { TERMS } from '@/utils/course';
+import { kidUrl } from '@/components/course/story';
 
 const route = useRoute();
 const message = useMessage();
 const dialog = useDialog();
 const store = useUserStore();
-const canEdit = computed(() => store.can('course:text:edit') && !store.isChild());
+const canEdit = computed(() => store.can('course:text:edit') && !store.isChild() && !!store.member);
 const tocOpen = ref(window.innerWidth >= 900);
 
 type Book = CourseBookItem & { done: number; planned: number };
@@ -196,7 +213,6 @@ const popCourse = inject<{
     /** 讲完 true、中途合上 false；打不开（故事取不到、演不了）抛错 */
     open: (subject: string, title: string, unitTitle?: string) => Promise<boolean>;
 } | null>('sb-pop-course', null);
-const whiteboard = ref(false);
 async function openPopCourse() {
     if (!popCourse || !book.value) return;
     // 立体书盖在整个页面上：开着全屏（全屏的只是阅读区）会看不见书，先退出来
@@ -206,8 +222,67 @@ async function openPopCourse() {
     try {
         await popCourse.open(book.value.subject, curLesson.value?.title ?? '', curUnit.value?.title);
     } catch {
-        whiteboard.value = true;
+        message.warning('这一课的纸艺动画打不开，先听老师讲一讲吧');
+        view.value = 'talk';
     }
+}
+
+/**
+ * 管理员（不是家庭成员）不选孩子：按年级看平台课本，没有学习进度；只看不改（上传、整理电子课本在「课程库」里做）。
+ * 孩子端的页面只在有孩子（体验账号也算）时才显示，所以那边 staff 一直是 false
+ */
+const staff = computed(() => !store.member);
+const GRADE_KEY = 'studybridges_book_grade';
+const staffGrade = ref(Number(localStorage.getItem(GRADE_KEY)) || 1);
+const staffGrades = computed(() => [...new Set(books.value.map((b) => b.grade))].sort((a, b) => a - b));
+const pickGrade = (g: number) => {
+    staffGrade.value = g;
+    try {
+        localStorage.setItem(GRADE_KEY, String(g));
+    } catch {
+        /* 隐私模式下不记 */
+    }
+    void selectBook(gradeBooks.value[0]?.id ?? 0);
+};
+async function loadStaffBooks() {
+    loading.value = true;
+    try {
+        const list = await listBooks();
+        books.value = list.filter((b) => !b.owner_id && b.status === 1).map((b) => ({ ...b, done: 0, planned: 0 }));
+        if (!staffGrades.value.includes(staffGrade.value)) staffGrade.value = staffGrades.value[0] ?? 1;
+        await selectBook(gradeBooks.value[0]?.id ?? 0);
+    } finally {
+        loading.value = false;
+    }
+}
+onMounted(async () => {
+    await family.load().catch(() => undefined);
+    if (staff.value) await loadStaffBooks();
+});
+
+/** 后台没有孩子端的立体书：这本书确认过的故事课（白板课不算），纸艺动画嵌孩子端的故事页 */
+const adminStories = ref<CourseStory[]>([]);
+async function loadAdminStories(id: number) {
+    adminStories.value = [];
+    if (popCourse || !id) return;
+    const res = await storyList(id).catch(() => null);
+    if (res && bookId.value === id) adminStories.value = res.list.filter((x) => x.status === 'done' && x.confirmed);
+}
+const adminStory = computed(() => {
+    const t = curLesson.value?.title ?? '';
+    const u = curUnit.value?.title ?? '';
+    return adminStories.value.find((x) => x.lesson_title === t && x.unit_title === u) ?? null;
+});
+/** 这一课有没有纸艺动画 */
+const hasPaper = computed(() => {
+    if (!book.value || !curUnit.value) return false;
+    if (popCourse) return popCourse.has(book.value.subject, curLesson.value?.title ?? '', curUnit.value.title);
+    return !!adminStory.value;
+});
+function pickView(k: View) {
+    view.value = k;
+    // 孩子端：点了纸艺动画直接翻开立体书
+    if (k === 'paper' && popCourse) void openPopCourse();
 }
 const loading = ref(false);
 const bookLoading = ref(false);
@@ -227,7 +302,7 @@ const SUBJECT_ORDER = ['chinese', 'math', 'english'];
 const subjectRank = (s: string) => (SUBJECT_ORDER.indexOf(s) + 1 || 9);
 const gradeBooks = computed(() =>
     books.value
-        .filter((b) => b.grade === family.current?.grade)
+        .filter((b) => b.grade === (staff.value ? staffGrade.value : family.current?.grade))
         .sort((a, b) => (useCount.value[b.id] ?? 0) - (useCount.value[a.id] ?? 0) || Number(b.term === nowTerm) - Number(a.term === nowTerm) || subjectRank(a.subject) - subjectRank(b.subject)),
 );
 const shelfRef = ref<HTMLElement | null>(null);
@@ -262,13 +337,14 @@ const { family } = useCurrentChild(async (childId) => {
 const selectBook = async (id: number) => {
     bookId.value = id;
     void popCourse?.load?.(id);
+    void loadAdminStories(id);
     if (!id) {
         book.value = null;
         return;
     }
     bookLoading.value = true;
     try {
-        const [b, list, f] = await Promise.all([bookDetail(id), courseProgress(family.currentId, id), bookFile(id, family.currentId).catch(() => null)]);
+        const [b, list, f] = await Promise.all([bookDetail(id), family.currentId ? courseProgress(family.currentId, id) : Promise.resolve([]), bookFile(id, family.currentId).catch(() => null)]);
         book.value = b;
         file.value = f;
         view.value = 'talk';
@@ -327,9 +403,10 @@ const jumpToSel = () => {
 // ---------------------------------------------------------------- 家庭上传的电子课本
 const MAX_PDF = 300 * 1024 * 1024;
 const file = ref<BookFile | null>(null);
-type View = 'pdf' | 'talk' | 'practice';
+type View = 'pdf' | 'paper' | 'talk' | 'practice';
 const VIEWS: { key: View; label: string }[] = [
     { key: 'pdf', label: '📖 课本原页' },
+    { key: 'paper', label: '🎬 纸艺动画' },
     { key: 'talk', label: '🎙️ 讲一讲' },
     { key: 'practice', label: '✏️ 作业' },
 ];
@@ -755,8 +832,6 @@ const lessonReady = computed(() => {
 const firstStart = computed(() => pageStarts.value[0]?.pg ?? 0);
 /** 口语交际：讲一讲里练说话，没有作业 */
 const isOral = computed(() => curLesson.value?.kind === 'oral');
-// 换了一课：有立体书的话默认还是先翻开书
-watch(() => curLesson.value?.id, () => (whiteboard.value = false));
 const studyHidden = computed(() => {
     if (!file.value) return false;
     if (!lessonReady.value) return true;
@@ -774,12 +849,27 @@ const hiddenReason = computed(() => {
     if (view.value === 'pdf' && firstStart.value && pdfPage.value < firstStart.value) return '这几页是封面、编写人员名单、前言和目录';
     return { toc: '这一页是目录', credits: '这一页是编写人员名单和出版说明', illustration: '这一页主要是插图', empty: '这一页没有文字', content: '' }[content.value?.pageType ?? 'content'];
 });
-const shownViews = computed(() => (studyHidden.value ? VIEWS.filter((v) => v.key === 'pdf') : isOral.value ? VIEWS.filter((v) => v.key !== 'practice') : VIEWS));
+// 纸艺动画只在这一课有故事课时出现，而且不用等电子课本整理好
+const shownViews = computed(() => VIEWS.filter((v) => (v.key === 'paper' ? hasPaper.value : studyHidden.value ? v.key === 'pdf' : !(isOral.value && v.key === 'practice'))));
+const paperUrl = ref('');
+watch(
+    () => [view.value, adminStory.value?.id] as const,
+    async ([v, id]) => {
+        if (v !== 'paper' || popCourse || !id) return;
+        paperUrl.value = '';
+        // 能编辑故事课的（管理员）带上预览令牌；家长用孩子端自己的账号取确认过的故事
+        const tok = await storyPreview(id).then((r) => r.token).catch(() => '');
+        if (view.value === 'paper' && adminStory.value?.id === id) paperUrl.value = kidUrl(`#/sample?story=${id}${tok ? `&t=${encodeURIComponent(tok)}` : ''}`);
+    },
+);
+watch(hasPaper, (h) => {
+    if (!h && view.value === 'paper') view.value = 'talk';
+});
 watch(isOral, (o) => {
     if (o && view.value === 'practice') view.value = 'talk';
 });
 watch(studyHidden, (h) => {
-    if (h && view.value !== 'pdf') view.value = 'pdf';
+    if (h && view.value !== 'pdf' && view.value !== 'paper') view.value = 'pdf';
 });
 </script>
 
@@ -803,6 +893,48 @@ watch(studyHidden, (h) => {
 }
 .nowrap {
     white-space: nowrap;
+}
+/* 管理员按年级看 */
+.grade-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 14px;
+}
+.grade-pill {
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--sb-border-strong);
+    background: var(--sb-surface);
+    color: var(--sb-text-2);
+    font-size: 14px;
+    cursor: pointer;
+}
+.grade-pill.on {
+    background: var(--sb-primary);
+    border-color: var(--sb-primary);
+    color: #fff;
+    font-weight: 600;
+}
+/* 纸艺动画（后台嵌孩子端的故事页） */
+.paper-frame {
+    position: relative;
+    margin: 12px 0;
+}
+.paper-frame iframe {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    max-height: calc(100vh - 220px);
+    border: 0;
+    border-radius: 14px;
+    background: #efe6d2;
+}
+.paper-open {
+    display: inline-block;
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--sb-text-3);
 }
 /* 书架 */
 .shelf {

@@ -22,9 +22,13 @@ import (
 // lessonTarget 取 child_id / unit_id / lesson_id 对应的孩子、教材和这一课的范围
 func lessonTarget(r *ghttp.Request) (*account.Child, *course.Tree, *course.Scope, error) {
 	ctx := r.Context()
-	c, err := account.ChildOr404(r, r.Get("child_id").Int64())
-	if err != nil {
-		return nil, nil, nil, err
+	// 管理员不选孩子看课本：没有孩子（c 为 nil）
+	var c *account.Child
+	if !staffView(r) {
+		var err error
+		if c, err = account.ChildOr404(r, r.Get("child_id").Int64()); err != nil {
+			return nil, nil, nil, err
+		}
 	}
 	b, err := bookOfUnit(ctx, r.Get("unit_id").Int64())
 	if err != nil {
@@ -156,9 +160,11 @@ func CourseLessonPractice(r *ghttp.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	last, err := lastPractice(ctx, c.Id, key)
-	if err != nil {
-		return nil, err
+	var last g.Map
+	if c != nil {
+		if last, err = lastPractice(ctx, c.Id, key); err != nil {
+			return nil, err
+		}
 	}
 	if qs == nil {
 		qs = []course.Question{}
@@ -199,9 +205,14 @@ func addWrong(ctx context.Context, childID, questionID int64, answer string) err
 // CourseLessonPracticeSubmit POST course/lesson/practice/submit：后端复核判分，答错的进错题本；保留分数和星级
 func CourseLessonPracticeSubmit(r *ghttp.Request) (any, error) {
 	ctx := r.Context()
-	c, err := account.ChildOr404(r, r.Get("child_id").Int64())
-	if err != nil {
-		return nil, err
+	// 管理员不选孩子试做：照样判分，不记成绩、不进错题本
+	staff := staffView(r)
+	var c *account.Child
+	if !staff {
+		var err error
+		if c, err = account.ChildOr404(r, r.Get("child_id").Int64()); err != nil {
+			return nil, err
+		}
 	}
 	key := lessonKeyOf(r)
 	row, err := g.Model("course_lesson_qset").Ctx(ctx).Where("lesson_key", key).One()
@@ -224,6 +235,10 @@ func CourseLessonPracticeSubmit(r *ghttp.Request) (any, error) {
 		return nil, resp.Fail("答案格式不对")
 	}
 	score, correct, ok, got := course.Grade(qs, answers)
+	now := time.Now().Unix()
+	if staff {
+		return g.Map{"score": score, "stars": course.StarsOf(score), "correct": correct, "total": len(qs), "created_on": now, "wrong_added": 0}, nil
+	}
 	wrongAdded := 0
 	for _, x := range qs {
 		if a, has := got[x.Id]; has && !ok[x.Id] {
@@ -233,7 +248,6 @@ func CourseLessonPracticeSubmit(r *ghttp.Request) (any, error) {
 			wrongAdded++
 		}
 	}
-	now := time.Now().Unix()
 	rec := g.Map{"child_id": c.Id, "lesson_key": key, "score": score, "stars": course.StarsOf(score), "correct": correct, "total": len(qs), "minutes": max(0, min(600, r.Get("minutes").Int())), "created_on": now}
 	if _, err := g.Model("course_lesson_practice").Ctx(ctx).Data(rec).Insert(); err != nil {
 		return nil, err

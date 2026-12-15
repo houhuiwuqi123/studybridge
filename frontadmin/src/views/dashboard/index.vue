@@ -3,7 +3,8 @@
         <n-card v-if="family.loaded && !family.children.length" :bordered="false">
             <n-empty description="还没有孩子档案">
                 <template #extra>
-                    <n-button v-if="store.can('family:child:add')" type="primary" @click="router.push('/family/child')">去添加孩子</n-button>
+                    <span v-if="!store.member" class="muted">这里是家长、孩子看学习情况的地方；管理员请从左侧菜单管理课程库、故事课和账号</span>
+                    <n-button v-else-if="store.can('family:child:add')" type="primary" @click="router.push('/family/child')">去添加孩子</n-button>
                     <span v-else class="muted">请联系管理员为你的账号绑定孩子</span>
                 </template>
             </n-empty>
