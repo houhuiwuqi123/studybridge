@@ -43,7 +43,7 @@ const FOUND = ['找到啦！', '对啦！', '真会找！'];
  *   互动模式：遇到任务停下来等孩子动手（转书、掀翻盖、拧转盘……），遇到提问等孩子选，一页讲完等孩子翻页；
  *   讲座模式：任务替孩子做、提问倒数 3 秒公布答案，自动翻页。切换模式马上生效。
  */
-/** 互动反馈（播放器在孩子刚点的地方演）：good 点对（闪光 + 掌声）、small 找到一样（只闪光）、bad 点错（红叉 + 打断的蜂鸣） */
+/** 互动反馈（播放器在孩子刚点的地方演）：good 点对（闪光 + 叮铃）、small 找到一样（只闪光）、bad 点错（红叉 + 打断的蜂鸣） */
 export type Fx = 'good' | 'small' | 'bad';
 
 export function useRunner(
@@ -450,7 +450,7 @@ export function useRunner(
         } finally {
           stopWrong?.();
         }
-        // 孩子自己做到的：闪光 + 掌声（点一点在 onTap 里已经演过了）
+        // 孩子自己做到的：闪光 + 叮铃（点一点在 onTap 里已经演过了）
         const byKid = taskDone(t);
         if (!byKid) await doTask(t);
         else if (t.type !== 'tap') fx('good');

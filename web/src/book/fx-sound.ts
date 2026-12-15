@@ -3,7 +3,7 @@ import { fxVolume } from './sound';
 /**
  * 故事课互动的音效（2026-12-13）：全部用 WebAudio 现场合成，不用下载音频文件。
  *   sfxWrong 点错：“嘟——嘟”往下走的蜂鸣，开头一声闷响，像被打断
- *   sfxRight 点对：一串往上的叮铃（闪光），full=true 再加一阵掌声
+ *   sfxRight 点对：一串往上的叮铃（buling，闪光），full=true 稍响一点（2026-12-14 用户要求去掉掌声）
  *   sfxCard  得到卡片：一阵往上刷的闪亮声 + 钟声和弦（“buling”）
  *   sfxName  卡片名字出来：叮、咚两声
  * 音量跟纸声一样（家长关了音效、课上点了静音就不响）。iPad 要点过屏幕才能出声：播放器在点击时调 unlockFx()
@@ -18,7 +18,7 @@ export function unlockFx() {
   try {
     if (!ac) {
       ac = new AC();
-      // 白噪声（掌声、闷响用），1 秒循环着取
+      // 白噪声（点错的闷响用），1 秒循环着取
       noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
       const d = noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -110,22 +110,11 @@ function sparkle(c: AudioContext, out: AudioNode, t: number, gain: number) {
   });
 }
 
-/** 一阵掌声：一下下拍手是很短的带通噪声，开头密、后面稀，越来越轻 */
-function applause(c: AudioContext, out: AudioNode, t: number, len = 1.9) {
-  const n = 80;
-  for (let i = 0; i < n; i++) {
-    const at = t + 0.04 + len * Math.pow(Math.random(), 1.5);
-    const fade = 1 - ((at - t) / (len + 0.2)) * 0.75;
-    hiss(c, out, at, 0.035 + Math.random() * 0.05, (0.12 + Math.random() * 0.2) * fade, 'bandpass', 900 + Math.random() * 1400, undefined, 1.3);
-  }
-}
-
 export function sfxRight(full = true) {
   const b = begin();
   if (!b) return;
   const [c, out, t] = b;
   sparkle(c, out, t, full ? 0.1 : 0.08);
-  if (full) applause(c, out, t + 0.18);
 }
 
 export function sfxCard() {
