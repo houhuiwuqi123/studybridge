@@ -4,6 +4,7 @@ import { useKidStore } from '@/store/kid';
 import { todayTasks } from '@/api/study';
 import { petSound, type PetSound } from '@/utils/petSound';
 import { canSpeak, speak, stopSpeak } from '@/utils/speech';
+import { helperClip } from './helperVoice';
 import { DRAG_LINES, FEED_LINES, FULL_LINES, HUNGRY_LINES, LAND_LINES, MOODS, NO_SNACK_LINES, PAT_LINES, PLAY_LINES, SLEEP_PLAY_LINES, TIRED_LINES, lineOf, moodOf, nextGap, pickAction, type Action } from '@/utils/assistant';
 import { FOODS, OUTFITS, TOYS, feedPet, flushPets, gamePet, levelOf, loadPet, patPet, petTitle, playPet, rewardPet, savePet, syncPet, tickPet, unlockedAt, wearPet, type OutfitItem, type OutfitSlot } from '@/utils/pet';
 import { CATCH_LINES, DIZZY_LINES, FACTS, FLING_LINES, FOLLOW_END_LINES, FOLLOW_LINES, LOCKED_LINES, OUTFIT_LINES, OUTFIT_OFF_LINES, POKE_BELLY_LINES, POKE_FOOT_LINES, POKE_HEAD_LINES, POKE_MUCH_LINES, RIDDLE_RIGHT_LINES, RIDDLE_WRONG_LINES, RPS, RPS_DRAW_LINES, RPS_LOSE_LINES, RPS_WIN_LINES, makeRiddle, rpsResult, type RpsKey } from '@/utils/petFun';
@@ -34,7 +35,8 @@ export function useHelper(getScene: () => RoomScene | null) {
     if (!plain) return;
     // 孩子还没点过屏幕：iPad 不让出声（欢迎语就是这样），记下来，第一次点的时候气泡还是这句就补读
     if (!gestured) waiting = text;
-    speak(plain, { voice: c.tts_voice, rate: c.tts_rate, pitch: c.tts_pitch });
+    // 只放提前合成好的声音（每个形象自己的声音）；没有的句子不出声
+    speak(plain, { preset: (t) => helperClip(c.avatar, t) });
   };
   let gestured = false;
   let waiting = '';
@@ -304,10 +306,12 @@ export function useHelper(getScene: () => RoomScene | null) {
   let bubbleTimer = 0;
   let actTimer = 0;
   let loopTimer = 0;
+  /** 冒一个气泡，并读出来（家长关了“读出气泡”就只显示） */
   const say = (text: string, ms = 5000) => {
     bubble.value = text;
     window.clearTimeout(bubbleTimer);
     bubbleTimer = window.setTimeout(() => (bubble.value = ''), ms);
+    voice(text);
   };
   const doAction = (a: Action) => {
     if (reduced) return;
@@ -323,7 +327,6 @@ export function useHelper(getScene: () => RoomScene | null) {
     actor()?.inside && actor()?.comeOut();
     doAction(a);
     say(text, ms);
-    voice(text);
   };
   let count = 0;
   /** 自己做一个动作；每两个动作说一句话（督促时每次都说） */

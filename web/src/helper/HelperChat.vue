@@ -78,6 +78,7 @@ import { useTutorStore } from '@/store/tutor';
 import { useFamilyStore } from '@/store/family';
 import { canRecognize, canSpeak, createRecognizer, listenLevels, speak, stopSpeak, type Recognizer } from '@/utils/speech';
 import { celebrate } from '@/utils/celebrate';
+import { helperClip } from './helperVoice';
 
 defineProps<{ closable?: boolean }>();
 const emit = defineEmits<{ close: [] }>();
@@ -119,7 +120,8 @@ const scrollDown = () =>
 const say = (text: string, force = false) => {
     if (!canSpeak || !cfg.value.tts_enabled || (tutor.muted && !force)) return;
     talking.value = true;
-    speak(text, { voice: cfg.value.tts_voice, rate: cfg.value.tts_rate, pitch: cfg.value.tts_pitch, onEnd: () => (talking.value = false) });
+    // 欢迎语这类固定的话有提前合成好的声音；聊天回复没有，只显示文字
+    speak(text, { preset: (t) => helperClip(cfg.value.avatar, t), onEnd: () => (talking.value = false) });
 };
 
 const toggleMute = () => {
@@ -159,7 +161,9 @@ const send = async (text?: string) => {
         if (r.effect && r.effect !== 'none') celebrate(r.effect);
         say(r.reply);
     } catch {
-        messages.value.push({ role: 'assistant', text: '哎呀，我刚才走神了，能再说一遍吗？' });
+        const sorry = '哎呀，我刚才走神了，能再说一遍吗？';
+        messages.value.push({ role: 'assistant', text: sorry });
+        say(sorry);
     } finally {
         busy.value = false;
         scrollDown();
