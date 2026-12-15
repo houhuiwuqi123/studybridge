@@ -47,7 +47,7 @@ func StoryPutCLI(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("存好了：id %d「%s」（待确认）\n", row.Id, row.Title)
+	fmt.Printf("存好了：id %d「%s」（已上线，可以去合成声音）\n", row.Id, row.Title)
 	for _, n := range notes {
 		fmt.Printf("  [%s] %s\n", n.Level, n.Text)
 	}

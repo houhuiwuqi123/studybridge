@@ -11,7 +11,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 )
 
-// PutStory 存一课在本地写好的故事（2026-12-13：故事由 Claude Code 在本地写，不调大模型接口），存成待确认的稿子。
+// PutStory 存一课在本地写好的故事（2026-12-13：故事由 Claude Code 在本地写，不调大模型接口），存好直接上线（和后台生成的一样，不用确认）。
 //
 //	script 是故事课脚本 JSON（格式见 web/src/book/types.ts 的 PopLesson）；art 可以只写素材库的 key 列表（["kid-panda", ...]），这里换成 art 表
 //	和大模型写的一样过一遍程序核对（数学、每页动手），结果记在 notes；outline 有就一起存（拆解单）
@@ -65,7 +65,7 @@ func PutStory(ctx context.Context, bookID int64, unitTitle, lessonTitle string, 
 		return nil, nil, errors.New("这本书正在一键生成故事，先停下再存")
 	}
 	now := time.Now().Unix()
-	data := g.Map{"status": "done", "error": "", "script": out, "notes": notesJSON(notes), "title": clip(strings.TrimSpace(title), 190), "model": clip(model, 80), "confirmed": 0, "modified_on": now}
+	data := g.Map{"status": "done", "error": "", "script": out, "notes": notesJSON(notes), "title": clip(strings.TrimSpace(title), 190), "model": clip(model, 80), "confirmed": 1, "modified_on": now}
 	if len(outline) > 0 {
 		if !json.Valid(outline) {
 			return nil, nil, errors.New("拆解单不是正确的 JSON")

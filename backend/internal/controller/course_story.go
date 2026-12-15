@@ -208,7 +208,7 @@ func CourseStoryMake(r *ghttp.Request) (any, error) {
 	return g.Map{"id": id}, nil
 }
 
-// CourseStorySave POST course/story/save {id, script?, confirmed?}：手改脚本、确认 / 取消确认
+// CourseStorySave POST course/story/save {id, script?, confirmed?}：手改脚本、上线 / 下线（写好默认就上线）
 func CourseStorySave(r *ghttp.Request) (any, error) {
 	a, err := accessOf(r)
 	if err != nil {

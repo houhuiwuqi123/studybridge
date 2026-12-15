@@ -154,7 +154,8 @@ func storyRowOf(ctx context.Context, bookKey, unitTitle, lessonTitle string) (*S
 // MakeStory 开始写一课的故事（后台写一两分钟，写好存进 course_story）。已经在写的不重复写。返回这一行的 id。
 //
 //	两步：先拆课本（拆解单，存进 outline），再照拆解单写故事、程序核对（数学、每页动手）。已有拆解单的沿用（后台可能改过），redoOutline 才重新拆
-//	重新生成：写好之前库里还是旧版（确认过的照常给孩子看）；写好了换成新版、要重新确认；没写成就保留旧版，原因记在 error
+//	写好了直接上线给孩子看（2026-12-15 定：故事都是 AI 写的，不用一课课确认，写好就能去合成声音；不想给孩子看的在后台点“下线”）
+//	重新生成：写好之前库里还是旧版；写好了换成新版；没写成就保留旧版，原因记在 error
 func MakeStory(ctx context.Context, bookKey string, in TalkInput, scenes, assets []Option, userID int64, opt MakeOptions) (int64, error) {
 	key := storyKey(bookKey, in.UnitTitle, in.LessonTitle)
 	if !storyClaim(key) {
@@ -239,7 +240,7 @@ func MakeStory(ctx context.Context, bookKey string, in TalkInput, scenes, assets
 		if err != nil {
 			data = storyFail(hadScript, err.Error())
 		} else {
-			data = g.Map{"status": "done", "error": "", "script": script, "scenes": scenesOut, "notes": notes, "title": clip(title, 190), "model": model, "confirmed": 0, "modified_on": time.Now().Unix()}
+			data = g.Map{"status": "done", "error": "", "script": script, "scenes": scenesOut, "notes": notes, "title": clip(title, 190), "model": model, "confirmed": 1, "modified_on": time.Now().Unix()}
 		}
 		if _, err := g.Model("course_story").Ctx(bg).Where("id", id).Data(data).Update(); err != nil {
 			g.Log().Warning(bg, "故事课存不进去：", err)
@@ -263,7 +264,7 @@ func storyFail(hadScript bool, reason string) g.Map {
 	return data
 }
 
-// SaveStory 改脚本 / 确认（脚本先过粗检查）。改了脚本没同时说确认的，要重新确认（改过的内容要再看一遍才给孩子）
+// SaveStory 改脚本 / 上线、下线（confirmed；脚本先过粗检查）。改脚本不改上线状态
 func SaveStory(ctx context.Context, id int64, script *string, confirmed *bool) error {
 	r, err := LoadStory(ctx, id)
 	if err != nil {
@@ -285,14 +286,11 @@ func SaveStory(ctx context.Context, id int64, script *string, confirmed *bool) e
 		// 手改的也核对一遍数学（答案序号标错的照样改正）
 		s, notes := checkStory(s, subjectOfKey(r.BookKey))
 		data["script"], data["scenes"], data["notes"], data["title"], data["status"], data["error"] = s, scenes, notesJSON(notes), clip(title, 190), "done", ""
-		if confirmed == nil {
-			data["confirmed"] = 0
-		}
 	}
 	if confirmed != nil {
 		if *confirmed {
 			if r.Status != "done" && script == nil {
-				return errors.New("故事还没写好，不能确认")
+				return errors.New("故事还没写好，不能上线")
 			}
 			data["confirmed"], data["error"] = 1, ""
 		} else {
@@ -302,7 +300,7 @@ func SaveStory(ctx context.Context, id int64, script *string, confirmed *bool) e
 	if _, err = g.Model("course_story").Ctx(ctx).Where("id", id).Data(data).Update(); err != nil {
 		return err
 	}
-	// 确认了：这台电脑装了 CosyVoice 就在后台把这一课的声音合成好（没装就算了，孩子端照常用服务器朗读）
+	// 点了上线：这台电脑装了 CosyVoice 就在后台把这一课的声音合成好（没装就算了，没声音的句子孩子端不出声）
 	if confirmed != nil && *confirmed && tts.CosyReady(ctx) {
 		_ = QueueStoryVoice(ctx, id)
 	}
@@ -399,10 +397,14 @@ type StoryFileBook struct {
 }
 
 type StoryFileItem struct {
-	UnitTitle   string          `json:"unit_title"`
-	LessonTitle string          `json:"lesson_title"`
-	Title       string          `json:"title"`
-	Script      json.RawMessage `json:"script"`
+	UnitTitle   string `json:"unit_title"`
+	LessonTitle string `json:"lesson_title"`
+	// UnitNo / LessonNo 这一课在目录里的位置（2026-12-15 起带上）：同名的课本地改了课名
+	// （如两课「古诗二首」改成「古诗二首（村居 咏柳）」），导入时按位置把这边的课名一起改过去
+	UnitNo   string          `json:"unit_no,omitempty"`
+	LessonNo string          `json:"lesson_no,omitempty"`
+	Title    string          `json:"title"`
+	Script   json.RawMessage `json:"script"`
 	// Outline 拆解单（2026-12-09 起带上；生产不用它，导回本地改的时候有用）
 	Outline json.RawMessage `json:"outline,omitempty"`
 }
@@ -415,6 +417,18 @@ func ExportStories(ctx context.Context, b *Book) (*StoryFile, error) {
 		return nil, err
 	}
 	f := &StoryFile{Format: StoryFileFormat, Version: 1, Book: StoryFileBook{key, b.Title, b.Edition, b.Subject, b.Grade, b.Term}, Stories: []StoryFileItem{}}
+	// 课在目录里的位置：单元名 + 课名只对上一课时才带（同名的对不准，不带）
+	type pos struct{ unit, lesson string }
+	where, seen := map[string]pos{}, map[string]int{}
+	if t, err := Load(ctx, b.Id); err == nil && t != nil {
+		for _, l := range t.Lessons {
+			if u := t.Unit(l.UnitId); u != nil {
+				k := u.Title + "\x00" + l.Title
+				seen[k]++
+				where[k] = pos{u.No, l.No}
+			}
+		}
+	}
 	var scripts []string
 	for _, r := range rows {
 		if !json.Valid([]byte(r.Script)) {
@@ -422,6 +436,9 @@ func ExportStories(ctx context.Context, b *Book) (*StoryFile, error) {
 		}
 		scripts = append(scripts, r.Script)
 		it := StoryFileItem{UnitTitle: r.UnitTitle, LessonTitle: r.LessonTitle, Title: r.Title, Script: json.RawMessage(r.Script)}
+		if k := r.UnitTitle + "\x00" + r.LessonTitle; seen[k] == 1 {
+			it.UnitNo, it.LessonNo = where[k].unit, where[k].lesson
+		}
 		if o := parseOutline(r.Outline); o != nil {
 			it.Outline = json.RawMessage(mustJSON(o))
 		}
@@ -447,6 +464,8 @@ type ImportResult struct {
 	Voices int `json:"voices"`
 	// Arts 存下了几张纸艺素材图
 	Arts int `json:"arts"`
+	// Renamed 按文件改了名的课（「古诗二首 → 古诗二首（村居 咏柳）」）
+	Renamed []string `json:"renamed"`
 }
 
 // ImportStories 把导出的文件导进 b 这本教材（直接算确认过）；同一课已有的覆盖
@@ -456,17 +475,19 @@ func ImportStories(ctx context.Context, b *Book, t *Tree, f *StoryFile, userID i
 	}
 	key := BookKey(b)
 	known := map[string]bool{}
+	at := map[string]*Lesson{} // 单元序号 + 单元名 + 课序号 → 课
 	if t != nil {
 		for _, u := range t.Units {
 			known[u.Title+"\x00"] = true
 		}
-		for _, l := range t.Lessons {
+		for i, l := range t.Lessons {
 			if u := t.Unit(l.UnitId); u != nil {
 				known[u.Title+"\x00"+l.Title] = true
+				at[u.No+"\x00"+u.Title+"\x00"+l.No] = &t.Lessons[i]
 			}
 		}
 	}
-	res := &ImportResult{Unmatched: []string{}, Busy: []string{}}
+	res := &ImportResult{Unmatched: []string{}, Busy: []string{}, Renamed: []string{}}
 	// 先存声音：课存进去以后孩子一打开就能用上
 	na, err := importArts(ctx, f.Art)
 	res.Arts = na
@@ -498,6 +519,18 @@ func ImportStories(ctx context.Context, b *Book, t *Tree, f *StoryFile, userID i
 		if storyBusy(storyKey(key, it.UnitTitle, it.LessonTitle)) {
 			res.Busy = append(res.Busy, name)
 			continue
+		}
+		if !known[it.UnitTitle+"\x00"+it.LessonTitle] && it.LessonNo != "" {
+			// 同名的课本地加了括号区分（「古诗二首」→「古诗二首（村居 咏柳）」）：按位置把这边的课名也改了。
+			// 只认“原名 + 括号”这一种改法，别的对不上照旧算没找到
+			if l := at[it.UnitNo+"\x00"+it.UnitTitle+"\x00"+it.LessonNo]; l != nil && strings.HasPrefix(it.LessonTitle, l.Title+"（") {
+				if _, err := g.Model("course_lesson").Ctx(ctx).Where("id", l.Id).Data(g.Map{"title": it.LessonTitle}).Update(); err != nil {
+					return res, err
+				}
+				res.Renamed = append(res.Renamed, l.Title+" → "+it.LessonTitle)
+				l.Title = it.LessonTitle
+				known[it.UnitTitle+"\x00"+it.LessonTitle] = true
+			}
 		}
 		if !known[it.UnitTitle+"\x00"+it.LessonTitle] {
 			res.Unmatched = append(res.Unmatched, name)

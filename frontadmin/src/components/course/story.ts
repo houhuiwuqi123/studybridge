@@ -4,9 +4,9 @@ import { exportStories, importStories, makeStory, saveStory, saveStoryOutline, s
 import { downloadText } from '@/utils/courseImport';
 
 /**
- * 课程库里的图画书故事课（2026-12-07）：每一课生成 / 预览 / 改脚本 / 确认，整本导出、导入。
- *   本地：导入教材表格 → 一课一课生成 → 在 iPad 上预览 → 确认 → 导出文件
- *   生产：选同一本教材 → 导入文件（直接算确认过，孩子的课本里就能翻开）
+ * 课程库里的图画书故事课（2026-12-07）：每一课生成 / 预览 / 改脚本 / 上线、下线，整本导出、导入。
+ *   本地：导入教材表格 → 一课一课生成（写好直接上线，2026-12-15 起不用确认）→ 合成声音 → 导出文件
+ *   生产：选同一本教材 → 导入文件（直接上线，孩子的课本里就能翻开）
  * 两边按 教材（版本|学科|年级|学期）+ 单元名 + 课名 对上同一课，所以单元名、课名两边要一样。
  */
 
@@ -25,8 +25,9 @@ export const STORY_STATE: Record<string, { label: string; type: 'default' | 'inf
     working: { label: '正在写故事…', type: 'info' },
     failed: { label: '没写成', type: 'error' },
     board: { label: '建议用白板课', type: 'default' },
-    draft: { label: '待确认', type: 'warning' },
-    confirmed: { label: '已确认', type: 'success' },
+    // 写好默认就上线（2026-12-15：故事都是 AI 写的，不用一课课确认）；下线的孩子看不到
+    draft: { label: '已下线', type: 'warning' },
+    confirmed: { label: '已上线', type: 'success' },
 };
 /** 程序核对数学的结果 */
 export function storyNotes(row: CourseStory | null): StoryNote[] {
@@ -100,10 +101,10 @@ export function useCourseStory(book: Ref<CourseBookDetail | null>, enabled: Ref<
     }
     async function confirm(row: CourseStory, on: boolean) {
         await saveStory({ id: row.id, confirmed: on });
-        message.success(on ? `已确认：孩子的课本里能翻开了${cosyReady.value ? '；声音在后台合成（一句几十秒，可以先做别的）' : ''}` : '已取消确认');
+        message.success(on ? `已上线：孩子的课本里能翻开了${cosyReady.value ? '；声音在后台合成（一句几十秒，可以先做别的）' : ''}` : '已下线：孩子的课本里看不到这一课了');
         await load();
     }
-    /** 合成声音（CosyVoice 3）：开始合成这本书确认过的课（后端另起进程，一句一句合成） */
+    /** 合成声音（CosyVoice 3）：开始合成这本书上线的课（后端另起进程，一句一句合成） */
     async function voice(row: CourseStory) {
         await storyVoice(row.id);
         message.info('排上队了：声音在后台一句一句合成（一句几十秒）');
@@ -114,7 +115,7 @@ export function useCourseStory(book: Ref<CourseBookDetail | null>, enabled: Ref<
         const b = book.value;
         if (!b) return;
         await storyBatch(b.id, what);
-        message.info(what === 'story' ? '开始一键生成：一课一课写（一课两三分钟），写好的要预览、确认' : '开始一键合成：确认过的课一句一句合成（一句几十秒，一课半小时到一个半小时）');
+        message.info(what === 'story' ? '开始一键生成：一课一课写（一课两三分钟），写好直接上线，可以去合成声音' : '开始一键合成：上线的课一句一句合成（一句几十秒，一课半小时到一个半小时）');
         await load();
     }
     async function stopBatch(what: 'story' | 'voice') {
@@ -124,7 +125,7 @@ export function useCourseStory(book: Ref<CourseBookDetail | null>, enabled: Ref<
         message.info(what === 'story' ? '写完手上这一课就停' : '合成完手上这一句就停');
         await load();
     }
-    /** 预览：后台签一个限时令牌（孩子端登录的是孩子 / 体验账号，没确认的稿子要令牌才给看）。先开窗口再填地址，免得被拦截弹窗 */
+    /** 预览：后台签一个限时令牌（孩子端登录的是孩子 / 体验账号，下线的稿子要令牌才给看）。先开窗口再填地址，免得被拦截弹窗 */
     async function preview(row: CourseStory) {
         const w = window.open('', '_blank');
         try {
@@ -153,7 +154,7 @@ export function useCourseStory(book: Ref<CourseBookDetail | null>, enabled: Ref<
             return false;
         }
         await saveStory({ id: row.id, script: text });
-        message.success('已保存（要重新确认）');
+        message.success('已保存');
         await load();
         return true;
     }
@@ -175,7 +176,7 @@ export function useCourseStory(book: Ref<CourseBookDetail | null>, enabled: Ref<
         if (!b) return;
         const f = await exportStories(b.id);
         if (!f.stories.length) {
-            message.warning('这本教材还没有确认过的故事课');
+            message.warning('这本教材还没有上线的故事课');
             return;
         }
         downloadText(`故事课-${b.title}（${b.edition}）.json`, JSON.stringify(f, null, 1), 'application/json;charset=utf-8');
@@ -196,6 +197,7 @@ export function useCourseStory(book: Ref<CourseBookDetail | null>, enabled: Ref<
             return;
         }
         const res = await importStories(b.id, data);
+        if (res.renamed?.length) message.info(`按文件改了课名：${res.renamed.join('、')}`, { duration: 10000 });
         if (res.busy?.length) message.warning(`这些课正在生成，没有导入（写完再导一次）：${res.busy.join('、')}`, { duration: 10000 });
         if (res.unmatched.length) message.warning(`导入了 ${res.saved} 课；这些课在这本教材里没找到（单元名、课名对不上，改成一样就能用）：${res.unmatched.join('、')}`, { duration: 10000 });
         else message.success(`导入了 ${res.saved} 课${res.arts ? `、${res.arts} 张素材图` : ''}${res.voices ? `、${res.voices} 句声音` : ''}${res.skipped ? `，${res.skipped} 课脚本有问题跳过了` : ''}`);

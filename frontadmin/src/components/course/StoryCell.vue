@@ -8,8 +8,8 @@
         <n-tag v-if="done && vs && vs.total" size="small" :type="voiceType" :bordered="false" :title="voiceTitle">🔊 {{ voiceLabel }}</n-tag>
         <n-tag v-if="scenes.length" size="small" :bordered="false" :title="scenes.map((s) => `${s.name}：${s.desc}`).join('\n')">缺插图 {{ scenes.length }}</n-tag>
         <n-button v-if="state === 'draft' || state === 'confirmed'" size="tiny" text type="primary" @click="api.preview(row!)">预览</n-button>
-        <n-button v-if="state === 'draft'" size="tiny" text type="success" @click="api.confirm(row!, true)">确认</n-button>
-        <n-button v-if="state === 'confirmed'" size="tiny" text @click="api.confirm(row!, false)">取消确认</n-button>
+        <n-button v-if="state === 'draft'" size="tiny" text type="success" @click="api.confirm(row!, true)">上线</n-button>
+        <n-button v-if="state === 'confirmed'" size="tiny" text title="孩子的课本里先不显示这一课" @click="api.confirm(row!, false)">下线</n-button>
         <n-button v-if="state === 'draft' || state === 'confirmed'" size="tiny" text @click="emit('edit', row!)">改脚本</n-button>
         <n-button v-if="done && row!.confirmed && api.cosyReady.value && vs && vs.ready < vs.total && !vs.queued && !vs.working" size="tiny" text type="primary" @click="api.voice(row!)">合成声音</n-button>
         <n-button v-if="row?.has_outline && state !== 'working'" size="tiny" text @click="emit('outline', { row: row!, unitId, lessonId })">拆解单</n-button>
@@ -24,7 +24,7 @@ import { NButton, NSpace, useDialog } from 'naive-ui';
 import { STORY_STATE, storyNotes, storyState, type CourseStoryApi } from './story';
 import type { CourseStory } from '@/api/course';
 
-/** 课程库里一课（或没有课的单元）的故事课：状态 + 生成 / 预览 / 确认 / 改脚本 / 拆解单 */
+/** 课程库里一课（或没有课的单元）的故事课：状态 + 生成 / 预览 / 上线、下线 / 改脚本 / 拆解单 */
 const props = defineProps<{ api: CourseStoryApi; unitId: number; unitTitle: string; lessonId: number; lessonTitle: string }>();
 const emit = defineEmits<{ edit: [row: CourseStory]; outline: [target: { row: CourseStory; unitId: number; lessonId: number }] }>();
 const dialog = useDialog();
@@ -45,7 +45,7 @@ const mainTitle = computed(() => (state.value === 'board' ? `${row.value?.error 
 /** 已有故事、重新生成时拆解单说更适合白板课（故事没换） */
 const boardHint = computed(() => !!row.value?.error.startsWith('这一课更适合白板课'));
 const notes = computed(() => storyNotes(row.value));
-/** 声音（CosyVoice 3 提前合成）：确认后在后台一句句合成，导出时带上 */
+/** 声音（CosyVoice 3 提前合成）：点“合成声音”后在后台一句句合成，导出时带上 */
 const vs = computed(() => row.value?.voice_stat);
 const voiceLabel = computed(() => {
     const v = vs.value;
@@ -74,7 +74,7 @@ function regen() {
     const go = (redo = false) => props.api.make(props.unitId, props.lessonId, props.unitTitle, props.lessonTitle, redo);
     const name = props.lessonTitle || props.unitTitle;
     if (state.value === 'none' || (state.value === 'failed' && !row.value?.has_outline)) return void go();
-    const lose = done.value ? `现在的故事${state.value === 'confirmed' ? '（已确认）' : ''}会被换掉，要重新预览、确认。` : '';
+    const lose = done.value ? '现在的故事会被换掉（新写好的直接上线，声音要重新合成）。' : '';
     if (!row.value?.has_outline) {
         dialog.warning({ title: '重新生成', content: `重新写「${name}」的故事：${lose}`, positiveText: '重新生成', negativeText: '取消', onPositiveClick: () => void go() });
         return;

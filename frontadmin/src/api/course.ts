@@ -593,4 +593,4 @@ export const storyOutline = (id: number) => get<{ id: number; outline: string }>
 export const saveStoryOutline = (id: number, outline: StoryOutline) => post<{ id: number; outline: StoryOutline }>('course/story/outline/save', { id, outline: JSON.stringify(outline) });
 export const saveStory = (data: { id: number; script?: string; confirmed?: boolean }) => post<CourseStory>('course/story/save', data);
 export const exportStories = (book_id: number) => get<StoryFile>('course/story/export', { book_id });
-export const importStories = (book_id: number, file: StoryFile) => post<{ saved: number; skipped: number; unmatched: string[]; busy: string[]; voices: number; arts?: number }>('course/story/import', { book_id, file });
+export const importStories = (book_id: number, file: StoryFile) => post<{ saved: number; skipped: number; unmatched: string[]; busy: string[]; voices: number; arts?: number; renamed?: string[] }>('course/story/import', { book_id, file });

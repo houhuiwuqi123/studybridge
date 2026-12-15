@@ -24,8 +24,8 @@ import (
 // 网页服务不受影响（等大模型、合成声音都在另一个进程里）。进度写在 storage/run/story-<story|voice>-<教材>.json，两个进程都读它：
 // 后台轮询看进度；课程库列表据它显示“正在写”“正在合成声音”。中途停了（重启、点了停止）再点一次就接着做：做过的都会跳过。
 //
-//	story：这本书里还没有故事（或上次没写成）的课，一课一课生成（先拆课本再写，和单独点“生成故事”一样），写好的要人预览、确认
-//	voice：确认过的课，一课一课把声音合成齐（要开着故事课声音合成服务 CosyVoice）；做完一遍再看有没有新确认的课。确认一课时也是开它
+//	story：这本书里还没有故事（或上次没写成）的课，一课一课生成（先拆课本再写，和单独点“生成故事”一样），写好直接上线
+//	voice：上线的课，一课一课把声音合成齐（要开着故事课声音合成服务 CosyVoice）；做完一遍再看有没有新上线的课。点一课的“合成声音”、“上线”也是开它
 //	两种可以同时做（一个等大模型、一个用 CPU）；同一本书同一种只开一个。合成服务一次只合成一句，几本书一起合成也只是排队
 
 // BatchState 一键任务的进度
@@ -330,7 +330,7 @@ func batchStories(ctx context.Context, t *Tree, s *BatchState, logf func(string,
 		switch {
 		case row != nil && row.Status == "done":
 			s.Done++
-			logf("「%s」写好了：%s（要预览、确认）", name, row.Title)
+			logf("「%s」写好了：%s", name, row.Title)
 		case row != nil && row.Status == "board":
 			s.Done++
 			logf("「%s」更适合白板课，没写故事", name)

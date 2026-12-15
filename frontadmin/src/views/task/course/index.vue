@@ -15,7 +15,7 @@
                     <n-button size="small" @click="story.exportFile()">导出故事课</n-button>
                     <n-button size="small" @click="storyFileRef?.click()">导入故事课</n-button>
                     <input ref="storyFileRef" type="file" accept=".json,application/json" hidden @change="onStoryFile" />
-                    <span class="muted small">已确认 {{ story.confirmedCount.value }} 课</span>
+                    <span class="muted small">已上线 {{ story.confirmedCount.value }} 课</span>
                 </template>
             </template>
             <span class="spacer" />
@@ -115,7 +115,7 @@
 
     <CourseImport v-model:show="importShow" :books="books" :grade="gradeFilter || family.current?.grade" :replace-id="importReplace" :child-id="family.currentId || undefined" :child-name="family.current?.nickname || family.current?.name" @done="onImported" />
 
-    <!-- 故事课：改脚本（JSON，格式同孩子端 PopLesson；保存后要重新预览、确认） -->
+    <!-- 故事课：改脚本（JSON，格式同孩子端 PopLesson；保存后上线状态不变） -->
     <n-modal v-model:show="storyEditShow" preset="card" :title="`改脚本：${storyEditRow?.title || ''}`" style="width: 860px; max-width: calc(100vw - 24px)">
         <n-alert type="default" :show-icon="false" class="tip">
             能改讲的话（say）、选项（options / answer）、作业（homework）等。纸片坐标：右页 x 650～1150、y 260～600。答案是一个数的选择题写 calc（算式，或 count(纸片 id 前缀) 数书页上的纸片），保存时程序会核对数学、改正标错的答案；孩子端还会再检查一遍，不认识的内容不演。
@@ -412,7 +412,7 @@ const loadBook = async () => {
         bookLoading.value = false;
     }
 };
-// ---------------------------------------------------------------- 图画书故事课（管理员：本地生成、预览、确认、导出；生产导入）
+// ---------------------------------------------------------------- 图画书故事课（管理员：本地生成（写好直接上线）、预览、合成声音、导出；生产导入）
 const storyOn = ref(false);
 const story = useCourseStory(book, storyOn);
 const storyFileRef = ref<HTMLInputElement | null>(null);

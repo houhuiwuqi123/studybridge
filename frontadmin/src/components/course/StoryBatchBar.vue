@@ -44,7 +44,7 @@ const items = computed(() => [
         state: props.story.batch.value.story,
         ready: props.story.modelReady.value,
         why: '还没有配置大模型（「AI 模型管理」里添加）',
-        tip: '这本书里还没有故事的课，一课一课生成（先拆课本再写）。已经写好的不动；写好的要预览、确认',
+        tip: '这本书里还没有故事的课，一课一课生成（先拆课本再写）。已经写好的不动；写好的直接上线，可以去合成声音',
     },
     {
         what: 'voice' as const,
@@ -53,7 +53,7 @@ const items = computed(() => [
         state: props.story.batch.value.voice,
         ready: props.story.cosyReady.value,
         why: '这台电脑没开 CosyVoice（./local.sh cosy-setup 装一次，./local.sh start 一起启动）',
-        tip: '确认过的课，一句一句合成 CosyVoice 3 的声音（一句几十秒）。已经合成的跳过；以后确认的课会自动合成',
+        tip: '上线的课，一句一句合成 CosyVoice 3 的声音（一句几十秒）。已经合成的跳过；合成的时候新写好的课也会带上',
     },
 ]);
 </script>

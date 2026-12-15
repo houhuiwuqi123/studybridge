@@ -63,7 +63,7 @@
                             </span>
                         </div>
 
-                        <!-- 课本原页 / 讲一讲 / 作业 -->
+                        <!-- 课本原页 / 纸艺动画；没有纸艺动画的课：课本原页 / 讲一讲 / 作业 -->
                         <div class="view-switch" role="tablist" aria-label="显示方式">
                             <button v-for="v in shownViews" :key="v.key" type="button" role="tab" :aria-selected="view === v.key" :class="{ on: view === v.key }" @click="pickView(v.key)">{{ v.label }}</button>
                         </div>
@@ -72,7 +72,7 @@
                             <div class="pdf-title">
                                 <b>{{ curLesson ? [curLesson.no, curLesson.title].filter(Boolean).join(' ') : [curUnit?.no, curUnit?.title].filter(Boolean).join(' ') }}</b>
                                 <span v-if="file.offset > 0 && printedPage > 0" class="muted small">课本第 {{ printedPage }} 页</span>
-                                <span v-if="studyHidden" class="muted small">{{ hiddenReason }}，还不能讲一讲、做作业</span>
+                                <span v-if="studyHidden && !hasPaper" class="muted small">{{ hiddenReason }}，还不能讲一讲、做作业</span>
                                 <span v-if="!startPage" class="muted small">还不知道这一课在第几页{{ canEdit ? '，翻到后点「这一课从本页开始」' : '，可以自己翻一翻' }}</span>
                             </div>
                             <PdfBook v-model:page="pdfPage" :url="file.url">
@@ -222,7 +222,9 @@ async function openPopCourse() {
     try {
         await popCourse.open(book.value.subject, curLesson.value?.title ?? '', curUnit.value?.title);
     } catch {
+        // 打不开就把讲一讲、作业放回来
         message.warning('这一课的纸艺动画打不开，先听老师讲一讲吧');
+        paperBroken.value = selKey.value;
         view.value = 'talk';
     }
 }
@@ -273,9 +275,11 @@ const adminStory = computed(() => {
     const u = curUnit.value?.title ?? '';
     return adminStories.value.find((x) => x.lesson_title === t && x.unit_title === u) ?? null;
 });
+/** 纸艺动画打不开的那一课（selKey）：这一课改回讲一讲、作业 */
+const paperBroken = ref('');
 /** 这一课有没有纸艺动画 */
 const hasPaper = computed(() => {
-    if (!book.value || !curUnit.value) return false;
+    if (!book.value || !curUnit.value || paperBroken.value === selKey.value) return false;
     if (popCourse) return popCourse.has(book.value.subject, curLesson.value?.title ?? '', curUnit.value.title);
     return !!adminStory.value;
 });
@@ -849,8 +853,13 @@ const hiddenReason = computed(() => {
     if (view.value === 'pdf' && firstStart.value && pdfPage.value < firstStart.value) return '这几页是封面、编写人员名单、前言和目录';
     return { toc: '这一页是目录', credits: '这一页是编写人员名单和出版说明', illustration: '这一页主要是插图', empty: '这一页没有文字', content: '' }[content.value?.pageType ?? 'content'];
 });
-// 纸艺动画只在这一课有故事课时出现，而且不用等电子课本整理好
-const shownViews = computed(() => VIEWS.filter((v) => (v.key === 'paper' ? hasPaper.value : studyHidden.value ? v.key === 'pdf' : !(isOral.value && v.key === 'practice'))));
+/**
+ * 有纸艺动画的课（2026-12-15）：只有课本原页和纸艺动画（纸艺动画里自己讲、自己带作业，不用再讲一讲、做作业），也不用等电子课本整理好；
+ * 没有纸艺动画的课（白板课）：课本原页、讲一讲、作业
+ */
+const shownViews = computed(() =>
+    VIEWS.filter((v) => (hasPaper.value ? v.key === 'pdf' || v.key === 'paper' : v.key !== 'paper' && (studyHidden.value ? v.key === 'pdf' : !(isOral.value && v.key === 'practice')))),
+);
 const paperUrl = ref('');
 watch(
     () => [view.value, adminStory.value?.id] as const,
@@ -862,15 +871,18 @@ watch(
         if (view.value === 'paper' && adminStory.value?.id === id) paperUrl.value = kidUrl(`#/sample?story=${id}${tok ? `&t=${encodeURIComponent(tok)}` : ''}`);
     },
 );
-watch(hasPaper, (h) => {
-    if (!h && view.value === 'paper') view.value = 'talk';
-});
-watch(isOral, (o) => {
-    if (o && view.value === 'practice') view.value = 'talk';
-});
-watch(studyHidden, (h) => {
-    if (h && view.value !== 'pdf' && view.value !== 'paper') view.value = 'pdf';
-});
+/**
+ * 正在看的不在可选的里面就换一个：有纸艺动画的课默认看纸艺动画；没有的回到讲一讲；
+ * 讲一讲、作业都不能看（电子课本还没整理好、目录页……）的看课本原页；口语交际没有作业
+ */
+watch(
+    [shownViews, view],
+    ([list, v]) => {
+        if (list.some((x) => x.key === v)) return;
+        view.value = list.some((x) => x.key === 'paper') ? 'paper' : list.some((x) => x.key === 'talk') ? 'talk' : 'pdf';
+    },
+    { immediate: true },
+);
 </script>
 
 <style scoped>

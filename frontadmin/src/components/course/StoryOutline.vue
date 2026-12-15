@@ -165,7 +165,7 @@ async function save(regen: boolean) {
     if (regen && t.row.status === 'done') {
         dialog.warning({
             title: '照拆解单重写故事',
-            content: `现在的故事${t.row.confirmed ? '（已确认）' : ''}会被换掉，要重新预览、确认。`,
+            content: '现在的故事会被换掉（新写好的直接上线，声音要重新合成）。',
             positiveText: '保存并重写',
             negativeText: '取消',
             onPositiveClick: () => void doSave(),
