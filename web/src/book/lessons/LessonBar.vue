@@ -1,8 +1,21 @@
 <template>
-    <div class="lesson-ui" :class="{ compact }">
+    <div class="lesson-ui" :class="{ compact, peek }">
         <!-- 提问卡 -->
         <transition name="pop">
             <div v-if="st.ask" class="ask" data-hit="1">
+                <!-- 按住看图：提问卡、字幕条先藏起来，看清画面再松手 -->
+                <button
+                    type="button"
+                    class="peek-btn"
+                    title="按住看看图，松手回来"
+                    @pointerdown.prevent="peekOn"
+                    @pointerup="peekOff"
+                    @pointercancel="peekOff"
+                    @lostpointercapture="peekOff"
+                    @contextmenu.prevent
+                >
+                    {{ peek ? '👀 松手回来' : '👀 按住看图' }}
+                </button>
                 <p class="q">{{ st.ask.q }}</p>
                 <div class="opts">
                     <button
@@ -67,7 +80,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import PaperImg from '../items/PaperImg.vue';
 import ViewsGrid from '../pages/ViewsGrid.vue';
 import type { Runner } from './runner';
@@ -79,6 +92,21 @@ import type { Runner } from './runner';
 const props = defineProps<{ runner: Runner; avatar: string; compact?: boolean; floatSay?: boolean }>();
 const st = props.runner.st;
 const sayText = computed(() => (st.praise && st.phase !== 'say' ? st.praise : st.say || '……'));
+
+/** 按住看图（2026-12-15）：提问卡、字幕条挡住画面时，按住“看图”先藏起来，松手回来 */
+const peek = ref(false);
+function peekOn(e: PointerEvent) {
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    peek.value = true;
+}
+function peekOff() {
+    peek.value = false;
+}
+// 这道题答完、换了题：不再藏着
+watch(
+    () => st.ask,
+    () => (peek.value = false),
+);
 </script>
 
 <style scoped>
@@ -274,6 +302,57 @@ const sayText = computed(() => (st.praise && st.phase !== 'say' ? st.praise : st
 .pop-leave-to {
     opacity: 0;
     transform: translateY(20px) scale(0.96);
+}
+/* 按住看图：别的都淡出去（点不到），只留“看图”按钮在原地 */
+/* 写在出场动画（pop）后面，要带上它的 transform，不然出场就不弹了 */
+.lesson-ui > * {
+    transition:
+        opacity 0.25s,
+        transform 0.35s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.ask > * {
+    transition: opacity 0.2s;
+}
+.ask {
+    position: relative;
+    transition:
+        opacity 0.25s,
+        transform 0.35s cubic-bezier(0.3, 1.4, 0.5, 1),
+        background-color 0.2s,
+        box-shadow 0.2s;
+}
+.peek > :not(.ask),
+.peek .ask > :not(.peek-btn) {
+    opacity: 0;
+    pointer-events: none;
+}
+.peek .ask {
+    background: transparent;
+    box-shadow: none;
+    pointer-events: none;
+}
+.peek-btn {
+    position: absolute;
+    top: -18px;
+    right: 18px;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: #ffe08a;
+    color: #3a2c1c;
+    font-size: 15px;
+    font-weight: 800;
+    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.16);
+    cursor: pointer;
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+.peek .peek-btn {
+    background: #fbf5e9;
 }
 /* 图画书：按钮挪到右上角，提问卡在屏幕中间偏上 */
 .compact {
