@@ -1,6 +1,7 @@
 package course
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -294,15 +295,19 @@ func exportVoices(ctx context.Context, scripts []string) map[string]string {
 	return out
 }
 
-// importVoices 存下文件里带的声音（已有的跳过）：文件名要像 LessonVoiceKey、内容要像 MP3、一句不超过 2MB。返回存了几句
+// importVoices 存下文件里带的声音：文件名要像 LessonVoiceKey、内容要像 MP3、一句不超过 2MB。
+// 已有的一模一样就跳过，内容不同就覆盖（2026-12-20：本地换了合成参数重新合成过，文件名没变，生产要换成新的）。返回存了几句（新的 + 覆盖的）
 func importVoices(ctx context.Context, voices map[string]string) (int, error) {
 	n := 0
 	for k, v := range voices {
-		if !tts.ValidLessonVoiceKey(k) || tts.HasLessonVoice(ctx, k) {
+		if !tts.ValidLessonVoiceKey(k) {
 			continue
 		}
 		b, err := base64.StdEncoding.DecodeString(v)
 		if err != nil || len(b) < 4 || len(b) > 2<<20 || !isMP3(b) {
+			continue
+		}
+		if old, err := os.ReadFile(tts.LessonVoicePath(ctx, k)); err == nil && bytes.Equal(old, b) {
 			continue
 		}
 		if err := tts.SaveLessonVoice(ctx, k, b); err != nil {
