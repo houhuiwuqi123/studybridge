@@ -12,6 +12,8 @@
 //	声音：CosyVoice 学一段参考录音的声音。story = CosyVoice 仓库自带的示例录音（asset/zero_shot_prompt.wav，Apache-2.0），
 //	      安装时用发布包里的前端把它转成 story.prompt.gguf（转完前端模型就删掉，约 1GB）
 //	合成时用最低优先级、COSY_THREADS（默认 2）个线程，不和别的程序抢 CPU；一次只合成一句。
+//	时间九成花在声音扩散那一步（2026-12-20 本机实测：每步约 13.6 秒，10 步一句约 150 秒、5 步约 80 秒），
+//	COSY_STEPS 设步数（默认 5：2026-12-20 用户试听 10/5/4 步后选定，模型自带的是 10 步）；加载模型只要约 4 秒，所以常驻进程省不了多少，仍是一句开一次。
 //
 // 接口：
 //
@@ -19,7 +21,7 @@
 //	POST /cosy {"text","instruct","voice"} → audio/mpeg。instruct 是语气说明（“请用温柔、耐心的语气说这句话。”），空的就照参考录音的语气读
 //
 // 用法：sb-cosyvoice [serve] | sb-cosyvoice download [-mirror 前缀]
-// 环境变量：COSY_PORT（默认 8007）、COSY_THREADS（默认 2）、VOICE_MODELS（默认 voice/models）
+// 环境变量：COSY_PORT（默认 8007）、COSY_THREADS（默认 2）、COSY_STEPS（默认 5，1～50）、VOICE_MODELS（默认 voice/models）
 package main
 
 import (
@@ -60,6 +62,7 @@ var voices = map[string]struct{ wav, text string }{
 
 var (
 	threads = envInt("COSY_THREADS", 2)
+	steps   = min(envInt("COSY_STEPS", 5), 50)
 	port    = envInt("COSY_PORT", 8007)
 	models  string // voice/models
 	binDir  string // voice/bin/cosyvoice
@@ -166,7 +169,8 @@ func synth(text, instruct, voice string) ([]byte, error) {
 	defer os.Remove(out)
 
 	args := []string{"--cpu", "-j", strconv.Itoa(threads), "-q", "-m", filepath.Join(cosyDir(), cosyModel),
-		"--prompt-speech", prompt(voice), "--text", text, "--output", out, "--seed", cosySeed}
+		"--prompt-speech", prompt(voice), "--text", text, "--output", out, "--seed", cosySeed,
+		"--diffusion-steps", strconv.Itoa(steps)}
 	if instruct = strings.TrimSpace(instruct); instruct != "" {
 		// CosyVoice 3 的指令格式：系统提示 + 说明（结尾的 <|endofprompt|> 程序会自己加）
 		args = append(args, "--mode", "instruct", "--instruction", "You are a helpful assistant. "+instruct)
@@ -259,7 +263,7 @@ func serve() {
 		_, _ = w.Write(mp3)
 	})
 	addr := fmt.Sprintf("127.0.0.1:%d", port)
-	log.Printf("故事课声音合成（CosyVoice 3）：http://%s（模型 %s，%d 线程）", addr, cosyDir(), threads)
+	log.Printf("故事课声音合成（CosyVoice 3）：http://%s（模型 %s，%d 线程，扩散 %d 步）", addr, cosyDir(), threads, steps)
 	if !ready() {
 		log.Printf("还没装好：./local.sh cosy-setup")
 	}
