@@ -160,7 +160,8 @@ export function buildArtCard(def: ArtDef, onFail: () => void) {
     g.add(note);
   }
   if (def.lamp) {
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    // 横椭圆（宽:高约 1.6:1），中心在灯罩口和桌面之间：光往下照，不往墙上漫
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.95), new THREE.MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
     glow.userData.artGlow = true;
     glow.renderOrder = 2;
     glow.visible = false;
@@ -240,16 +241,20 @@ export function updateArtCard(g: THREE.Group, camera: THREE.Camera, fw: number, 
   top.copy(_b).addScaledVector(back, near).addScaledVector(_h, ox).addScaledVector(UP, (def.base[1] / def.ppu + 0.3) / lift);
 }
 
-/** 白天 / 傍晚 / 夜里给插画染个色（图本身画的是白天的光） */
-export function tintArtCard(g: THREE.Group, light: string) {
-  const c = light === 'night' ? 0x7d7896 : light === 'dusk' ? 0xf0d2b4 : 0xffffff;
+/**
+ * 白天 / 傍晚 / 夜里给插画染个色（图本身画的是白天的光）。
+ * 夜里用暖深棕（设计总监 12-21 真机第 2 轮：原来的蓝紫灰 0x7d7896 让木头发灰，和旁边 3D 的暖木头不协调）；
+ * lit：自己带灯的家具（书桌），夜里亮一点，像被自己的台灯照着
+ */
+export function tintArtCard(g: THREE.Group, light: string, lit = false) {
+  const c = light === 'night' ? (lit ? 0xa08470 : 0x8a7468) : light === 'dusk' ? 0xf0d2b4 : 0xffffff;
   g.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
     if (!m || !(o as THREE.Mesh).isMesh) return;
-    // 灯光一团：白天不亮，傍晚淡一点，夜里最亮；不跟着染色
+    // 灯光一团：白天不亮，傍晚是夜里的 6 成（傍晚图本身亮，再叠满会比夜里还抢眼），夜里最亮；不跟着染色
     if (o.userData.artGlow) {
       o.visible = light !== 'day';
-      m.opacity = light === 'night' ? 1 : 0.6;
+      m.opacity = light === 'night' ? 1 : 0.4;
       return;
     }
     m.color.setHex(c);

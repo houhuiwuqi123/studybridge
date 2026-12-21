@@ -293,9 +293,9 @@ function chest(box: string, lidColor: string, band: string) {
     // 盖子上方浮着三块字母积木（2026-12-21 真机评审：原来是纯黑细字，像调试没删的）
     ['A', 'B', 'C'].forEach((ch, i) => {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: letterTex(ch, ['#e0775a', '#4a90d9', '#5bb36a'][i]), transparent: true, toneMapped: false }));
-      sp.scale.set(0.32, 0.32, 1);
-      // 贴着盖子顶（盖顶约 1.15）浮，别飘到后面的皮球、地毯上去（box 测试 12-21）
-      sp.position.set(-0.36 + i * 0.36, 1.3 + (i % 2) * 0.1, 0);
+      sp.scale.set(0.42, 0.42, 1);
+      // 贴着盖子顶（盖顶约 1.15）浮，三块不叠（box 测试、设计总监 12-21）
+      sp.position.set(-0.46 + i * 0.46, 1.3 + (i % 2) * 0.1, 0);
       sp.userData.bob = i;
       g.add(sp);
     });
@@ -579,7 +579,11 @@ function rocket() {
   return g;
 }
 
-const lamp = (shade: string, pole: string) => (dyn: Dyn) => group(cyl(0.3, 0.32, 0.08, pole, 0, 0, 0), cyl(0.04, 0.04, 2.1, pole, 0, 0.05, 0), cone(0.42, 0.5, dyn.night ? '#ffe7a0' : shade, 0, 2.05, 0));
+const lamp = (shade: string, pole: string) => (dyn: Dyn) => {
+  const s = cone(0.42, 0.5, dyn.night ? '#ffe7a0' : shade, 0, 2.05, 0);
+  s.userData.shade = true; // 傍晚、夜里灯罩自己发光（RoomScene.applyGlow）
+  return group(cyl(0.3, 0.32, 0.08, pole, 0, 0, 0), cyl(0.04, 0.04, 2.1, pole, 0, 0.05, 0), s);
+};
 
 function starLamp(dyn: Dyn) {
   const shape = new THREE.Shape();
@@ -699,7 +703,7 @@ const S = (id: string, name: string, swatch: string, unlock: number, build: (dyn
  * 数字来自 art-work/room-illust/process.py 输出的 <名字>.art.json：图大小、脚下地面中心、每单位像素、家具高度；note 是书桌上“今日任务”便签的位置
  */
 const ART: Record<string, ArtDef> = {
-  desk: { src: `${import.meta.env.BASE_URL}room/desk.oak.webp`, w: 698, h: 750, base: [320.8, 580.8], ppu: 244.92, top: 1.9, note: [370, 285], lamp: [478, 122] },
+  desk: { src: `${import.meta.env.BASE_URL}room/desk.oak.webp`, w: 698, h: 750, base: [320.8, 580.8], ppu: 244.92, top: 1.9, note: [370, 285], lamp: [486, 172] },
   bookshelf: { src: `${import.meta.env.BASE_URL}room/bookshelf.oak.webp`, w: 515, h: 911, base: [232.1, 777.2], ppu: 244.92, top: 3.0 },
 };
 
@@ -762,7 +766,7 @@ export const SLOTS: Slot[] = [
     styles: [S('yellow', '黄色落地灯', '#f5c542', 0, lamp('#f5c542', '#7a4a2a')), S('mint', '薄荷落地灯', '#9fe0c8', 0, lamp('#9fe0c8', '#5a6b8a')), S('star', '星星夜灯', '#ffd84a', 150, starLamp)],
   },
   {
-    id: 'toy', name: '玩具', emoji: '🧸', place: 'floor', x: 1.0, z: 1.0, rot: 3, w: 0.9, d: 0.9,
+    id: 'toy', name: '玩具', emoji: '🧸', place: 'floor', x: -2.2, z: 0.2, rot: 3, w: 0.9, d: 0.9,
     styles: [S('ball', '皮球', '#e85d4a', 0, toyBall), S('teddy', '小熊玩偶', '#c98a55', 120, teddy), S('dino', '小恐龙', '#5bb36a', 300, dino), S('castle', '积木城堡', '#f29bb2', 500, castle)],
   },
 ];

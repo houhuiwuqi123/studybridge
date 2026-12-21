@@ -322,6 +322,8 @@ export class RoomScene {
     if (!prev || prev.floor !== l.floor || prev.floorColor !== l.floorColor) {
       const t = FLOORS.find((w) => w.id === l.floor) ?? FLOORS[0];
       this.setThemeTex(this.floorMat, t, l.floorColor, [2.5, 2.5]);
+      // 插画地板压暗一点，和墙拉开（设计总监 12-21：墙 Y 216、地板 207，只差 10）
+      this.floorMat.color.setScalar(t.img ? 0.93 : 1);
     }
     if (!prev || prev.house !== l.house) this.rebuildHouse();
     if (!prev || prev.yard !== l.yard) {
@@ -403,7 +405,7 @@ export class RoomScene {
         m.receiveShadow = !art;
       }
     });
-    if (art) tintArtCard(obj, this.layout?.light ?? 'day');
+    if (art) tintArtCard(obj, this.layout?.light ?? 'day', !!slot.glow);
     const n: Node = { slot, style, night: this.dyn.night, obj, art };
     if (slot.label) {
       n.tag = label(slot.label);
@@ -772,7 +774,7 @@ export class RoomScene {
     }
     this.nodes.forEach((n) => {
       this.applyGlow(n);
-      if (n.art) tintArtCard(n.obj, mode);
+      if (n.art) tintArtCard(n.obj, mode, !!n.slot.glow);
     });
     this.scene.environmentIntensity = mode === 'night' ? 0.12 : mode === 'dusk' ? 0.22 : 0.3;
     this.pet?.setLight(mode);
@@ -791,6 +793,13 @@ export class RoomScene {
   private applyGlow(n: Node) {
     if (!n.light || !n.slot.glow) return;
     const mode = this.layout?.light ?? 'day';
+    // 落地灯灯罩傍晚、夜里自己发光（设计总监 12-21：墙上一片暖光，灯罩却像关着）
+    n.obj.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (!o.userData.shade || !m?.emissive) return;
+      m.emissive.set('#ffd98a');
+      m.emissiveIntensity = mode === 'night' ? 0.6 : mode === 'dusk' ? 0.3 : 0;
+    });
     n.light.intensity = mode === 'night' ? n.slot.glow.intensity * 2.2 : mode === 'dusk' ? n.slot.glow.intensity * 0.8 : 0;
   }
 
