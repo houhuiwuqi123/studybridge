@@ -5,7 +5,8 @@ import { GROUND, PET_DOOR, PET_HOUSE, PET_INSIDE, YARD } from './yard';
 /** 大房子的门（右墙，朝着院子）：门外站的地方、进门后在屋里站的地方（门边，不挡家具） */
 const ROOM_DOOR_OUT = { x: 6.7, z: 2.6 };
 /** 助手进屋后站的地方（挪家具时这里不让放东西） */
-export const ROOM_SPOT = { x: 4.2, z: 3.1 };
+// 12-21 box 测试：原来 (4.2, 3.1) 在屏幕上正好叠在单词宝箱前面。挪到屋子前沿、屏幕上不在任何功能家具前面的地方
+export const ROOM_SPOT = { x: 1.8, z: 4.0 };
 
 /**
  * 学习助手住在院子里：用 frontadmin 的 3D 毛绒形象（PlushPet，嵌进书屋场景里画）。

@@ -484,10 +484,13 @@ export class RoomScene {
       // 名字牌按家具本身的高度放：浮着的字母块（bob）不算（不然宝箱的名字牌飘到地毯中间去）
       const box = new THREE.Box3();
       obj.updateMatrixWorld(true);
+      let floatTop = -Infinity;
       obj.traverse((c) => {
-        if ((c as THREE.Mesh).isMesh && !c.userData.bob) box.expandByObject(c, true);
+        if (c.userData.bob !== undefined) floatTop = Math.max(floatTop, obj.position.y + 1.4 + c.scale.y / 2); // 浮动的最高处（不按这一帧的位置）
+        else if ((c as THREE.Mesh).isMesh) box.expandByObject(c, true);
       });
-      const top = box.isEmpty() ? obj.position.y + 1 : box.max.y;
+      // 浮着的字母块只在上面让开，名字牌不盖住它们（box 测试第 2 轮）
+      const top = Math.max(box.isEmpty() ? obj.position.y + 1 : box.max.y, floatTop);
       // 插画卡片：名字牌在图的最高点上面（updateArtCard 算好的）
       const artTop = n.art ? (obj.userData.artTop as THREE.Vector3 | undefined) : undefined;
       if (artTop) n.tag.position.copy(artTop);
