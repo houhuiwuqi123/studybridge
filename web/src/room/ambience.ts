@@ -21,6 +21,38 @@ const SKY_H = 22; // 镜头放平以后天空露得多，立高一些
 /** 飘落的东西在这个范围里（院子 + 房子周围，房子里面不下） */
 const BOX = { x0: -9, x1: 17, z0: -9, z1: 9, top: 9 };
 const inHouse = (x: number, z: number) => Math.abs(x) < 5.6 && Math.abs(z) < 5.6;
+/** 房子（含屋顶）多高 */
+const HOUSE_TOP = 8.5;
+/** 镜头方向（水平角、俯角），RoomScene 每帧给：用来判断一片雪是不是挡在房子前面 */
+const view = { sx: Math.SQRT1_2, sz: Math.SQRT1_2, tan: Math.tan((34 * Math.PI) / 180) };
+/**
+ * 这片东西在屏幕上是不是盖在房子上（真机评审：雪不能落进屋里、盖住助手的脸）：
+ * 从它往镜头的反方向看过去，看到地面之前有没有穿过房子
+ */
+function overHouse(x: number, y: number, z: number) {
+  const s1 = y / view.tan; // 走多远（水平）落到地面
+  const s0 = Math.max(0, (y - HOUSE_TOP) / view.tan); // 走多远降到屋顶高度
+  if (s1 <= s0) return false;
+  // 水平线段 (x,z) - s·(sx,sz)，s 在 [s0, s1]，和房子的方块（±5.6）有没有交点
+  let lo = s0;
+  let hi = s1;
+  for (const [p, d] of [
+    [x, view.sx],
+    [z, view.sz],
+  ]) {
+    if (Math.abs(d) < 1e-6) {
+      if (Math.abs(p) >= 5.6) return false;
+      continue;
+    }
+    let a = (p - 5.6) / d;
+    let b = (p + 5.6) / d;
+    if (a > b) [a, b] = [b, a];
+    lo = Math.max(lo, a);
+    hi = Math.min(hi, b);
+    if (lo > hi) return false;
+  }
+  return true;
+}
 
 export class Ambience {
   readonly group = new THREE.Group();
@@ -84,7 +116,8 @@ export class Ambience {
 
   private fallOf(y: YardStyle): Fall | null {
     if (y.tree === 'autumn') return { kind: 'leaf', count: 70, speed: 0.9, size: 22, colors: ['#e8604c', '#f5a742', '#f5c542', '#c9752e'] };
-    if (y.tree === 'pine') return { kind: 'snow', count: 170, speed: 0.7, size: 12, colors: ['#ffffff'] };
+    // 雪：暖白、小一点（真机评审：原来灰白、带暗圈，像屏幕上的灰尘）
+    if (y.tree === 'pine') return { kind: 'snow', count: 170, speed: 0.7, size: 8, colors: ['#fffaf3'] };
     if (y.id === 'spring') return { kind: 'petal', count: 40, speed: 0.55, size: 14, colors: ['#f7b6c8', '#ffffff', '#fbd3e0'] };
     return null;
   }
@@ -228,7 +261,10 @@ export class Ambience {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const mat = new THREE.PointsMaterial({ size: f.size * this.pixelRatio, map: fallTex(f.kind), vertexColors: true, transparent: true, depthWrite: false, alphaTest: 0.05 });
+    // 预乘透明度：画布透明处是黑的，不预乘会在边上混出一圈暗边；不走色调映射，白就是白
+    const tex = fallTex(f.kind);
+    tex.premultiplyAlpha = true;
+    const mat = new THREE.PointsMaterial({ size: f.size * this.pixelRatio, map: tex, vertexColors: true, transparent: true, depthWrite: false, alphaTest: 0.05, premultipliedAlpha: true, toneMapped: false });
     this.fall = new THREE.Points(geo, mat);
     this.fall.userData.px = f.size;
     this.fall.frustumCulled = false;
@@ -288,6 +324,13 @@ export class Ambience {
   }
 
   // ---------------------------------------------------------------- 每帧
+  /** 镜头的水平角、俯角（弧度）：判断雪是不是挡在房子前面 */
+  setView(yaw: number, pitch: number) {
+    view.sx = Math.sin(yaw);
+    view.sz = Math.cos(yaw);
+    view.tan = Math.tan(Math.max(0.1, pitch));
+  }
+
   update(dt: number, t: number) {
     this.placeClouds(this.target, t);
     if (this.fall) {
@@ -303,6 +346,7 @@ export class Ambience {
         p[i * 3 + 2] += Math.cos(t * 1.1 + ph) * sway * 0.5 * dt;
         // 落到地上，或者飘进了房子（房子是剖开的，看得到里面）：从上面重新落
         if (p[i * 3 + 1] < GROUND + 0.02 || inHouse(p[i * 3], p[i * 3 + 2])) spawn(p, i, GROUND + BOX.top);
+        else if (this.fallKind === 'snow' && overHouse(p[i * 3], p[i * 3 + 1] - GROUND, p[i * 3 + 2])) p[i * 3 + 1] = -99; // 先藏起来，下一帧从上面重新落
       }
       a.needsUpdate = true;
     }

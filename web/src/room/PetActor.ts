@@ -252,6 +252,11 @@ export class PetActor {
     this.route = [];
     this.pos.set(ROOM_SPOT.x, ROOM_SPOT.z);
   }
+  /** 只给测试用（box 上的测试员截图）：直接站到屋里的 (x, z) */
+  testPlace(x: number, z: number) {
+    this.placeInRoom();
+    this.pos.set(x, z);
+  }
   /** 跟孩子出门：从大房子门口出来，回到院子里 */
   leaveRoom(then?: () => void) {
     if (!this.inRoom) {

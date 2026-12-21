@@ -447,6 +447,8 @@ onMounted(async () => {
             },
             onFrame: follow,
         });
+        // 只在开发服务器上：给 box 上的测试员用（摆助手位置、读状态），线上包里没有
+        if (import.meta.env.DEV) (window as unknown as { __room: RoomScene }).__room = scene.value;
     } catch {
         no3d.value = true;
     }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { SLOTS, styleOf, type Dyn, type Slot } from './catalog';
-import { canvasTex, FONT, label, rbox } from './kit';
+import { canvasTex, label, rbox } from './kit';
 import { artHit, buildArtCard, tintArtCard, updateArtCard } from './artCard';
 import { FLOORS, HALF, HOUSES, WALLS, YARDS, type Layout, type Pos, type Theme } from './layout';
 import { Ambience } from './ambience';
@@ -386,7 +386,7 @@ export class RoomScene {
     // 插画家具：图读不出来（还没传、网络断了）就换回 3D 积木
     const art = !!def.art && !this.artFailed.has(def.art.src);
     const obj = art
-      ? buildArtCard(def.art!, FONT, () => {
+      ? buildArtCard(def.art!, () => {
           this.artFailed.add(def.art!.src);
           if (this.nodes.get(slot.id)?.obj === obj) {
             this.removeNode(slot.id);
@@ -481,9 +481,11 @@ export class RoomScene {
     }
     if (n.art) this.updateArt(n);
     if (n.tag) {
-      // 插画卡片的外框不是家具的样子：名字牌按画上写的家具高度放
-      const top = n.art ? obj.position.y + (styleOf(slot, n.style).art?.top ?? 1) : new THREE.Box3().setFromObject(obj).max.y;
-      if (slot.place === 'wall' && slot.wall === 'left') n.tag.position.set(obj.position.x + 0.3, top + 0.4, obj.position.z);
+      const top = new THREE.Box3().setFromObject(obj).max.y;
+      // 插画卡片：名字牌在图的最高点上面（updateArtCard 算好的）
+      const artTop = n.art ? (obj.userData.artTop as THREE.Vector3 | undefined) : undefined;
+      if (artTop) n.tag.position.copy(artTop);
+      else if (slot.place === 'wall' && slot.wall === 'left') n.tag.position.set(obj.position.x + 0.3, top + 0.4, obj.position.z);
       else n.tag.position.set(obj.position.x, Math.min(top + 0.55, WALL_H + 0.2), obj.position.z + (slot.place === 'wall' ? 0.3 : 0));
     }
   }
@@ -905,6 +907,7 @@ export class RoomScene {
     const T = this.look;
     this.camera.position.set(T.x + Math.sin(this.yaw) * Math.cos(pitch) * r, T.y + Math.sin(pitch) * r, T.z + Math.cos(this.yaw) * Math.cos(pitch) * r);
     this.camera.lookAt(T);
+    this.amb.setView(this.yaw, pitch);
     this.camera.zoom = this.zoomBase;
     this.camera.updateProjectionMatrix();
   }
@@ -932,6 +935,9 @@ export class RoomScene {
       });
       if (n.tag) {
         n.tag.visible = tags;
+        // 插画家具：镜头进屋往下转时图的最高点跟着变，名字牌跟着走
+        const artTop = n.art ? (n.obj.userData.artTop as THREE.Vector3 | undefined) : undefined;
+        if (artTop) n.tag.position.copy(artTop);
         const base = n.tag.userData.base as THREE.Vector2;
         const k = this.hoverTag === n.slot.id ? 1.15 : 1;
         n.tag.scale.set(base.x * k, base.y * k, 1);
@@ -1298,6 +1304,11 @@ export class RoomScene {
     if (this.layout) this.layout.pos = { ...this.layout.pos, [m.n.slot.id]: m.pos };
     this.place(m.n, m.pos);
     this.ev.onMoved?.(m.n.slot.id, m.pos);
+  }
+
+  /** 只给测试用（开发服务器上 window.__room）：让助手站到屋里的 (x, z) */
+  testPet(x: number, z: number) {
+    this.pet?.testPlace(x, z);
   }
 
   dispose() {

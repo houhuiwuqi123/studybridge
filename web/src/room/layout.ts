@@ -173,7 +173,7 @@ export interface HouseStyle {
   trim: string;
 }
 export const HOUSES: HouseStyle[] = [
-  { id: 'cottage', name: '暖木小屋', unlock: 0, swatch: '#a0603a', outer: '#efd6b0', roof: '#b0683e', roofEdge: '#7a4a2a', base: '#b8a58c', trim: '#9a6438' },
+  { id: 'cottage', name: '暖木小屋', unlock: 0, swatch: '#a0603a', outer: '#efd6b0', roof: '#9c6a48', roofEdge: '#7a4a2a', base: '#b8a58c', trim: '#87593a' },
   { id: 'cream', name: '奶油小屋', unlock: 0, swatch: '#e8604c', outer: '#f6e7cf', roof: '#e8604c', roofEdge: '#c94a37', base: '#c9b8a0', trim: '#fffaf0' },
   { id: 'mint', name: '薄荷小屋', unlock: 0, swatch: '#3fb5a8', outer: '#e3f4ec', roof: '#3fb5a8', roofEdge: '#2e8f84', base: '#b9c9bd', trim: '#fffaf0' },
   { id: 'blue', name: '蓝白小屋', unlock: 40, swatch: '#4a90d9', outer: '#f4f8fc', roof: '#4a90d9', roofEdge: '#2f6fb3', base: '#b8c4d2', trim: '#ffffff' },

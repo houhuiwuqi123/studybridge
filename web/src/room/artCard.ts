@@ -7,7 +7,8 @@ import * as THREE from 'three';
  * 贴在一张“永远正对镜头”的卡片上，看起来就和立体的一样。
  *
  * 深度：正交镜头里，卡片沿视线前后挪不改变它在屏幕上的样子，所以把卡片放在家具“离镜头最近的那个地面角”的深度上（再往前一点留给脚下的阴影）：
- *   - 墙、地板都在它后面，切不到图；
+ *   - 卡片竖直立着（只转水平方向、正对镜头，高度按镜头俯角拉长补回来）：高的家具（书架）顶上不会往后倒进后墙被切掉（2026-12-21 真机评审）；
+ *   - 底边抬到地板上面，脚下的阴影不被地板切掉；
  *   - 助手站在家具前面（更近）就挡住家具，躲到家具后面就被挡住，和等距游戏的前后关系一样。
  * 点选：卡片是个长方形，透明的地方不算点到（按图的不透明度判断）。
  */
@@ -66,27 +67,41 @@ export function artHit(card: THREE.Object3D, uv: THREE.Vector2 | undefined) {
   return m.a[y * m.w + x] / 255 >= HIT_ALPHA;
 }
 
-/** 便签纸“今日任务”的贴图（和 catalog 里 3D 书桌上的一样） */
-function noteTexture(font: string) {
+/** 便签画多大、能点多大（书屋单位）：画 0.6，四周透明的一圈也算点到，点的范围 0.8（≥ 48pt） */
+const NOTE_DRAW = 0.6;
+const NOTE_HIT = 0.8;
+
+/** 便签纸的贴图：只画横线和一个红对勾，“今日任务”由名字牌、任务条说（字太小看不清，真机评审） */
+function noteTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 160;
   const ctx = c.getContext('2d')!;
+  const m = (160 * (1 - NOTE_DRAW / NOTE_HIT)) / 2; // 透明的一圈
+  const s = 160 - m * 2;
+  ctx.translate(m, m);
   ctx.fillStyle = '#ffe27a';
-  ctx.fillRect(0, 0, 160, 160);
+  ctx.beginPath();
+  ctx.roundRect(0, 0, s, s, 8);
+  ctx.fill();
   ctx.fillStyle = '#f2c94c';
-  ctx.fillRect(0, 0, 160, 22);
-  ctx.fillStyle = '#d0453a';
-  ctx.font = `bold 34px ${font}`;
-  ctx.textAlign = 'center';
-  ctx.fillText('今日任务', 80, 64);
+  ctx.fillRect(0, 0, s, s * 0.16);
   ctx.strokeStyle = '#c9a64a';
   ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
   for (let i = 0; i < 3; i++) {
     ctx.beginPath();
-    ctx.moveTo(26, 94 + i * 22);
-    ctx.lineTo(134, 94 + i * 22);
+    ctx.moveTo(s * 0.4, s * (0.4 + i * 0.18));
+    ctx.lineTo(s * 0.86, s * (0.4 + i * 0.18));
     ctx.stroke();
   }
+  ctx.strokeStyle = '#d0453a';
+  ctx.lineWidth = 8;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(s * 0.1, s * 0.52);
+  ctx.lineTo(s * 0.18, s * 0.62);
+  ctx.lineTo(s * 0.32, s * 0.4);
+  ctx.stroke();
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -96,9 +111,10 @@ function noteTexture(font: string) {
  * 搭一件插画家具：返回的组和 3D 家具一样放进场景（位置、朝向由 RoomScene.place 定），
  * 每帧调 updateArtCard 让卡片正对镜头。图读不出来时调 onFail（RoomScene 换回 3D 积木）
  */
-export function buildArtCard(def: ArtDef, font: string, onFail: () => void) {
+export function buildArtCard(def: ArtDef, onFail: () => void) {
   const g = new THREE.Group();
-  const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0 });
+  // 不走色调映射：图本身就是最后的颜色（映射一遍会更橙更暗，真机评审）
+  const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0, toneMapped: false });
   const card = new THREE.Mesh(new THREE.PlaneGeometry(def.w / def.ppu, def.h / def.ppu), mat);
   card.userData.artSrc = def.src;
   card.userData.artCard = true;
@@ -117,8 +133,7 @@ export function buildArtCard(def: ArtDef, font: string, onFail: () => void) {
     () => onFail(),
   );
   if (def.note) {
-    const s = 0.5;
-    const note = new THREE.Mesh(new THREE.PlaneGeometry(s, s), new THREE.MeshBasicMaterial({ map: noteTexture(font), transparent: true, depthWrite: false }));
+    const note = new THREE.Mesh(new THREE.PlaneGeometry(NOTE_HIT, NOTE_HIT), new THREE.MeshBasicMaterial({ map: noteTexture(), transparent: true, depthWrite: false, toneMapped: false }));
     note.userData.note = true;
     note.userData.artNote = true;
     note.renderOrder = 1; // 和书桌同深度：画在书桌后面
@@ -134,6 +149,11 @@ const _b = new THREE.Vector3();
 const _p = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _c = new THREE.Vector3();
+const _h = new THREE.Vector3();
+const _n = new THREE.Vector3();
+const _m = new THREE.Matrix4();
+const _w = new THREE.Quaternion();
+const UP = new THREE.Vector3(0, 1, 0);
 
 /**
  * 卡片正对镜头、按图上的地面中心对齐、放到最近地面角的深度。
@@ -145,6 +165,8 @@ export function updateArtCard(g: THREE.Group, camera: THREE.Camera, fw: number, 
   const back = _c.set(0, 0, 1).applyQuaternion(camera.quaternion); // 从场景指向镜头
   _r.set(1, 0, 0).applyQuaternion(camera.quaternion);
   _u.set(0, 1, 0).applyQuaternion(camera.quaternion);
+  // 竖直往上 1 单位在屏幕上只有 cos(俯角) 高：卡片竖着立，高度要拉长 1 / cos 才和画的一样
+  const lift = Math.max(0.2, _u.y);
   g.updateMatrixWorld();
   g.getWorldPosition(_b);
   // 最近的地面角离地面中心多近（沿视线）：占地四个角里挑最大的
@@ -155,6 +177,13 @@ export function updateArtCard(g: THREE.Group, camera: THREE.Camera, fw: number, 
       near = Math.max(near, _p.dot(back));
     }
   near += SHADOW_MARGIN;
+  // 地面中心往镜头挪 near，会被抬高 near·sin(俯角)；图上地面中心以下的部分（脚下阴影）要整个在地板上面
+  const below = (def.h - def.base[1]) / def.ppu;
+  if (fw > 0 && back.y > 0.05) near = Math.max(near, below / (lift * back.y) + 0.02);
+  // 卡片的朝向：水平向右是屏幕向右，竖直向上是世界向上，正面朝镜头那边
+  _h.copy(_r).setY(0).normalize();
+  _n.crossVectors(_h, UP);
+  _w.setFromRotationMatrix(_m.makeBasis(_h, UP, _n));
   // 图中心相对地面中心在屏幕上的偏移（单位）
   const ox = (def.w / 2 - def.base[0]) / def.ppu;
   const oy = (def.base[1] - def.h / 2) / def.ppu;
@@ -164,16 +193,20 @@ export function updateArtCard(g: THREE.Group, camera: THREE.Camera, fw: number, 
     let x = ox;
     let y = oy;
     let extra = 0;
+    m.scale.set(1, 1 / lift, 1);
     if (m.userData.artNote && def.note) {
       x = (def.note[0] - def.base[0]) / def.ppu;
       y = (def.base[1] - def.note[1]) / def.ppu;
       extra = 0.02;
     }
-    _p.copy(_b).addScaledVector(_r, x).addScaledVector(_u, y).addScaledVector(back, near + extra);
+    _p.copy(_b).addScaledVector(back, near + extra).addScaledVector(_h, x).addScaledVector(UP, y / lift);
     m.position.copy(g.worldToLocal(_p));
-    m.quaternion.copy(_q).multiply(camera.quaternion);
-    if (m.userData.artNote) m.rotateZ(0.12);
+    m.quaternion.copy(_q).multiply(_w);
+    if (m.userData.artNote) m.rotateZ(0.08);
   }
+  // 名字牌放在图的最高点再往上一点（屏幕上 0.3 单位）
+  const top = (g.userData.artTop ??= new THREE.Vector3()) as THREE.Vector3;
+  top.copy(_b).addScaledVector(back, near).addScaledVector(_h, ox).addScaledVector(UP, (def.base[1] / def.ppu + 0.3) / lift);
 }
 
 /** 白天 / 傍晚 / 夜里给插画染个色（图本身画的是白天的光） */

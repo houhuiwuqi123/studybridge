@@ -264,6 +264,25 @@ function tv(cabinet: string, body: string, screenA: string) {
   };
 }
 
+/** 奶油色圆角字母块（单词宝箱上浮着的） */
+function letterTex(ch: string, ink: string) {
+  return canvasTex(96, 96, (ctx, w, h) => {
+    ctx.fillStyle = 'rgba(122,74,42,0.25)';
+    ctx.beginPath();
+    ctx.roundRect(8, 12, w - 16, h - 16, 18);
+    ctx.fill();
+    ctx.fillStyle = '#fffaf0';
+    ctx.beginPath();
+    ctx.roundRect(8, 6, w - 16, h - 16, 18);
+    ctx.fill();
+    ctx.fillStyle = ink;
+    ctx.font = `900 54px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ch, w / 2, h / 2 - 2);
+  });
+}
+
 function chest(box: string, lidColor: string, band: string) {
   return () => {
     const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1.4, 16, 1, false, 0, Math.PI), matOf(lidColor));
@@ -271,9 +290,10 @@ function chest(box: string, lidColor: string, band: string) {
     lid.position.set(0, 0.7, 0);
     lid.castShadow = true;
     const g = group(block(1.4, 0.7, 0.9, box, 0, 0, 0, 0.04), lid, block(0.14, 0.72, 0.92, band, -0.4, 0, 0, 0.02), block(0.14, 0.72, 0.92, band, 0.4, 0, 0, 0.02), block(0.22, 0.26, 0.06, band, 0, 0.42, 0.45));
+    // 盖子上方浮着三块字母积木（2026-12-21 真机评审：原来是纯黑细字，像调试没删的）
     ['A', 'B', 'C'].forEach((ch, i) => {
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex(ch, 96), transparent: true }));
-      sp.scale.set(0.42, 0.42, 1);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: letterTex(ch, ['#e0775a', '#4a90d9', '#5bb36a'][i]), transparent: true, toneMapped: false }));
+      sp.scale.set(0.36, 0.36, 1);
       sp.position.set(-0.4 + i * 0.4, 1.5 + (i % 2) * 0.2, 0);
       sp.userData.bob = i;
       g.add(sp);
@@ -293,10 +313,21 @@ function honorBoard(frame: string, bg: string, ink: string, dots: string) {
       ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = dots;
       for (let i = 0; i < 260; i++) ctx.fillRect((i * 97) % w, (i * 61) % h, 3, 3);
-      ctx.font = `800 34px ${FONT}`;
-      ctx.fillStyle = ink;
       ctx.textAlign = 'center';
-      ctx.fillText(icons.length ? '我的勋章' : '得到勋章会挂在这里', w / 2, 46);
+      // 不印字（太小看不清，真机评审）：还没有勋章时画几个虚线圆圈当空位
+      if (!icons.length) {
+        ctx.strokeStyle = ink;
+        ctx.globalAlpha = 0.45;
+        ctx.lineWidth = 5;
+        ctx.setLineDash([12, 10]);
+        for (let i = 0; i < 4; i++) {
+          ctx.beginPath();
+          ctx.arc(w * (0.17 + i * 0.22), h * 0.5, 40, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+      }
       icons.forEach((ic, i) => {
         const cx = 52 + (i % 6) * 82;
         const cy = 120 + Math.floor(i / 6) * 120;
@@ -667,7 +698,7 @@ const S = (id: string, name: string, swatch: string, unlock: number, build: (dyn
  * 数字来自 art-work/room-illust/process.py 输出的 <名字>.art.json：图大小、脚下地面中心、每单位像素、家具高度；note 是书桌上“今日任务”便签的位置
  */
 const ART: Record<string, ArtDef> = {
-  desk: { src: `${import.meta.env.BASE_URL}room/desk.oak.webp`, w: 698, h: 750, base: [320.8, 580.8], ppu: 244.92, top: 1.9, note: [300, 300] },
+  desk: { src: `${import.meta.env.BASE_URL}room/desk.oak.webp`, w: 698, h: 750, base: [320.8, 580.8], ppu: 244.92, top: 1.9, note: [370, 285] },
   bookshelf: { src: `${import.meta.env.BASE_URL}room/bookshelf.oak.webp`, w: 515, h: 911, base: [232.1, 777.2], ppu: 244.92, top: 3.0 },
 };
 
@@ -727,7 +758,7 @@ export const SLOTS: Slot[] = [
   },
   {
     id: 'lamp', name: '灯', emoji: '💡', place: 'floor', x: -4.3, z: 2.0, w: 0.8, d: 0.8, glow: { color: 0xffd98a, intensity: 2.2, y: 2.3 },
-    styles: [S('yellow', '黄色落地灯', '#f5c542', 0, lamp('#f5c542', '#2c3e66')), S('mint', '薄荷落地灯', '#9fe0c8', 0, lamp('#9fe0c8', '#5a6b8a')), S('star', '星星夜灯', '#ffd84a', 150, starLamp)],
+    styles: [S('yellow', '黄色落地灯', '#f5c542', 0, lamp('#f5c542', '#7a4a2a')), S('mint', '薄荷落地灯', '#9fe0c8', 0, lamp('#9fe0c8', '#5a6b8a')), S('star', '星星夜灯', '#ffd84a', 150, starLamp)],
   },
   {
     id: 'toy', name: '玩具', emoji: '🧸', place: 'floor', x: 1.0, z: 1.0, rot: 3, w: 0.9, d: 0.9,
