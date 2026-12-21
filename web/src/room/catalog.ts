@@ -293,8 +293,9 @@ function chest(box: string, lidColor: string, band: string) {
     // 盖子上方浮着三块字母积木（2026-12-21 真机评审：原来是纯黑细字，像调试没删的）
     ['A', 'B', 'C'].forEach((ch, i) => {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: letterTex(ch, ['#e0775a', '#4a90d9', '#5bb36a'][i]), transparent: true, toneMapped: false }));
-      sp.scale.set(0.36, 0.36, 1);
-      sp.position.set(-0.4 + i * 0.4, 1.5 + (i % 2) * 0.2, 0);
+      sp.scale.set(0.32, 0.32, 1);
+      // 贴着盖子顶（盖顶约 1.15）浮，别飘到后面的皮球、地毯上去（box 测试 12-21）
+      sp.position.set(-0.36 + i * 0.36, 1.3 + (i % 2) * 0.1, 0);
       sp.userData.bob = i;
       g.add(sp);
     });
@@ -698,7 +699,7 @@ const S = (id: string, name: string, swatch: string, unlock: number, build: (dyn
  * 数字来自 art-work/room-illust/process.py 输出的 <名字>.art.json：图大小、脚下地面中心、每单位像素、家具高度；note 是书桌上“今日任务”便签的位置
  */
 const ART: Record<string, ArtDef> = {
-  desk: { src: `${import.meta.env.BASE_URL}room/desk.oak.webp`, w: 698, h: 750, base: [320.8, 580.8], ppu: 244.92, top: 1.9, note: [370, 285] },
+  desk: { src: `${import.meta.env.BASE_URL}room/desk.oak.webp`, w: 698, h: 750, base: [320.8, 580.8], ppu: 244.92, top: 1.9, note: [370, 285], lamp: [478, 122] },
   bookshelf: { src: `${import.meta.env.BASE_URL}room/bookshelf.oak.webp`, w: 515, h: 911, base: [232.1, 777.2], ppu: 244.92, top: 3.0 },
 };
 

@@ -21,31 +21,34 @@ const SKY_H = 22; // 镜头放平以后天空露得多，立高一些
 /** 飘落的东西在这个范围里（院子 + 房子周围，房子里面不下） */
 const BOX = { x0: -9, x1: 17, z0: -9, z1: 9, top: 9 };
 const inHouse = (x: number, z: number) => Math.abs(x) < 5.6 && Math.abs(z) < 5.6;
-/** 房子（含屋顶）多高 */
-const HOUSE_TOP = 8.5;
+/** 房子（含屋顶、屋檐、地台）多高、多宽（留点余量：雪片本身有大小） */
+const HOUSE_TOP = 9.5;
+const HOUSE_HALF = 6.4;
+/** 助手在哪（RoomScene 每帧给）：雪也不能落在它脸上（box 测试 12-21） */
+const pet = { on: false, x: 0, z: 0, y: 0 };
 /** 镜头方向（水平角、俯角），RoomScene 每帧给：用来判断一片雪是不是挡在房子前面 */
 const view = { sx: Math.SQRT1_2, sz: Math.SQRT1_2, tan: Math.tan((34 * Math.PI) / 180) };
 /**
  * 这片东西在屏幕上是不是盖在房子上（真机评审：雪不能落进屋里、盖住助手的脸）：
  * 从它往镜头的反方向看过去，看到地面之前有没有穿过房子
  */
-function overHouse(x: number, y: number, z: number) {
-  const s1 = y / view.tan; // 走多远（水平）落到地面
-  const s0 = Math.max(0, (y - HOUSE_TOP) / view.tan); // 走多远降到屋顶高度
+function overBox(x: number, y: number, z: number, cx: number, cz: number, half: number, bottom: number, top: number) {
+  const s1 = (y - bottom) / view.tan; // 走多远（水平）降到方块底
+  const s0 = Math.max(0, (y - top) / view.tan); // 走多远降到方块顶
   if (s1 <= s0) return false;
-  // 水平线段 (x,z) - s·(sx,sz)，s 在 [s0, s1]，和房子的方块（±5.6）有没有交点
+  // 水平线段 (x,z) - s·(sx,sz)，s 在 [s0, s1]，和方块（中心 cx,cz，半宽 half）有没有交点
   let lo = s0;
   let hi = s1;
   for (const [p, d] of [
-    [x, view.sx],
-    [z, view.sz],
+    [x - cx, view.sx],
+    [z - cz, view.sz],
   ]) {
     if (Math.abs(d) < 1e-6) {
-      if (Math.abs(p) >= 5.6) return false;
+      if (Math.abs(p) >= half) return false;
       continue;
     }
-    let a = (p - 5.6) / d;
-    let b = (p + 5.6) / d;
+    let a = (p - half) / d;
+    let b = (p + half) / d;
     if (a > b) [a, b] = [b, a];
     lo = Math.max(lo, a);
     hi = Math.min(hi, b);
@@ -53,6 +56,9 @@ function overHouse(x: number, y: number, z: number) {
   }
   return true;
 }
+/** 这片雪在屏幕上盖在房子或助手身上（y 从院子地面算） */
+const overHouse = (x: number, y: number, z: number) =>
+  overBox(x, y, z, 0, 0, HOUSE_HALF, 0, HOUSE_TOP) || (pet.on && overBox(x, y, z, pet.x, pet.z, 0.9, pet.y - 0.1, pet.y + 2.6));
 
 export class Ambience {
   readonly group = new THREE.Group();
@@ -261,10 +267,24 @@ export class Ambience {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    // 预乘透明度：画布透明处是黑的，不预乘会在边上混出一圈暗边；不走色调映射，白就是白
+    // 贴图按预乘透明度上传（画布透明处是黑的，不预乘会在边上混出一圈暗边），混合也按预乘算（ONE, 1-a）。
+    // 不能再开 premultipliedAlpha：那会让着色器再乘一遍透明度，雪芯变灰（12-21 box 测试量到暗圈）。不走色调映射，白就是白
     const tex = fallTex(f.kind);
     tex.premultiplyAlpha = true;
-    const mat = new THREE.PointsMaterial({ size: f.size * this.pixelRatio, map: tex, vertexColors: true, transparent: true, depthWrite: false, alphaTest: 0.05, premultipliedAlpha: true, toneMapped: false });
+    const mat = new THREE.PointsMaterial({
+      size: f.size * this.pixelRatio,
+      map: tex,
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+      alphaTest: 0.05,
+      toneMapped: false,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
+      blendSrcAlpha: THREE.OneFactor,
+      blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+    });
     this.fall = new THREE.Points(geo, mat);
     this.fall.userData.px = f.size;
     this.fall.frustumCulled = false;
@@ -324,6 +344,12 @@ export class Ambience {
   }
 
   // ---------------------------------------------------------------- 每帧
+  /** 助手站在哪（y 从院子地面算）；null：不管它 */
+  setPet(p: { x: number; z: number; y: number } | null) {
+    pet.on = !!p;
+    if (p) Object.assign(pet, p);
+  }
+
   /** 镜头的水平角、俯角（弧度）：判断雪是不是挡在房子前面 */
   setView(yaw: number, pitch: number) {
     view.sx = Math.sin(yaw);
@@ -346,7 +372,8 @@ export class Ambience {
         p[i * 3 + 2] += Math.cos(t * 1.1 + ph) * sway * 0.5 * dt;
         // 落到地上，或者飘进了房子（房子是剖开的，看得到里面）：从上面重新落
         if (p[i * 3 + 1] < GROUND + 0.02 || inHouse(p[i * 3], p[i * 3 + 2])) spawn(p, i, GROUND + BOX.top);
-        else if (this.fallKind === 'snow' && overHouse(p[i * 3], p[i * 3 + 1] - GROUND, p[i * 3 + 2])) p[i * 3 + 1] = -99; // 先藏起来，下一帧从上面重新落
+        // 刚从上面重新落的这一帧也要查（12-21 box 测试：屋里那一两片就是刚重落、还没查的）
+        if (this.fallKind === 'snow' && overHouse(p[i * 3], p[i * 3 + 1] - GROUND, p[i * 3 + 2])) p[i * 3 + 1] = -99; // 先藏起来，下一帧从上面重新落
       }
       a.needsUpdate = true;
     }

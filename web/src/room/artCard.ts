@@ -26,6 +26,26 @@ export interface ArtDef {
   top: number;
   /** 书桌上的“今日任务”便签贴在图上哪里（像素） */
   note?: [number, number];
+  /** 画上的灯泡在哪（像素）：傍晚、夜里在这里亮一团暖光（整张图被压暗时灯不能跟着暗，box 测试 12-21） */
+  lamp?: [number, number];
+}
+
+/** 灯光一团（中间暖白、往外淡成透明） */
+let glowTex: THREE.Texture | null = null;
+function glowTexture() {
+  if (glowTex) return glowTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,240,200,0.95)');
+  g.addColorStop(0.25, 'rgba(255,214,140,0.55)');
+  g.addColorStop(1, 'rgba(255,200,120,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  glowTex = new THREE.CanvasTexture(c);
+  glowTex.colorSpace = THREE.SRGBColorSpace;
+  return glowTex;
 }
 
 /** 卡片比最近的地面角再往镜头挪多少（书屋单位）：脚下的软阴影不被地板切掉 */
@@ -139,6 +159,13 @@ export function buildArtCard(def: ArtDef, onFail: () => void) {
     note.renderOrder = 1; // 和书桌同深度：画在书桌后面
     g.add(note);
   }
+  if (def.lamp) {
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    glow.userData.artGlow = true;
+    glow.renderOrder = 2;
+    glow.visible = false;
+    g.add(glow);
+  }
   g.userData.art = def;
   return g;
 }
@@ -198,6 +225,10 @@ export function updateArtCard(g: THREE.Group, camera: THREE.Camera, fw: number, 
       x = (def.note[0] - def.base[0]) / def.ppu;
       y = (def.base[1] - def.note[1]) / def.ppu;
       extra = 0.02;
+    } else if (m.userData.artGlow && def.lamp) {
+      x = (def.lamp[0] - def.base[0]) / def.ppu;
+      y = (def.base[1] - def.lamp[1]) / def.ppu;
+      extra = 0.04;
     }
     _p.copy(_b).addScaledVector(back, near + extra).addScaledVector(_h, x).addScaledVector(UP, y / lift);
     m.position.copy(g.worldToLocal(_p));
@@ -214,6 +245,13 @@ export function tintArtCard(g: THREE.Group, light: string) {
   const c = light === 'night' ? 0x7d7896 : light === 'dusk' ? 0xf0d2b4 : 0xffffff;
   g.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
-    if (m && (o as THREE.Mesh).isMesh) m.color.setHex(c);
+    if (!m || !(o as THREE.Mesh).isMesh) return;
+    // 灯光一团：白天不亮，傍晚淡一点，夜里最亮；不跟着染色
+    if (o.userData.artGlow) {
+      o.visible = light !== 'day';
+      m.opacity = light === 'night' ? 1 : 0.6;
+      return;
+    }
+    m.color.setHex(c);
   });
 }

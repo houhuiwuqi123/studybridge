@@ -481,7 +481,13 @@ export class RoomScene {
     }
     if (n.art) this.updateArt(n);
     if (n.tag) {
-      const top = new THREE.Box3().setFromObject(obj).max.y;
+      // 名字牌按家具本身的高度放：浮着的字母块（bob）不算（不然宝箱的名字牌飘到地毯中间去）
+      const box = new THREE.Box3();
+      obj.updateMatrixWorld(true);
+      obj.traverse((c) => {
+        if ((c as THREE.Mesh).isMesh && !c.userData.bob) box.expandByObject(c, true);
+      });
+      const top = box.isEmpty() ? obj.position.y + 1 : box.max.y;
       // 插画卡片：名字牌在图的最高点上面（updateArtCard 算好的）
       const artTop = n.art ? (obj.userData.artTop as THREE.Vector3 | undefined) : undefined;
       if (artTop) n.tag.position.copy(artTop);
@@ -928,7 +934,7 @@ export class RoomScene {
     this.nodes.forEach((n) => {
       if (n.art) this.updateArt(n);
       n.obj.children.forEach((c) => {
-        if (c.userData.bob !== undefined) c.position.y = 1.5 + (c.userData.bob % 2) * 0.2 + Math.sin(t * 2 + c.userData.bob) * 0.08;
+        if (c.userData.bob !== undefined) c.position.y = 1.3 + (c.userData.bob % 2) * 0.1 + (this.reduced ? 0 : Math.sin(t * 2 + c.userData.bob) * 0.05);
       });
       n.obj.traverse((c) => {
         if (c.userData.spin) c.rotation.y = t * 0.6;
@@ -947,6 +953,11 @@ export class RoomScene {
     if (this.pet) this.pet.update(dt);
     if (this.wobbles.length) this.stepWobbles(dt);
     if (this.roll) this.stepRoll(dt);
+    // 雪别落在助手脸上：告诉飘落层助手在哪（y 从院子地面算）
+    if (this.pet) {
+      const h = this.pet.headWorld();
+      this.amb.setPet({ x: h.x, z: h.z, y: h.y - 2.4 - GROUND });
+    } else this.amb.setPet(null);
     this.amb.update(dt, t);
     if (this.ring.visible) (this.ring.material as THREE.MeshBasicMaterial).opacity = 0.6 + Math.sin(t * 5) * 0.3;
     this.renderer.render(this.scene, this.camera);
