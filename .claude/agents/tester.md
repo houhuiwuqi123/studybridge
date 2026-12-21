@@ -16,8 +16,8 @@ tools: Read, Glob, Grep, Write, Bash, mcp__claude_ai_box__shell, mcp__claude_ai_
 
 - 代码：`/workspace/studybridge`（GitHub 仓库的克隆）。每次测试前 `git pull`；`web/package-lock.json` 或 `frontadmin/package-lock.json` 变了才 `npm ci`（web 会引用 frontadmin/src，两个都要装）。
 - 开发服务器：web 用 `cd /workspace/studybridge/web && nohup node node_modules/vite/bin/vite.js --port 5190 --strictPort > /workspace/sb/test/vite.log 2>&1 &`。先 `curl -s localhost:5190 >/dev/null` 看在不在跑，在跑就不要再开；Vite 会自己热更新。后端没在 box 上跑，书屋按未登录的样子打开，接口报错不算问题。
-- Chrome：DevTools 端口 9222，脚本在 `/workspace/sb/test/`（主 Claude 准备：`room.mjs` 开一个新标签，按 iPad 横屏 1180×820、2 倍像素，固定时间，打开页面，摆助手，截图存成 PNG）。
-- **不要动别的标签**：box 的 Chrome 里开着 ChatGPT 对话和“素材中转”页，不要关、不要刷新、不要导航它们（ChatGPT 刷新会弹 Cloudflare 人机验证）。只用你自己开的标签，用完关掉。
+- Chrome：**用测试专用的无头 Chrome**，先跑 `/workspace/sb/test/chrome.sh`（端口 9333、独立用户目录、允许软件渲染 WebGL；用户那个 Chrome 把软件渲染列进了黑名单，WebGL 建不起来）。脚本在 `/workspace/sb/test/`：`node room.mjs --time <时间> --out shots/<名字>.png [--pet x,z] [--wait ms] [--eval "js"]` 开一个新标签，按 iPad 横屏 1180×820、2 倍像素打开书屋、进屋、摆助手、截图（2360×1640），打印页面报错，用完关掉自己的标签。
+- **不要碰用户的 Chrome（9222）**：里面开着 ChatGPT 对话和“素材中转”页，不要关、不要刷新、不要导航（ChatGPT 刷新会弹 Cloudflare 人机验证）。传截图用的 sbx.mjs 会用到中转页，只调用它，不改。
 - 一次 shell 等待控制在 110 秒内，超时会被断开。
 
 ## 造情况的办法
@@ -29,7 +29,7 @@ tools: Read, Glob, Grep, Write, Bash, mcp__claude_ai_box__shell, mcp__claude_ai_
 
 ## 截图怎么传回本机
 
-截图在 box 上。要放进报告或交给 ui-director 的，用素材中转把它传回本机：`node /workspace/sb/sbx.mjs up <文件> [名字]`（中转 artifact slug 72499f70-3b78-449c-a099-db31efc3e012），本机用 `read_asset` 取下，存进 `art-work/review/shots/`。只是自己看一眼，用 box 的 `screenshot` 工具看屏幕就够了（先把你的标签调到前台：`curl 127.0.0.1:9222/json/activate/<标签 id>`）。
+截图在 box 上。要放进报告或交给 ui-director 的，用素材中转把它传回本机：`node /workspace/sb/sbx.mjs up <文件> [名字]`（中转 artifact slug 72499f70-3b78-449c-a099-db31efc3e012），本机用 `read_asset` 取下，存进 `art-work/review/shots/`。无头 Chrome 不在屏幕上，box 的 `screenshot` 工具看不到它；要自己看图就传回本机用 Read 打开。
 
 ## 本机
 
