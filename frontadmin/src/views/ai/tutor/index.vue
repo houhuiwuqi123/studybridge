@@ -84,6 +84,19 @@
                             </div>
                         </section>
                     </n-tab-pane>
+
+                    <!-- ================================================================ 讲课（2026-12-21 验收 S7：讲座模式开关从孩子的书上挪到这里） -->
+                    <n-tab-pane name="lesson" tab="📖 讲课">
+                        <section class="group">
+                            <div class="toggle">
+                                <div>
+                                    <b>讲座模式</b>
+                                    <p class="hint">立体书自己讲完、替孩子做每一步，不用孩子动手。适合先完整听一遍；用讲座模式讲完的课不算学过。平时建议关着，让孩子自己动手。</p>
+                                </div>
+                                <n-switch v-model:value="form.lecture_mode" />
+                            </div>
+                        </section>
+                    </n-tab-pane>
                 </n-tabs>
             </n-card>
 

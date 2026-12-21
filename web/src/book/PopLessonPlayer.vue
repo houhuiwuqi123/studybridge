@@ -1,7 +1,7 @@
 <template>
     <div class="pop-player" @pointerdown.capture="onPointer" @pointerup.capture="unlockFx">
         <StageView v-if="stage" ref="bookRef" :scene="stage" :art="lesson.stageArt" :title="lesson.title" :sub="sub" @ready="openBook" @tap="onTap" @swipe="onSwipe" />
-        <Book v-else ref="bookRef" :cover-color="coverColor" :captions="captions" :picture="picture" @open="openBook" @tap="onTap" @swipe="onSwipe">
+        <Book v-else ref="bookRef" :cover-color="coverColor" :captions="captions" :picture="picture" :nudge-dir="runner.st.nudgeView" @open="openBook" @tap="onTap" @swipe="onSwipe">
             <template #cover>
                 <div class="cover">
                     <div class="cover-stars">✦ ✧ ✦</div>
@@ -20,6 +20,14 @@
             <span v-if="(picture || stage) && runner.st.bag.length" class="tab bag" :title="runner.st.bag.map((x) => x.name).join('、')">
                 🎒<i v-for="x in runner.st.bag" :key="x.name">{{ x.emoji }}</i>
             </span>
+        </div>
+        <!-- 孩子自己的学习助手：在书的右下角陪着，讲话时轻轻晃，孩子卡住时冒出提醒（2026-12-21 S9） -->
+        <div v-if="buddy && runner.st.lesson" class="buddy" :class="{ talk: runner.st.phase === 'say', call: !!runner.st.remind }" aria-hidden="true">
+            <transition name="pop">
+                <span v-if="runner.st.remind" class="buddy-tip">{{ runner.st.remind }}</span>
+            </transition>
+            <img v-if="buddyImage" class="buddy-face" :src="buddyImage" alt="" />
+            <span v-else class="buddy-face">{{ buddy }}</span>
         </div>
         <GotCard :item="runner.st.justGot" @close="runner.closeGot()" />
         <FxLayer ref="fxRef" />
@@ -47,13 +55,17 @@ const StageView = defineAsyncComponent(() => import('./stage/StageView.vue'));
  * 讲完最后一页 → done（接着回到原来的页面做小检查）；中途合上 → close
  */
 /** homework：带上书里自带的作业页，做完作业才算讲完（课本）；不带就讲完最后一页结束（星辰学院回去做小检查） */
-const props = withDefaults(defineProps<{ lesson: PopLesson; coverColor?: string; emoji?: string; sub?: string; helper?: string; voice?: string; homework?: boolean }>(), {
+/** buddy / buddyImage：书角上孩子自己的学习助手（表情 / 自定义形象图片）；lecture：家长开了讲座模式 */
+const props = withDefaults(defineProps<{ lesson: PopLesson; coverColor?: string; emoji?: string; sub?: string; helper?: string; voice?: string; homework?: boolean; buddy?: string; buddyImage?: string; lecture?: boolean }>(), {
     coverColor: '#2c3e66',
     emoji: '📖',
     sub: '',
     helper: '🦉',
     voice: '',
     homework: false,
+    buddy: '',
+    buddyImage: '',
+    lecture: false,
 });
 const emit = defineEmits<{ done: []; close: [] }>();
 
@@ -110,6 +122,7 @@ let lastPt = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
 function onPointer(e: PointerEvent) {
     lastPt = { x: e.clientX, y: e.clientY };
     unlockFx(); // iPad 要点过屏幕才能出声
+    runner.poke(); // 孩子动了：不用提醒
 }
 function playFx(kind: Fx) {
     fxRef.value?.burst(kind, lastPt.x, lastPt.y);
@@ -145,6 +158,7 @@ async function openBook() {
     opening = true;
     await b.open(pages.value[0]);
     opening = false;
+    if (props.lecture) runner.setMode('lecture');
     runner.start(props.lesson);
 }
 function onTap(item: { id?: string }) {
@@ -152,6 +166,14 @@ function onTap(item: { id?: string }) {
 }
 function onSwipe(dir: 1 | -1) {
     const st = runner.st;
+    // 这一页还没讲完（以前也没讲完过）：往后滑不翻，提醒先做完（2026-12-21 S4）；往回翻照常
+    if (dir === 1 && st.si < props.lesson.spreads.length && !runner.canTurn()) {
+        showHint('先做完这一步哦');
+        const b = bookRef.value;
+        const t = st.task;
+        if (b && t && 'id' in t) void b.hop(t.id).catch(() => undefined);
+        return;
+    }
     if (dir === 1 && st.si < pages.value.length - 1) void runner.nextSpread();
     else if (dir === 1 && st.phase === 'end') void runner.nextSpread();
     else if (dir === -1 && st.si > 0) void runner.prevSpread();
@@ -191,6 +213,60 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.buddy {
+    position: fixed;
+    right: max(18px, env(safe-area-inset-right));
+    bottom: max(96px, calc(env(safe-area-inset-bottom) + 84px));
+    z-index: 21;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    pointer-events: none;
+}
+.buddy-face {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 40px;
+    object-fit: cover;
+    background: #fbf5e9;
+    box-shadow:
+        0 3px 0 #e2d2b4,
+        0 8px 18px rgba(40, 25, 10, 0.3);
+}
+.buddy.talk .buddy-face {
+    animation: buddy-talk 0.9s ease-in-out infinite;
+}
+.buddy.call .buddy-face {
+    animation: buddy-call 1.6s ease-in-out infinite;
+}
+.buddy-tip {
+    max-width: min(280px, 60vw);
+    padding: 10px 14px;
+    border-radius: 16px 16px 4px 16px;
+    background: #fff;
+    color: #4a3524;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.5;
+    box-shadow: 0 6px 16px rgba(40, 25, 10, 0.25);
+}
+@keyframes buddy-talk {
+    0%, 100% { transform: rotate(0); }
+    25% { transform: rotate(-6deg); }
+    75% { transform: rotate(6deg); }
+}
+@keyframes buddy-call {
+    0%, 100% { transform: translateY(0); }
+    30% { transform: translateY(-10px); }
+    55% { transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .buddy .buddy-face { animation: none !important; }
+}
 .pop-player {
     position: fixed;
     inset: 0;

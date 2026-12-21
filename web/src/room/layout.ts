@@ -44,6 +44,8 @@ export interface Theme {
   draw: Draw;
   /** 换成别的颜色时怎么画（同一个花样，底色换成 c） */
   paint: (c: string) => Draw;
+  /** 插画贴图（2026-12-21，art-work/room-illust/texture.py，无缝平铺）：有就用图，不能换颜色；读不出来用 draw */
+  img?: string;
 }
 type Draw = (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
 
@@ -95,6 +97,8 @@ const stars = (a: string, b: string) => (ctx: CanvasRenderingContext2D, w: numbe
 };
 
 export const WALLS: Theme[] = [
+  // 插画墙纸（2026-12-21 书屋改插画风，设计总监评审通过）：奶油色底、淡淡的鼠尾草绿小叶子
+  { id: 'leaf', name: '小叶子', unlock: 0, swatch: '#fbefdc', draw: plain('#fbefdc'), paint: (c) => plain(c), img: 'room/wall.cream.webp' },
   // 暖木小屋（图1 的样子）：手抹的暖色灰泥
   { id: 'plaster', name: '暖灰泥', unlock: 0, swatch: '#f0d3ad', draw: plaster('#f0d3ad'), paint: (c) => plaster(c) },
   { id: 'lilac', name: '小圆点', unlock: 0, swatch: '#c9b3ea', draw: dots('#cdb8ee', '#dccbf5'), paint: (c) => dots(c, accent(c)) },
@@ -136,6 +140,8 @@ const tiles = (a: string, b: string) => (ctx: CanvasRenderingContext2D, w: numbe
 };
 
 export const FLOORS: Theme[] = [
+  // 插画地板（2026-12-21）：浅色原木，比家具浅一档，家具轮廓才清楚（STYLE.md 第 2 节）
+  { id: 'paleoak', name: '浅橡木', unlock: 0, swatch: '#dfb68d', draw: planks('#dfb68d', '#c9a074'), paint: (c) => planks(c, tone(c, -0.12)), img: 'room/floor.oak.webp' },
   { id: 'warm', name: '暖木宽板', unlock: 0, swatch: '#c98a55', draw: warmPlanks('#c98a55', '#7a4a2a'), paint: (c) => warmPlanks(c, tone(c, -0.45)) },
   { id: 'oak', name: '木地板', unlock: 0, swatch: '#e6c08a', draw: planks('#e6c08a', '#d3a96f'), paint: (c) => planks(c, tone(c, -0.12)) },
   { id: 'walnut', name: '深木地板', unlock: 0, swatch: '#b07a4f', draw: planks('#b98459', '#9f6b43'), paint: (c) => planks(tone(c, -0.15), tone(c, -0.3)) },
@@ -206,7 +212,7 @@ export const LIGHTS: { id: Layout['light']; name: string; emoji: string }[] = [
 
 /** 第一次打开的书屋：每件家具用第一个款式 */
 export function defaultLayout(): Layout {
-  return { v: 2, wall: 'plaster', floor: 'warm', wallColor: '', floorColor: '', house: 'cottage', yard: 'spring', light: 'day', styles: {}, pos: {} };
+  return { v: 2, wall: 'leaf', floor: 'paleoak', wallColor: '', floorColor: '', house: 'cottage', yard: 'spring', light: 'day', styles: {}, pos: {} };
 }
 
 const pickId = <T extends { id: string }>(list: T[], id: unknown, def: string) => (list.some((t) => t.id === id) ? (id as string) : def);

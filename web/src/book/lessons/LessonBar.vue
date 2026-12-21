@@ -7,6 +7,7 @@
                 <button
                     type="button"
                     class="peek-btn"
+                    :class="{ nudge: st.nudge }"
                     title="按住看看图，松手回来"
                     @pointerdown.prevent="peekOn"
                     @pointerup="peekOff"
@@ -22,7 +23,7 @@
                         v-for="(o, i) in st.ask.options"
                         :key="i"
                         class="opt"
-                        :class="{ right: (st.revealed || st.picked === st.ask.answer) && i === st.ask.answer, wrong: st.picked === i && i !== st.ask.answer }"
+                        :class="st.ask.guess ? { picked: st.picked === i } : { right: (st.revealed || st.picked === st.ask.answer) && i === st.ask.answer, wrong: st.picked === i && i !== st.ask.answer }"
                         @click="runner.pick(i)"
                     >
                         <span class="no">{{ i + 1 }}</span>
@@ -41,7 +42,8 @@
             <div v-if="st.task && st.mode === 'interactive'" class="task" data-hit="1">
                 <span class="hand">👆</span>
                 <b>{{ st.taskHint || st.task.hint }}</b>
-                <button class="paper-btn ghost small" @click="runner.help()">帮我做</button>
+                <!-- 孩子试过一次或 8 秒没动才出现；20 秒没动亮起来轻轻跳（2026-12-21 S1、S2） -->
+                <button v-if="st.helpReady" class="paper-btn ghost small help" :class="{ nudge: st.nudge }" @click="runner.help()">帮我做</button>
             </div>
         </transition>
 
@@ -69,10 +71,6 @@
                 <button class="icon" title="上一步" @click="runner.prevStep()">⏮</button>
                 <button class="icon big" :title="st.playing ? '暂停' : '继续'" @click="st.playing ? runner.pause() : runner.resume()">{{ st.playing ? '⏸' : '▶' }}</button>
                 <button class="icon" title="下一步" @click="runner.nextStep()">⏭</button>
-                <div class="mode">
-                    <button :class="{ on: st.mode === 'interactive' }" @click="runner.setMode('interactive')">互动</button>
-                    <button :class="{ on: st.mode === 'lecture' }" @click="runner.setMode('lecture')">讲座</button>
-                </div>
                 <button class="icon" :title="st.muted ? '打开声音' : '静音'" @click="runner.toggleMute()">{{ st.muted ? '🔇' : '🔊' }}</button>
             </div>
         </div>
@@ -86,7 +84,8 @@ import ViewsGrid from '../pages/ViewsGrid.vue';
 import type { Runner } from './runner';
 
 /**
- * 讲课时屏幕下方的纸条：字幕、上一步 / 暂停 / 下一步、互动 / 讲座、静音；上面浮着提问卡和动手任务。
+ * 讲课时屏幕下方的纸条：字幕、上一步 / 暂停 / 下一步、静音；上面浮着提问卡和动手任务。
+ * 讲座模式的开关不在这里（2026-12-21 S7：家长在学习助手设置的“讲课”里开）。
  * compact（图画书）：字印在书页底下，这里只剩右上角一排按钮；floatSay：书转着看、页上的字看不清时，屏幕下面浮一条字幕
  */
 const props = defineProps<{ runner: Runner; avatar: string; compact?: boolean; floatSay?: boolean }>();
@@ -110,6 +109,24 @@ watch(
 </script>
 
 <style scoped>
+/* 20 秒没动：轻轻跳、亮一圈（每 1.6 秒一下，不闪） */
+.nudge {
+    animation: nudge 1.6s ease-in-out infinite;
+    box-shadow:
+        0 0 0 3px #f5c542,
+        0 6px 16px rgba(245, 197, 66, 0.45) !important;
+}
+@keyframes nudge {
+    0%, 100% { transform: translateY(0); }
+    30% { transform: translateY(-6px); }
+    55% { transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .nudge { animation: none; }
+}
+.opt.picked {
+    outline: 3px solid var(--blue);
+}
 .lesson-ui {
     position: fixed;
     left: 0;

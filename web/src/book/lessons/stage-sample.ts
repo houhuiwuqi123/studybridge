@@ -45,6 +45,17 @@ export const stageSampleLesson: PopLesson = {
       items: KIDS('操场中间'),
       steps: [
         { who: 'xiaoming', say: '今天是星期一，我们要在操场上升国旗啦！', acts: [{ op: 'move', id: 'xiaoming', to: [at('升旗台前', -2.6).x, at('升旗台前', -2.6).y], ms: 1800, walk: true }] },
+        // 2026-12-21 验收 S6：先让孩子自己找到国旗，再由小红说出它的名字（找一找只找国旗）
+        {
+          say: '升国旗，先要找到国旗。国旗在哪里？帮小星在画面里点一点。',
+          task: {
+            type: 'find',
+            hint: '找一找，点一点',
+            who: 'xiaoxing',
+            things: Object.entries(SC.props).map(([id, word]) => ({ id, word })),
+            asks: ['place.flag'],
+          },
+        },
         {
           who: 'xiaohong',
           say: '看，旗杆上飘着的就是五星红旗。',
@@ -54,28 +65,18 @@ export const stageSampleLesson: PopLesson = {
             { op: 'move', id: 'xiaoxing', to: [at('升旗台前', 2.6, 0.2).x, at('升旗台前', 2.6, 0.2).y], ms: 1400, walk: true },
           ],
         },
-        { who: 'xiaoxing', say: '校园里还有好多东西，我们一起来认一认吧！', acts: [{ op: 'hop', id: 'xiaoxing' }] },
-        {
-          say: '小星要找几样东西，帮他在画面里点一点。',
-          task: {
-            type: 'find',
-            hint: '找一找，点一点',
-            who: 'xiaoxing',
-            things: Object.entries(SC.props).map(([id, word]) => ({ id, word })),
-            asks: ['place.flag', 'place.school', 'place.tree'],
-          },
-        },
         {
           say: '升国旗的时候，我们应该怎么做？',
           ask: {
             q: '升国旗的时候，我们应该怎么做？',
             options: [
-              { asset: 'emoji:🙋', text: '立正敬礼' },
-              { asset: 'emoji:🏃', text: '到处跑' },
-              { asset: 'emoji:📢', text: '大声喊叫' },
+              { asset: 'emoji:🧍', text: '立正站好，看着国旗' },
+              { asset: 'emoji:🏃', text: '跑来跑去' },
+              { asset: 'emoji:📢', text: '大声说话' },
             ],
             answer: 0,
-            explain: '升国旗时要站好、立正、行注目礼。',
+            // 一年级新生还不是少先队员，行注目礼（不是队礼）
+            explain: '升国旗时要立正站好，眼睛看着国旗，这叫注目礼。',
             wrong: [null, { say: '升国旗的时候可不能跑来跑去哦。' }, { say: '升国旗的时候要安安静静的。' }],
           },
         },
@@ -91,8 +92,8 @@ export const stageSampleLesson: PopLesson = {
         { kind: 'flap', id: 'card56', ...at('操场中间', 4.5, 0.5), w: 105, h: 85, cover: '猜一猜', color: '#f6c453', under: { t: 'title', text: '56 个民族', sub: '是一家' } },
       ],
       steps: [
-        { who: 'xiaoming', say: '咦，来了好多小朋友，穿得都不一样。他们是从外国来的吗？', acts: NATIONS.map((_, i) => ({ op: 'show' as const, id: `n${i}` })) },
-        { who: 'xiaohong', say: '不是哦，他们都是中国人，只是民族不一样。', acts: [{ op: 'hop', id: 'n1' }] },
+        { who: 'xiaoming', say: '咦，来了好多小朋友，衣服真漂亮，都不一样！', acts: NATIONS.map((_, i) => ({ op: 'show' as const, id: `n${i}` })) },
+        { who: 'xiaohong', say: '他们和我们一样，都是中国人，只是民族不一样。', acts: [{ op: 'hop', id: 'n1' }] },
         { who: 'xiaoxing', say: '我国一共有多少个民族呢？答案藏在这张卡片里。', acts: [{ op: 'hop', id: 'card56' }] },
         { say: '点一点卡片，打开看看。', task: { type: 'open', id: 'card56', hint: '打开卡片' } },
         { who: 'xiaoxing', say: '五十六个民族，就像一个大家庭。', acts: [{ op: 'hop', id: 'n3' }, { op: 'hop', id: 'n5' }] },
@@ -100,7 +101,13 @@ export const stageSampleLesson: PopLesson = {
         { who: 'n2', say: '扎西德勒！我是藏族小朋友，我也是中国人！', acts: [{ op: 'hop', id: 'n2' }] },
         {
           say: '我国有多少个民族？',
-          ask: { q: '我国有多少个民族？', options: [{ text: '6 个' }, { text: '56 个' }, { text: '50 个' }], answer: 1, explain: '我国有 56 个民族，大家都是中国人。' },
+          ask: {
+            q: '我国有多少个民族？',
+            options: [{ text: '6 个' }, { text: '56 个' }, { text: '50 个' }],
+            answer: 1,
+            explain: '我国有 56 个民族，大家都是中国人。',
+            wrong: [{ say: '6 个太少啦，打开卡片再看看。' }, null, { say: '差一点点，再看看卡片上的数。' }],
+          },
         },
         { say: '得到一张民族团结卡！', acts: [{ op: 'gain', emoji: '👫', name: '民族团结卡' }] },
       ],
@@ -127,8 +134,12 @@ export const stageSampleLesson: PopLesson = {
             ],
             answer: 1,
             explain: '高高兴兴、连起来读，才读得出自豪。',
+            wrong: [{ say: '慢慢拖长音，听起来没精神哦。' }, null, { say: '太小声啦，别人听不见我们的自豪。' }],
           },
         },
+        // 孩子自己读一次（不用语音识别，先给孩子一个开口的机会）
+        { who: 'xiaoxing', say: '轮到你啦！高高兴兴地大声说：我是中国人！说完点一点小喇叭。', task: { type: 'tap', id: 'speaker', hint: '说完点一点小喇叭' } },
+        { who: 'xiaoxing', say: '读得真响亮！', acts: [{ op: 'hop', id: 'speaker' }] },
         {
           say: '我们一起大声说：我是中国人！',
           acts: [
@@ -142,9 +153,8 @@ export const stageSampleLesson: PopLesson = {
     },
   ],
   homework: [
-    { type: 'choice', stem: '下面哪个是“中国”这个词语？', options: ['中国', '中果', '中过'], answer: 0, explain: '“中国”这样写。' },
-    { type: 'choice', stem: '我国有多少个民族？', options: ['6 个', '56 个', '50 个'], answer: 1, explain: '我国有 56 个民族。' },
-    { type: 'judge', stem: '少数民族的小朋友不是中国人。', answer: 0, explain: '56 个民族的小朋友都是中国人。' },
+    { type: 'judge', stem: '我们的国旗是五星红旗。', answer: 1, explain: '对，我们的国旗是五星红旗。' },
+    { type: 'judge', stem: '升国旗时可以跑来跑去、大声说话。', answer: 0, explain: '升国旗时要立正站好，眼睛看着国旗。' },
     { type: 'judge', stem: '朗读“我是中国人”要读出自豪、高兴的语气。', answer: 1, explain: '对，要读出感情。' },
   ],
 };

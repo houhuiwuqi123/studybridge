@@ -115,6 +115,8 @@ export interface TutorConfig {
   antics: boolean;
   /** 督促的严格程度：0 温和 / 1 适中 / 2 严格，影响多晚、多久不动开始督促以及督促的频率 */
   strictness: 0 | 1 | 2;
+  /** 孩子端立体书用讲座模式（书自己讲、替孩子做）；默认关，孩子的书上没有这个开关（2026-12-21） */
+  lecture_mode?: boolean;
 }
 /** 每个孩子有自己的学习助手（形象、名字、声音、督促程度都可以不一样）；没设置过的孩子用默认设置 */
 export const getTutorConfig = (child_id: number) => get<TutorConfig>('ai/tutor/config', { child_id });

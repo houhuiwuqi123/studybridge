@@ -37,6 +37,7 @@ const CANCEL = Symbol('cancel');
 const PRAISE = ['做到了！', '真棒！', '太厉害了！', '对啦！'];
 const RIGHT = ['答对啦！', '完全正确！', '你真会观察！'];
 const FOUND = ['找到啦！', '对啦！', '真会找！'];
+const GUESSED = '你猜好啦，我们掀开看看！';
 
 /**
  * 立体书讲课：一步一步讲（朗读 + 字幕），纸片跟着动；
@@ -80,7 +81,53 @@ export function useRunner(
     justGot: null as { emoji: string; name: string } | null,
     /** 提问卡上的一句：选错时为什么不对 */
     note: '',
+    /** “帮我做”出现了没有（2026-12-21 S2：点错过一次或 8 秒没动才出现；找一找一直有） */
+    helpReady: false,
+    /** 20 秒没动：“帮我做” / “按住看图”亮起来轻轻跳（S1） */
+    nudge: false,
+    /** 8 秒没动的换角度任务：对应的按钮闪一下 */
+    nudgeView: '' as string,
+    /** 学习助手小头像冒出来的提醒（孩子 8 秒没动时，S9）；孩子一动就收起 */
+    remind: '',
+    /** 讲完过的页（没讲完过的页往后滑不翻，S4） */
+    doneSpreads: [] as number[],
   });
+  // ---------------------------------------------------------------- 孩子不动有人管（S1）
+  /** 孩子最后一次动手（点、拖、选）的时间：播放器在孩子按下屏幕时调 poke() */
+  let lastPoke = Date.now();
+  /**
+   * 等孩子的时候盯着：8 秒没动做 remind（重说提示、要点的跳一下），20 秒没动做 long（亮起“帮我做”）；
+   * 孩子一动就重新计时、又能再提醒。讲座模式、暂停时不管。返回停掉的函数（打断时也会停）
+   */
+  function idleWatch(remind: () => void, long: () => void) {
+    lastPoke = Date.now();
+    let r = false;
+    let l = false;
+    const iv = window.setInterval(() => {
+      if (st.mode !== 'interactive') return;
+      const idle = Date.now() - lastPoke;
+      if (idle < 8000) {
+        r = l = false;
+        return;
+      }
+      if (!r) {
+        r = true;
+        remind();
+      }
+      if (idle >= 20000 && !l) {
+        l = true;
+        long();
+      }
+    }, 500);
+    const stop = () => {
+      clearInterval(iv);
+      st.nudge = false;
+      st.nudgeView = '';
+      st.remind = '';
+    };
+    aborts.push(stop);
+    return stop;
+  }
   /** 选错时演后果把书转走了：记下原来的角度，答完转回来 */
   let turnedFrom: View | null = null;
   /** 第几次选：选错的那句说完时，只处理最近一次选的 */
@@ -279,6 +326,7 @@ export function useRunner(
     fx('bad');
     stopSpeak();
     tapMiss++;
+    st.helpReady = true;
     const b = getBook();
     if (tapMiss === 1) aside(`不是这个哦，${t.hint}。`, undefined, ['不是这个哦。', t.hint]);
     else if (b) {
@@ -381,6 +429,9 @@ export function useRunner(
     st.task = null;
     st.ask = null;
     st.praise = '';
+    st.helpReady = false;
+    st.nudge = false;
+    st.nudgeView = '';
     b.focus = step.focus ?? [];
     if (step.view) b.setView(step.view);
     // 动作一个接一个演，和朗读同时进行；都演完、读完再往下
@@ -402,6 +453,7 @@ export function useRunner(
       const t = step.task;
       st.task = t;
       st.phase = 'task';
+      st.helpReady = true;
       try {
         await runFind(t, step.who ?? '');
       } finally {
@@ -434,6 +486,7 @@ export function useRunner(
               timer = window.setTimeout(() => {
                 if (st.task !== t || st.mode !== 'interactive') return;
                 // 同一个格子第二次只提示一句短的
+                st.helpReady = true;
                 aside(said.has(v) ? '这个试过啦，换一个。' : text);
                 said.add(v);
               }, 600);
@@ -445,10 +498,26 @@ export function useRunner(
           };
           aborts.push(stopWrong);
         }
+        // 8 秒没动：重说提示、要点的东西跳一下（换角度就让那个按钮闪），“帮我做”出现；20 秒：“帮我做”亮起来
+        const stopIdle = idleWatch(
+          () => {
+            st.helpReady = true;
+            if (t.type === 'view') st.nudgeView = t.dir;
+            else {
+              b.focus = [t.id];
+              if (t.type === 'tap') b.shown[t.id] = true;
+              void guard(b.hop(t.id)).catch(() => undefined);
+            }
+            st.remind = t.hint;
+            aside(t.hint);
+          },
+          () => (st.nudge = true),
+        );
         try {
           if (st.mode === 'interactive') await until(() => taskDone(t) || st.mode === 'lecture');
         } finally {
           stopWrong?.();
+          stopIdle();
         }
         // 孩子自己做到的：闪光 + 叮铃（点一点在 onTap 里已经演过了）
         const byKid = taskDone(t);
@@ -470,7 +539,45 @@ export function useRunner(
       st.wrong = 0;
       st.revealed = false;
       st.phase = 'ask';
-      if (st.mode === 'interactive') await until(() => st.picked === q.answer || st.revealed || st.mode === 'lecture');
+      if (q.guess) {
+        // 猜一猜（S3）：选什么都接住，不判对错，接着往下揭晓
+        if (st.mode === 'interactive') {
+          const stopIdle = idleWatch(
+            () => {
+              st.remind = q.q;
+              aside(step.say || q.q);
+            },
+            () => (st.nudge = true),
+          );
+          try {
+            await until(() => st.picked >= 0 || st.mode === 'lecture');
+          } finally {
+            stopIdle();
+          }
+        }
+        stopSpeak();
+        if (st.picked >= 0) await say(GUESSED);
+        else await sleep(1200);
+        st.ask = null;
+        b.focus = [];
+        return;
+      }
+      if (st.mode === 'interactive') {
+        // 8 秒没动重说一遍问题；20 秒“按住看图”亮起来，再说一遍
+        const again = () => {
+          st.remind = q.q;
+          aside(step.say || q.q);
+        };
+        const stopIdle = idleWatch(again, () => {
+          st.nudge = true;
+          again();
+        });
+        try {
+          await until(() => st.picked === q.answer || st.revealed || st.mode === 'lecture');
+        } finally {
+          stopIdle();
+        }
+      }
       if (st.picked !== q.answer && !st.revealed) {
         // 讲座模式：倒数 3 秒公布答案
         for (st.countdown = 3; st.countdown > 0; st.countdown--) await sleep(900);
@@ -512,6 +619,7 @@ export function useRunner(
       }
       st.phase = 'end';
       st.playing = false;
+      if (!st.doneSpreads.includes(st.si)) st.doneSpreads.push(st.si);
       if (st.mode === 'lecture') {
         await sleep(1400);
         await nextSpread();
@@ -556,6 +664,7 @@ export function useRunner(
       st.lesson = lesson;
       st.si = 0;
       st.k = 0;
+      st.doneSpreads = [];
       st.phase = 'idle';
       void runFrom();
     },
@@ -604,6 +713,14 @@ export function useRunner(
     },
     pick(i: number) {
       const q = st.ask;
+      lastPoke = Date.now();
+      if (q?.guess) {
+        if (st.picked < 0) {
+          st.picked = i;
+          fx('small');
+        }
+        return;
+      }
       if (!q || st.revealed || st.picked === q.answer) return;
       st.picked = i;
       if (i === q.answer) {
@@ -629,7 +746,7 @@ export function useRunner(
         turnBack();
         if (st.wrong >= 2 && st.picked !== q.answer) st.revealed = true;
       };
-      const text = w ? w.say : st.wrong < 2 ? '再想想，换个方向看看？' : '';
+      const text = w ? w.say : st.wrong < 2 ? '再想想，再仔细看看图。' : '';
       st.note = text;
       if (text) aside(text, after);
       else after();
@@ -648,6 +765,17 @@ export function useRunner(
         }
       }
       st.tapped = id;
+    },
+    /** 孩子按下屏幕（点、拖、转）：重新计时，不用提醒（S1） */
+    poke() {
+      lastPoke = Date.now();
+      st.nudge = false;
+      st.nudgeView = '';
+      st.remind = '';
+    },
+    /** 这一页能不能往后翻：讲座模式、讲完过的页、已经讲到页尾都能翻（S4） */
+    canTurn() {
+      return st.mode === 'lecture' || st.phase === 'end' || st.phase === 'done' || st.doneSpreads.includes(st.si);
     },
     /** 卡片名字出来以后孩子点一下：收进书包，接着讲 */
     closeGot() {

@@ -27,6 +27,12 @@ const NO_BACK = [
   [2, 0, 0],
   [0, 0, 1],
 ];
+/** 从前面看漏了上面那块（第二章选形状图的错项） */
+const NO_TOP = [
+  [0, 0, 0],
+  [1, 0, 0],
+  [2, 0, 0],
+];
 /** 上面对得上，前面不对：上面那块搭到右边去了 */
 const TOP_RIGHT = [
   [0, 0, 0],
@@ -108,29 +114,21 @@ export const observeLesson: PopLesson = {
             wrong: [null, { say: '这一张有一排车窗，要站到旁边才拍得到。', acts: [{ op: 'view', view: 'left' }] }, { say: '这一张是车顶，要飞到天上才拍得到。', acts: [{ op: 'view', view: 'top' }] }],
           },
         },
-        { say: '再走到小明那里。把书转过来，从左边看。', focus: ['ming'], task: { type: 'view', dir: 'left', hint: '点上面的「从左边看」' } },
+        { say: '再走到小明那里。把书转过来，从左面看。', focus: ['ming'], task: { type: 'view', dir: 'left', hint: '点上面的「从左面看」' } },
         {
           say: '小明拍到的是哪一张？',
           ask: {
-            q: '小明从左边拍，拍到的是哪一张？',
+            q: '小明从左面拍，拍到的是哪一张？',
             options: [{ asset: 'math.bus-back' }, { asset: 'math.bus-side' }, { asset: 'math.bus-front' }],
             answer: 1,
-            explain: '从左边看，看到一排车窗和车门。小明也没说错！',
+            explain: '从左面看，看到一排车窗和车门。小明也没说错！',
             wrong: [{ say: '这是车尾，要站到车后面才看得到。', acts: [{ op: 'view', view: 'back' }] }, null, { say: '这是车头，那是小红站的地方。', acts: [{ op: 'view', view: 'front' }] }],
           },
         },
         { say: '这时，小鸟啾啾飞来了：我在天上也拍了一张！', who: 'bird', acts: [{ op: 'show', id: 'bird' }, { op: 'hop', id: 'bird' }] },
         { say: '我们也飞上去，从上面往下看。', focus: ['bird'], task: { type: 'view', dir: 'top', hint: '点上面的「从上面看」' } },
-        {
-          say: '啾啾拍到的是哪一张？',
-          ask: {
-            q: '从上面往下拍，拍到的是哪一张？',
-            options: [{ asset: 'math.bus-front' }, { asset: 'math.bus-top' }, { asset: 'math.bus-side' }],
-            answer: 1,
-            explain: '从上面看，只看得到长长的车顶。',
-            wrong: [{ say: '这是车头，要站在车前面才拍得到。', acts: [{ op: 'view', view: 'front' }] }, null, { say: '这是车的侧面，要站在旁边才拍得到。', acts: [{ op: 'view', view: 'left' }] }],
-          },
-        },
+        // 2026-12-21 验收 S6：第一章减到 2 道题，啾啾这里只讲不问
+        { say: '从上面看，只看得到长长的车顶。这就是啾啾拍的照片。', who: 'bird', acts: [{ op: 'hop', id: 'bird' }] },
         { say: '小红说：我还想拍车尾！', who: 'red', view: HOME, acts: [{ op: 'hop', id: 'red' }] },
         { say: '小红不用走过去，转一转转盘，让车尾对着她就行。', focus: ['wheel'], task: { type: 'set', id: 'wheel', value: 180, hint: '按住转盘，转半圈' } },
         {
@@ -187,11 +185,31 @@ export const observeLesson: PopLesson = {
           },
         },
         { say: '小红拿来相机，要给造型拍三张照片：前面、左面、上面。' },
-        { say: '先猜：从前面拍是什么样？掀开红色的「前面」翻盖看答案。', focus: ['f-front'], task: { type: 'open', id: 'f-front', hint: '掀开红色的「前面」' } },
-        { say: '下面三块，上面左边一块。转到前面，自己看看对不对。', task: { type: 'view', dir: 'front', hint: '点上面的「从前面看」' } },
-        { say: '再从左面看。', task: { type: 'view', dir: 'left', hint: '点上面的「从左边看」' } },
-        { say: '左面拍到的是：下面两块，上面右边一块。', acts: [{ id: 'f-left', op: 'open' }], focus: ['f-left'] },
-        { say: '为什么上面那块在右边？因为站在左边看，造型的前面在你的右手边。' },
+        // 2026-12-21 验收 S6：前面、左面让孩子自己认形状图，再掀翻盖对答案
+        { say: '先转到前面，看一看。', task: { type: 'view', dir: 'front', hint: '点上面的「从前面看」' } },
+        {
+          say: '从前面看到的是哪一幅？',
+          ask: {
+            q: '从前面看到的是哪一幅？',
+            options: [{ views: { cubes: TOP_RIGHT, dir: 'front' } }, { views: { cubes: SHAPE, dir: 'front' } }, { views: { cubes: NO_TOP, dir: 'front' } }],
+            answer: 1,
+            explain: '下面三块，上面左边一块。',
+            wrong: [{ say: '上面那块在左边，再看看。', acts: [{ op: 'view', view: 'front' }] }, null, { say: '上面还有一块哦，再看看。', acts: [{ op: 'view', view: 'front' }] }],
+          },
+        },
+        { say: '掀开红色的「前面」翻盖，对一对答案。', focus: ['f-front'], task: { type: 'open', id: 'f-front', hint: '掀开红色的「前面」' } },
+        { say: '再转到左面看。', task: { type: 'view', dir: 'left', hint: '点上面的「从左面看」' } },
+        {
+          say: '从左面看到的是哪一幅？',
+          ask: {
+            q: '从左面看到的是哪一幅？',
+            options: [{ views: { cubes: SHAPE, dir: 'left' } }, { views: { cubes: SHAPE, dir: 'right' } }],
+            answer: 0,
+            explain: '下面两块，上面右边一块。站在左面看，造型的前面在你的右手边，所以上面那块在右边。',
+            wrong: [null, { say: '站在左面看，造型的前面在你的右手边，所以上面那块在右边。', acts: [{ op: 'view', view: 'left' }] }],
+          },
+        },
+        { say: '掀开蓝色的「左面」翻盖，对一对。', focus: ['f-left'], task: { type: 'open', id: 'f-left', hint: '掀开蓝色的「左面」' } },
         { say: '最后从上面看。', task: { type: 'view', dir: 'top', hint: '点上面的「从上面看」' } },
         { say: '从上面看：前面一排三块，后面右边还藏着一块。', acts: [{ id: 'f-top', op: 'open' }], focus: ['f-top'] },
         { say: '三张照片拍好了，收进书包。', view: HOME, acts: [{ op: 'gain', emoji: '🖼️', name: '秘密造型的照片' }] },
@@ -245,8 +263,9 @@ export const observeLesson: PopLesson = {
             wrong: { 0: '从上面看，后面右边少了一块，和上面那张照片对不上。', 1: '从前面看，上面那块跑到右边了，和前面那张照片对不上。' },
           },
         },
-        { say: '就是第三个！从上面看，后面右边那块也在。', view: 'top', focus: ['pick'] },
-        { say: '从前面看，上面那块在左边。两张照片都对上了！', view: 'front', focus: ['pick'] },
+        { say: '就是第三个！转到上面，看看后面右边那块在不在。', focus: ['pick'], task: { type: 'view', dir: 'top', hint: '转到上面，看看后面右边那块在不在' } },
+        { say: '后面右边那块也在！再转到前面，看看上面那块在哪边。', focus: ['pick'], task: { type: 'view', dir: 'front', hint: '转到前面，看看上面那块在哪边' } },
+        { say: '上面那块在左边。两张照片都对上了！', focus: ['pick'] },
         { say: '只看一张照片，有时候猜不出它的样子；多从几个方向看，就能把它搭对。', view: HOME },
         { say: '小明开心地跳起来：谢谢你，小小观察家！', who: 'ming3', acts: [{ op: 'hop', id: 'ming3' }, { op: 'gain', emoji: '🏅', name: '小小观察家' }] },
       ],
@@ -256,7 +275,7 @@ export const observeLesson: PopLesson = {
     {
       type: 'choice',
       stem: '站在校车的正后方，看到的是什么？',
-      options: ['车头的大玻璃和车灯', '车尾的两扇后窗和尾灯', '一排车窗和车门'],
+      options: ['车头', '车尾', '侧面'],
       answer: 1,
       explain: '从后面看，看到的是车尾。',
     },
@@ -277,8 +296,8 @@ export const observeLesson: PopLesson = {
   ],
 };
 
-/** 有立体书脚本的课：先按课名对样课，以后从后端取 */
-export function findPopLesson(subject: string, title: string): PopLesson | null {
-  if (subject === 'math' && title.includes('观察物体')) return observeLesson;
+/** 有立体书脚本的课：先按课名对样课，以后从后端取。《观察物体》样课只给人教版四年级下册（2026-12-21 S8：二上到五下都有“观察物体”，内容对不上）；不知道是哪本书时不给 */
+export function findPopLesson(subject: string, title: string, book?: { grade: number; term: number }): PopLesson | null {
+  if (subject === 'math' && title.includes('观察物体') && book?.grade === 4 && book.term === 2) return observeLesson;
   return null;
 }

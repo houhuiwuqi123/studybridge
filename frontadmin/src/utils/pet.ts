@@ -72,11 +72,12 @@ export const MAX_SNACKS = 9;
 const today = () => new Date().toLocaleDateString('sv');
 const clamp = (n: number, min = 0, max = 100) => Math.min(max, Math.max(min, n));
 
-/** 时间流逝：每小时饱食 -5、心情 -3（心情不低于 20）；新的一天送 2 个零食 */
+/** 时间流逝：每小时饱食 -5（不低于 30，2026-12-21 验收 S10：不靠“饿肚子”催孩子）、心情 -3（不低于 20）；新的一天送 2 个零食 */
+export const SATIETY_FLOOR = 30;
 export function tickPet(s: PetState): PetState {
   const hours = (Date.now() - s.ts) / 3600000;
   if (hours > 0.02) {
-    s.satiety = clamp(s.satiety - hours * 5);
+    s.satiety = clamp(s.satiety - hours * 5, Math.min(SATIETY_FLOOR, s.satiety));
     s.joy = clamp(s.joy - hours * 3, 20);
     s.ts = Date.now();
   }
@@ -225,7 +226,7 @@ export const feedPet = (s: PetState) => {
 /** 玩耍：+15 心情、-4 饱食、+2 成长 */
 export const playPet = (s: PetState) => {
   s.joy = clamp(s.joy + 15);
-  s.satiety = clamp(s.satiety - 4);
+  s.satiety = clamp(s.satiety - 4, Math.min(SATIETY_FLOOR, s.satiety));
   s.exp += 2;
 };
 /** 摸头：+3 心情 */

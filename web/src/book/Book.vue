@@ -2,7 +2,7 @@
     <div ref="stageRef" class="stage" @pointerdown="onDown" @pointerup="onUp" @pointercancel="onUp">
         <!-- 能换角度看的跨页：点按钮换角度（不用手指拖着转书，拖动只用来翻页） -->
         <div v-if="viewDirs.length && !closed" class="views" :class="{ top: picture }" data-hit>
-             <button v-for="d in viewDirs" :key="d.label" :class="['vbtn', { on: d.dir && isNow(d.dir) }]" @click.stop="lookFrom(d.dir)">{{ d.label }}</button>
+             <button v-for="d in viewDirs" :key="d.label" :class="['vbtn', { on: d.dir && isNow(d.dir), nudge: !!d.dir && d.dir === nudgeDir }]" @click.stop="lookFrom(d.dir)">{{ d.label }}</button>
         </div>
         <div class="world" :style="{ transform: `translate(-50%, -50%) scale(${scale})` }">
             <div class="book" :style="bookStyle">
@@ -65,7 +65,7 @@ import { PAGE_W, type Dir, type PageSpec, type PopItem, type Spread, type View }
  */
 /** captions：图画书的字（left 讲的话、right 要做的事、page 页码）；不给就不印 */
 /** picture：图画书（换角度的按钮固定在书的上方，不跟着字幕有没有跳来跳去） */
-const props = withDefaults(defineProps<{ coverColor?: string; captions?: { left: string; right: string; page?: string } | null; picture?: boolean }>(), {
+const props = withDefaults(defineProps<{ coverColor?: string; captions?: { left: string; right: string; page?: string } | null; picture?: boolean; nudgeDir?: string }>(), {
     coverColor: '#e8604c',
     captions: null,
     picture: false,
@@ -340,8 +340,8 @@ const viewDirs = computed<{ dir: Dir | null; label: string }[]>(() => {
     if (!f || (f.yaw?.[1] ?? 30) < 90) return [];
     return [
         { dir: 'front', label: '👀 从前面看' },
-        { dir: 'left', label: '👈 从左边看' },
-        { dir: 'right', label: '👉 从右边看' },
+        { dir: 'left', label: '👈 从左面看' },
+        { dir: 'right', label: '👉 从右面看' },
         { dir: 'top', label: '⬇️ 从上面看' },
         { dir: null, label: '↩️ 放回去' },
     ];
@@ -379,6 +379,19 @@ void props;
 </script>
 
 <style scoped>
+/* 孩子 8 秒没动的换角度任务：要按的那个按钮轻轻跳（2026-12-21 S1） */
+.vbtn.nudge {
+    animation: vnudge 1.6s ease-in-out infinite;
+    box-shadow: 0 0 0 3px #f5c542;
+}
+@keyframes vnudge {
+    0%, 100% { transform: translateY(0); }
+    30% { transform: translateY(-6px); }
+    55% { transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .vbtn.nudge { animation: none; }
+}
 .views {
     position: absolute;
     left: 50%;

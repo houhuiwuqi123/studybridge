@@ -35,6 +35,7 @@ export const DEFAULT_TUTOR: TutorConfig = {
   floating: true,
   antics: true,
   strictness: 1,
+  lecture_mode: false,
 };
 
 /** 学习助手配置：常驻入口、学习空间与学习助手设置页共用；跟着顶栏选中的孩子切换 */

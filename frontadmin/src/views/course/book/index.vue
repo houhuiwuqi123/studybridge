@@ -209,9 +209,10 @@ const book = ref<CourseBookDetail | null>(null);
 /** 孩子端提供：有图画书故事课 / 立体书脚本的课用立体书讲（书里自带作业）；后台里没有，照旧白板课。换书时 load 一次（这本书哪些课有故事课） */
 const popCourse = inject<{
     load?: (bookId: number) => Promise<void>;
-    has: (subject: string, title: string, unitTitle?: string) => boolean;
+    /** book：这本书的年级、上下册（手写样课只给对应的那一册，2026-12-21） */
+    has: (subject: string, title: string, unitTitle?: string, book?: { grade: number; term: number }) => boolean;
     /** 讲完 true、中途合上 false；打不开（故事取不到、演不了）抛错 */
-    open: (subject: string, title: string, unitTitle?: string) => Promise<boolean>;
+    open: (subject: string, title: string, unitTitle?: string, book?: { grade: number; term: number }) => Promise<boolean>;
 } | null>('sb-pop-course', null);
 async function openPopCourse() {
     if (!popCourse || !book.value) return;
@@ -220,7 +221,7 @@ async function openPopCourse() {
     // 立体书课自带作业（在书里做完），合上书就回到这一课
     // 故事取不到、脚本演不了（open 抛错）：改看白板课（不然点了按钮没反应）
     try {
-        await popCourse.open(book.value.subject, curLesson.value?.title ?? '', curUnit.value?.title);
+        await popCourse.open(book.value.subject, curLesson.value?.title ?? '', curUnit.value?.title, { grade: book.value.grade, term: book.value.term });
     } catch {
         // 打不开就把讲一讲、作业放回来
         message.warning('这一课的纸艺动画打不开，先听老师讲一讲吧');
@@ -280,7 +281,7 @@ const paperBroken = ref('');
 /** 这一课有没有纸艺动画 */
 const hasPaper = computed(() => {
     if (!book.value || !curUnit.value || paperBroken.value === selKey.value) return false;
-    if (popCourse) return popCourse.has(book.value.subject, curLesson.value?.title ?? '', curUnit.value.title);
+    if (popCourse) return popCourse.has(book.value.subject, curLesson.value?.title ?? '', curUnit.value.title, { grade: book.value.grade, term: book.value.term });
     return !!adminStory.value;
 });
 function pickView(k: View) {

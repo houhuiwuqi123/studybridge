@@ -231,6 +231,8 @@ export interface PopAsk {
    * 不填就只说“再想想”。演完书会转回这一页原来的角度
    */
   wrong?: ({ say: string; acts?: PopAct[] } | null)[];
+  /** 猜一猜、预测题（2026-12-21 S3）：选什么都接住、不判对错，说“你猜好啦，我们掀开看看！”就往下揭晓 */
+  guess?: boolean;
 }
 
 export interface PopStep {
@@ -258,6 +260,20 @@ export interface PopHomework {
   answer: number;
   explain?: string;
   views?: { cubes: number[][]; dir: Dir }[];
+}
+
+/** 作业页一题一题做的进度（HomeworkPage，左右两页共用一份） */
+export interface HomeworkState {
+    /** 现在做第几题 */
+    cur: number;
+    /** 这一题最后选的 */
+    picked: number;
+    /** 这一题选错过的 */
+    tried: number[];
+    /** 每题结果：1 第一次就对，2 第二次才对，0 没对 */
+    results: number[];
+    done: boolean;
+    score: number;
 }
 
 export interface PopLesson {

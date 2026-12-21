@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { ArtDef } from './artCard';
 import { ball, block as kBlock, canvasTex, cone, cyl as kCyl, emojiTex, FONT, group, mat, plane, rbox as kRbox, torus } from './kit';
 import { woodTex, wovenRugTex } from './cozy';
 
@@ -57,6 +58,8 @@ export interface StyleDef {
   swatch: string;
   unlock: number;
   build: (dyn: Dyn) => THREE.Group;
+  /** 有插画就用插画（artCard.ts），图读不出来再用上面的 3D 积木 */
+  art?: ArtDef;
 }
 
 export interface Slot {
@@ -659,12 +662,20 @@ function castle() {
 }
 
 const S = (id: string, name: string, swatch: string, unlock: number, build: (dyn: Dyn) => THREE.Group): StyleDef => ({ id, name, swatch, unlock, build });
+/**
+ * 插画家具（2026-12-21 试做：书桌、书架原木款；设计总监评审 art-work/review/）。
+ * 数字来自 art-work/room-illust/process.py 输出的 <名字>.art.json：图大小、脚下地面中心、每单位像素、家具高度；note 是书桌上“今日任务”便签的位置
+ */
+const ART: Record<string, ArtDef> = {
+  desk: { src: `${import.meta.env.BASE_URL}room/desk.oak.webp`, w: 698, h: 750, base: [320.8, 580.8], ppu: 244.92, top: 1.9, note: [300, 300] },
+  bookshelf: { src: `${import.meta.env.BASE_URL}room/bookshelf.oak.webp`, w: 515, h: 911, base: [232.1, 777.2], ppu: 244.92, top: 3.0 },
+};
 
 /** 书屋里的家具位子（位置固定），房间 10 × 10：后墙 z = -5，左墙 x = -5 */
 export const SLOTS: Slot[] = [
   {
     id: 'desk', name: '书桌', emoji: '📚', place: 'floor', x: -2.4, z: -4.2, w: 2.4, d: 1.2, feature: 'textbook', label: '我的课本', glow: { color: 0xffd98a, intensity: 1.6, y: 1.9 },
-    styles: [S('oak', '原木书桌', '#d99a62', 0, desk('#d99a62', '#a86c3d', '#e0a875', '#7a4a2a')), S('white', '白色书桌', '#f4efe6', 0, desk('#fbf7f0', '#e3dccf', '#f4efe6', '#9a8a7a')), S('pink', '粉色书桌', '#f6b6c8', 40, desk('#f9c9d6', '#e893ab', '#fbd8e2', '#b8556f')), S('space', '太空书桌', '#4a6fd9', 120, desk('#5b80e6', '#2c3e66', '#3a55a8', '#f5c542'))],
+    styles: [{ ...S('oak', '原木书桌', '#d99a62', 0, desk('#d99a62', '#a86c3d', '#e0a875', '#7a4a2a')), art: ART.desk }, S('white', '白色书桌', '#f4efe6', 0, desk('#fbf7f0', '#e3dccf', '#f4efe6', '#9a8a7a')), S('pink', '粉色书桌', '#f6b6c8', 40, desk('#f9c9d6', '#e893ab', '#fbd8e2', '#b8556f')), S('space', '太空书桌', '#4a6fd9', 120, desk('#5b80e6', '#2c3e66', '#3a55a8', '#f5c542'))],
   },
   {
     id: 'seat', name: '椅子', emoji: '🪑', place: 'floor', x: -2.6, z: -3.0, rot: 2, w: 0.9, d: 0.9,
@@ -672,7 +683,7 @@ export const SLOTS: Slot[] = [
   },
   {
     id: 'bookshelf', name: '书架', emoji: '📖', place: 'floor', x: 3.6, z: -4.45, w: 2, d: 0.8, feature: 'story', label: '故事馆',
-    styles: [S('oak', '原木书架', '#a86c3d', 0, bookshelf('#a86c3d', '#7a4a2a', '#c98a55')), S('white', '白色书架', '#f4efe6', 0, bookshelf('#f4efe6', '#d9cfbf', '#fbf7f0')), S('rainbow', '彩虹书架', '#f5a742', 60, bookshelf('#fffaf0', '#e9e1d2', '#fbf7f0', true))],
+    styles: [{ ...S('oak', '原木书架', '#a86c3d', 0, bookshelf('#a86c3d', '#7a4a2a', '#c98a55')), art: ART.bookshelf }, S('white', '白色书架', '#f4efe6', 0, bookshelf('#f4efe6', '#d9cfbf', '#fbf7f0')), S('rainbow', '彩虹书架', '#f5a742', 60, bookshelf('#fffaf0', '#e9e1d2', '#fbf7f0', true))],
   },
   {
     id: 'telescope', name: '望远镜', emoji: '🔭', place: 'floor', x: 1.6, z: -3.8, w: 1.2, d: 1.2, feature: 'academy', label: '星辰学院',

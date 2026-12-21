@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { SLOTS, styleOf, type Dyn, type Slot } from './catalog';
-import { canvasTex, label, rbox } from './kit';
-import { FLOORS, HALF, HOUSES, WALLS, YARDS, type Layout, type Pos } from './layout';
+import { canvasTex, FONT, label, rbox } from './kit';
+import { artHit, buildArtCard, tintArtCard, updateArtCard } from './artCard';
+import { FLOORS, HALF, HOUSES, WALLS, YARDS, type Layout, type Pos, type Theme } from './layout';
 import { Ambience } from './ambience';
 import { PetActor, ROOM_SPOT } from './PetActor';
 import { buildFacade, buildHouse, buildPetHouse, buildYard, GROUND } from './yard';
@@ -75,6 +76,8 @@ interface Node {
   style: string;
   night: boolean;
   obj: THREE.Group;
+  /** 用的是插画（artCard） */
+  art?: boolean;
   tag?: THREE.Sprite;
   light?: THREE.PointLight;
 }
@@ -106,6 +109,8 @@ export class RoomScene {
   private host: HTMLElement;
   private ev: SceneEvents;
   private nodes = new Map<string, Node>();
+  /** 读不出来的插画（换回 3D 积木，不再试） */
+  private artFailed = new Set<string>();
   private shell = new THREE.Group();
   private house: THREE.Group | null = null;
   private yard: THREE.Group | null = null;
@@ -288,20 +293,35 @@ export class RoomScene {
   }
 
   // ---------------------------------------------------------------- 款式
+  /** 墙纸 / 地板的贴图：插画花样用图（不能换颜色），读不出来、或者是画出来的花样就现画 */
+  private setThemeTex(mat: THREE.MeshStandardMaterial, t: Theme, color: string, repeat: [number, number]) {
+    mat.userData.theme = t.id;
+    mat.map?.dispose();
+    mat.map = canvasTex(256, 256, color && !t.img ? t.paint(color) : t.draw, repeat);
+    mat.needsUpdate = true;
+    if (!t.img) return;
+    new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}${t.img}`, (tex) => {
+      if (mat.userData.theme !== t.id) return tex.dispose(); // 图还没到又换了花样
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeat[0], repeat[1]);
+      mat.map?.dispose();
+      mat.map = tex;
+      mat.needsUpdate = true;
+    });
+  }
+
   setLayout(l: Layout) {
     const prev = this.layout;
     this.layout = { ...l, styles: { ...l.styles }, pos: { ...l.pos } };
     if (!prev || prev.wall !== l.wall || prev.wallColor !== l.wallColor) {
       const t = WALLS.find((w) => w.id === l.wall) ?? WALLS[0];
-      this.wallMat.map?.dispose();
-      this.wallMat.map = canvasTex(256, 256, l.wallColor ? t.paint(l.wallColor) : t.draw, [3, 2.2]);
-      this.wallMat.needsUpdate = true;
+      this.setThemeTex(this.wallMat, t, l.wallColor, [3, 2.2]);
     }
     if (!prev || prev.floor !== l.floor || prev.floorColor !== l.floorColor) {
       const t = FLOORS.find((w) => w.id === l.floor) ?? FLOORS[0];
-      this.floorMat.map?.dispose();
-      this.floorMat.map = canvasTex(256, 256, l.floorColor ? t.paint(l.floorColor) : t.draw, [2.5, 2.5]);
-      this.floorMat.needsUpdate = true;
+      this.setThemeTex(this.floorMat, t, l.floorColor, [2.5, 2.5]);
     }
     if (!prev || prev.house !== l.house) this.rebuildHouse();
     if (!prev || prev.yard !== l.yard) {
@@ -362,16 +382,29 @@ export class RoomScene {
   }
 
   private addNode(slot: Slot, style: string) {
-    const obj = styleOf(slot, style).build(this.dyn);
+    const def = styleOf(slot, style);
+    // 插画家具：图读不出来（还没传、网络断了）就换回 3D 积木
+    const art = !!def.art && !this.artFailed.has(def.art.src);
+    const obj = art
+      ? buildArtCard(def.art!, FONT, () => {
+          this.artFailed.add(def.art!.src);
+          if (this.nodes.get(slot.id)?.obj === obj) {
+            this.removeNode(slot.id);
+            this.addNode(slot, style);
+          }
+        })
+      : def.build(this.dyn);
     obj.traverse((o) => {
       o.userData.slot = slot.id;
       const m = o as THREE.Mesh;
       if (m.isMesh) {
-        m.castShadow = slot.place !== 'flat';
-        m.receiveShadow = true;
+        // 插画自己画了软阴影，不投影也不接影子
+        m.castShadow = !art && slot.place !== 'flat';
+        m.receiveShadow = !art;
       }
     });
-    const n: Node = { slot, style, night: this.dyn.night, obj };
+    if (art) tintArtCard(obj, this.layout?.light ?? 'day');
+    const n: Node = { slot, style, night: this.dyn.night, obj, art };
     if (slot.label) {
       n.tag = label(slot.label);
       n.tag.userData.base = new THREE.Vector2(n.tag.scale.x, n.tag.scale.y);
@@ -424,6 +457,13 @@ export class RoomScene {
     return n ? this.clampPos(n, new THREE.Vector3(p.x, p.y ?? slot.y ?? 3, p.z)) : p;
   }
 
+  /** 插画家具的卡片正对镜头（镜头进屋时会往下转，每帧跟着转） */
+  private updateArt(n: Node) {
+    const s = n.slot;
+    if (s.place === 'wall') updateArtCard(n.obj, this.camera, 0, 0);
+    else updateArtCard(n.obj, this.camera, s.w, s.d);
+  }
+
   private place(n: Node, at: Pos = this.posOf(n.slot), lift = 0) {
     const { slot, obj } = n;
     if (slot.place === 'wall') {
@@ -439,8 +479,10 @@ export class RoomScene {
       obj.position.set(at.x, (slot.place === 'flat' ? 0.005 : 0) + lift, at.z);
       obj.rotation.set(0, ((slot.rot ?? 0) * Math.PI) / 2, 0);
     }
+    if (n.art) this.updateArt(n);
     if (n.tag) {
-      const top = new THREE.Box3().setFromObject(obj).max.y;
+      // 插画卡片的外框不是家具的样子：名字牌按画上写的家具高度放
+      const top = n.art ? obj.position.y + (styleOf(slot, n.style).art?.top ?? 1) : new THREE.Box3().setFromObject(obj).max.y;
       if (slot.place === 'wall' && slot.wall === 'left') n.tag.position.set(obj.position.x + 0.3, top + 0.4, obj.position.z);
       else n.tag.position.set(obj.position.x, Math.min(top + 0.55, WALL_H + 0.2), obj.position.z + (slot.place === 'wall' ? 0.3 : 0));
     }
@@ -717,7 +759,10 @@ export class RoomScene {
       this.sun.intensity = 0.35;
       this.sun.position.set(T.x + 4, 14, T.z + 10);
     }
-    this.nodes.forEach((n) => this.applyGlow(n));
+    this.nodes.forEach((n) => {
+      this.applyGlow(n);
+      if (n.art) tintArtCard(n.obj, mode);
+    });
     this.scene.environmentIntensity = mode === 'night' ? 0.12 : mode === 'dusk' ? 0.22 : 0.3;
     this.pet?.setLight(mode);
     // 房子窗户：傍晚、夜里亮（屋里开着灯）
@@ -878,6 +923,7 @@ export class RoomScene {
     const tags = this.open > 0.95;
     this.placeCamera();
     this.nodes.forEach((n) => {
+      if (n.art) this.updateArt(n);
       n.obj.children.forEach((c) => {
         if (c.userData.bob !== undefined) c.position.y = 1.5 + (c.userData.bob % 2) * 0.2 + Math.sin(t * 2 + c.userData.bob) * 0.08;
       });
@@ -922,6 +968,8 @@ export class RoomScene {
     const hits = this.ray.intersectObjects(objs, true);
     for (const h of hits) {
       const o = h.object;
+      // 插画卡片：透明的地方不算点到
+      if (o.userData.artCard && !artHit(o, h.uv)) continue;
       if (this.pet?.owns(o)) return { pick: { kind: 'pet' }, point: h.point };
       // 书桌上的便签“今日任务”
       if (o.userData.note && this.inside) return { pick: { kind: 'note' }, point: h.point };

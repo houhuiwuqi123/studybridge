@@ -154,7 +154,7 @@ export function starLesson(key: CourseKey, node: KNode, l: Lesson): PopLesson {
       steps: [
         { say: `我们接着往前飞，看见远处有一枚火箭。给你讲一件真实发生过的事——${m.title}。`, focus: ['rocket'], acts: [{ op: 'hop', id: 'rocket' }] },
         ...sentences(m.setup).map((s): PopStep => ({ say: s, focus: ['rocket'] })),
-        { say: '你先猜一猜。', ask: { q: m.ask, options: m.options.map((t) => ({ text: t })), answer: m.answer, explain: '' } },
+        { say: '你先猜一猜。', ask: { q: m.ask, options: m.options.map((t) => ({ text: t })), answer: m.answer, explain: '', guess: true } },
         { say: '掀开下面的盖子，看看真实发生了什么。', focus: ['reveal'], task: { type: 'open', id: 'reveal', hint: '掀开“揭晓”' } },
         ...sentences(m.reveal).map((s): PopStep => ({ say: s, focus: ['reveal'] })),
       ],

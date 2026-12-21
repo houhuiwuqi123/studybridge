@@ -45,7 +45,7 @@
                             </template>
                         </div>
                     </div>
-                    <PopLessonPlayer v-if="pop" :lesson="pop.lesson" :emoji="pop.emoji" :sub="pop.sub" cover-color="#2c3e66" :helper="pop.noHelper ? '' : helper.emoji" :voice="helper.voice" :homework="pop.homework" @done="finish(true)" @close="finish(false)" />
+                    <PopLessonPlayer v-if="pop" :lesson="pop.lesson" :emoji="pop.emoji" :sub="pop.sub" cover-color="#2c3e66" :helper="pop.noHelper ? '' : helper.emoji" :buddy="helper.emoji" :buddy-image="helper.image" :lecture="helper.lecture" :voice="helper.voice" :homework="pop.homework" @done="finish(true)" @close="finish(false)" />
                 </n-dialog-provider>
             </n-notification-provider>
         </n-message-provider>
@@ -101,7 +101,7 @@ const pop = shallowRef<{ lesson: PopLesson; emoji: string; sub: string; homework
 
 /** 立体书里讲课的是孩子自己的学习助手：名字、样子（自定义形象用图片）、声音 */
 const HELPER_EMOJI: Record<string, string> = { owl: '🦉', robot: '🤖', panda: '🐼', fox: '🦊', cat: '🐱', rabbit: '🐰', dino: '🦖' };
-const helper = reactive({ name: '学习助手', emoji: '🦉', image: '', voice: '' });
+const helper = reactive({ name: '学习助手', emoji: '🦉', image: '', voice: '', lecture: false });
 let helperFor = 0;
 async function loadHelper() {
     const id = kid.childId;
@@ -113,6 +113,8 @@ async function loadHelper() {
         helper.emoji = HELPER_EMOJI[cfg.avatar] ?? '🦉';
         helper.image = cfg.avatar === 'custom' ? cfg.avatar_url || '' : '';
         helper.voice = cfg.tts_voice || '';
+        // 讲座模式家长在学习助手设置里开（2026-12-21 S7）
+        helper.lecture = !!cfg.lecture_mode;
     } catch {
         helperFor = 0; // 下次再试，先用猫头鹰
     }
@@ -155,13 +157,13 @@ provide('sb-pop-course', {
         const res = await storyList(bookId).catch(() => null);
         if (res && stories.value.book === bookId) stories.value = { book: bookId, list: res.list.filter((s) => s.status === 'done' && s.confirmed) };
     },
-    has: (subject: string, title: string, unitTitle?: string) => !!storyOf(title, unitTitle) || !!findPopLesson(subject, title),
-    open: (subject: string, title: string, unitTitle?: string) =>
+    has: (subject: string, title: string, unitTitle?: string, book?: { grade: number; term: number }) => !!storyOf(title, unitTitle) || !!findPopLesson(subject, title, book),
+    open: (subject: string, title: string, unitTitle?: string, book?: { grade: number; term: number }) =>
         new Promise<boolean>((resolve, reject) => {
             const row = storyOf(title, unitTitle);
             // 故事取不到、演不了：有样课用样课，都没有就抛错（课本页改看白板课）
             const fallback = () => {
-                const lesson = findPopLesson(subject, title);
+                const lesson = findPopLesson(subject, title, book);
                 if (!lesson) return reject(new Error('这一课的故事打不开'));
                 // 课本的立体书课用书里自带的作业，做完才算讲完
                 pop.value = { lesson, emoji: '📚', sub: lesson.goal ? '一节立体书课' : '', homework: true, resolve };

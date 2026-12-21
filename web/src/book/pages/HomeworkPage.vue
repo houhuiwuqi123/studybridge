@@ -1,53 +1,126 @@
 <template>
     <div class="hw" data-hit="1">
-        <h2 v-if="side === 'left'">{{ lesson.subject === 'academy' ? '⭐ 小检查' : '✏️ 作业' }}</h2>
-        <div v-for="q in mine" :key="q.i" class="q">
-            <p><b>{{ q.i + 1 }}.</b> {{ q.stem }}</p>
-            <div class="opts">
-                <button v-for="(o, k) in opts(q)" :key="k" class="paper-btn" :class="cls(q.i, k, q.answer)" :disabled="state.done || flat" @click="state.answers[q.i] = k">
-                    <ViewsGrid v-if="q.views?.[k]" :cubes="q.views[k].cubes" :dir="q.views[k].dir" :cell="18" />
-                    {{ o }}
-                </button>
+        <!-- 左页：第几题、题目，答完了在下面讲为什么 -->
+        <template v-if="side === 'left'">
+            <h2>{{ lesson.subject === 'academy' ? '⭐ 小检查' : '✏️ 作业' }}</h2>
+            <div class="dots">
+                <span v-for="(r, i) in lesson.homework" :key="i" class="dot" :class="dotCls(i)">{{ i + 1 }}</span>
             </div>
-            <p v-if="state.done && q.explain" class="explain">{{ q.explain }}</p>
-        </div>
-        <button v-if="side === 'right' && !state.done" class="paper-btn primary" :disabled="flat" @click="submit">交作业</button>
-        <p v-if="side === 'right' && state.done" class="score">答对 {{ state.score }} / {{ lesson.homework.length }} 题</p>
+            <template v-if="q && !state.done">
+                <p class="stem"><b>第 {{ state.cur + 1 }} 题</b>{{ q.stem }}</p>
+                <p v-if="state.picked >= 0 && answered && q.explain" class="explain">{{ q.explain }}</p>
+            </template>
+            <p v-else-if="state.done" class="stem">都做完啦！</p>
+        </template>
+
+        <!-- 右页：选项；选错第一次再想想，第二次公布答案；答完点“下一题” -->
+        <template v-else>
+            <template v-if="q && !state.done">
+                <div class="opts">
+                    <button
+                        v-for="(o, k) in opts(q)"
+                        :key="k"
+                        class="paper-btn opt"
+                        :class="optCls(k)"
+                        :disabled="flat || answered || state.tried.includes(k)"
+                        @click="pick(k)"
+                    >
+                        <ViewsGrid v-if="q.views?.[k]" :cubes="q.views[k].cubes" :dir="q.views[k].dir" :cell="18" />
+                        {{ o }}
+                    </button>
+                </div>
+                <p v-if="note" class="note" :class="{ good: answered && rightNow }">{{ note }}</p>
+                <button v-if="answered" class="paper-btn primary" :disabled="flat" @click="next">{{ last ? '看看答对几题 ▶' : '下一题 ▶' }}</button>
+            </template>
+            <template v-else-if="state.done">
+                <p class="score">答对 {{ state.score }} / {{ lesson.homework.length }} 题</p>
+                <p class="note good">{{ state.score === lesson.homework.length ? '全对！真了不起！' : '做错的题，下次一定能做对！' }}</p>
+            </template>
+        </template>
     </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
 import ViewsGrid from './ViewsGrid.vue';
-import type { PopHomework, PopLesson } from '../types';
+import { sfxRight, sfxWrong } from '../fx-sound';
+import type { HomeworkState, PopHomework, PopLesson } from '../types';
 
-/** 作业页：前一半题在左页、后一半在右页；交了在本页判分（样课还没接后端作业记录） */
-const props = defineProps<{ lesson: PopLesson; state: { answers: Record<number, number>; done: boolean; score: number }; side: 'left' | 'right'; flat?: boolean; onDone: (score: number) => void }>();
-const all = computed(() => props.lesson.homework.map((q, i) => ({ ...q, i })));
-const halfN = computed(() => Math.ceil(all.value.length / 2));
-const mine = computed(() => (props.side === 'left' ? all.value.slice(0, halfN.value) : all.value.slice(halfN.value)));
-const opts = (q: PopHomework) => (q.type === 'judge' ? ['错', '对'] : (q.options ?? []));
-const cls = (i: number, k: number, ans: number) => ({
-    picked: props.state.answers[i] === k,
-    right: props.state.done && k === ans,
-    wrong: props.state.done && props.state.answers[i] === k && k !== ans,
+/**
+ * 作业页（2026-12-21 验收 S5）：一题一题来，题目在左页、选项在右页。
+ * 选错：第一次说“再想一想”、这个选项划掉，再选一次；第二次还错就公布答案。答完都在左页讲为什么，点“下一题”往下。
+ * 全部做完出“答对几题”（第一次就选对的才算），再告诉播放器（停一会儿合上书）。
+ */
+const props = defineProps<{ lesson: PopLesson; state: HomeworkState; side: 'left' | 'right'; flat?: boolean; onDone: (score: number) => void }>();
+const q = computed<PopHomework | undefined>(() => props.lesson.homework[props.state.cur]);
+const last = computed(() => props.state.cur >= props.lesson.homework.length - 1);
+const opts = (x: PopHomework) => (x.type === 'judge' ? ['错', '对'] : (x.options ?? []));
+/** 这一题答完了（选对了，或错了两次） */
+const answered = computed(() => props.state.results[props.state.cur] !== undefined);
+const rightNow = computed(() => !!props.state.results[props.state.cur]);
+const note = computed(() => {
+    const s = props.state;
+    if (answered.value) return rightNow.value ? (s.tried.length ? '对啦！改对了！' : '答对啦！') : `答案是“${opts(q.value!)[q.value!.answer]}”。`;
+    if (s.tried.length) return '不对哦，再想一想，再选一次。';
+    return '';
 });
-function submit() {
-    props.state.score = props.lesson.homework.filter((q, i) => props.state.answers[i] === q.answer).length;
-    props.state.done = true;
-    props.onDone(props.state.score);
+function pick(k: number) {
+    const s = props.state;
+    const x = q.value;
+    if (!x || answered.value) return;
+    s.picked = k;
+    if (k === x.answer) {
+        sfxRight(true);
+        s.results[s.cur] = s.tried.length ? 2 : 1;
+        return;
+    }
+    sfxWrong();
+    s.tried.push(k);
+    // 选项只有两个（判断题）或错了两次：公布答案
+    if (s.tried.length >= 2 || opts(x).length <= 2) s.results[s.cur] = 0;
 }
+function next() {
+    const s = props.state;
+    if (last.value) {
+        s.score = s.results.filter((r) => r === 1).length;
+        s.done = true;
+        props.onDone(s.score);
+        return;
+    }
+    s.cur++;
+    s.picked = -1;
+    s.tried = [];
+}
+const dotCls = (i: number) => {
+    const r = props.state.results[i];
+    return { now: i === props.state.cur && !props.state.done, ok: r === 1 || r === 2, bad: r === 0 };
+};
+const optCls = (k: number) => {
+    const s = props.state;
+    const x = q.value!;
+    return {
+        right: answered.value && k === x.answer,
+        wrong: s.tried.includes(k),
+    };
+};
 </script>
 
 <style scoped>
-.hw { height: 100%; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; gap: 14px; }
+.hw { height: 100%; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; gap: 16px; }
 h2 { margin: 0; font-size: 30px; }
-.q p { margin: 0 0 8px; font-size: 19px; line-height: 1.6; }
-.opts { display: flex; flex-wrap: wrap; gap: 8px; }
-.opts .paper-btn { font-size: 16px; min-height: 40px; }
-.picked { outline: 3px solid var(--blue); }
+.dots { display: flex; flex-wrap: wrap; gap: 8px; }
+.dot { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 16px; background: #efe4cf; color: var(--ink-2); }
+.dot.now { background: var(--blue); color: #fff; }
+.dot.ok { background: #bfe5c4; color: #2d6b38; }
+.dot.bad { background: #f6cfc7; color: #9a3b2c; }
+.stem { margin: 0; font-size: 24px; line-height: 1.6; }
+.stem b { display: block; font-size: 18px; color: var(--ink-2); margin-bottom: 4px; }
+.opts { display: flex; flex-direction: column; gap: 12px; }
+.opt { font-size: 22px; min-height: 60px; justify-content: center; }
 .right { background-color: #d9f2dc !important; }
-.wrong { background-color: #fbd9d3 !important; }
-.explain { color: var(--ink-2); font-size: 16px !important; }
-.score { font-size: 24px; font-weight: 900; color: var(--green); }
+.wrong { background-color: #fbd9d3 !important; text-decoration: line-through; opacity: 0.75; }
+.note { margin: 0; font-size: 20px; font-weight: 700; color: #b0563f; }
+.note.good { color: var(--green); }
+.explain { margin: 0; padding: 12px 14px; border-radius: 12px; background: #fff7e3; color: var(--ink-2); font-size: 20px; line-height: 1.6; }
+.score { margin: 0; font-size: 34px; font-weight: 900; color: var(--green); }
 </style>
