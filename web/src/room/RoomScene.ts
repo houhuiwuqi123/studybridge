@@ -178,6 +178,14 @@ export class RoomScene {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    // 透明物体的先后：和 three 默认一样，只是插画助手用 sortPet 算好的 userData.sortZ（别的东西没有这个值，顺序不变）
+    this.renderer.setTransparentSort((a, b) => {
+      if (a.groupOrder !== b.groupOrder) return a.groupOrder - b.groupOrder;
+      if (a.renderOrder !== b.renderOrder) return a.renderOrder - b.renderOrder;
+      const za = (a.object.userData.sortZ as number | undefined) ?? a.z;
+      const zb = (b.object.userData.sortZ as number | undefined) ?? b.z;
+      return za !== zb ? zb - za : a.id - b.id;
+    });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     host.appendChild(this.renderer.domElement);
@@ -1003,6 +1011,7 @@ export class RoomScene {
     } else this.amb.setPet(null);
     this.amb.update(dt, t);
     if (this.ring.visible) (this.ring.material as THREE.MeshBasicMaterial).opacity = 0.6 + Math.sin(t * 5) * 0.3;
+    this.sortPet();
     this.renderer.render(this.scene, this.camera);
     this.ev.onFrame?.();
   };
@@ -1417,6 +1426,102 @@ export class RoomScene {
     n.tag.position.set(w.c.x, w.top + lift + 0.5, w.c.z);
   }
   private _camUp = new THREE.Vector3();
+  /**
+   * 插画助手和插画家具的前后（测试 12-22：按卡片中心远近排，高的书架中心高、算得近，助手站在书架前却被书架盖住）。
+   * 只看屏幕上和助手重叠的家具：从助手脚底往镜头方向（地面上）画一条线，穿过家具占的地 = 家具在前面，助手先画；
+   * 否则助手在前面，后画。挂墙的、铺地的永远在助手后面。助手的影子紧挨着身体之前画，零食紧挨着身体之后画。
+   * 算出来的是“画的先后”（renderOrder + sortZ），只改助手自己，家具之间的顺序不动
+   */
+  private sortPet() {
+    const pet = this.pet;
+    const parts = pet?.artParts;
+    if (!pet || !parts) return;
+    const cam = this.camera;
+    const { shadow, card, food } = parts;
+    card.updateMatrixWorld();
+    const zOf = (o: THREE.Object3D) => this._sv.setFromMatrixPosition(o.matrixWorld).project(cam).z;
+    // 助手在屏幕上的范围（卡片四个角）
+    const geo = card.geometry as THREE.PlaneGeometry;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const [u, v] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) {
+      const p = card.localToWorld(this._sv.set(u * geo.parameters.width, v * geo.parameters.height, 0)).project(cam);
+      x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
+    }
+    const back = this._sb.set(0, 0, 1).applyQuaternion(cam.quaternion);
+    const bl = Math.hypot(back.x, back.z) || 1;
+    const bx = back.x / bl, bz = back.z / bl;
+    const foot = pet.where();
+    // 画的先后用 [renderOrder, z]：renderOrder 大的后画；同 renderOrder 时 z 小（近）的后画
+    type Key = [number, number];
+    const later = (a: Key, b: Key) => a[0] !== b[0] ? a[0] > b[0] : a[1] < b[1];
+    let front: Key | null = null; // 助手要在这些之后画（取最晚的）
+    let behind: Key | null = null; // 助手要在这些之前画（取最早的）
+    let frontFloor: Key | null = null; // 只算地上家具的“之后”（和“之前”冲突时丢掉墙上的）
+    const box = new THREE.Box3();
+    for (const n of this.nodes.values()) {
+      if (!n.art || !n.obj.visible) continue;
+      box.setFromObject(n.obj);
+      if (box.isEmpty()) continue;
+      // 家具在屏幕上的范围（包围盒 8 个角）
+      let fx0 = Infinity, fx1 = -Infinity, fy0 = Infinity, fy1 = -Infinity;
+      for (let i = 0; i < 8; i++) {
+        const p = this._sv.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(cam);
+        fx0 = Math.min(fx0, p.x); fx1 = Math.max(fx1, p.x); fy0 = Math.min(fy0, p.y); fy1 = Math.max(fy1, p.y);
+      }
+      if (fx1 < x0 || fx0 > x1 || fy1 < y0 || fy0 > y1) continue;
+      const s = n.slot;
+      let inFront = s.place === 'wall' || s.place === 'flat';
+      if (!inFront) {
+        const odd = (s.rot ?? 0) % 2 === 1;
+        const hw = (odd ? s.d : s.w) / 2;
+        const hd = (odd ? s.w : s.d) / 2;
+        const cx = n.obj.position.x, cz = n.obj.position.z;
+        // 脚底往镜头的射线和占地长方形相交（slab 法）：相交 = 家具挡在助手前面
+        let t0 = 0, t1 = Infinity;
+        for (const [o, d, lo, hi] of [[foot.x, bx, cx - hw, cx + hw], [foot.z, bz, cz - hd, cz + hd]]) {
+          if (Math.abs(d) < 1e-6) {
+            if (o < lo || o > hi) t1 = -1;
+            continue;
+          }
+          const a = (lo - o) / d, b = (hi - o) / d;
+          t0 = Math.max(t0, Math.min(a, b));
+          t1 = Math.min(t1, Math.max(a, b));
+        }
+        inFront = !(t1 >= t0);
+      }
+      n.obj.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh || !(m.material as THREE.Material).transparent || !m.visible) return;
+        const k: Key = [m.renderOrder, zOf(m)];
+        if (inFront) {
+          if (!front || later(k, front)) front = k;
+          if (s.place !== 'wall' && s.place !== 'flat' && (!frontFloor || later(k, frontFloor))) frontFloor = k;
+        } else if (!behind || later(behind, k)) behind = k;
+      });
+    }
+    let key: Key | null = null;
+    const after = (k: Key): Key => [k[0], k[1] - 1e-5];
+    const before = (k: Key): Key => [k[0], k[1] + 1e-5];
+    const f = front as Key | null, fl = frontFloor as Key | null, bh = behind as Key | null;
+    if (f && (!bh || later(bh, after(f)))) key = after(f);
+    else if (fl && (!bh || later(bh, after(fl)))) key = after(fl);
+    else if (bh) key = before(bh);
+    if (!key) {
+      for (const o of [shadow, card, food]) {
+        o.renderOrder = 0;
+        delete o.userData.sortZ;
+      }
+      food.userData.sortZ = zOf(card) - 2e-6; // 零食总在身体前面
+      return;
+    }
+    card.renderOrder = shadow.renderOrder = food.renderOrder = key[0];
+    card.userData.sortZ = key[1];
+    shadow.userData.sortZ = key[1] + 2e-6;
+    food.userData.sortZ = key[1] - 2e-6;
+  }
+  private _sv = new THREE.Vector3();
+  private _sb = new THREE.Vector3();
+
   /** 家具名字牌在屏幕上占的长方形（CSS 像素，相对页面）：助手的气泡躲开它们 */
   tagRects() {
     const cam = this.camera;

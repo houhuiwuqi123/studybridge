@@ -700,6 +700,10 @@ export class PetActor {
     for (; o && o !== this.group; o = o.parent) if (!o.visible) return false;
     return true;
   }
+  /** 插画在用时的影子、卡片、零食（RoomScene 排前后用） */
+  get artParts() {
+    return this.art?.ready ? this.art.parts() : null;
+  }
   /** 插画卡片（测试用：找头 / 肚子 / 脚在屏幕上的位置） */
   get artCard() {
     return this.art?.ready ? this.art.card : null;

@@ -236,10 +236,17 @@ export class PetArt {
     const a = s.action ?? '';
     if (s.held || s.flying || a === 'spin' || s.expr === 'dizzy') return 'D';
     if (s.walking) return s.left ? 'B.L' : 'B';
-    if (SLEEP.has(a) || s.mood === 'sleepy') return 'E';
+    if (SLEEP.has(a)) return 'E';
     if (s.petted || a === 'eat' || a === 'heart' || s.expr === 'love') return 'F';
+    // 打招呼、欢呼这类短动作比“困了”优先（测试 12-22：夜里第一次见面闭着眼坐着说“看，我变成画里的样子啦”）
     if ((s.expr === 'laugh' || CHEER.has(a)) && this.t - this.actT < 2) return 'C';
+    if (s.mood === 'sleepy') return 'E';
     return 'A';
+  }
+
+  /** 排前后用：影子、身体卡片、零食（RoomScene 按家具前后给它们定画的先后） */
+  parts() {
+    return { shadow: this.shadow, card: this.card, food: this.food };
   }
 
   setTint(c: THREE.Color) {

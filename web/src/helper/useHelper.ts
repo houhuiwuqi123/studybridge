@@ -411,16 +411,18 @@ export function useHelper(getScene: () => RoomScene | null) {
       /* 读不了就当没说过 */
     }
     if (local.includes(kind) || pet.met?.includes(kind)) return;
-    try {
-      localStorage.setItem(ART_MET_KEY, JSON.stringify([...local, kind]));
-    } catch {
-      /* 存不了也照说 */
-    }
-    pet.met = [...(pet.met ?? []), kind];
-    savePet(petId(), pet);
-    // 等欢迎语（5 秒）说完再说；欢呼（C）一下，≤ 2 秒回站姿
+    // 等欢迎语（5 秒）说完再说；欢呼（C）一下，≤ 2 秒回站姿。说出口时才记下（测试 12-22：先记再等 6 秒，中途关页面就永远听不到）
     window.clearTimeout(artTimer);
-    artTimer = window.setTimeout(() => react({ key: 'wave' }, '看，我变成画里的样子啦！还是我哦～', 4000), 6000);
+    artTimer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(ART_MET_KEY, JSON.stringify([...local, kind]));
+      } catch {
+        /* 存不了也照说 */
+      }
+      pet.met = [...(pet.met ?? []), kind];
+      savePet(petId(), pet);
+      react({ key: 'wave' }, '看，我变成画里的样子啦！还是我哦～', 4000);
+    }, 6000);
   };
 
   // ---------------------------------------------------------------- 身体那边来的事件
