@@ -396,6 +396,12 @@ export class RoomScene {
           }
         })
       : def.build(this.dyn);
+    // 叠在插画上会变的东西（勋章、作品、钟的指针、宝箱上的字母块）：自己摆位置，卡片每帧转向时不动它们
+    if (art)
+      def.extra?.(this.dyn).forEach((o) => {
+        o.userData.artKeep = true;
+        obj.add(o);
+      });
     obj.traverse((o) => {
       o.userData.slot = slot.id;
       const m = o as THREE.Mesh;
@@ -488,7 +494,7 @@ export class RoomScene {
       obj.updateMatrixWorld(true);
       let floatTop = -Infinity;
       obj.traverse((c) => {
-        if (c.userData.bob !== undefined) floatTop = Math.max(floatTop, obj.position.y + 1.4 + c.scale.y / 2); // 浮动的最高处（不按这一帧的位置）
+        if (c.userData.bob !== undefined) floatTop = Math.max(floatTop, obj.position.y + 1.54 + c.scale.y / 2); // 浮动的最高处（不按这一帧的位置）
         else if ((c as THREE.Mesh).isMesh) box.expandByObject(c, true);
       });
       // 浮着的字母块只在上面让开，名字牌不盖住它们（box 测试第 2 轮）
@@ -946,7 +952,8 @@ export class RoomScene {
     this.nodes.forEach((n) => {
       if (n.art) this.updateArt(n);
       n.obj.children.forEach((c) => {
-        if (c.userData.bob !== undefined) c.position.y = 1.3 + (c.userData.bob % 2) * 0.1 + (this.reduced ? 0 : Math.sin(t * 2 + c.userData.bob) * 0.05);
+        if (c.userData.clockHand) c.rotation.z = -clockAngle(c.userData.clockHand);
+        if (c.userData.bob !== undefined) c.position.y = 1.44 + (c.userData.bob % 2) * 0.1 + (this.reduced ? 0 : Math.sin(t * 2 + c.userData.bob) * 0.05);
       });
       n.obj.traverse((c) => {
         if (c.userData.spin) c.rotation.y = t * 0.6;
@@ -1373,4 +1380,11 @@ interface Hit {
   enter?: boolean;
   /** 在屋里点到了院子：出门 */
   exit?: boolean;
+}
+
+/** 挂钟指针现在该转到的角度（弧度，从 12 点顺时针） */
+function clockAngle(which: 'h' | 'm') {
+  const d = new Date();
+  const m = d.getMinutes() + d.getSeconds() / 60;
+  return which === 'm' ? m * (Math.PI / 30) : ((d.getHours() % 12) + m / 60) * (Math.PI / 6);
 }

@@ -13,6 +13,13 @@ import * as THREE from 'three';
  * 点选：卡片是个长方形，透明的地方不算点到（按图的不透明度判断）。
  */
 export interface ArtDef {
+  /**
+   * card（默认）：地上的家具，按书屋角度画、卡片正对镜头；
+   * wall：挂墙的（窗、钟、荣誉墙、作品架），画正面平视图，平贴在墙上（正交镜头自己会把它斜过去）；
+   * flat：平铺在地上的（地毯），画正上方俯视图，平铺在地板上
+   * wall、flat 的 base 是图上对准位子中心的点（一般就是图中心）
+   */
+  kind?: 'card' | 'wall' | 'flat';
   /** 图片地址（web/public/room/ 下，透明底 webp） */
   src: string;
   /** 图片宽高（像素） */
@@ -28,6 +35,8 @@ export interface ArtDef {
   note?: [number, number];
   /** 画上的灯泡在哪（像素）：傍晚、夜里在这里亮一团暖光（整张图被压暗时灯不能跟着暗，box 测试 12-21） */
   lamp?: [number, number];
+  /** 灯罩下沿在图上的 y（像素）：这条线以上只有灯罩，夜里这一截自己发光、不跟着压暗（设计总监 lamp.yellow 第 1 轮） */
+  shade?: number;
 }
 
 /** 灯光一团（中间暖白、往外淡成透明） */
@@ -139,6 +148,28 @@ export function buildArtCard(def: ArtDef, onFail: () => void) {
   card.userData.artSrc = def.src;
   card.userData.artCard = true;
   g.add(card);
+  // 挂墙、平铺的：位置固定，不用每帧转（updateArtCard 不管）
+  const ox = (def.w / 2 - def.base[0]) / def.ppu;
+  const oy = (def.base[1] - def.h / 2) / def.ppu;
+  if (def.kind === 'wall') card.position.set(ox, oy, 0.03);
+  else if (def.kind === 'flat') {
+    card.rotation.x = -Math.PI / 2;
+    card.position.set(ox, 0.002, -oy);
+  }
+  // 灯罩：同一张图只取灯罩那一截，叠在卡片前面一点；白天不显示，傍晚 / 夜里亮（tintArtCard）
+  let shadeMat: THREE.MeshBasicMaterial | null = null;
+  if (def.shade && (def.kind ?? 'card') === 'card') {
+    shadeMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false });
+    const geo = new THREE.PlaneGeometry(def.w / def.ppu, def.shade / def.ppu);
+    const uv = geo.attributes.uv as THREE.BufferAttribute;
+    const v0 = 1 - def.shade / def.h;
+    for (let i = 0; i < uv.count; i++) uv.setY(i, v0 + uv.getY(i) * (1 - v0));
+    const shade = new THREE.Mesh(geo, shadeMat);
+    shade.userData.artShade = true;
+    shade.renderOrder = 1;
+    shade.visible = false;
+    g.add(shade);
+  }
   loader.load(
     def.src,
     (tex) => {
@@ -147,6 +178,10 @@ export function buildArtCard(def: ArtDef, onFail: () => void) {
       mat.map = tex;
       mat.opacity = 1;
       mat.needsUpdate = true;
+      if (shadeMat) {
+        shadeMat.map = tex;
+        shadeMat.needsUpdate = true;
+      }
       loadMask(def.src, tex.image as HTMLImageElement);
     },
     undefined,
@@ -159,7 +194,7 @@ export function buildArtCard(def: ArtDef, onFail: () => void) {
     note.renderOrder = 1; // 和书桌同深度：画在书桌后面
     g.add(note);
   }
-  if (def.lamp) {
+  if (def.lamp && (def.kind ?? 'card') === 'card') {
     // 横椭圆（宽:高约 1.6:1），中心在灯罩口和桌面之间：光往下照，不往墙上漫
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.95), new THREE.MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
     glow.userData.artGlow = true;
@@ -189,7 +224,7 @@ const UP = new THREE.Vector3(0, 1, 0);
  */
 export function updateArtCard(g: THREE.Group, camera: THREE.Camera, fw: number, fd: number) {
   const def = g.userData.art as ArtDef | undefined;
-  if (!def) return;
+  if (!def || (def.kind ?? 'card') !== 'card') return;
   const back = _c.set(0, 0, 1).applyQuaternion(camera.quaternion); // 从场景指向镜头
   _r.set(1, 0, 0).applyQuaternion(camera.quaternion);
   _u.set(0, 1, 0).applyQuaternion(camera.quaternion);
@@ -217,6 +252,8 @@ export function updateArtCard(g: THREE.Group, camera: THREE.Camera, fw: number, 
   const oy = (def.base[1] - def.h / 2) / def.ppu;
   _q.copy(g.quaternion).invert();
   for (const o of g.children) {
+    // 叠在插画上、自己摆位置的东西（宝箱上浮着的字母块等，catalog 的 StyleDef.extra）
+    if (o.userData.artKeep) continue;
     const m = o as THREE.Mesh;
     let x = ox;
     let y = oy;
@@ -226,6 +263,9 @@ export function updateArtCard(g: THREE.Group, camera: THREE.Camera, fw: number, 
       x = (def.note[0] - def.base[0]) / def.ppu;
       y = (def.base[1] - def.note[1]) / def.ppu;
       extra = 0.02;
+    } else if (m.userData.artShade && def.shade) {
+      y = (def.base[1] - def.shade / 2) / def.ppu;
+      extra = 0.01;
     } else if (m.userData.artGlow && def.lamp) {
       x = (def.lamp[0] - def.base[0]) / def.ppu;
       y = (def.base[1] - def.lamp[1]) / def.ppu;
@@ -255,6 +295,13 @@ export function tintArtCard(g: THREE.Group, light: string, lit = false) {
     if (o.userData.artGlow) {
       o.visible = light !== 'day';
       m.opacity = light === 'night' ? 1 : 0.4;
+      return;
+    }
+    // 灯罩自己亮：夜里接近白天的颜色、偏暖（不超过白天），傍晚是夜里的 6 成
+    if (o.userData.artShade) {
+      o.visible = light !== 'day';
+      m.color.setHex(0xfff0d8);
+      m.opacity = light === 'night' ? 1 : 0.6;
       return;
     }
     m.color.setHex(c);

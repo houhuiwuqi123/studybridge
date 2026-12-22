@@ -60,6 +60,8 @@ export interface StyleDef {
   build: (dyn: Dyn) => THREE.Group;
   /** 有插画就用插画（artCard.ts），图读不出来再用上面的 3D 积木 */
   art?: ArtDef;
+  /** 用插画时叠在上面、会变的东西（勋章、作品、钟的指针、浮着的字母块）：位置是家具自己的坐标（和 build 一样） */
+  extra?: (dyn: Dyn) => THREE.Object3D[];
 }
 
 export interface Slot {
@@ -289,18 +291,20 @@ function chest(box: string, lidColor: string, band: string) {
     lid.rotation.set(0, Math.PI / 2, Math.PI / 2);
     lid.position.set(0, 0.7, 0);
     lid.castShadow = true;
-    const g = group(block(1.4, 0.7, 0.9, box, 0, 0, 0, 0.04), lid, block(0.14, 0.72, 0.92, band, -0.4, 0, 0, 0.02), block(0.14, 0.72, 0.92, band, 0.4, 0, 0, 0.02), block(0.22, 0.26, 0.06, band, 0, 0.42, 0.45));
-    // 盖子上方浮着三块字母积木（2026-12-21 真机评审：原来是纯黑细字，像调试没删的）
-    ['A', 'B', 'C'].forEach((ch, i) => {
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: letterTex(ch, ['#e0775a', '#4a90d9', '#5bb36a'][i]), transparent: true, toneMapped: false }));
-      sp.scale.set(0.42, 0.42, 1);
-      // 贴着盖子顶（盖顶约 1.15）浮，三块不叠（box 测试、设计总监 12-21）
-      sp.position.set(-0.46 + i * 0.46, 1.3 + (i % 2) * 0.1, 0);
-      sp.userData.bob = i;
-      g.add(sp);
-    });
-    return g;
+    return group(block(1.4, 0.7, 0.9, box, 0, 0, 0, 0.04), lid, block(0.14, 0.72, 0.92, band, -0.4, 0, 0, 0.02), block(0.14, 0.72, 0.92, band, 0.4, 0, 0, 0.02), block(0.22, 0.26, 0.06, band, 0, 0.42, 0.45), ...chestLetters());
   };
+}
+
+/** 宝箱盖子上方浮着三块字母积木（2026-12-21 真机评审：原来是纯黑细字，像调试没删的）；3D 宝箱和插画宝箱都用 */
+function chestLetters() {
+  return ['A', 'B', 'C'].map((ch, i) => {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: letterTex(ch, ['#c0583c', '#4f7fb0', '#5f8a4f'][i]), transparent: true, toneMapped: false }));
+    sp.scale.set(0.42, 0.42, 1);
+    // 贴着盖子顶（插画盖顶约 1.14）浮，浮到最低也离盖顶约 0.04；三块不叠（box 测试、设计总监 12-21 chest.wood 第 1 轮）
+    sp.position.set(-0.46 + i * 0.46, 1.44 + (i % 2) * 0.1, 0);
+    sp.userData.bob = i;
+    return sp;
+  });
 }
 
 /** 墙上的荣誉墙：贴着勋章 */
@@ -705,7 +709,158 @@ const S = (id: string, name: string, swatch: string, unlock: number, build: (dyn
 const ART: Record<string, ArtDef> = {
   desk: { src: `${import.meta.env.BASE_URL}room/desk.oak.webp`, w: 698, h: 750, base: [320.8, 580.8], ppu: 244.92, top: 1.9, note: [370, 285], lamp: [486, 172] },
   bookshelf: { src: `${import.meta.env.BASE_URL}room/bookshelf.oak.webp`, w: 515, h: 911, base: [232.1, 777.2], ppu: 244.92, top: 3.0 },
+  // 第 2 批（12-21，设计总监第 2 轮通过）：床头实际约 2.1 高（guide 2.25）
+  bed: { src: `${import.meta.env.BASE_URL}room/bed.blue.webp`, w: 924, h: 883, base: [456.5, 630.5], ppu: 244.92, top: 2.1 },
+  // 电视靠左墙、屏幕朝右下（设计总监第 1 轮通过：屏幕蓝本地压过饱和）
+  chest: { src: `${import.meta.env.BASE_URL}room/chest.wood.webp`, w: 457, h: 501, base: [227.5, 375.5], ppu: 244.92, top: 1.15 },
+  // 望远镜靠后墙，镜筒朝左上（设计总监第 1 轮通过）；三脚架用左右脚中点当地面中心
+  telescope: { src: `${import.meta.env.BASE_URL}room/telescope.blue.webp`, w: 438, h: 709, base: [219.5, 608.5], ppu: 244.92, top: 2.1 },
+  // 落地灯：圆底座中心当地面中心；夜里的光晕在灯罩下口稍下
+  lamp: { src: `${import.meta.env.BASE_URL}room/lamp.yellow.webp`, w: 267, h: 682, base: [134.0, 600.0], ppu: 244.92, top: 2.55, lamp: [134, 262], shade: 248 },
+  // 角落盆栽：盆底椭圆中心当地面中心
+  plant: { src: `${import.meta.env.BASE_URL}room/corner.plant.webp`, w: 327, h: 461, base: [160.9, 391.1], ppu: 244.92, top: 1.5 },
+  // 皮球：直径 0.64（和 3D 版一样大），触地点当地面中心
+  ball: { src: `${import.meta.env.BASE_URL}room/toy.ball.webp`, w: 174, h: 199, base: [86.2, 151.2], ppu: 244.92, top: 0.64 },
+  // 挂墙的：正面平视，图中心对准位子中心
+  window: { kind: 'wall', src: `${import.meta.env.BASE_URL}room/window.round.webp`, w: 588, h: 612, base: [294.0, 306.0], ppu: 245.0, top: 0 },
+  clock: { kind: 'wall', src: `${import.meta.env.BASE_URL}room/clock.yellow.webp`, w: 245, h: 250, base: [122.5, 125.0], ppu: 245.0, top: 0 },
+  honor: { kind: 'wall', src: `${import.meta.env.BASE_URL}room/honor.cork.webp`, w: 603, h: 421, base: [301.5, 210.5], ppu: 245.12, top: 0 },
+  works: { kind: 'wall', src: `${import.meta.env.BASE_URL}room/works.oak.webp`, w: 563, h: 81, base: [281.5, 40.5], ppu: 244.78, top: 0 },
+  // 地毯：俯视图平铺，图中心对准位子中心
+  rug: { kind: 'flat', src: `${import.meta.env.BASE_URL}room/rug.woven.webp`, w: 735, h: 742, base: [367.5, 371.0], ppu: 245.0, top: 0 },
+  tv: { src: `${import.meta.env.BASE_URL}room/tv.teal.webp`, w: 504, h: 716, base: [250.8, 579.1], ppu: 244.92, top: 1.95 },
+  // 椅子背对镜头、推在书桌前（设计总监第 2 轮通过）
+  seat: { src: `${import.meta.env.BASE_URL}room/seat.wood.webp`, w: 378, h: 461, base: [187.8, 361.0], ppu: 244.92, top: 1.3 },
 };
+
+// ---------------------------------------------------------------- 叠在插画上会变的东西（StyleDef.extra）
+/** 贴在插画前面一点的平面（不走色调映射，和插画一样按白天 / 夜里染色） */
+function flatOn(tex: THREE.Texture, w: number, h: number, x = 0, y = 0, z = 0.06) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
+  m.position.set(x, y, z);
+  m.renderOrder = 1;
+  return m;
+}
+
+/** 荣誉墙：勋章（还没有勋章时画几个虚线圆圈当空位），透明底叠在软木板插画上 */
+function honorBadges(dyn: Dyn) {
+  const icons = dyn.badges.slice(0, 12);
+  const tex = canvasTex(512, 380, (ctx, w, h) => {
+    ctx.textAlign = 'center';
+    if (!icons.length) {
+      // 软木插画压暗了（Y 约 130），空位圈用暖白才看得见（设计总监 honor.cork 第 1 轮）
+      ctx.strokeStyle = '#fffaf0';
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 5;
+      ctx.setLineDash([12, 10]);
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath();
+        ctx.arc(w * (0.17 + i * 0.22), h * 0.5, 40, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      return;
+    }
+    icons.forEach((ic, i) => {
+      const cx = 52 + (i % 6) * 82;
+      const cy = 120 + Math.floor(i / 6) * 120;
+      ctx.fillStyle = '#d9785a';
+      ctx.fillRect(cx - 10, cy - 52, 20, 30);
+      ctx.fillStyle = '#f5c542';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = `44px ${EMOJI_FONT}`;
+      ctx.fillText(ic, cx, cy + 16);
+    });
+  });
+  return [flatOn(tex, 2.0, 1.48)];
+}
+
+/** 作品架：一排画框（画在画布上，立在搁板插画上） */
+function worksFrames(dyn: Dyn) {
+  const list = dyn.works.length ? dyn.works.slice(0, 4) : ['我的第一件作品'];
+  const n = list.length;
+  // 柔影（设计总监 works.oak 第 1 轮：画框像贴上去的）：墙上投影往右下一点、底边贴着板面一条接触影，和字母块影子同色
+  const soft = (a: number) =>
+    canvasTex(64, 64, (ctx, w, h) => {
+      const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      g.addColorStop(0, `rgba(122,74,42,${a})`);
+      g.addColorStop(0.6, `rgba(122,74,42,${a * 0.8})`);
+      g.addColorStop(1, 'rgba(122,74,42,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    });
+  return list.flatMap((t, i) => {
+    const tex = canvasTex(256, 300, (ctx, w, h) => {
+      ctx.fillStyle = '#7a4a2a';
+      ctx.beginPath();
+      ctx.roundRect(0, 0, w, h, 14);
+      ctx.fill();
+      ctx.fillStyle = '#fffaf0';
+      ctx.fillRect(16, 16, w - 32, h - 32);
+      ctx.fillStyle = pick(i + 2);
+      ctx.fillRect(32, 32, w - 64, 150);
+      ctx.font = `86px ${EMOJI_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(['🚀', '🤖', '🔭', '💡'][i % 4], w / 2, 140);
+      ctx.fillStyle = '#3b2f2a';
+      ctx.font = `700 30px ${FONT}`;
+      ctx.fillText(t.length > 7 ? t.slice(0, 7) + '…' : t, w / 2, 245);
+    });
+    // 插画架子板面上沿比图中心高约 0.15：画框底边落在板面上（中心 0.15 + 0.3 - 0.03）；按个数居中排
+    const x = (i - (n - 1) / 2) * 0.55;
+    const wallShadow = flatOn(soft(0.18), 0.6, 0.7, x + 0.03, 0.39, 0.045);
+    const contact = flatOn(soft(0.3), 0.56, 0.05, x, 0.13, 0.055);
+    return [wallShadow, contact, flatOn(tex, 0.5, 0.6, x, 0.42)];
+  });
+}
+
+/** 挂钟：时针分针（按现在的时间画） */
+function clockHands() {
+  // 两根针各一张贴图（针朝上画），RoomScene 每帧按现在的时间转（设计总监 clock.yellow 第 1 轮：原来只画一次，钟会停）
+  const hand = (len: number, width: number) =>
+    canvasTex(200, 200, (ctx, w, h) => {
+      ctx.lineCap = 'round';
+      // 一点影子往右下（和字母块影子同色），针看着不那么平
+      ctx.strokeStyle = 'rgba(122,74,42,0.25)';
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(w / 2 + 2, h / 2 + 2);
+      ctx.lineTo(w / 2 + 2, h / 2 + 2 - len);
+      ctx.stroke();
+      ctx.strokeStyle = '#2c3e66';
+      ctx.beginPath();
+      ctx.moveTo(w / 2, h / 2);
+      ctx.lineTo(w / 2, h / 2 - len);
+      ctx.stroke();
+    });
+  const hr = flatOn(hand(44, 10), 0.8, 0.8);
+  hr.userData.clockHand = 'h';
+  const mn = flatOn(hand(66, 8), 0.8, 0.8, 0, 0, 0.065);
+  mn.userData.clockHand = 'm';
+  const dot = flatOn(
+    canvasTex(200, 200, (ctx, w, h) => {
+      ctx.fillStyle = '#d9785a';
+      ctx.beginPath();
+      ctx.arc(w / 2, h / 2, 9, 0, Math.PI * 2);
+      ctx.fill();
+    }),
+    0.8,
+    0.8,
+    0,
+    0,
+    0.07,
+  );
+  return [hr, mn, dot];
+}
+
+/** 圆窗：窗框插画的玻璃是空的，后面垫一块天（白天云、夜里月亮星星） */
+function windowBehind(dyn: Dyn) {
+  // 插画量出来玻璃内圆半径约 0.90、圆心比图中心高 0.05；天比内圆大一点，边藏在木框下面
+  const sky = new THREE.Mesh(new THREE.CircleGeometry(0.93, 48), new THREE.MeshBasicMaterial({ map: windowSky(dyn), toneMapped: false }));
+  sky.position.set(0, 0.05, 0.01);
+  return [sky];
+}
 
 /** 书屋里的家具位子（位置固定），房间 10 × 10：后墙 z = -5，左墙 x = -5 */
 export const SLOTS: Slot[] = [
@@ -715,7 +870,7 @@ export const SLOTS: Slot[] = [
   },
   {
     id: 'seat', name: '椅子', emoji: '🪑', place: 'floor', x: -2.6, z: -3.0, rot: 2, w: 0.9, d: 0.9,
-    styles: [S('wood', '木头小椅子', '#c98a55', 0, woodChair('#c98a55', '#e0775a')), S('green', '绿色小椅子', '#5bb36a', 0, chair('#5bb36a', '#3f8a4c')), S('yellow', '黄色小椅子', '#f5c542', 0, chair('#f5c542', '#c99a1f')), S('beanbag', '懒人沙发', '#f5a742', 50, beanbag('#f5a742')), S('beanbag2', '紫色懒人沙发', '#8e6cc9', 90, beanbag('#8e6cc9'))],
+    styles: [{ ...S('wood', '木头小椅子', '#c98a55', 0, woodChair('#c98a55', '#e0775a')), art: ART.seat }, S('green', '绿色小椅子', '#5bb36a', 0, chair('#5bb36a', '#3f8a4c')), S('yellow', '黄色小椅子', '#f5c542', 0, chair('#f5c542', '#c99a1f')), S('beanbag', '懒人沙发', '#f5a742', 50, beanbag('#f5a742')), S('beanbag2', '紫色懒人沙发', '#8e6cc9', 90, beanbag('#8e6cc9'))],
   },
   {
     id: 'bookshelf', name: '书架', emoji: '📖', place: 'floor', x: 3.6, z: -4.45, w: 2, d: 0.8, feature: 'story', label: '故事馆',
@@ -723,51 +878,51 @@ export const SLOTS: Slot[] = [
   },
   {
     id: 'telescope', name: '望远镜', emoji: '🔭', place: 'floor', x: 1.6, z: -3.8, w: 1.2, d: 1.2, feature: 'academy', label: '星辰学院',
-    styles: [S('blue', '蓝色望远镜', '#4a90d9', 0, telescope('#4a90d9', '#7a4a2a', '#f5c542')), S('red', '红色望远镜', '#e85d4a', 30, telescope('#e85d4a', '#2c3e66', '#fffaf0')), S('gold', '金色望远镜', '#f5c542', 150, telescope('#f5c542', '#2c3e66', '#e85d4a'))],
+    styles: [{ ...S('blue', '蓝色望远镜', '#7797ab', 0, telescope('#7797ab', '#7a4a2a', '#f5c542')), art: ART.telescope }, S('red', '红色望远镜', '#e85d4a', 30, telescope('#e85d4a', '#2c3e66', '#fffaf0')), S('gold', '金色望远镜', '#f5c542', 150, telescope('#f5c542', '#2c3e66', '#e85d4a'))],
   },
   {
     id: 'tv', name: '电视机', emoji: '📺', place: 'floor', x: -4.3, z: -1.0, rot: 1, w: 1.8, d: 0.9, feature: 'video', label: '视频库',
-    styles: [S('teal', '青绿电视', '#3fb5a8', 0, tv('#c98a55', '#3fb5a8', '#5b8bd6')), S('yellow', '黄色电视', '#f5c542', 30, tv('#fffaf0', '#f5c542', '#5bb36a')), S('retro', '复古电视', '#8b5a3c', 80, tv('#7a4a2a', '#a86c3d', '#e8604c'))],
+    styles: [{ ...S('teal', '青绿电视', '#87b1a5', 0, tv('#c98a55', '#87b1a5', '#7daad0')), art: ART.tv }, S('yellow', '黄色电视', '#f5c542', 30, tv('#fffaf0', '#f5c542', '#5bb36a')), S('retro', '复古电视', '#8b5a3c', 80, tv('#7a4a2a', '#a86c3d', '#e8604c'))],
   },
   {
-    id: 'chest', name: '单词宝箱', emoji: '🗝️', place: 'floor', x: 2.6, z: 2.6, rot: 3, w: 1.4, d: 0.9, feature: 'words', label: '单词宝箱',
-    styles: [S('wood', '木头宝箱', '#a86c3d', 0, chest('#a86c3d', '#c98a55', '#f5c542')), S('pirate', '海盗宝箱', '#5a3a26', 50, chest('#5a3a26', '#7a4a2a', '#e0b13a')), S('candy', '糖果宝箱', '#f29bb2', 100, chest('#f7c6d5', '#f29bb2', '#ffffff'))],
+    id: 'chest', name: '单词宝箱', emoji: '🗝️', place: 'floor', x: 2.6, z: 2.6, rot: 1, w: 1.4, d: 0.9, feature: 'words', label: '单词宝箱',
+    styles: [{ ...S('wood', '木头宝箱', '#b9844a', 0, chest('#a86c3d', '#c98a55', '#f5c542')), art: ART.chest, extra: () => chestLetters() }, S('pirate', '海盗宝箱', '#5a3a26', 50, chest('#5a3a26', '#7a4a2a', '#e0b13a')), S('candy', '糖果宝箱', '#f29bb2', 100, chest('#f7c6d5', '#f29bb2', '#ffffff'))],
   },
   {
     id: 'honor', name: '荣誉墙', emoji: '🏅', place: 'wall', wall: 'back', x: -2.6, z: 0, y: 3.2, w: 2.4, d: 0.2, h: 1.8, feature: 'honor', label: '荣誉墙',
-    styles: [S('cork', '软木板', '#e0b47c', 0, honorBoard('#a86c3d', '#e0b47c', '#7a4a2a', 'rgba(160,110,60,0.35)')), S('chalk', '小黑板', '#2f4a3a', 40, honorBoard('#c98a55', '#2f4a3a', '#fffaf0', 'rgba(255,255,255,0.06)')), S('sky', '天蓝板', '#bfe0fa', 90, honorBoard('#fffaf0', '#bfe0fa', '#2c3e66', 'rgba(255,255,255,0.4)'))],
+    styles: [{ ...S('cork', '软木板', '#9e7953', 0, honorBoard('#a86c3d', '#e0b47c', '#7a4a2a', 'rgba(160,110,60,0.35)')), art: ART.honor, extra: (dyn) => honorBadges(dyn) }, S('chalk', '小黑板', '#2f4a3a', 40, honorBoard('#c98a55', '#2f4a3a', '#fffaf0', 'rgba(255,255,255,0.06)')), S('sky', '天蓝板', '#bfe0fa', 90, honorBoard('#fffaf0', '#bfe0fa', '#2c3e66', 'rgba(255,255,255,0.4)'))],
   },
   {
     id: 'works', name: '作品架', emoji: '🖼️', place: 'wall', wall: 'left', x: 0, z: 1.8, y: 3.0, w: 2.4, d: 0.45, h: 1.4, feature: 'works', label: '我的作品',
-    styles: [S('oak', '原木作品架', '#c98a55', 0, worksShelf('#c98a55', '#7a4a2a')), S('white', '白色作品架', '#f4efe6', 0, worksShelf('#f4efe6', '#9a8a7a'))],
+    styles: [{ ...S('oak', '原木作品架', '#bd9255', 0, worksShelf('#c98a55', '#7a4a2a')), art: ART.works, extra: (dyn) => worksFrames(dyn) }, S('white', '白色作品架', '#f4efe6', 0, worksShelf('#f4efe6', '#9a8a7a'))],
   },
   {
     id: 'window', name: '窗户', emoji: '🪟', place: 'wall', wall: 'back', x: 0.6, z: 0, y: 3.0, w: 2.2, d: 0.2, h: 2.2,
-    styles: [S('round', '圆木窗', '#9a6438', 0, roundWindow('#9a6438')), S('red', '红窗帘', '#e8604c', 0, windowFrame('#e8604c', '#fffaf0')), S('blue', '蓝窗帘', '#4a90d9', 0, windowFrame('#4a90d9', '#fffaf0')), S('yellow', '黄窗帘', '#f5c542', 20, windowFrame('#f5c542', '#c98a55')), S('purple', '紫窗帘', '#8e6cc9', 70, windowFrame('#8e6cc9', '#fffaf0'))],
+    styles: [{ ...S('round', '圆木窗', '#c08a52', 0, roundWindow('#9a6438')), art: ART.window, extra: (dyn) => windowBehind(dyn) }, S('red', '红窗帘', '#e8604c', 0, windowFrame('#e8604c', '#fffaf0')), S('blue', '蓝窗帘', '#4a90d9', 0, windowFrame('#4a90d9', '#fffaf0')), S('yellow', '黄窗帘', '#f5c542', 20, windowFrame('#f5c542', '#c98a55')), S('purple', '紫窗帘', '#8e6cc9', 70, windowFrame('#8e6cc9', '#fffaf0'))],
   },
   {
     id: 'clock', name: '墙上挂的', emoji: '🕰️', place: 'wall', wall: 'back', x: 2.9, z: 0, y: 4.2, w: 1.0, d: 0.12, h: 1.0,
-    styles: [S('clock', '黄色挂钟', '#f5c542', 0, clock('#f5c542')), S('clock2', '红色挂钟', '#e85d4a', 0, clock('#e85d4a')), S('poster', '星空海报', '#2c3e66', 100, poster)],
+    styles: [{ ...S('clock', '黄色挂钟', '#f8c760', 0, clock('#f5c542')), art: ART.clock, extra: () => clockHands() }, S('clock2', '红色挂钟', '#e85d4a', 0, clock('#e85d4a')), S('poster', '星空海报', '#2c3e66', 100, poster)],
   },
   {
-    id: 'bed', name: '小床', emoji: '🛏️', place: 'floor', x: 3.7, z: -0.8, rot: 3, w: 2, d: 3,
-    styles: [S('blue', '蓝被子', '#4a90d9', 0, bed('#c98a55', '#4a90d9', '#f5c542')), S('pink', '粉被子', '#f29bb2', 0, bed('#fffaf0', '#f29bb2', '#ffffff')), S('green', '绿被子', '#5bb36a', 20, bed('#a86c3d', '#5bb36a', '#fffaf0')), S('stars', '星空被子', '#2c3e66', 100, bed('#2c3e66', '#3a55a8', '#f5c542'))],
+    id: 'bed', name: '小床', emoji: '🛏️', place: 'floor', x: 3.7, z: -0.8, rot: 1, w: 2, d: 3,
+    styles: [{ ...S('blue', '蓝被子', '#93abcf', 0, bed('#c98a55', '#93abcf', '#f5c542')), art: ART.bed }, S('pink', '粉被子', '#f29bb2', 0, bed('#fffaf0', '#f29bb2', '#ffffff')), S('green', '绿被子', '#5bb36a', 20, bed('#a86c3d', '#5bb36a', '#fffaf0')), S('stars', '星空被子', '#2c3e66', 100, bed('#2c3e66', '#3a55a8', '#f5c542'))],
   },
   {
     id: 'rug', name: '地毯', emoji: '🟣', place: 'flat', x: 0.4, z: 0.6, w: 3, d: 3,
-    styles: [S('woven', '编织圆地毯', '#d8bf94', 0, rugWoven('#e2cc9f', '#c9a874', '#d9b98a')), S('round', '紫色圆地毯', '#8e6cc9', 0, rugRound('#f29bb2', '#8e6cc9', '#f5c542')), S('sea', '海蓝圆地毯', '#4a90d9', 0, rugRound('#bfe0fa', '#4a90d9', '#fffaf0')), S('square', '草绿方地毯', '#9fd39a', 60, rugSquare('#9fd39a', '#cfeec8'))],
+    styles: [{ ...S('woven', '编织圆地毯', '#e4c69d', 0, rugWoven('#e2cc9f', '#c9a874', '#d9b98a')), art: ART.rug }, S('round', '紫色圆地毯', '#8e6cc9', 0, rugRound('#f29bb2', '#8e6cc9', '#f5c542')), S('sea', '海蓝圆地毯', '#4a90d9', 0, rugRound('#bfe0fa', '#4a90d9', '#fffaf0')), S('square', '草绿方地毯', '#9fd39a', 60, rugSquare('#9fd39a', '#cfeec8'))],
   },
   {
     id: 'corner', name: '角落', emoji: '🪴', place: 'floor', x: -4.0, z: -4.0, w: 0.8, d: 0.8,
-    styles: [S('plant', '盆栽', '#5bb36a', 0, plant), S('cactus', '仙人掌', '#6cc47a', 0, cactus), S('globe', '地球仪', '#4a90d9', 80, globe), S('rocket', '火箭模型', '#e85d4a', 200, rocket)],
+    styles: [{ ...S('plant', '盆栽', '#95ac74', 0, plant), art: ART.plant }, S('cactus', '仙人掌', '#6cc47a', 0, cactus), S('globe', '地球仪', '#4a90d9', 80, globe), S('rocket', '火箭模型', '#e85d4a', 200, rocket)],
   },
   {
-    id: 'lamp', name: '灯', emoji: '💡', place: 'floor', x: -4.3, z: 2.0, w: 0.8, d: 0.8, glow: { color: 0xffd98a, intensity: 2.2, y: 2.3 },
-    styles: [S('yellow', '黄色落地灯', '#f5c542', 0, lamp('#f5c542', '#7a4a2a')), S('mint', '薄荷落地灯', '#9fe0c8', 0, lamp('#9fe0c8', '#5a6b8a')), S('star', '星星夜灯', '#ffd84a', 150, starLamp)],
+    id: 'lamp', name: '灯', emoji: '💡', place: 'floor', x: -4.3, z: 2.0, w: 0.8, d: 0.8, glow: { color: 0xffd98a, intensity: 2.2, y: 1.65 },
+    styles: [{ ...S('yellow', '黄色落地灯', '#e9c478', 0, lamp('#e9c478', '#7a4a2a')), art: ART.lamp }, S('mint', '薄荷落地灯', '#9fe0c8', 0, lamp('#9fe0c8', '#5a6b8a')), S('star', '星星夜灯', '#ffd84a', 150, starLamp)],
   },
   {
     id: 'toy', name: '玩具', emoji: '🧸', place: 'floor', x: -2.2, z: 0.2, rot: 3, w: 0.9, d: 0.9,
-    styles: [S('ball', '皮球', '#e85d4a', 0, toyBall), S('teddy', '小熊玩偶', '#c98a55', 120, teddy), S('dino', '小恐龙', '#5bb36a', 300, dino), S('castle', '积木城堡', '#f29bb2', 500, castle)],
+    styles: [{ ...S('ball', '皮球', '#c16d58', 0, toyBall), art: ART.ball }, S('teddy', '小熊玩偶', '#c98a55', 120, teddy), S('dino', '小恐龙', '#5bb36a', 300, dino), S('castle', '积木城堡', '#f29bb2', 500, castle)],
   },
 ];
 
