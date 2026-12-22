@@ -742,7 +742,7 @@ const ART: Record<string, ArtDef> = {
   // 第 2 批（12-21，设计总监第 2 轮通过）：床头实际约 2.1 高（guide 2.25）
   bed: { src: `${import.meta.env.BASE_URL}room/bed.blue.webp`, w: 924, h: 883, base: [456.5, 630.5], ppu: 244.92, top: 2.1, nudge: -0.5 },
   // 电视靠左墙、屏幕朝右下（设计总监第 1 轮通过：屏幕蓝本地压过饱和）
-  chest: { src: `${import.meta.env.BASE_URL}room/chest.wood.webp`, w: 457, h: 501, base: [227.5, 375.5], ppu: 244.92, top: 1.15 },
+  chest: { src: `${import.meta.env.BASE_URL}room/chest.wood.webp`, w: 457, h: 501, base: [227.5, 375.5], ppu: 244.92, top: 1.15, labelUp: 0.1 },
   // 望远镜靠后墙，镜筒朝左上（设计总监第 1 轮通过）；三脚架用左右脚中点当地面中心
   telescope: { src: `${import.meta.env.BASE_URL}room/telescope.blue.webp`, w: 438, h: 709, base: [219.5, 608.5], ppu: 244.92, top: 2.1 },
   // 落地灯：圆底座中心当地面中心；夜里的光晕在灯罩下口稍下
@@ -900,7 +900,7 @@ function windowBehind(dyn: Dyn) {
   // 插画量出来玻璃内圆半径约 0.90、圆心比图中心高 0.05；天比内圆大一点，边藏在木框下面
   // 圆窗缩到 0.8（设计总监 12-22）：0.93 → 0.744、上移 0.05 → 0.04
   // 0.744 左下露一道缝（测试 12-22 第 2 轮），再大一点，边藏在木框下面
-  const sky = new THREE.Mesh(new THREE.CircleGeometry(0.77, 48), new THREE.MeshBasicMaterial({ map: windowSky(dyn), toneMapped: false }));
+  const sky = new THREE.Mesh(new THREE.CircleGeometry(0.79, 48), new THREE.MeshBasicMaterial({ map: windowSky(dyn), toneMapped: false }));
   sky.position.set(0, 0.04, 0.01);
   return [sky];
 }

@@ -15,6 +15,10 @@
                         <button class="paper-btn primary" @click.stop="openFrom(resumeAt)">▶ 接着讲（第 {{ resumeAt + 1 }} 页）</button>
                         <button class="paper-btn" @click.stop="openFrom(0)">↺ 从头讲</button>
                     </div>
+                    <!-- 学过的课停在封面（产品 12-22：章是孩子的成就，不能一闪而过）：一个“再讲一遍”，点封面也能翻开 -->
+                    <div v-else-if="learned" class="cover-choose">
+                        <button class="paper-btn primary" :class="{ nudge: coverNudge }" @click.stop="openFrom(0)">↺ 再讲一遍</button>
+                    </div>
                     <div v-else class="cover-open">点一下，翻开书 ▶</div>
                 </div>
             </template>
@@ -51,7 +55,8 @@ import GotCard from './GotCard.vue';
 import { sfxRight, sfxWrong, unlockFx } from './fx-sound';
 import { lessonSpreads } from './chapters';
 import { useRunner, type BookApi, type Fx } from './lessons/runner';
-import { stopSpeak } from '@/utils/speech';
+import { speak, stopSpeak } from '@/utils/speech';
+import { LEARNED_INVITE } from './lessons/runner';
 import { getProgress, saveProgress } from './progress';
 import type { PopLesson, Spread } from './types';
 
@@ -167,6 +172,8 @@ const prog = getProgress(props.lesson.key);
 const resumeAt = !stage.value && prog && !prog.done && prog.si > 0 && prog.si < props.lesson.spreads.length ? prog.si : 0;
 /** 整课讲完过：封面盖“学过啦 ⭐” */
 const learned = !!prog?.done;
+const coverNudge = ref(false);
+let inviteTimer = 0;
 watch(
     () => runner.st.si,
     (si) => {
@@ -181,6 +188,8 @@ async function openBook(from = 0) {
     // 有“接着讲 / 从头讲”时，点封面别处不翻开，等孩子选
     if (resumeAt && from === -1) return;
     const si = Math.max(0, from);
+    clearTimeout(inviteTimer);
+    coverNudge.value = false;
     opening = true;
     cur.value = si;
     await b.open(pages.value[si]);
@@ -228,11 +237,21 @@ let openTimer = 0;
 onMounted(() => {
     window.addEventListener('keydown', onKey);
     // 3D 舞台搭好了自己说（ready），书合着出现 0.7 秒后自己翻开
-    // 上次没讲完的不自己翻开，等孩子选“接着讲 / 从头讲”
-    if (!stage.value && !resumeAt) openTimer = window.setTimeout(() => void openBook(), 700);
+    // 上次没讲完的、学过的不自己翻开，等孩子选
+    if (!stage.value && !resumeAt && !learned) openTimer = window.setTimeout(() => void openBook(), 700);
+    // 学过的课 8 秒没动：助手说一句邀请，按钮跳一下（产品 12-22）；不自动翻开
+    if (!stage.value && learned && !resumeAt)
+        inviteTimer = window.setTimeout(() => {
+            if (!bookRef.value?.closed) return;
+            coverNudge.value = true;
+            showHint(LEARNED_INVITE);
+            const pre = props.lesson.voice;
+            speak(LEARNED_INVITE, { preset: pre ? (t: string) => pre[t] : undefined });
+        }, 8000);
 });
 onBeforeUnmount(() => {
     clearTimeout(openTimer);
+    clearTimeout(inviteTimer);
     clearTimeout(doneTimer);
     clearTimeout(hintTimer);
     window.removeEventListener('keydown', onKey);
@@ -401,12 +420,24 @@ button.tab {
 .cover-done {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
 }
 .done-star {
-    width: 1em;
-    height: 1em;
+    width: 1.3em;
+    height: 1.3em;
+    margin-left: 0.2em;
     fill: #d9785a;
+}
+.cover-choose .nudge {
+    animation: cnudge 1.6s ease-in-out infinite;
+    box-shadow: 0 0 0 3px #f5c542;
+}
+@keyframes cnudge {
+    0%, 100% { transform: translateY(0); }
+    30% { transform: translateY(-6px); }
+    55% { transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .cover-choose .nudge { animation: none; }
 }
 .cover-choose {
     margin-top: 18px;

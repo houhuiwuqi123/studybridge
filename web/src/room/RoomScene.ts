@@ -127,6 +127,8 @@ export class RoomScene {
   /** 被踢的皮球：在地上滚、弹 */
   private roll: { n: Node; vx: number; vz: number; vy: number; y: number; x: number; z: number; bumped: boolean } | null = null;
   private facadeShadow = true;
+  /** 关着门（在院子里）：地上的插画家具藏起来。卡片按最近的角放，靠墙的（床）会伸出外墙，院子里看得见（测试 12-22 第 3 轮） */
+  private artShut = false;
   /** 进出房子时助手跟着 */
   private petFollows = true;
   private floorMat = new THREE.MeshStandardMaterial({ roughness: 0.85 });
@@ -412,6 +414,7 @@ export class RoomScene {
       }
     });
     if (art) tintArtCard(obj, this.layout?.light ?? 'day', !!slot.glow);
+    if (art && slot.place === 'floor') obj.visible = !this.artShut;
     const n: Node = { slot, style, night: this.dyn.night, obj, art };
     if (slot.label) {
       n.tag = label(slot.label);
@@ -502,7 +505,7 @@ export class RoomScene {
       // 插画卡片：名字牌在图的最高点上面（updateArtCard 算好的）
       const artTop = n.art ? (obj.userData.artTop as THREE.Vector3 | undefined) : undefined;
       if (artTop) n.tag.position.copy(artTop);
-      else if (slot.place === 'wall' && slot.wall === 'left') n.tag.position.set(obj.position.x + 0.3, top + 0.8, obj.position.z); // 左墙在画面里往右上斜，挂件右上角比中间高：名字牌再抬（测试 12-22 第 2 轮：“荣誉墙”截掉板子右上角）
+      else if (slot.place === 'wall' && slot.wall === 'left') n.tag.position.set(obj.position.x + 0.3, top + 0.9, obj.position.z); // 左墙在画面里往右上斜，挂件右上角比中间高：名字牌再抬（测试 12-22 第 2 轮：“荣誉墙”截掉板子右上角）
       else n.tag.position.set(obj.position.x, Math.min(top + 0.55, WALL_H + 0.2), obj.position.z + (slot.place === 'wall' ? 0.3 : 0));
     }
   }
@@ -857,6 +860,11 @@ export class RoomScene {
       m.depthWrite = e < 0.5;
     }
     f.visible = k < 0.999;
+    const shut = k < 0.02;
+    if (shut !== this.artShut) {
+      this.artShut = shut;
+      for (const n of this.nodes.values()) if (n.art && n.slot.place === 'floor') n.obj.visible = !shut;
+    }
     // 影子不会跟着变淡：开始打开就不再投影（不然墙和屋顶飘走时地上还有一大块黑影）
     const shadow = e < 0.3;
     if (shadow !== this.facadeShadow) {

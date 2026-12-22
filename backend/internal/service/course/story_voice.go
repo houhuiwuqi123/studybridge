@@ -35,7 +35,7 @@ var (
 	// 读选项（runner.ts 的 OPT_NO：“第 1 个，”+ 选项）和作业页的固定句（JUDGE_ASK、RIGHT_AGAIN、answerIs），2026-12-22
 	runnerOptNo    = []string{"第 1 个，", "第 2 个，", "第 3 个，", "第 4 个，"}
 	runnerHomework = []string{"对，还是错？", "对啦！改对了！", "答对啦！"}
-	runnerFixed    = []string{"全都找到啦！", "不是这个哦。", "再想想，再仔细看看图。", "你猜好啦，我们掀开看看！", "讲完啦！最后做一做作业，看看你都学会了没有。"}
+	runnerFixed    = []string{"全都找到啦！", "不是这个哦。", "再想想，再仔细看看图。", "你猜好啦，我们掀开看看！", "讲完啦！最后做一做作业，看看你都学会了没有。", "这课你学过啦，想再听一遍就点这里。"}
 )
 
 // vstr 和孩子端 story.ts 的 str() 一样：字符串（或数字）去掉首尾空白、最多 max 个字
@@ -88,6 +88,12 @@ func StoryLines(script string) []VoiceLine {
 				continue
 			}
 			add(say, vstr(st["mood"], 8))
+			// 书包卡片翻出来读名字（runner.ts readGot，和 story.ts 一样截 12 个字）
+			for _, a := range jarr(st, "acts") {
+				if am := jobj(a); am != nil && vstr(am["op"], 10) == "gain" {
+					add(vstr(am["name"], 12), "")
+				}
+			}
 			if q := jobj(st["ask"]); q != nil {
 				asked = true
 				ex := vstr(q["explain"], 80)

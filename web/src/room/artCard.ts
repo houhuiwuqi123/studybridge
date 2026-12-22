@@ -44,6 +44,8 @@ export interface ArtDef {
   nudge?: number;
   /** 名字牌对准图上的这个 x（像素），不写就对准图中心（设计总监 12-22：“我的课本”对准那摞课本，让开墙上的东西） */
   labelX?: number;
+  /** 名字牌再往上抬多少（屏幕单位）：宝箱上浮着字母块，名字牌离它们要 ≥ 12 px（设计总监 12-22） */
+  labelUp?: number;
 }
 
 /** 灯光一团（中间暖白、往外淡成透明） */
@@ -288,7 +290,7 @@ export function updateArtCard(g: THREE.Group, camera: THREE.Camera, fw: number, 
   // 名字牌放在图的最高点再往上一点（屏幕上 0.3 单位）
   const top = (g.userData.artTop ??= new THREE.Vector3()) as THREE.Vector3;
   const lx = def.labelX !== undefined ? (def.labelX - def.base[0]) / def.ppu : ox;
-  top.copy(_b).addScaledVector(back, near).addScaledVector(_h, lx).addScaledVector(UP, (def.base[1] / def.ppu + 0.3) / lift);
+  top.copy(_b).addScaledVector(back, near).addScaledVector(_h, lx).addScaledVector(UP, (def.base[1] / def.ppu + 0.3 + (def.labelUp ?? 0)) / lift);
 }
 
 /**

@@ -38,6 +38,8 @@ const PRAISE = ['做到了！', '真棒！', '太厉害了！', '对啦！'];
 const RIGHT = ['答对啦！', '完全正确！', '你真会观察！'];
 const FOUND = ['找到啦！', '对啦！', '真会找！'];
 const GUESSED = '你猜好啦，我们掀开看看！';
+/** 学过的课停在封面，8 秒没动助手说的话（产品 12-22；后端 runnerFixed 里也有） */
+export const LEARNED_INVITE = '这课你学过啦，想再听一遍就点这里。';
 /** 读选项时前面那半句（2026-12-22 打磨清单第 7 条：选项要读出来，不认字的孩子也能选）；后端 story_voice.go 的 runnerOptNo 一样 */
 export const OPT_NO = ['第 1 个，', '第 2 个，', '第 3 个，', '第 4 个，'];
 /** 一个选项读出来的样子：有字读“第 1 个，xx”，只有图读“第 1 个” */
@@ -150,6 +152,19 @@ export function useRunner(
     st.justGot = { emoji: a.emoji, name: a.name };
     clearTimeout(gotTimer);
     gotTimer = window.setTimeout(() => (st.justGot = null), 5200);
+    readGot(st.justGot);
+  }
+  /**
+   * 卡片名字出来时读名字（产品 12-22）：这一步的话还在讲就等讲完；讲的话里已经说过这个名字就不读；孩子已经点卡片收起来了也不读
+   */
+  function readGot(card: { name: string }) {
+    if (st.say.includes(card.name)) return;
+    void (async () => {
+      await sleep(2000); // 名字 2 秒后才出来（GotCard）
+      await until(() => talk.n === 0 || st.justGot !== card);
+      if (st.justGot !== card) return;
+      await voice([card.name]);
+    })().catch(() => undefined);
   }
   /** 点一点：点错了几次（每个任务重新数） */
   let tapMiss = 0;
@@ -213,16 +228,20 @@ export function useRunner(
     return { parts, preset: pre ? (t: string) => pre[t] : undefined };
   }
 
+  /** 正在讲的话有几句（读书包卡片的名字要等讲完；要能 watch，所以是 reactive） */
+  const talk = reactive({ n: 0 });
   function say(text: string, parts?: string[]): Promise<void> {
     st.say = text;
     if (!text) return Promise.resolve();
     if (st.muted) return sleep(Math.min(9000, 800 + text.length * 170));
+    talk.n++;
     return guard(
       new Promise<void>((res) => {
         let done = false;
         const fin = () => {
           if (!done) {
             done = true;
+            talk.n--;
             res();
           }
         };
