@@ -737,7 +737,7 @@ const S = (id: string, name: string, swatch: string, unlock: number, build: (dyn
  * 数字来自 art-work/room-illust/process.py 输出的 <名字>.art.json：图大小、脚下地面中心、每单位像素、家具高度；note 是书桌上“今日任务”便签的位置
  */
 const ART: Record<string, ArtDef> = {
-  desk: { src: `${import.meta.env.BASE_URL}room/desk.oak.webp`, w: 698, h: 750, base: [320.8, 580.8], ppu: 244.92, top: 1.9, note: [370, 285], lamp: [486, 172], labelX: 165 },
+  desk: { src: `${import.meta.env.BASE_URL}room/desk.oak.webp`, w: 698, h: 750, base: [320.8, 580.8], ppu: 244.92, top: 1.9, note: [565, 470], lamp: [486, 172], labelX: 165 },
   bookshelf: { src: `${import.meta.env.BASE_URL}room/bookshelf.oak.webp`, w: 515, h: 911, base: [232.1, 777.2], ppu: 244.92, top: 3.0 },
   // 第 2 批（12-21，设计总监第 2 轮通过）：床头实际约 2.1 高（guide 2.25）
   bed: { src: `${import.meta.env.BASE_URL}room/bed.blue.webp`, w: 924, h: 883, base: [456.5, 630.5], ppu: 244.92, top: 2.1, nudge: -0.5 },

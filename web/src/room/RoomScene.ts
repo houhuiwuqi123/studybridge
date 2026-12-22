@@ -1348,6 +1348,19 @@ export class RoomScene {
   testPet(x: number, z: number) {
     this.pet?.testPlace(x, z);
   }
+  /** 测试用：插画家具图上 (px, py) 像素在屏幕上的位置（CSS 像素，相对页面） */
+  screenAt(id: string, px: number, py: number): [number, number] | null {
+    const n = this.nodes.get(id);
+    const card = n?.art ? (n.obj.children.find((c) => c.userData.artCard) as THREE.Mesh | undefined) : undefined;
+    const def = n?.obj.userData.art as { w: number; h: number } | undefined;
+    if (!card || !def) return null;
+    n!.obj.updateMatrixWorld(true);
+    const geo = card.geometry as THREE.PlaneGeometry;
+    const v = card.localToWorld(new THREE.Vector3((px / def.w - 0.5) * geo.parameters.width, (0.5 - py / def.h) * geo.parameters.height, 0));
+    v.project(this.camera);
+    const r = this.renderer.domElement.getBoundingClientRect();
+    return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height];
+  }
   /** 测试用：家具在屏幕上一个点得到的位置（CSS 像素，相对页面）；插画家具取图上实心的地方，测试脚本拿它真的点一下 */
   screenOf(id: string): [number, number] | null {
     const n = this.nodes.get(id);

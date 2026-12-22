@@ -407,6 +407,10 @@ async function openTasks() {
         if (strip.value) strip.value = { loading: false, done: 0, items: [] };
     }
 }
+function closeStrip() {
+    clearTimeout(stripTimer);
+    strip.value = null;
+}
 function goTasks() {
     clearTimeout(stripTimer);
     if (!strip.value && !no3d.value) return;
@@ -441,6 +445,8 @@ onMounted(async () => {
             onTapOther: () => {
                 h.menu.value = false;
                 picker.value = null;
+                // 任务条弹着时点了别处（包括书桌）：收起来，不再 3.5 秒后跳走（产品 12-22：点错了能取消）
+                closeStrip();
             },
             onInside: (v) => {
                 inside.value = v;

@@ -30,6 +30,11 @@
     {"name": "lesson-ask-reading", "path": "#/sample", "wait": 8000, "steps": ["__lesson.gotoSpread(1)", 4000, "__lesson.pause(); __lesson.st.k = __lesson.st.lesson.spreads[1].steps.findIndex((s) => s.ask); __lesson.resume()", 2500]},
     {"name": "lesson-ask-after", "path": "#/sample", "wait": 8000, "steps": ["__lesson.gotoSpread(1)", 4000, "__lesson.pause(); __lesson.st.k = __lesson.st.lesson.spreads[1].steps.findIndex((s) => s.ask); __lesson.resume()", 20000]},
     {"name": "lesson-homework", "path": "#/sample", "wait": 8000, "steps": ["__lesson.gotoSpread(__lesson.st.lesson.spreads.length)", 12000]},
-    {"name": "lesson-homework-picked", "path": "#/sample", "wait": 8000, "steps": ["__lesson.gotoSpread(__lesson.st.lesson.spreads.length)", 6000, {"tap": "(() => { const b = document.querySelector('.hw .opt'); if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()"}, 6000]}
+    {"name": "lesson-homework-picked", "path": "#/sample", "wait": 8000, "steps": ["__lesson.gotoSpread(__lesson.st.lesson.spreads.length)", 6000, {"tap": "(() => { const b = document.querySelector('.hw .opt'); if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()"}, 6000]},
+    {"name": "tap-desk-top", "path": "#/", "time": "2026-12-21T12:00", "wait": 6000, "steps": ["__room.setInside(true, true)", 4000, {"tap": "__room.screenAt('desk', 330, 300)"}, 1500]},
+    {"name": "tap-desk-books", "path": "#/", "time": "2026-12-21T12:00", "wait": 6000, "steps": ["__room.setInside(true, true)", 4000, {"tap": "__room.screenAt('desk', 200, 225)"}, 1500]},
+    {"name": "tap-desk-drawer", "path": "#/", "time": "2026-12-21T12:00", "wait": 6000, "steps": ["__room.setInside(true, true)", 4000, {"tap": "__room.screenAt('desk', 400, 470)"}, 1500]},
+    {"name": "tap-desk-note", "path": "#/", "time": "2026-12-21T12:00", "wait": 6000, "steps": ["__room.setInside(true, true)", 4000, {"tap": "__room.screenAt('desk', 565, 470)"}, 1500]},
+    {"name": "tap-note-then-away", "path": "#/", "time": "2026-12-21T12:00", "wait": 6000, "steps": ["__room.setInside(true, true)", 4000, {"tap": "__room.screenAt('desk', 565, 470)"}, 800, {"tap": "__room.screenOf('rug')"}, 5000]}
   ]
 }
