@@ -38,7 +38,9 @@ const report = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 for (const s of plan.shots) {
-  const page = await browser.newPage();
+  // 每张图一个干净的上下文：前面几张写进 localStorage 的东西（学过啦、讲到哪）不带到后面
+  const ctx = await browser.createBrowserContext();
+  const page = await ctx.newPage();
   const logs = [];
   page.on('console', (m) => {
     if (m.type() === 'error' || m.type() === 'warn') logs.push(`${m.type()}: ${m.text()}`);
@@ -86,7 +88,7 @@ for (const s of plan.shots) {
   }
   report.push({ name: s.name, ms: Date.now() - t0, url: page.url(), error: err, logs });
   console.log(`${s.name}: ${err ? 'FAIL ' + err : 'ok'} (${logs.length} logs)`);
-  await page.close();
+  await ctx.close();
 }
 
 await browser.close();

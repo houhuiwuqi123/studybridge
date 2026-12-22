@@ -1356,7 +1356,8 @@ export class RoomScene {
     let v: THREE.Vector3 | null = null;
     if (n.art) {
       const card = n.obj.children.find((c) => c.userData.artCard) as THREE.Mesh | undefined;
-      if (card) v = artSolidPoint(card);
+      // 从图中心偏下找：书桌正中是“今日任务”便签，点到的是便签不是书桌
+      if (card) v = artSolidPoint(card, 0.68);
     }
     if (!v) v = new THREE.Box3().setFromObject(n.obj).getCenter(new THREE.Vector3());
     v.project(this.camera);
