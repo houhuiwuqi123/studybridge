@@ -34,14 +34,12 @@
                             <template v-else-if="kid.token">
                                 <p>连不上服务器，等一下再试试。</p>
                                 <button class="pill primary" @click="retry">再试一次</button>
-                                <button class="pill ghost" @click="router.push('/')">回书屋</button>
                             </template>
                             <template v-else>
-                                <!-- 没有凭证、体验账号也没领到（连不上，或者这个网络今天领得太多） -->
+                                <!-- 没有凭证、体验账号也没领到（连不上，或者这个网络今天领得太多）。回书屋只用左上角那个（产品 12-22：不放第二个） -->
                                 <p>现在打不开，等一下再试试；也可以请爸爸妈妈登录。</p>
                                 <button class="pill primary" @click="retry">再试一次</button>
                                 <button class="pill plain" @click="router.push({ path: '/setup', query: { back: route.fullPath } })">登录</button>
-                                <button class="pill ghost" @click="router.push('/')">回书屋</button>
                             </template>
                         </div>
                     </div>
@@ -397,12 +395,6 @@ html[data-sb-theme='calm'] {
     margin-left: 10px;
     background: #fffaf0;
     color: #3a2c1c;
-}
-.ghost {
-    margin-left: 10px;
-    background: transparent;
-    color: #c9d2ec;
-    box-shadow: inset 0 0 0 1px rgba(201, 210, 236, 0.5);
 }
 .need {
     position: absolute;
