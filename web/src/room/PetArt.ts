@@ -116,10 +116,15 @@ function emojiTexture(e: string) {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const ctx = c.getContext('2d')!;
-  ctx.font = '104px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+  ctx.font = '100px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(e, 64, 70);
+  // 柔影往右下（设计总监 放进书屋第 2 轮：rgba(122,74,42,0.25)、(2,3) px、模糊 4 px，按画布约 1.8 倍换算）
+  ctx.shadowColor = 'rgba(122,74,42,0.25)';
+  ctx.shadowOffsetX = 4;
+  ctx.shadowOffsetY = 5;
+  ctx.shadowBlur = 7;
+  ctx.fillText(e, 62, 66);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -127,6 +132,43 @@ function emojiTexture(e: string) {
 
 /** 影子不透明度（设计总监 放进书屋第 1 轮：0.28 偏淡 → 0.38），颜色跟场景染色一起乘 */
 const SHADOW_A = 0.38;
+/**
+ * 零食画多宽（图上像素）：头宽的 28%（设计总监 放进书屋第 2 轮：26～30%），顶边比脸盘最低点低 ≥ 0.05 个头高，放不下就缩小
+ */
+function foodPx(d: PoseDef) {
+  const headH = d.neckRow - d.headTop;
+  let w = d.headW * 0.28;
+  if (d.hand && d.faceBottom !== undefined) w = Math.min(w, 2 * (d.hand[1] - d.faceBottom - 0.05 * headH));
+  return Math.max(10, w);
+}
+
+/**
+ * 翅膀尖前层：从 F 图上切下零食下半截那一块（两翅合拢处），盖在零食前面，零食下沿约 30% 藏在翅尖后面，像抱在怀里；
+ * 上边 8 px 渐隐，看不出切口（设计总监 放进书屋第 2 轮）。返回贴图和这一块在图上的范围
+ */
+function frontLayer(img: CanvasImageSource, d: PoseDef) {
+  if (!d.hand) return null;
+  const w = foodPx(d);
+  const x0 = Math.round(d.hand[0] - Math.max(d.handW ?? 0, w) / 2 - 12);
+  const x1 = Math.round(d.hand[0] + Math.max(d.handW ?? 0, w) / 2 + 12);
+  const y0 = Math.round(d.hand[1] + w * 0.2 - 8);
+  const y1 = Math.round(d.hand[1] + w * 0.5 + 10);
+  const c = document.createElement('canvas');
+  c.width = x1 - x0;
+  c.height = y1 - y0;
+  const ctx = c.getContext('2d')!;
+  ctx.drawImage(img, x0, y0, c.width, c.height, 0, 0, c.width, c.height);
+  ctx.globalCompositeOperation = 'destination-in';
+  const g = ctx.createLinearGradient(0, 0, 0, 8);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(1, 'rgba(0,0,0,1)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, c.width, c.height);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return { tex: t, x0, y0, x1, y1 };
+}
+
 const FOODS = ['🍎', '🍪', '🍓', '🍌', '🥕', '🍰'];
 const CHEER = new Set(['jump', 'play', 'wave', 'dance']);
 const SLEEP = new Set(['doze', 'yawn']);
@@ -146,6 +188,9 @@ export class PetArt {
   private food: THREE.Mesh;
   private foodMat: THREE.MeshBasicMaterial;
   private foodNow = '';
+  /** 翅膀尖前层（F 抱零食时盖在零食前面） */
+  private front: THREE.Mesh;
+  private frontMat: THREE.MeshBasicMaterial;
   private tex = new Map<ArtPose, THREE.Texture>();
   private defs: Record<ArtPose, PoseDef>;
   pose: ArtPose = 'A';
@@ -179,7 +224,11 @@ export class PetArt {
     this.food = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.foodMat);
     this.food.visible = false;
     this.food.userData.noHit = true;
-    this.anim.add(this.card, this.food);
+    this.frontMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false });
+    this.front = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.frontMat);
+    this.front.visible = false;
+    this.front.userData.noHit = true;
+    this.anim.add(this.card, this.food, this.front);
     this.pivot.add(this.anim);
     this.shadow = new THREE.Mesh(
       new THREE.PlaneGeometry(1, 1),
@@ -201,6 +250,7 @@ export class PetArt {
           tex.userData.src = src;
           this.tex.set(p, tex);
           loadMask(src, tex.image as HTMLImageElement);
+          if (p === 'F') this.buildFront(tex.image as HTMLImageElement);
           if (p === 'A' && !this.failed) {
             this.ready = true;
             this.root.visible = true;
@@ -217,6 +267,16 @@ export class PetArt {
         },
       );
     }
+  }
+
+  private buildFront(img: HTMLImageElement) {
+    const d = this.defs.F;
+    const f = frontLayer(img, d);
+    if (!f) return;
+    this.frontMat.map = f.tex;
+    this.frontMat.needsUpdate = true;
+    this.front.scale.set((f.x1 - f.x0) / d.ppu, (f.y1 - f.y0) / d.ppu, 1);
+    this.front.position.set(((f.x0 + f.x1) / 2 - d.base[0]) / d.ppu, (d.base[1] - (f.y0 + f.y1) / 2) / d.ppu, 0.03);
   }
 
   private def(p = this.pose) {
@@ -257,12 +317,13 @@ export class PetArt {
 
   /** 排前后用：影子、身体卡片、零食（RoomScene 按家具前后给它们定画的先后） */
   parts() {
-    return { shadow: this.shadow, card: this.card, food: this.food };
+    return { shadow: this.shadow, card: this.card, food: this.food, front: this.front };
   }
 
   setTint(c: THREE.Color) {
     this.mat.color.copy(c);
     this.foodMat.color.copy(c);
+    this.frontMat.color.copy(c);
     (this.shadow.material as THREE.MeshBasicMaterial).color.copy(c);
   }
 
@@ -389,11 +450,9 @@ export class PetArt {
       this.foodMat.needsUpdate = true;
     }
     this.food.visible = !!food;
+    this.front.visible = !!food && !!this.frontMat.map;
     if (food && d.hand) {
-      const headH = d.neckRow - d.headTop;
-      let wpx = Math.min((d.handW ?? 200) * 0.9, d.headW * 0.3);
-      if (d.faceBottom !== undefined) wpx = Math.min(wpx, 2 * (d.hand[1] - d.faceBottom - 0.05 * headH));
-      const w = Math.max(10, wpx) / d.ppu;
+      const w = foodPx(d) / d.ppu;
       this.food.scale.set(w, w, 1);
       this.food.position.set((d.hand[0] - d.base[0]) / d.ppu, (d.base[1] - d.hand[1]) / d.ppu, 0.02);
     }
@@ -412,6 +471,9 @@ export class PetArt {
     for (const t of this.tex.values()) t.dispose();
     this.tex.clear();
     this.foodMat.map?.dispose();
+    this.frontMat.map?.dispose();
+    this.frontMat.dispose();
+    this.front.geometry.dispose();
     this.card.geometry.dispose();
     this.food.geometry.dispose();
     this.shadow.geometry.dispose();

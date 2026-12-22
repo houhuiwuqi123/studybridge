@@ -259,8 +259,9 @@ function placeBubble(sc: RoomScene) {
     const cands: Cand[] = [];
     // ① 头顶正上方（尖离头顶 8）② 抬高 32、64（尖角拉长）
     for (const raise of [0, 32, 64]) cands.push(...around(head, 'above', bw, bh, 8, 10 + raise, SLIDES, `top${raise}`));
-    // ③ 头的侧面，先左后右，离头 14
-    cands.push(...around(face, 'left', bw, bh, 4, 10, [0], 'side-l'), ...around(face, 'right', bw, bh, 4, 10, [0], 'side-r'));
+    // ③ 头的侧面，先左后右：气泡侧边离头 14，尖角长 8、尖离头 6，尖对着头中心；上下可以滑，尖离圆角 ≥ 20（设计总监 放进书屋第 2 轮）
+    const sideSlides = [0, -0.5, 0.5, -1, 1];
+    cands.push(...around(face, 'left', bw, bh, 6, 8, sideSlides, 'side-l', 20), ...around(face, 'right', bw, bh, 6, 8, sideSlides, 'side-r', 20));
     // ④ 停靠：下方正中 → 左下 → 右下 → 左上
     const bottom = H - 20 - safe;
     for (const [key, l, t] of [

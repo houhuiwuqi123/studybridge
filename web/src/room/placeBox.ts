@@ -42,11 +42,11 @@ export const SLIDES = [0, -0.25, 0.25, -0.5, 0.5, -0.75, 0.75, -1, 1];
  * 贴着目标的一边放一个 w × h 的框：尖角尖离目标 gap，尖角长 len；slides 是沿边滑的几档。
  * 目标是一个点时传一个零大小的 Rect
  */
-export function around(target: Rect, side: Side, w: number, h: number, gap: number, len: number, slides: number[], key: string): Cand[] {
+export function around(target: Rect, side: Side, w: number, h: number, gap: number, len: number, slides: number[], key: string, corner = CORNER): Cand[] {
   const cx = (target.l + target.r) / 2;
   const cy = (target.t + target.b) / 2;
   const vertical = side === 'above' || side === 'below';
-  const room = Math.max(0, (vertical ? w : h) / 2 - CORNER);
+  const room = Math.max(0, (vertical ? w : h) / 2 - corner);
   return slides.map((s) => {
     const off = s * room;
     let rect: Rect;

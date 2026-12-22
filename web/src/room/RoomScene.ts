@@ -1438,7 +1438,7 @@ export class RoomScene {
     this.attachOrder(!!parts);
     if (!pet || !parts) return;
     const cam = this.camera;
-    const { shadow, card, food } = parts;
+    const { shadow, card, food, front: wing } = parts;
     card.updateMatrixWorld();
     const zOf = (o: THREE.Object3D) => this._sv.setFromMatrixPosition(o.matrixWorld).project(cam).z;
     // 助手在屏幕上的范围（卡片四个角）
@@ -1508,17 +1508,20 @@ export class RoomScene {
     else if (fl && (!bh || later(bh, after(fl)))) key = after(fl);
     else if (bh) key = before(bh);
     if (!key) {
-      for (const o of [shadow, card, food]) {
+      for (const o of [shadow, card, food, wing]) {
         o.renderOrder = 0;
         delete o.userData.sortZ;
       }
-      food.userData.sortZ = zOf(card) - 2e-6; // 零食总在身体前面
+      // 零食在身体前面，翅膀尖前层再在零食前面
+      food.userData.sortZ = zOf(card) - 2e-6;
+      wing.userData.sortZ = zOf(card) - 3e-6;
       return;
     }
-    card.renderOrder = shadow.renderOrder = food.renderOrder = key[0];
+    card.renderOrder = shadow.renderOrder = food.renderOrder = wing.renderOrder = key[0];
     card.userData.sortZ = key[1];
     shadow.userData.sortZ = key[1] + 2e-6;
     food.userData.sortZ = key[1] - 2e-6;
+    wing.userData.sortZ = key[1] - 3e-6;
   }
   private _sv = new THREE.Vector3();
   private _sb = new THREE.Vector3();
@@ -1585,7 +1588,12 @@ export class RoomScene {
     const [x, y] = this.toPage(top);
     const [, y2] = this.toPage(top.clone().add(new THREE.Vector3(0, -pet.height * 0.45, 0)));
     const half = (y2 - y) * 0.65;
-    return { l: x - half, t: y, r: x + half, b: y2 };
+    // 头顶按屏幕上含毛的包围盒最高点（设计总监 放进书屋第 2 轮：按估的身高算，尖角扎进毛里 6～8 px）
+    let t = y;
+    const box = new THREE.Box3().setFromObject(pet.group);
+    if (!box.isEmpty())
+      for (let i = 0; i < 8; i++) t = Math.min(t, this.toPage(new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z))[1]);
+    return { l: x - half, t, r: x + half, b: Math.max(y2, t + 10) };
   }
   /** 书桌上“今日任务”便签在屏幕上占的长方形（CSS 像素）：任务条贴着它放 */
   noteRect(): { l: number; t: number; r: number; b: number } | null {
