@@ -143,7 +143,12 @@ export function useHelper(getScene: () => RoomScene | null) {
       const level = lv.value.level;
       const items = unlockedAt(level).map((o) => o.emoji).join('');
       window.clearTimeout(levelTimer);
-      levelTimer = window.setTimeout(() => react({ key: 'jump', prop: '🎉' }, `我升到 Lv.${level} 啦，现在是「${petTitle(level)}」！${items ? `解锁了新装扮 ${items}` : ''}`, 5000), 1900);
+      const levelUp = () => {
+        // 正在说“还是我”：等它说完（产品 12-22：助手自己发起的话往后排）
+        if (artSaying()) return void (levelTimer = window.setTimeout(levelUp, 1000));
+        react({ key: 'jump', prop: '🎉' }, `我升到 Lv.${level} 啦，现在是「${petTitle(level)}」！${items ? `解锁了新装扮 ${items}` : ''}`, 5000);
+      };
+      levelTimer = window.setTimeout(levelUp, 1900);
     }
   };
 
@@ -296,7 +301,8 @@ export function useHelper(getScene: () => RoomScene | null) {
   };
   const tell = () => {
     menu.value = false;
-    react({ key: 'heart', prop: '💡' }, `你知道吗？${rand(FACTS)}`, 12000);
+    // 插画助手讲小知识站着讲（A），不用 F（产品 12-22：F 只给亲密时刻）；3D 照旧
+    react({ key: actor()?.artOn ? 'idea' : 'heart', prop: '💡' }, `你知道吗？${rand(FACTS)}`, 12000);
   };
 
   // ---------------------------------------------------------------- 动作与气泡
@@ -305,13 +311,16 @@ export function useHelper(getScene: () => RoomScene | null) {
   const prop = ref('');
   // 插画助手吃东西时把零食抱在怀里
   watch(prop, (v) => actor()?.setProp(v));
-  // 说话时告诉身体（插画困了也不坐着闭眼说）
-  watch(bubble, (v) => actor()?.setTalking(!!v));
+  // 说话时告诉身体（插画困了也不坐着闭眼说；困话除外）
+  watch(bubble, (v) => actor()?.setTalking(!!v && !bubbleSleepy));
   let bubbleTimer = 0;
   let actTimer = 0;
   let loopTimer = 0;
   /** 冒一个气泡，并读出来（家长关了“读出气泡”就只显示） */
-  const say = (text: string, ms = 5000) => {
+  /** 这句是困了说的（“好困呀……”）：插画助手坐着说，不站起来（产品 12-22：不然坐下打哈欠 → 站起来说好困 → 又坐下） */
+  let bubbleSleepy = false;
+  const say = (text: string, ms = 5000, sleepy = false) => {
+    bubbleSleepy = sleepy;
     bubble.value = text;
     window.clearTimeout(bubbleTimer);
     bubbleTimer = window.setTimeout(() => (bubble.value = ''), ms);
@@ -337,13 +346,14 @@ export function useHelper(getScene: () => RoomScene | null) {
   const act = (force = false) => {
     const a = actor();
     if (chat.value || menu.value || held.value || a?.following || a?.inside || document.visibilityState !== 'visible') return;
+    if (artSaying()) return;
     if (!tutor.config.antics && !force) return;
     doAction(pickAction(mood.value));
     count++;
     if (force || mode.value === 'strict' || count % 2 === 0) {
       if (!force && mode.value === 'playful' && pet.satiety < 30 && Math.random() < 0.6) return say(rand(HUNGRY_LINES));
       const name = kid.child?.nickname || kid.child?.name || '小朋友';
-      say(lineOf(mood.value, { name, left: progress.total - progress.done, done: progress.done }));
+      say(lineOf(mood.value, { name, left: progress.total - progress.done, done: progress.done }), 5000, mood.value === 'sleepy');
     }
   };
   /** 一会儿做个动作、一会儿在院子里走走；犯困了回小屋睡，醒了出来 */
@@ -374,6 +384,7 @@ export function useHelper(getScene: () => RoomScene | null) {
   const roomPlay = () => {
     const a = actor();
     const sc = getScene();
+    if (artSaying()) return;
     if (!a || !sc || a.busy || !tutor.config.antics || reduced || mode.value !== 'playful') return act();
     const idle = (Date.now() - lastActive) / 1000;
     const r = Math.random();
@@ -405,6 +416,11 @@ export function useHelper(getScene: () => RoomScene | null) {
   /** 说过“还是我”的形象：本机记一份，养成数据（跟着同步到服务器）也记一份，哪边有就不再说 */
   const ART_MET_KEY = 'sb-helper-art-met';
   let artTimer = 0;
+  /** “还是我”说到什么时候：这 4 秒里助手自己发起的话往后排，孩子点出来的照常 */
+  let artUntil = 0;
+  function artSaying() {
+    return Date.now() < artUntil;
+  }
   const metArt = (kind: string) => {
     let local: string[] = [];
     try {
@@ -413,9 +429,22 @@ export function useHelper(getScene: () => RoomScene | null) {
       /* 读不了就当没说过 */
     }
     if (local.includes(kind) || pet.met?.includes(kind)) return;
-    // 等欢迎语（5 秒）说完再说；欢呼（C）一下，≤ 2 秒回站姿。说出口时才记下（测试 12-22：先记再等 6 秒，中途关页面就永远听不到）
-    window.clearTimeout(artTimer);
-    artTimer = window.setTimeout(() => {
+    /*
+     * 等孩子能好好听的时候再说（产品 12-22）：助手看得见（不在小屋里）的时间满 6 秒，而且
+     * 没被拎着 / 没在飞、不在小屋里、菜单和聊天关着、没有别的气泡、页面在前台，连着 2 次（隔 1 秒）都这样才说。
+     * 这次一直等不到就不说、不记，下次进来从头等。说出口时才记下（测试 12-22：先记再等，中途关页面就永远听不到）
+     */
+    window.clearInterval(artTimer);
+    let seen = 0;
+    let ready = 0;
+    artTimer = window.setInterval(() => {
+      const a = actor();
+      if (!a) return;
+      if (!a.inside) seen++;
+      const ok = seen >= 6 && !held.value && !a.flying && !a.inside && !menu.value && !chat.value && !bubble.value && document.visibilityState === 'visible';
+      ready = ok ? ready + 1 : 0;
+      if (ready < 2) return;
+      window.clearInterval(artTimer);
       try {
         localStorage.setItem(ART_MET_KEY, JSON.stringify([...local, kind]));
       } catch {
@@ -423,8 +452,9 @@ export function useHelper(getScene: () => RoomScene | null) {
       }
       pet.met = [...(pet.met ?? []), kind];
       savePet(petId(), pet);
+      artUntil = Date.now() + 4000;
       react({ key: 'wave' }, '看，我变成画里的样子啦！还是我哦～', 4000);
-    }, 6000);
+    }, 1000);
   };
 
   // ---------------------------------------------------------------- 身体那边来的事件
@@ -535,7 +565,8 @@ export function useHelper(getScene: () => RoomScene | null) {
     window.removeEventListener('pagehide', onPageHide);
     window.removeEventListener('online', onOnline);
     window.removeEventListener('sb-celebrate', celebrate);
-    [bubbleTimer, actTimer, loopTimer, pettedTimer, exprTimer, followTimer, levelTimer, startTimer, artTimer].forEach((t) => window.clearTimeout(t));
+    [bubbleTimer, actTimer, loopTimer, pettedTimer, exprTimer, followTimer, levelTimer, startTimer].forEach((t) => window.clearTimeout(t));
+    window.clearInterval(artTimer);
     stopSpeak();
     window.clearInterval(clockTimer);
     window.clearInterval(progressTimer);
