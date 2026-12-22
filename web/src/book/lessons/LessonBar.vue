@@ -23,10 +23,12 @@
                         v-for="(o, i) in st.ask.options"
                         :key="i"
                         class="opt"
-                        :class="st.ask.guess ? { picked: st.picked === i } : { right: (st.revealed || st.picked === st.ask.answer) && i === st.ask.answer, wrong: st.picked === i && i !== st.ask.answer }"
+                        :class="[{ reading: st.reading === i }, st.ask.guess ? { picked: st.picked === i } : { right: (st.revealed || st.picked === st.ask.answer) && i === st.ask.answer, wrong: st.picked === i && i !== st.ask.answer }]"
                         @click="runner.pick(i)"
                     >
                         <span class="no">{{ i + 1 }}</span>
+                        <!-- 再听一遍这个选项，不算选（2026-12-22 打磨清单第 7 条） -->
+                        <span class="hear" role="button" aria-label="再听一遍" @click.stop="runner.readOpt(i)">🔊</span>
                         <div v-if="'asset' in o" class="pic"><PaperImg :asset="o.asset" /></div>
                         <ViewsGrid v-else-if="'views' in o" :cubes="o.views.cubes" :dir="o.views.dir" :cell="22" />
                         <span v-if="o.text" class="txt">{{ o.text }}</span>
@@ -253,6 +255,25 @@ watch(
     font-size: 20px;
     font-weight: 700;
     cursor: pointer;
+}
+.opt.reading {
+    border-color: #f5c542;
+    box-shadow: 0 0 0 3px rgba(245, 197, 66, 0.55);
+    transform: translateY(-2px);
+}
+/* 角上的小喇叭：图标小，点的范围 44px（手指好点） */
+.hear {
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-end;
+    padding: 6px 8px 0 0;
+    font-size: 15px;
+    opacity: 0.75;
 }
 .opt.right {
     border-color: var(--green);

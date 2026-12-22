@@ -8,6 +8,8 @@
             </div>
             <template v-if="q && !state.done">
                 <p class="stem"><b>第 {{ state.cur + 1 }} 题</b>{{ q.stem }}</p>
+                <!-- 读题：题目和选项都读出来（2026-12-22 打磨清单第 7 条；一二年级翻到这一题自动读） -->
+                <button class="paper-btn ghost hear" :class="{ on: reading }" :disabled="flat" @click="readQ">🔊 听一听</button>
                 <p v-if="state.picked >= 0 && answered && q.explain" class="explain">{{ q.explain }}</p>
             </template>
             <p v-else-if="state.done" class="stem">都做完啦！</p>
@@ -41,9 +43,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import ViewsGrid from './ViewsGrid.vue';
 import { sfxRight, sfxWrong } from '../fx-sound';
+import { OPT_NO, JUDGE_ASK, RIGHT_AGAIN, answerIs } from '../lessons/runner';
+import { speak, stopSpeak } from '@/utils/speech';
+import { useKidStore } from '@/store/kid';
 import type { HomeworkState, PopHomework, PopLesson } from '../types';
 
 /**
@@ -60,9 +65,48 @@ const answered = computed(() => props.state.results[props.state.cur] !== undefin
 const rightNow = computed(() => !!props.state.results[props.state.cur]);
 const note = computed(() => {
     const s = props.state;
-    if (answered.value) return rightNow.value ? (s.tried.length ? '对啦！改对了！' : '答对啦！') : `答案是“${opts(q.value!)[q.value!.answer]}”。`;
+    if (answered.value) return rightNow.value ? (s.tried.length ? RIGHT_AGAIN : '答对啦！') : answerIs(opts(q.value!)[q.value!.answer]);
     if (s.tried.length) return '不对哦，再想一想，再选一次。';
     return '';
+});
+/** 读出来（用故事课提前合成好的声音；没合成的句子不出声，字照常在） */
+const reading = ref(false);
+function say(parts: string[]) {
+    const pre = props.lesson.voice;
+    reading.value = true;
+    speak(parts.join(''), { parts, preset: pre ? (t: string) => pre[t] : undefined, onEnd: () => (reading.value = false) });
+}
+/** 题目 + 选项：“……第 1 个，xx 第 2 个，xx”；判断题读完题目问“对，还是错？” */
+function readQ() {
+    const x = q.value;
+    if (!x || props.side !== 'left') return;
+    const parts = [x.stem];
+    if (x.type === 'judge') parts.push(JUDGE_ASK);
+    else (x.options ?? []).forEach((o, i) => parts.push(OPT_NO[i], o));
+    say(parts);
+}
+// 一二年级（不知道几年级也算）：翻到作业页、换下一题时自动读一遍。左右两页各有一个这个组件，只让左页读
+const kid = useKidStore();
+const autoRead = computed(() => props.side === 'left' && (kid.child?.grade ?? 1) <= 2);
+let readTimer = 0;
+watch(
+    () => [props.state.cur, props.flat, props.state.done] as const,
+    ([, flat, done]) => {
+        clearTimeout(readTimer);
+        if (!autoRead.value || flat || done) return;
+        readTimer = window.setTimeout(readQ, 700);
+    },
+    { immediate: true },
+);
+// 答完：左页读“答对啦 / 答案是……”和为什么
+watch(answered, (v) => {
+    const x = q.value;
+    if (!v || !x || props.side !== 'left') return;
+    say([note.value, x.explain ?? ''].filter(Boolean));
+});
+onBeforeUnmount(() => {
+    clearTimeout(readTimer);
+    if (reading.value) stopSpeak();
 });
 function pick(k: number) {
     const s = props.state;
@@ -122,5 +166,7 @@ h2 { margin: 0; font-size: 30px; }
 .note { margin: 0; font-size: 20px; font-weight: 700; color: #b0563f; }
 .note.good { color: var(--green); }
 .explain { margin: 0; padding: 12px 14px; border-radius: 12px; background: #fff7e3; color: var(--ink-2); font-size: 20px; line-height: 1.6; }
+.hear { align-self: flex-start; min-height: 48px; font-size: 20px; }
+.hear.on { box-shadow: 0 0 0 3px rgba(245, 197, 66, 0.55); }
 .score { margin: 0; font-size: 34px; font-weight: 900; color: var(--green); }
 </style>

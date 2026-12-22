@@ -38,6 +38,14 @@ const PRAISE = ['做到了！', '真棒！', '太厉害了！', '对啦！'];
 const RIGHT = ['答对啦！', '完全正确！', '你真会观察！'];
 const FOUND = ['找到啦！', '对啦！', '真会找！'];
 const GUESSED = '你猜好啦，我们掀开看看！';
+/** 读选项时前面那半句（2026-12-22 打磨清单第 7 条：选项要读出来，不认字的孩子也能选）；后端 story_voice.go 的 runnerOptNo 一样 */
+export const OPT_NO = ['第 1 个，', '第 2 个，', '第 3 个，', '第 4 个，'];
+/** 一个选项读出来的样子：有字读“第 1 个，xx”，只有图读“第 1 个” */
+/** 作业页读的固定句（后端 story_voice.go 的 runnerHomework 一样） */
+export const JUDGE_ASK = '对，还是错？';
+export const RIGHT_AGAIN = '对啦！改对了！';
+export const answerIs = (opt: string) => `答案是“${opt}”。`;
+export const optSay = (i: number, text?: string) => (text ? [OPT_NO[i], text] : [OPT_NO[i]]);
 
 /**
  * 立体书讲课：一步一步讲（朗读 + 字幕），纸片跟着动；
@@ -89,6 +97,8 @@ export function useRunner(
     nudgeView: '' as string,
     /** 学习助手小头像冒出来的提醒（孩子 8 秒没动时，S9）；孩子一动就收起 */
     remind: '',
+    /** 提问卡正在读第几个选项（那个亮一下）；-1 没在读 */
+    reading: -1,
     /** 讲完过的页（没讲完过的页往后滑不翻，S4） */
     doneSpreads: [] as number[],
   });
@@ -223,6 +233,34 @@ export function useRunner(
     );
   }
   const pickOne = (list: string[]) => list[Math.floor(Math.random() * list.length)];
+  /** 读一句但不换字幕（读选项）：读完或被打断（孩子选了、跳步）就往下 */
+  function voice(parts: string[]): Promise<void> {
+    const text = parts.join('');
+    if (st.muted) return sleep(Math.min(4000, 600 + text.length * 170));
+    return guard(
+      new Promise<void>((res) => {
+        speak(text, { ...speakOpts(parts), onEnd: res });
+        setTimeout(res, 9000 + text.length * 400);
+      }),
+    );
+  }
+  /** 说完问题，按顺序读选项，读到哪个哪个亮；孩子选了就不读了 */
+  /** 孩子点了 🔊 自己听：顺着读就停下，不抢他的 */
+  let optManual = 0;
+  async function readOptions(q: PopAsk) {
+    const m = optManual;
+    try {
+      for (let i = 0; i < q.options.length; i++) {
+        if (st.picked >= 0 || st.ask !== q || optManual !== m) break;
+        st.reading = i;
+        await voice(optSay(i, q.options[i].text));
+        if (optManual !== m) return;
+        await sleep(250);
+      }
+    } finally {
+      if (optManual === m) st.reading = -1;
+    }
+  }
 
   // ---------------------------------------------------------------- 任务
   function taskDone(t: PopTask): boolean {
@@ -539,6 +577,7 @@ export function useRunner(
       st.wrong = 0;
       st.revealed = false;
       st.phase = 'ask';
+      await readOptions(q);
       if (q.guess) {
         // 猜一猜（S3）：选什么都接住，不判对错，接着往下揭晓
         if (st.mode === 'interactive') {
@@ -660,11 +699,12 @@ export function useRunner(
 
   return {
     st,
-    start(lesson: PopLesson) {
+    /** 从第 si 页开始讲（接着讲：前面的页算讲完过，能往回翻、往后快翻） */
+    start(lesson: PopLesson, si = 0) {
       st.lesson = lesson;
-      st.si = 0;
+      st.si = Math.max(0, Math.min(si, lesson.spreads.length - 1));
       st.k = 0;
-      st.doneSpreads = [];
+      st.doneSpreads = Array.from({ length: st.si }, (_, i) => i);
       st.phase = 'idle';
       void runFrom();
     },
@@ -711,9 +751,28 @@ export function useRunner(
       const t = st.task;
       if (t) void doTask(t).catch(() => undefined);
     },
+    /** 点选项角上的 🔊：再读一遍这个选项，不算选 */
+    readOpt(i: number) {
+      const q = st.ask;
+      const o = q?.options[i];
+      if (!o) return;
+      lastPoke = Date.now();
+      optManual++;
+      st.reading = i;
+      const parts = optSay(i, o.text);
+      const fin = () => {
+        if (st.reading === i) st.reading = -1;
+      };
+      if (st.muted) {
+        window.setTimeout(fin, 1200);
+        return;
+      }
+      speak(parts.join(''), { ...speakOpts(parts), onEnd: fin });
+    },
     pick(i: number) {
       const q = st.ask;
       lastPoke = Date.now();
+      st.reading = -1;
       if (q?.guess) {
         if (st.picked < 0) {
           st.picked = i;

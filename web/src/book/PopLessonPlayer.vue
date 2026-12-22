@@ -1,14 +1,20 @@
 <template>
     <div class="pop-player" @pointerdown.capture="onPointer" @pointerup.capture="unlockFx">
         <StageView v-if="stage" ref="bookRef" :scene="stage" :art="lesson.stageArt" :title="lesson.title" :sub="sub" @ready="openBook" @tap="onTap" @swipe="onSwipe" />
-        <Book v-else ref="bookRef" :cover-color="coverColor" :captions="captions" :picture="picture" :nudge-dir="runner.st.nudgeView" @open="openBook" @tap="onTap" @swipe="onSwipe">
+        <Book v-else ref="bookRef" :cover-color="coverColor" :captions="captions" :picture="picture" :nudge-dir="runner.st.nudgeView" @open="openBook(-1)" @tap="onTap" @swipe="onSwipe">
             <template #cover>
                 <div class="cover">
                     <div class="cover-stars">✦ ✧ ✦</div>
                     <div class="cover-avatar">{{ emoji }}</div>
                     <h1>{{ lesson.title }}</h1>
                     <p>{{ sub }}</p>
-                    <div class="cover-open">点一下，翻开书 ▶</div>
+                    <div v-if="learned" class="cover-done">学过啦 ⭐</div>
+                    <!-- 上次没讲完：接着讲还是从头讲（2026-12-22 打磨清单第 8 条）；点了按钮书再翻开 -->
+                    <div v-if="resumeAt" class="cover-choose">
+                        <button class="paper-btn primary" @click.stop="openFrom(resumeAt)">▶ 接着讲（第 {{ resumeAt + 1 }} 页）</button>
+                        <button class="paper-btn" @click.stop="openFrom(0)">↺ 从头讲</button>
+                    </div>
+                    <div v-else class="cover-open">点一下，翻开书 ▶</div>
                 </div>
             </template>
         </Book>
@@ -36,7 +42,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import Book from './Book.vue';
 import LessonBar from './lessons/LessonBar.vue';
 import FxLayer from './FxLayer.vue';
@@ -45,6 +51,7 @@ import { sfxRight, sfxWrong, unlockFx } from './fx-sound';
 import { lessonSpreads } from './chapters';
 import { useRunner, type BookApi, type Fx } from './lessons/runner';
 import { stopSpeak } from '@/utils/speech';
+import { getProgress, saveProgress } from './progress';
 import type { PopLesson, Spread } from './types';
 
 /** 3D 纸艺舞台：用到时才加载（里面有单独一份 three.js 和纸艺工具包） */
@@ -74,6 +81,7 @@ const pages = shallowRef<Spread[]>(lessonSpreads(props.lesson, onHomework, { hom
 /** 作业做完了：停一会儿让孩子看到结果，再合上书 */
 function onHomework() {
     finished = true;
+    saveProgress(props.lesson.key, { si: 0, done: true });
     clearTimeout(doneTimer);
     doneTimer = window.setTimeout(() => emit('done'), 2500);
 }
@@ -143,6 +151,7 @@ const runner = useRunner(() => bookRef.value, {
             }
             // 讲完了：回到原来的页面
             finished = true;
+            saveProgress(props.lesson.key, { si: 0, done: true });
             doneTimer = window.setTimeout(() => emit('done'), 3000);
             return;
         }
@@ -151,16 +160,34 @@ const runner = useRunner(() => bookRef.value, {
     },
 });
 
+// ---------------------------------------------------------------- 讲到哪儿了（记在这台设备上）
+const prog = getProgress(props.lesson.key);
+/** 上次讲到第几页没讲完（0：没有，从头讲）；3D 舞台的课没有封面，照旧从头讲 */
+const resumeAt = !stage.value && prog && !prog.done && prog.si > 0 && prog.si < props.lesson.spreads.length ? prog.si : 0;
+/** 整课讲完过：封面盖“学过啦 ⭐” */
+const learned = !!prog?.done;
+watch(
+    () => runner.st.si,
+    (si) => {
+        if (runner.st.lesson && si < props.lesson.spreads.length) saveProgress(props.lesson.key, { si });
+    },
+);
+
 let opening = false;
-async function openBook() {
+async function openBook(from = 0) {
     const b = bookRef.value;
     if (!b || opening || !b.closed) return;
+    // 有“接着讲 / 从头讲”时，点封面别处不翻开，等孩子选
+    if (resumeAt && from === -1) return;
+    const si = Math.max(0, from);
     opening = true;
-    await b.open(pages.value[0]);
+    cur.value = si;
+    await b.open(pages.value[si]);
     opening = false;
     if (props.lecture) runner.setMode('lecture');
-    runner.start(props.lesson);
+    runner.start(props.lesson, si);
 }
+const openFrom = (si: number) => void openBook(si);
 function onTap(item: { id?: string }) {
     runner.onTap(item.id);
 }
@@ -200,7 +227,8 @@ let openTimer = 0;
 onMounted(() => {
     window.addEventListener('keydown', onKey);
     // 3D 舞台搭好了自己说（ready），书合着出现 0.7 秒后自己翻开
-    if (!stage.value) openTimer = window.setTimeout(() => void openBook(), 700);
+    // 上次没讲完的不自己翻开，等孩子选“接着讲 / 从头讲”
+    if (!stage.value && !resumeAt) openTimer = window.setTimeout(() => void openBook(), 700);
 });
 onBeforeUnmount(() => {
     clearTimeout(openTimer);
@@ -359,6 +387,26 @@ button.tab {
     margin: 0;
     font-size: 24px;
     opacity: 0.9;
+}
+.cover-done {
+    padding: 6px 18px;
+    border-radius: 999px;
+    background: #f5c542;
+    color: #5a3a10;
+    font-size: 22px;
+    font-weight: 900;
+    transform: rotate(-6deg);
+}
+.cover-choose {
+    margin-top: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.cover-choose .paper-btn {
+    min-height: 60px;
+    padding: 0 30px;
+    font-size: 24px;
 }
 .cover-open {
     margin-top: 26px;

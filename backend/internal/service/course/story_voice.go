@@ -32,7 +32,10 @@ var (
 	runnerPraise = []string{"做到了！", "真棒！", "太厉害了！", "对啦！"}
 	runnerRight  = []string{"答对啦！", "完全正确！", "你真会观察！"}
 	runnerFound  = []string{"找到啦！", "对啦！", "真会找！"}
-	runnerFixed  = []string{"全都找到啦！", "不是这个哦。", "再想想，再仔细看看图。", "你猜好啦，我们掀开看看！", "讲完啦！最后做一做作业，看看你都学会了没有。"}
+	// 读选项（runner.ts 的 OPT_NO：“第 1 个，”+ 选项）和作业页的固定句（JUDGE_ASK、RIGHT_AGAIN、answerIs），2026-12-22
+	runnerOptNo    = []string{"第 1 个，", "第 2 个，", "第 3 个，", "第 4 个，"}
+	runnerHomework = []string{"对，还是错？", "对啦！改对了！", "答对啦！"}
+	runnerFixed    = []string{"全都找到啦！", "不是这个哦。", "再想想，再仔细看看图。", "你猜好啦，我们掀开看看！", "讲完啦！最后做一做作业，看看你都学会了没有。"}
 )
 
 // vstr 和孩子端 story.ts 的 str() 一样：字符串（或数字）去掉首尾空白、最多 max 个字
@@ -97,10 +100,18 @@ func StoryLines(script string) []VoiceLine {
 						add(vstr(wm["say"], 60), "")
 					}
 				}
-				for i := range jarr(q, "options") {
-					if i < 4 {
-						add(fmt.Sprintf("答案是第 %d 个。", i+1), "")
+				for i, o := range jarr(q, "options") {
+					if i >= 4 {
+						break
 					}
+					// 说完问题按顺序读选项（story.ts：选项是字符串或 {text}，最多 20 个字）
+					add(runnerOptNo[i], "")
+					if om := jobj(o); om != nil {
+						add(vstr(om["text"], 20), "")
+					} else {
+						add(vstr(o, 20), "")
+					}
+					add(fmt.Sprintf("答案是第 %d 个。", i+1), "")
 				}
 				// 不 continue：选择题有毛病被孩子端去掉时，会改用这一步的 task（多合成几句不要紧，少了就会突然换成别的声音）
 			}
@@ -136,6 +147,46 @@ func StoryLines(script string) []VoiceLine {
 					}
 				}
 			}
+		}
+	}
+	// 作业页（HomeworkPage.vue）：读题、读选项，答完读“答对啦 / 答案是“xx”。”和为什么；和 story.ts 的 homework() 一样截字
+	hw := 0
+	for _, h := range jarr(m, "homework") {
+		hm := jobj(h)
+		if hm == nil || hw >= 5 {
+			continue
+		}
+		stem := vstr(hm["stem"], 80)
+		if stem == "" {
+			continue
+		}
+		var opts []string
+		if vstr(hm["type"], 10) == "judge" {
+			opts = []string{"错", "对"}
+		} else {
+			for _, o := range jarr(hm, "options") {
+				if t := vstr(o, 30); t != "" && len(opts) < 4 {
+					opts = append(opts, t)
+				}
+			}
+			if len(opts) < 2 {
+				continue
+			}
+		}
+		hw++
+		add(stem, "")
+		for i, o := range opts {
+			if vstr(hm["type"], 10) != "judge" {
+				add(runnerOptNo[i], "")
+				add(o, "")
+			}
+			add("答案是“"+o+"”。", "")
+		}
+		add(vstr(hm["explain"], 80), "")
+	}
+	if hw > 0 {
+		for _, s := range runnerHomework {
+			add(s, "")
 		}
 	}
 	for _, s := range runnerPraise {
