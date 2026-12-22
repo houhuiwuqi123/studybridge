@@ -841,7 +841,23 @@ function worksFrames(dyn: Dyn) {
     const x = (i - (n - 1) / 2) * gap;
     const wallShadow = flatOn(soft(0.18), fw * 1.2, fh * 1.17, x + 0.03, cy - 0.03, 0.045);
     const contact = flatOn(soft(0.3), fw * 1.12, 0.05, x, 0.13, 0.055);
-    if (t) return [wallShadow, contact, flatOn(frameTex(t, i, null), fw, fh, x, cy)];
+    if (t) {
+      // 画心单独一层：夜里按 0xc8b4a0 染（整框按木头的 0x8a7468 染太暗，紫底上的望远镜看不见，设计总监 12-22 上线前）
+      const inner = flatOn(
+        canvasTex(256, 300, (ctx) => {
+          ctx.fillStyle = '#fffaf0';
+          ctx.fillRect(16, 16, 224, 268);
+          workArt(ctx, t, 32, 32, 192, 236, pick(i + 2), null);
+        }),
+        fw,
+        fh,
+        x,
+        cy,
+        0.062,
+      );
+      inner.userData.nightTint = 0xc8b4a0;
+      return [wallShadow, contact, flatOn(frameTex(null, i, null), fw, fh, x, cy), inner];
+    }
     // 空框：星星单独一层。白天 / 傍晚胡桃木 0.70；夜里换成不吃染色的金黄 #f5c542 0.85，像夜光贴纸（不加光晕、不闪）
     const starTex = (color: string) =>
       canvasTex(256, 300, (ctx, w, h) => {

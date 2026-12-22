@@ -345,6 +345,6 @@ export function tintArtCard(g: THREE.Group, light: string, lit = false) {
       m.opacity = light === 'night' ? 1 : 0.6;
       return;
     }
-    m.color.setHex(c);
+    m.color.setHex(light === 'night' && o.userData.nightTint ? o.userData.nightTint : c);
   });
 }
