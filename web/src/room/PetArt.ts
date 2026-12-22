@@ -95,10 +95,13 @@ function shadowTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const ctx = c.getContext('2d')!;
+  // 中心到 45% 半径实心，往外 smoothstep 降到 0（设计总监 放进书屋第 1 轮）
   const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
   g.addColorStop(0, 'rgba(90,58,38,1)');
-  g.addColorStop(0.55, 'rgba(90,58,38,0.75)');
-  g.addColorStop(1, 'rgba(90,58,38,0)');
+  for (let i = 0; i <= 10; i++) {
+    const t = i / 10;
+    g.addColorStop(0.45 + 0.55 * t, `rgba(90,58,38,${(1 - t * t * (3 - 2 * t)).toFixed(3)})`);
+  }
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 128, 128);
   shadowTex = new THREE.CanvasTexture(c);
@@ -120,6 +123,8 @@ function emojiTexture(e: string) {
   return t;
 }
 
+/** 影子不透明度（设计总监 放进书屋第 1 轮：0.28 偏淡 → 0.38），颜色跟场景染色一起乘 */
+const SHADOW_A = 0.38;
 const FOODS = ['🍎', '🍪', '🍓', '🍌', '🥕', '🍰'];
 const CHEER = new Set(['jump', 'play', 'wave', 'dance']);
 const SLEEP = new Set(['doze', 'yawn']);
@@ -134,6 +139,8 @@ export class PetArt {
   readonly card: THREE.Mesh;
   private mat: THREE.MeshBasicMaterial;
   private shadow: THREE.Mesh;
+  /** 影子那层：水平方向对着屏幕（长轴是屏幕的左右，不跟着世界 x 轴斜到右下） */
+  private shadowHold = new THREE.Group();
   private food: THREE.Mesh;
   private foodMat: THREE.MeshBasicMaterial;
   private foodNow = '';
@@ -174,11 +181,12 @@ export class PetArt {
     this.pivot.add(this.anim);
     this.shadow = new THREE.Mesh(
       new THREE.PlaneGeometry(1, 1),
-      new THREE.MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false, opacity: 0.28, toneMapped: false }),
+      new THREE.MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false, opacity: SHADOW_A, toneMapped: false }),
     );
     this.shadow.rotation.x = -Math.PI / 2;
     this.shadow.userData.noHit = true;
-    this.root.add(this.shadow, this.pivot);
+    this.shadowHold.add(this.shadow);
+    this.root.add(this.shadowHold, this.pivot);
     this.root.visible = false;
     const loader = new THREE.TextureLoader();
     for (const p of POSES) {
@@ -252,6 +260,7 @@ export class PetArt {
   setTint(c: THREE.Color) {
     this.mat.color.copy(c);
     this.foodMat.color.copy(c);
+    (this.shadow.material as THREE.MeshBasicMaterial).color.copy(c);
   }
 
   /** 卡片顶上（含耳羽）离脚底多高（世界单位，竖直方向）：气泡、名字跟着它 */
@@ -266,6 +275,12 @@ export class PetArt {
     const py = d.base[1] - dy * this.lift * d.ppu;
     if (py < d.neckRow) return 'head';
     return py > d.base[1] - 0.16 * (d.base[1] - d.headTop) ? 'foot' : 'belly';
+  }
+
+  /** 脸（头那一块）在卡片上的范围（0～1，左上为原点）：气泡不盖脸 */
+  faceUV() {
+    const d = this.def();
+    return { u0: (d.base[0] - d.headW / 2) / d.w, u1: (d.base[0] + d.headW / 2) / d.w, v0: d.headTop / d.h, v1: d.neckRow / d.h };
   }
 
   /** 测试用：头 / 肚子 / 脚在图上大概的竖直位置（0 顶、1 底） */
@@ -300,6 +315,7 @@ export class PetArt {
       _h.copy(_r).setY(0).normalize();
       _n.crossVectors(_h, UP);
       this.pivot.quaternion.setFromRotationMatrix(_m.makeBasis(_h, UP, _n));
+      this.shadowHold.quaternion.copy(this.pivot.quaternion);
       // 卡片放在脚底往镜头挪 0.15 的深度（站在家具前面挡住家具，走到后面被挡住）
       _n.set(0, 0, 1).applyQuaternion(camera.quaternion);
       this.pivot.position.copy(_n).multiplyScalar(0.15);
@@ -383,9 +399,10 @@ export class PetArt {
     const off = s.lift + hop;
     const bodyW = (d.w - 12) / d.ppu;
     const k = Math.max(0.5, 1 - off / 3);
-    this.shadow.scale.set(bodyW * 0.8 * k, bodyW * 0.34 * k, 1);
-    this.shadow.position.set(0, -s.lift + 0.012, 0);
-    (this.shadow.material as THREE.MeshBasicMaterial).opacity = 0.28 * Math.max(0, 1 - off / 2.5);
+    // 宽 0.9 倍身宽、深 0.34 倍；中心在脚底点（两只脚外沿的中点，图上的 base）
+    this.shadow.scale.set(bodyW * 0.9 * k, bodyW * 0.34 * k, 1);
+    this.shadowHold.position.set(0, -s.lift + 0.012, 0);
+    (this.shadow.material as THREE.MeshBasicMaterial).opacity = SHADOW_A * Math.max(0, 1 - off / 2.5);
   }
 
   dispose() {

@@ -1522,6 +1522,55 @@ export class RoomScene {
   private _sv = new THREE.Vector3();
   private _sb = new THREE.Vector3();
 
+  /** 世界坐标 → 页面 CSS 像素 */
+  private toPage(v: THREE.Vector3): [number, number] {
+    const p = v.clone().project(this.camera);
+    const r = this.renderer.domElement.getBoundingClientRect();
+    return [r.left + ((p.x + 1) / 2) * r.width, r.top + ((1 - p.y) / 2) * r.height];
+  }
+  /**
+   * 助手的脸在屏幕上占的长方形（CSS 像素）：气泡指着头顶、不盖脸。插画按图上的头（不算耳羽）；
+   * 3D 按身高估（头约占上面 45%、宽约身高的 0.6）；在小屋里时是小屋门上的一点
+   */
+  petFace(): { l: number; t: number; r: number; b: number } | null {
+    const pet = this.pet;
+    if (!pet) return null;
+    if (pet.inside) {
+      const [x, y] = this.toPage(new THREE.Vector3(11.6, GROUND + 3.0, -3.8));
+      return { l: x, t: y, r: x, b: y };
+    }
+    const card = pet.artCard;
+    const f = pet.artFaceUV();
+    if (card && f) {
+      card.updateMatrixWorld();
+      const geo = card.geometry as THREE.PlaneGeometry;
+      const at = (u: number, v: number) => this.toPage(card.localToWorld(new THREE.Vector3((u - 0.5) * geo.parameters.width, (0.5 - v) * geo.parameters.height, 0)));
+      const a = at(f.u0, f.v0);
+      const b = at(f.u1, f.v1);
+      return { l: Math.min(a[0], b[0]), t: Math.min(a[1], b[1]), r: Math.max(a[0], b[0]), b: Math.max(a[1], b[1]) };
+    }
+    const top = pet.headWorld().add(new THREE.Vector3(0, -0.25, 0));
+    const [x, y] = this.toPage(top);
+    const [, y2] = this.toPage(top.clone().add(new THREE.Vector3(0, -pet.height * 0.45, 0)));
+    const half = (y2 - y) * 0.65;
+    return { l: x - half, t: y, r: x + half, b: y2 };
+  }
+  /** 书桌上“今日任务”便签在屏幕上占的长方形（CSS 像素）：任务条贴着它放 */
+  noteRect(): { l: number; t: number; r: number; b: number } | null {
+    for (const n of this.nodes.values()) {
+      if (!n.art) continue;
+      const note = n.obj.children.find((c) => c.userData.artNote) as THREE.Mesh | undefined;
+      if (!note) continue;
+      note.updateMatrixWorld();
+      const geo = note.geometry as THREE.PlaneGeometry;
+      // 便签贴图四周有一圈透明（画 0.6、能点 0.8），按画出来的 0.6 算
+      const s = 0.375;
+      const pts = [[-s, -s], [s, -s], [-s, s], [s, s]].map(([u, v]) => this.toPage(note.localToWorld(new THREE.Vector3(u * geo.parameters.width, v * geo.parameters.height, 0))));
+      return { l: Math.min(...pts.map((p) => p[0])), t: Math.min(...pts.map((p) => p[1])), r: Math.max(...pts.map((p) => p[0])), b: Math.max(...pts.map((p) => p[1])) };
+    }
+    return null;
+  }
+
   /** 家具名字牌在屏幕上占的长方形（CSS 像素，相对页面）：助手的气泡躲开它们 */
   tagRects() {
     const cam = this.camera;

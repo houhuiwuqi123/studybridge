@@ -212,7 +212,7 @@ export class PetActor {
     c.traverse((o) => ((o as THREE.Mesh).castShadow = false));
     this.cardShadow = new THREE.Mesh(
       new THREE.CircleGeometry(0.5, 32),
-      new THREE.MeshBasicMaterial({ color: 0x5a3a26, transparent: true, opacity: 0.28, depthWrite: false, toneMapped: false }),
+      new THREE.MeshBasicMaterial({ color: 0x5a3a26, transparent: true, opacity: 0.38, depthWrite: false, toneMapped: false }),
     );
     this.cardShadow.rotation.x = -Math.PI / 2;
     this.cardShadow.scale.set(HEIGHT * 0.6, HEIGHT * 0.3, 1);
@@ -244,8 +244,12 @@ export class PetActor {
   }
   private tintFor() {
     const m = this.lightMode;
-    // 插画（含开关后面的自定义立牌）：和插画家具同一套，夜里用带灯家具那档 0xa08470（spec 第 4 节；院子夜里用哪个色待设计总监定）
-    if (this.art || (this.artFlag && this.card)) return m === 'night' ? 0xa08470 : m === 'dusk' ? 0xf0d2b4 : 0xffffff;
+    // 插画（含开关后面的自定义立牌）：屋里和插画家具同一套（夜里带灯家具那档 0xa08470）；
+    // 院子里夜里 0x948690（月光雪地，红最大、蓝略大于绿）、傍晚 0xf0c8a8（设计总监 放进书屋第 1 轮）
+    if (this.art || (this.artFlag && this.card)) {
+      if (this.inRoom) return m === 'night' ? 0xa08470 : m === 'dusk' ? 0xf0d2b4 : 0xffffff;
+      return m === 'night' ? 0x948690 : m === 'dusk' ? 0xf0c8a8 : 0xffffff;
+    }
     if (this.inRoom) return m === 'night' ? 0xa69480 : m === 'dusk' ? 0xf0d2b4 : 0xffffff;
     return m === 'night' ? 0x8a93c8 : m === 'dusk' ? 0xf0c8a8 : 0xffffff;
   }
@@ -707,6 +711,9 @@ export class PetActor {
   /** 插画卡片（测试用：找头 / 肚子 / 脚在屏幕上的位置） */
   get artCard() {
     return this.art?.ready ? this.art.card : null;
+  }
+  artFaceUV() {
+    return this.art?.ready ? this.art.faceUV() : null;
   }
   artPartV(part: 'head' | 'belly' | 'foot') {
     return this.art?.partV(part) ?? 0.5;

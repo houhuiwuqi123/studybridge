@@ -27,14 +27,20 @@
             </div>
         </div>
 
-        <!-- 助手头顶的气泡：每帧跟着它在院子里的位置 -->
+        <!-- 助手头顶（爱心从这里冒）：每帧跟着它 -->
         <div v-show="!no3d" ref="anchor" class="anchor">
+            <span v-for="n in heartList" :key="n" class="heart">💗</span>
+        </div>
+        <!-- 助手的气泡：每帧按设计总监的顺序找位置（头顶 → 抬高 → 头侧 → 停靠在屏幕边，见 room/placeBox.ts） -->
+        <div v-show="!no3d" ref="bubbleBox" class="bubble-box" :class="{ docked: bubbleDocked }">
             <transition name="bubble">
-                <div v-if="h.bubble.value" class="bubble" @click="h.menu.value || h.openMenu()">
+                <div v-if="h.bubble.value" ref="bubbleEl" class="bubble" @click="h.menu.value || h.openMenu()">
+                    <span v-if="bubbleDocked && petArtOn" class="bubble-face" :style="{ backgroundImage: `url(${base}room/helper/${h.tutor.config.avatar || 'owl'}.A.webp)` }" />
+                    <b v-else-if="bubbleDocked" class="bubble-name">{{ h.tutor.config.name || '小智' }}：</b>
                     <span v-if="h.prop.value" class="prop">{{ h.prop.value }}</span>{{ h.bubble.value }}
                 </div>
             </transition>
-            <span v-for="n in heartList" :key="n" class="heart">💗</span>
+            <svg v-show="h.bubble.value && !bubbleDocked" class="box-tail" width="1" height="1"><polygon ref="bubbleTail" /></svg>
         </div>
 
         <!-- 没有 3D 时助手只剩气泡和菜单入口 -->
@@ -55,9 +61,9 @@
 
         <!-- 点了书桌上的便签：一张任务条，几秒后进今天的任务（点它马上进） -->
         <transition name="strip">
-            <div v-if="strip" class="task-strip" :class="{ anchored: !!stripAt }" :style="stripStyle" role="button" @click="goTasks">
-                <div v-if="!stripAt" class="strip-pin">📌</div>
-                <i v-else class="strip-tip" :style="{ left: `${stripAt.tip}px` }" />
+            <div v-if="strip" ref="stripEl" class="task-strip" :class="{ anchored: stripAt !== null }" :style="stripStyle" role="button" @click="goTasks">
+                <div v-if="stripAt === null" class="strip-pin">📌</div>
+                <svg v-else-if="stripAt.points" class="box-tail" width="1" height="1"><polygon :points="stripAt.points" /></svg>
                 <b>今日任务</b>
                 <p v-if="strip.loading">正在看今天有什么任务……</p>
                 <template v-else-if="strip.items.length">
@@ -103,6 +109,7 @@ import HelperMenu from '@/helper/HelperMenu.vue';
 import HelperChat from '@/helper/HelperChat.vue';
 import { useHelper } from '@/helper/useHelper';
 import { RoomScene, type At, type Pick } from '@/room/RoomScene';
+import { Placer, SLIDES, around, fits, grow, rectOf, tailPoints, type Cand, type Rect } from '@/room/placeBox';
 import { SLOTS, type Slot } from '@/room/catalog';
 import { defaultLayout, loadLocal, normalize, saveLocal, type Layout } from '@/room/layout';
 import { lightAt, seasonAt } from '@/room/clock';
@@ -176,46 +183,100 @@ watch(h.hearts, (n) => {
     heartList.value = [...heartList.value.slice(-2), n];
     window.setTimeout(() => (heartList.value = heartList.value.filter((x) => x !== n)), 1200);
 });
-/** 气泡每帧跟着助手的头（直接改 transform，不走响应式）；助手在屏幕边上时气泡往里收，不被裁掉 */
-function follow() {
-    const el = anchor.value;
-    const p = scene.value?.petScreen();
-    if (!el || !p) return;
-    const w = window.innerWidth;
-    const half = Math.min(170, w * 0.42);
-    // 菜单开着（在左下角）：气泡左边不进菜单；屏幕太窄放不下就算了（气泡在菜单上面一层）
-    const menuRight = h.menu.value ? Math.min(380, w * 0.92) + 22 : 0;
-    const lo = menuRight && menuRight + half * 2 <= w ? menuRight + half : half;
-    let x = Math.max(lo, Math.min(w - half, p.x));
-    let y = Math.max(140, p.y);
-    // 屋里：气泡和任何名字牌之间 ≥ 12 px（设计总监 12-22 可以等的一条：直接进屋的欢迎气泡挡住“单词宝箱”名字牌）。
-    // 往左上挪着找；挪不开就放到屏幕下方正中（不带尖角）
-    const b = el.querySelector('.bubble') as HTMLElement | null;
-    let docked = false;
-    if (b && inside.value && scene.value) {
-        const bw = b.offsetWidth;
-        const bh = b.offsetHeight;
-        // 名字牌自己上下飘几像素，多留 4 px，免得气泡跟着来回跳
-        const rects = scene.value.tagRects();
-        const clear = (cx: number, cy: number) => rects.every((q) => cx - bw / 2 - 16 >= q.r || cx + bw / 2 + 16 <= q.l || cy - 10 - bh - 16 >= q.b || cy - 10 + 16 <= q.t);
-        const at = (k: number) => [Math.max(lo, Math.min(w - half, x - k * 24)), Math.max(bh + 24, y - k * 14)] as const;
-        let k = clear(...at(bubbleK)) ? bubbleK : -1;
-        for (let i = 0; k < 0 && i <= 10; i++) if (clear(...at(i))) k = i;
-        if (k >= 0) {
-            bubbleK = k;
-            [x, y] = at(k);
-        } else {
-            docked = true;
-            x = w / 2;
-            y = window.innerHeight - 96;
-        }
-    }
-    el.classList.toggle('docked', docked);
-    el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
-    el.style.setProperty('--tail', `${Math.round(Math.max(-half + 20, Math.min(half - 20, p.x - x)))}px`);
+const base = import.meta.env.BASE_URL;
+const bubbleBox = ref<HTMLElement | null>(null);
+const bubbleEl = ref<HTMLElement | null>(null);
+const bubbleTail = ref<SVGPolygonElement | null>(null);
+/** 气泡停靠在屏幕边（不带尖角，左边一个小头像 / “名字：”） */
+const bubbleDocked = ref(false);
+/** 助手现在是插画（停靠时的小头像从插画裁） */
+const petArtOn = ref(false);
+const bubblePlacer = new Placer();
+/** 气泡、任务条都要躲开的：名字牌（会飘，外扩 16）、右上按钮、左下菜单（外扩 12） */
+function blocksFor(sc: RoomScene): Rect[] {
+    const out = sc.tagRects().map((q) => grow(q, 16));
+    document.querySelectorAll('.hud .actions > *, .menu-dock > *').forEach((e) => {
+        const r = rectOf(e);
+        if (r.r - r.l > 1 && r.b - r.t > 1) out.push(grow(r, 12));
+    });
+    return out;
 }
-/** 气泡上一帧往左上挪了几步（先试它，免得来回跳） */
-let bubbleK = 0;
+/**
+ * 气泡宽度：不留孤字（折行时最后一行至少 4 个字）。按一行的总宽算要几行，宽 = 总宽 ÷ 行数 + 1 个字宽 + 内边距；
+ * 停靠时左边多一个小头像（插画）或“名字：”
+ */
+const measure = document.createElement('canvas').getContext('2d');
+function bubbleWidth(dock: boolean) {
+    const el = bubbleEl.value;
+    if (!el || !measure) return 0;
+    const cs = getComputedStyle(el);
+    measure.font = `700 18px ${cs.fontFamily}`;
+    const name = `${h.tutor.config.name || '小智'}：`;
+    const extra = (h.prop.value ? 28 : 0) + (dock ? (petArtOn.value ? 48 : measure.measureText(name).width + 2) : 0);
+    const full = measure.measureText(h.bubble.value).width;
+    const maxInner = Math.min(340, window.innerWidth * 0.8) - 32 - extra;
+    const lines = Math.max(1, Math.ceil(full / maxInner));
+    const inner = lines === 1 ? full : Math.ceil(full / lines) + 18;
+    return Math.ceil(inner + extra + 32 + 2);
+}
+function sizeBubble() {
+    const el = bubbleEl.value;
+    if (el) el.style.width = `${bubbleWidth(bubbleDocked.value)}px`;
+}
+watch([() => h.bubble.value, () => h.prop.value, bubbleDocked, petArtOn], async () => {
+    await nextTick();
+    sizeBubble();
+});
+/** 每帧：爱心跟着头顶；气泡按顺序找位置（直接改 transform，不走响应式） */
+function follow() {
+    const sc = scene.value;
+    if (!sc) return;
+    const p = sc.petScreen();
+    if (anchor.value && p) anchor.value.style.transform = `translate3d(${Math.round(p.x)}px, ${Math.round(p.y)}px, 0)`;
+    placeBubble(sc);
+}
+function placeBubble(sc: RoomScene) {
+    const box = bubbleBox.value;
+    const b = bubbleEl.value;
+    const face = sc.petFace();
+    if (!box || !b || !h.bubble.value || !face) {
+        bubblePlacer.reset();
+        if (bubbleDocked.value) bubbleDocked.value = false;
+        return;
+    }
+    const art = !!sc.pet?.artOn;
+    if (art !== petArtOn.value) petArtOn.value = art;
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const safe = parseFloat(getComputedStyle(box).paddingBottom) || 0;
+    const bw = b.offsetWidth;
+    const bh = b.offsetHeight;
+    // 停靠时宽度不一样（多了小头像 / 名字），没停靠时按算出来的估
+    const dw = bubbleDocked.value ? bw : bubbleWidth(true);
+    const dh = Math.max(bh, 64);
+    const head: Rect = { l: (face.l + face.r) / 2, r: (face.l + face.r) / 2, t: face.t, b: face.t };
+    const cands: Cand[] = [];
+    // ① 头顶正上方（尖离头顶 8）② 抬高 32、64（尖角拉长）
+    for (const raise of [0, 32, 64]) cands.push(...around(head, 'above', bw, bh, 8, 10 + raise, SLIDES, `top${raise}`));
+    // ③ 头的侧面，先左后右，离头 14
+    cands.push(...around(face, 'left', bw, bh, 4, 10, [0], 'side-l'), ...around(face, 'right', bw, bh, 4, 10, [0], 'side-r'));
+    // ④ 停靠：下方正中 → 左下 → 右下 → 左上
+    const bottom = H - 20 - safe;
+    for (const [key, l, t] of [
+        ['dock-bc', (W - dw) / 2, bottom - dh],
+        ['dock-bl', 16, bottom - dh],
+        ['dock-br', W - 16 - dw, bottom - dh],
+        ['dock-tl', 16, 16],
+    ] as const)
+        cands.push({ key, rect: { l, t, r: l + dw, b: t + dh }, tail: null });
+    const blocks = [...blocksFor(sc), face];
+    const got = bubblePlacer.pick(cands, (c) => fits(c.rect, blocks, 16, c.key.startsWith('dock-b') ? safe : 0), 'dock-bc');
+    if (!got) return;
+    const dock = got.cand.tail === null;
+    if (dock !== bubbleDocked.value) bubbleDocked.value = dock;
+    box.style.transform = `translate3d(${Math.round(got.rect.l)}px, ${Math.round(got.rect.t)}px, 0)`;
+    if (got.cand.tail && bubbleTail.value) bubbleTail.value.setAttribute('points', tailPoints(got.rect, { ...got.cand.tail, tip: [got.cand.tail.tip[0] + got.rect.l - got.cand.rect.l, got.cand.tail.tip[1] + got.rect.t - got.cand.rect.t] }));
+}
 
 // ---------------------------------------------------------------- 聊天：第一次打开时创建并朗读开场白
 const chatMade = ref(false);
@@ -418,25 +479,34 @@ function closePicker() {
 // ---------------------------------------------------------------- 书桌上的便签：今日任务条
 const strip = ref<{ loading: boolean; done: number; items: { title: string; done: boolean }[] } | null>(null);
 /**
- * 任务条贴在便签上方、尖角指着便签（设计总监 12-22 可以等的一条：原来的大纸条盖住上半屋的名字牌）：
- * 宽 ≤ 屏宽 45%，水平按便签居中、不出屏幕；在屋外（或没有 3D）时还是屏幕正中那张
+ * 任务条贴着便签放（设计总监 放进书屋第 1 轮）：便签上方 → 下方 → 左侧 → 右侧，尖角指着便签、尖离便签 6 px；
+ * 宽按内容（260 ～ 45% 屏宽）；不碰名字牌、右上按钮、屏幕边。在屋外（或没有 3D）时还是屏幕正中那张。
+ * null = 屏幕正中；points 为空 = 正在量大小（先按贴着放的样子排一次版、看不见）
  */
-const stripAt = ref<{ x: number; bottom: number; w: number; tip: number } | null>(null);
-const stripStyle = computed(() => (stripAt.value ? { left: `${stripAt.value.x}px`, bottom: `${stripAt.value.bottom}px`, width: `${stripAt.value.w}px` } : undefined));
-function anchorStrip() {
-    const p = inside.value ? scene.value?.noteScreen() : null;
-    if (!p) return void (stripAt.value = null);
-    const vw = window.innerWidth;
-    const w = Math.min(380, vw * 0.45);
-    const x = Math.min(Math.max(p[0], w / 2 + 12), vw - w / 2 - 12);
-    stripAt.value = { x, bottom: window.innerHeight - (p[1] - 30), w, tip: Math.min(Math.max(p[0] - (x - w / 2), 24), w - 24) };
+const stripEl = ref<HTMLElement | null>(null);
+const stripAt = ref<{ l: number; t: number; points: string } | null>(null);
+const stripStyle = computed(() => (stripAt.value ? { left: `${stripAt.value.l}px`, top: `${stripAt.value.t}px`, visibility: stripAt.value.points ? undefined : ('hidden' as const) } : undefined));
+async function anchorStrip() {
+    const sc = scene.value;
+    const note = inside.value ? sc?.noteRect() : null;
+    if (!sc || !note) return void (stripAt.value = null);
+    stripAt.value = { l: 0, t: 0, points: '' };
+    await nextTick();
+    const el = stripEl.value;
+    if (!el) return;
+    const w = el.offsetWidth;
+    const hh = el.offsetHeight;
+    const cands = [...around(note, 'above', w, hh, 6, 12, SLIDES, 'above'), ...around(note, 'below', w, hh, 6, 12, SLIDES, 'below'), ...around(note, 'left', w, hh, 6, 12, [0, -0.5, 0.5, -1, 1], 'left'), ...around(note, 'right', w, hh, 6, 12, [0, -0.5, 0.5, -1, 1], 'right')];
+    const blocks = [...blocksFor(sc), note];
+    const c = cands.find((x) => fits(x.rect, blocks)) ?? cands[0];
+    stripAt.value = { l: c.rect.l, t: c.rect.t, points: c.tail ? tailPoints(c.rect, c.tail) : '' };
 }
 let stripTimer = 0;
 async function openTasks() {
     h.menu.value = false;
     picker.value = null;
-    anchorStrip();
     strip.value = { loading: kid.bound, done: 0, items: [] };
+    void anchorStrip();
     clearTimeout(stripTimer);
     stripTimer = window.setTimeout(goTasks, 3500);
     if (!kid.bound) return;
@@ -444,6 +514,8 @@ async function openTasks() {
         const r = await todayTasks(kid.childId);
         const all = [...r.main, ...r.side];
         if (strip.value) strip.value = { loading: false, done: all.filter((t) => t.status === 2).length, items: all.map((t) => ({ title: t.title, done: t.status === 2 })) };
+        // 内容变了，大小跟着变：重新找位置
+        void anchorStrip();
     } catch {
         if (strip.value) strip.value = { loading: false, done: 0, items: [] };
     }
@@ -507,6 +579,8 @@ onMounted(async () => {
         });
         // 只在开发服务器上：给 box 上的测试员用（摆助手位置、读状态），线上包里没有
         if (import.meta.env.DEV) (window as unknown as { __room: RoomScene }).__room = scene.value;
+        // 测试用：让助手说一句话（看气泡放哪），__helper.say('……', 毫秒)
+        if (import.meta.env.DEV) (window as unknown as { __helper: typeof h }).__helper = h;
     } catch {
         no3d.value = true;
     }
@@ -630,22 +704,20 @@ onBeforeUnmount(() => {
 }
 /* 贴在便签上方的任务条：紧凑一点，底下一个尖角指着便签 */
 .task-strip.anchored {
-    top: auto;
+    bottom: auto;
+    width: fit-content;
+    min-width: 260px;
+    max-width: 45vw;
     padding: 16px 18px 14px;
+    transform: none;
+}
+.task-strip.anchored.strip-enter-from,
+.task-strip.anchored.strip-leave-to {
+    transform: translateY(-12px);
 }
 .task-strip.anchored b {
     font-size: 22px;
     letter-spacing: 2px;
-}
-.strip-tip {
-    position: absolute;
-    bottom: -13px;
-    width: 0;
-    height: 0;
-    margin-left: -14px;
-    border-left: 14px solid transparent;
-    border-right: 14px solid transparent;
-    border-top: 14px solid #ffe27a;
 }
 /* 便签点开的任务条：像一张贴在屏幕上的纸条 */
 .task-strip {
@@ -731,17 +803,57 @@ onBeforeUnmount(() => {
     pointer-events: none;
     will-change: transform;
 }
+/* 气泡的位置框（左上角 = 气泡左上角），每帧由 placeBubble 挪；底下的内边距只用来读 iPad 底部安全区 */
+.bubble-box {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 27;
+    width: 0;
+    height: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    pointer-events: none;
+    will-change: transform;
+}
+/* 尖角（气泡、任务条共用）：SVG 多边形，从框边伸到目标 */
+.box-tail {
+    position: absolute;
+    left: 0;
+    top: 0;
+    overflow: visible;
+    pointer-events: none;
+}
+.box-tail polygon {
+    fill: #fffaf0;
+}
+.task-strip .box-tail polygon {
+    fill: #ffe27a;
+}
+/* 停靠时左边的小头像（从插画站姿 A 裁出头） */
+.bubble-face {
+    float: left;
+    width: 40px;
+    height: 40px;
+    margin: 0 8px 0 -4px;
+    border-radius: 50%;
+    background-color: #f3e6d2;
+    background-repeat: no-repeat;
+    background-size: 48.8px 66.1px;
+    background-position: -4.4px 2px;
+    box-shadow: inset 0 0 0 2px #fffaf0;
+}
+.bubble-name {
+    color: #7a4a2a;
+}
 .bubble {
     position: absolute;
     left: 0;
-    bottom: 10px;
-    transform: translateX(-50%);
-    width: max-content;
-    max-width: min(320px, 80vw);
+    top: 0;
     padding: 12px 16px;
     border-radius: 16px;
     background: #fffaf0;
-    font-size: 17px;
+    font-size: 18px;
+    text-wrap: balance;
     font-weight: 700;
     line-height: 1.5;
     pointer-events: auto;
@@ -749,19 +861,6 @@ onBeforeUnmount(() => {
     box-shadow:
         0 3px 0 var(--paper-edge),
         0 8px 20px rgba(70, 45, 20, 0.2);
-}
-.anchor.docked .bubble::after {
-    display: none;
-}
-.bubble::after {
-    content: '';
-    position: absolute;
-    left: calc(50% + var(--tail, 0px));
-    bottom: -8px;
-    margin-left: -8px;
-    border: 8px solid transparent;
-    border-bottom: 0;
-    border-top-color: #fffaf0;
 }
 .prop {
     margin-right: 6px;
@@ -793,6 +892,8 @@ onBeforeUnmount(() => {
 }
 .flat-bubble {
     position: fixed;
+    top: auto;
+    left: auto;
     right: 16px;
     bottom: 80px;
     transform: none;
@@ -831,7 +932,7 @@ onBeforeUnmount(() => {
 .bubble-enter-from,
 .bubble-leave-to {
     opacity: 0;
-    transform: translateX(-50%) translateY(10px) scale(0.9);
+    transform: translateY(10px) scale(0.9);
 }
 .mask {
     position: fixed;
