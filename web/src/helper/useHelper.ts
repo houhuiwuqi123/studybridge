@@ -303,6 +303,8 @@ export function useHelper(getScene: () => RoomScene | null) {
   const bubble = ref('');
   /** 正在做的小动作带的小道具（🎾、🍎……） */
   const prop = ref('');
+  // 插画助手吃东西时把零食抱在怀里
+  watch(prop, (v) => actor()?.setProp(v));
   let bubbleTimer = 0;
   let actTimer = 0;
   let loopTimer = 0;
@@ -397,9 +399,34 @@ export function useHelper(getScene: () => RoomScene | null) {
   };
   watch(mood, (m, old) => old && m !== old && act(m === 'worried' || m === 'proud'));
 
+  // ---------------------------------------------------------------- 第一次以插画出现（试用开关后面，产品决定 4 条件 3）
+  /** 说过“还是我”的形象：本机记一份，养成数据（跟着同步到服务器）也记一份，哪边有就不再说 */
+  const ART_MET_KEY = 'sb-helper-art-met';
+  let artTimer = 0;
+  const metArt = (kind: string) => {
+    let local: string[] = [];
+    try {
+      local = JSON.parse(localStorage.getItem(ART_MET_KEY) || '[]') as string[];
+    } catch {
+      /* 读不了就当没说过 */
+    }
+    if (local.includes(kind) || pet.met?.includes(kind)) return;
+    try {
+      localStorage.setItem(ART_MET_KEY, JSON.stringify([...local, kind]));
+    } catch {
+      /* 存不了也照说 */
+    }
+    pet.met = [...(pet.met ?? []), kind];
+    savePet(petId(), pet);
+    // 等欢迎语（5 秒）说完再说；欢呼（C）一下，≤ 2 秒回站姿
+    window.clearTimeout(artTimer);
+    artTimer = window.setTimeout(() => react({ key: 'wave' }, '看，我变成画里的样子啦！还是我哦～', 4000), 6000);
+  };
+
   // ---------------------------------------------------------------- 身体那边来的事件
   let pokes: number[] = [];
   const onPet = (e: PetEvent) => {
+    if (e.type === 'art') return metArt(e.kind);
     markActive();
     const a = actor();
     if (e.type === 'grab') {
@@ -504,7 +531,7 @@ export function useHelper(getScene: () => RoomScene | null) {
     window.removeEventListener('pagehide', onPageHide);
     window.removeEventListener('online', onOnline);
     window.removeEventListener('sb-celebrate', celebrate);
-    [bubbleTimer, actTimer, loopTimer, pettedTimer, exprTimer, followTimer, levelTimer, startTimer].forEach((t) => window.clearTimeout(t));
+    [bubbleTimer, actTimer, loopTimer, pettedTimer, exprTimer, followTimer, levelTimer, startTimer, artTimer].forEach((t) => window.clearTimeout(t));
     stopSpeak();
     window.clearInterval(clockTimer);
     window.clearInterval(progressTimer);
@@ -515,6 +542,7 @@ export function useHelper(getScene: () => RoomScene | null) {
     const a = actor();
     if (!a) return;
     a.setOutfit(pet.outfit);
+    a.setProp(prop.value);
     a.setPose({ mood: face.value, expr: expr.value, petted: petted.value, action: action.value?.key ?? '' });
   };
 

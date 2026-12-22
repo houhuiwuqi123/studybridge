@@ -27,6 +27,8 @@ export interface PetState {
   updated?: number;
   /** 完成任务的零食已经发到哪了：哪天、那天已奖励过的完成数（孩子端用） */
   tasks?: { day: string; done: number };
+  /** 已经以插画样子见过孩子、说过“还是我”的形象（孩子端书屋，插画助手） */
+  met?: string[];
 }
 
 /** 装扮：帽子、眼镜、围巾、手里拿的；随等级解锁 */

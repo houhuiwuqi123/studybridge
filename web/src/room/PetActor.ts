@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PlushPet, type PetPose } from '@/components/tutor/pet3d/plush';
 import { GROUND, PET_DOOR, PET_HOUSE, PET_INSIDE, YARD } from './yard';
+import { PetArt, hasArt, helperArtOn, type ArtPose } from './PetArt';
 
 /** 大房子的门（右墙，朝着院子）：门外站的地方、进门后在屋里站的地方（门边，不挡家具） */
 const ROOM_DOOR_OUT = { x: 6.7, z: 2.6 };
@@ -67,8 +68,27 @@ export class PetActor {
   private card: THREE.Group | null = null;
   private cardUrl = '';
   private cardT = 0;
+  /** 插画助手（试用开关后面，PetArt.ts）：读好了就代替毛绒模型 */
+  private art: PetArt | null = null;
+  private readonly artFlag = helperArtOn();
+  private kind: string;
+  private outfitOn = false;
+  /** 手里的小道具（吃东西时抱在怀里） */
+  private prop = '';
+  private readonly reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  /** 往屏幕左边走（插画用往左走的那张）；上一帧在哪 */
+  private goingLeft = false;
+  private lastPos = new THREE.Vector2();
+  private camera: THREE.Camera | null = null;
+  /** 测试用：固定离地高度（看影子） */
+  private testLiftH: number | null = null;
+  /** 自定义形象立牌在开关后面也用插画的软影子（spec 第 4 节） */
+  private cardShadow: THREE.Mesh | null = null;
+  /** 某个形象第一次以插画出现（大脑说“还是我”） */
+  onArt: ((kind: string) => void) | null = null;
 
   constructor(kind: string) {
+    this.kind = kind;
     this.pet = new PlushPet(null, kind);
     this.group.add(this.body);
     this.body.add(this.pet.holder);
@@ -79,6 +99,8 @@ export class PetActor {
     this.zzz.visible = false;
     this.zzz.renderOrder = 11;
     this.place();
+    this.lastPos.copy(this.pos);
+    this.syncArt();
   }
 
   /** 加到场景里（Zzz 也一起） */
@@ -87,8 +109,50 @@ export class PetActor {
   }
 
   setKind(kind: string) {
+    this.kind = kind;
     this.pet.setKind(kind);
     this.fit();
+    this.syncArt();
+  }
+
+  /** 插画在用着（读好了、开关开着、这只画好了、没戴装扮、不是自定义形象） */
+  get artOn() {
+    return !!this.art?.ready;
+  }
+  /**
+   * 该不该用插画：开关开着、这个形象画好了、不是家长上传的形象、没戴装扮（装扮贴图还没画，开关后面先退回 3D，产品决定 2）
+   */
+  private syncArt() {
+    const want = this.artFlag && hasArt(this.kind) && !this.cardUrl && !this.outfitOn;
+    if (want && this.art?.kind === this.kind) return;
+    if (this.art) {
+      this.art.dispose();
+      this.art = null;
+      this.pet.holder.visible = !this.card;
+    }
+    if (!want) return;
+    const art = new PetArt(
+      this.kind,
+      () => {
+        if (this.art !== art) return;
+        this.pet.holder.visible = false;
+        art.setTint(this.tintNow);
+        this.onArt?.(this.kind);
+      },
+      () => {
+        if (this.art !== art) return;
+        console.warn('[pet] 插画读不出来，先用毛绒模型', this.kind);
+        art.dispose();
+        this.art = null;
+        this.pet.holder.visible = !this.card;
+      },
+    );
+    this.art = art;
+    this.group.add(art.root);
+  }
+  /** 手里的小道具（emoji） */
+  setProp(p: string) {
+    this.prop = p;
   }
 
   /**
@@ -99,6 +163,7 @@ export class PetActor {
     if (url === this.cardUrl) return;
     this.cardUrl = url;
     this.dropCard();
+    this.syncArt();
     if (!url) return;
     const loader = new THREE.TextureLoader();
     loader.setCrossOrigin('anonymous');
@@ -111,6 +176,7 @@ export class PetActor {
         this.card = buildCard(tex, img.width / Math.max(1, img.height));
         this.body.add(this.card);
         this.pet.holder.visible = false;
+        if (this.artFlag) this.cardArtStyle();
       },
       undefined,
       () => console.warn('[pet] 自定义形象加载失败，先用毛绒模型', url),
@@ -129,11 +195,34 @@ export class PetActor {
     });
     this.card.removeFromParent();
     this.card = null;
-    this.pet.holder.visible = true;
+    this.pet.holder.visible = !this.art?.ready;
+    if (this.cardShadow) {
+      this.cardShadow.geometry.dispose();
+      (this.cardShadow.material as THREE.Material).dispose();
+      this.cardShadow.removeFromParent();
+      this.cardShadow = null;
+    }
+  }
+  /** 开关后面：自定义立牌不投真影子，换成和插画助手一样的地上软影子；染色跟插画一套 */
+  private cardArtStyle() {
+    const c = this.card;
+    if (!c) return;
+    c.traverse((o) => ((o as THREE.Mesh).castShadow = false));
+    this.cardShadow = new THREE.Mesh(
+      new THREE.CircleGeometry(0.5, 32),
+      new THREE.MeshBasicMaterial({ color: 0x5a3a26, transparent: true, opacity: 0.28, depthWrite: false, toneMapped: false }),
+    );
+    this.cardShadow.rotation.x = -Math.PI / 2;
+    this.cardShadow.scale.set(HEIGHT * 0.6, HEIGHT * 0.3, 1);
+    this.cardShadow.userData.noHit = true;
+    this.group.add(this.cardShadow);
+    this.applyTint();
   }
   setOutfit(o: Parameters<PlushPet['setOutfit']>[0]) {
     this.pet.setOutfit(o);
     this.markShadows();
+    this.outfitOn = Object.values(o ?? {}).some(Boolean);
+    this.syncArt();
   }
   setPose(p: Partial<PetPose>) {
     Object.assign(this.brain, p);
@@ -153,6 +242,8 @@ export class PetActor {
   }
   private tintFor() {
     const m = this.lightMode;
+    // 插画（含开关后面的自定义立牌）：和插画家具同一套，夜里用带灯家具那档 0xa08470（spec 第 4 节；院子夜里用哪个色待设计总监定）
+    if (this.art || (this.artFlag && this.card)) return m === 'night' ? 0xa08470 : m === 'dusk' ? 0xf0d2b4 : 0xffffff;
     if (this.inRoom) return m === 'night' ? 0xa69480 : m === 'dusk' ? 0xf0d2b4 : 0xffffff;
     return m === 'night' ? 0x8a93c8 : m === 'dusk' ? 0xf0c8a8 : 0xffffff;
   }
@@ -164,7 +255,7 @@ export class PetActor {
     if (now) {
       this.tintNow.setHex(to);
       this.tintT = 1;
-      this.pet.setTint(this.tintNow);
+      this.applyTint();
     } else {
       this.tintFrom.copy(this.tintNow);
       this.tintT = 0;
@@ -175,7 +266,16 @@ export class PetActor {
     if (this.tintT >= 1) return;
     this.tintT = Math.min(1, this.tintT + dt / 0.6);
     this.tintNow.copy(this.tintFrom).lerp(this.tintTo, this.tintT);
+    this.applyTint();
+  }
+  private applyTint() {
     this.pet.setTint(this.tintNow);
+    this.art?.setTint(this.tintNow);
+    if (this.artFlag && this.card)
+      this.card.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+        if ((o as THREE.Mesh).isMesh && m?.color) m.color.copy(this.tintNow).multiply(new THREE.Color(o.userData.baseColor ?? (o.userData.baseColor = m.color.getHex())));
+      });
   }
 
   /** 缩放到院子里的大小（大约到书桌那么高） */
@@ -292,6 +392,36 @@ export class PetActor {
   testPlace(x: number, z: number) {
     this.placeInRoom();
     this.pos.set(x, z);
+  }
+  /** 只给测试用：正在走的路直接走到终点（云端截图帧率低，靠时间走的走不完），到了该做的事照做 */
+  testFinish() {
+    for (let i = 0; i < 4 && (this.route.length || this.fly); i++) {
+      if (this.fly) {
+        this.fly = null;
+        this.lift = this.liftTarget = 0;
+      }
+      const end = this.route[this.route.length - 1];
+      if (!end) break;
+      this.pos.set(end.x, end.z);
+      this.route = [];
+      const cb = this.onArrive;
+      this.onArrive = null;
+      cb?.();
+    }
+    this.lift = this.liftTarget;
+    this.tintT = 1;
+    this.tintNow.copy(this.tintTo);
+    this.applyTint();
+  }
+  /** 只给测试用：插画固定摆一个姿势（null = 恢复），可以带上手里的东西（F 抱零食） */
+  testPose(p: ArtPose | null, prop?: string) {
+    if (this.art) this.art.force = p;
+    if (prop !== undefined) this.prop = prop;
+    if (p === 'F' && prop) this.brain.action = 'eat';
+  }
+  /** 只给测试用：固定离地高度（null = 恢复） */
+  testLift(h: number | null) {
+    this.testLiftH = h;
   }
   /** 跟孩子出门：从大房子门口出来，回到院子里 */
   leaveRoom(then?: () => void) {
@@ -422,7 +552,8 @@ export class PetActor {
   }
 
   // ---------------------------------------------------------------- 每帧
-  update(dt: number) {
+  update(dt: number, camera?: THREE.Camera) {
+    if (camera) this.camera = camera;
     this.stepTint(dt);
     let walking = false;
     const now = performance.now();
@@ -455,6 +586,7 @@ export class PetActor {
       this.heading = turn(this.heading, Math.PI / 4, dt * 3);
     }
     if (!this.fly) this.lift += (this.liftTarget - this.lift) * Math.min(1, dt * 12);
+    if (this.testLiftH !== null) this.lift = this.testLiftH;
     this.place();
     this.pet.setPose({
       ...this.brain,
@@ -467,8 +599,34 @@ export class PetActor {
       y: this.screen.y,
       dir: 'right',
     });
-    this.pet.tick(dt);
+    // 插画在用时毛绒模型藏着，不用每帧算它的动作（省 CPU）
+    if (!this.art?.ready) this.pet.tick(dt);
     if (this.card) this.poseCard(dt, walking);
+    if (this.cardShadow) this.cardShadow.position.y = -this.lift + 0.012;
+    // 往屏幕哪边走：这一帧挪的方向和屏幕水平方向点乘（差一点点不换，免得来回跳）
+    if (walking && this.camera) {
+      const r = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
+      const sx = (this.pos.x - this.lastPos.x) * r.x + (this.pos.y - this.lastPos.y) * r.z;
+      if (Math.abs(sx) > 1e-4) this.goingLeft = sx < 0;
+    }
+    this.lastPos.copy(this.pos);
+    if (this.art) {
+      this.art.update(dt, this.camera, {
+        mood: this.brain.mood,
+        expr: this.brain.expr,
+        action: this.brain.action,
+        petted: this.brain.petted,
+        walking,
+        left: this.goingLeft,
+        held: this.held,
+        flying: !!this.fly,
+        lift: this.lift,
+        reduced: this.reduced,
+        prop: this.prop,
+      });
+      // 插画不随身体转（卡片自己正对镜头），影子也不投真影子
+      if (this.art.ready) this.pet.holder.visible = false;
+    }
   }
 
   /** 立牌的动作：正对镜头（抵消身体朝向），走路蹦、被摸晃、被拎起来歪着、高兴时跳一下 */
@@ -527,11 +685,26 @@ export class PetActor {
 
   /** 头顶在屏幕上的位置（气泡跟着它） */
   headWorld() {
-    // 往后仰、弯腰时头顶低一些
-    return new THREE.Vector3(this.pos.x, this.floorY + this.lift + this.height * Math.cos(this.card ? 0 : LEAN) * this.group.scale.y + 0.25, this.pos.y);
+    // 往后仰、弯腰时头顶低一些；插画按这张图的最高点（含耳羽）
+    const h = this.art?.ready ? this.art.topHeight() : this.height * Math.cos(this.card ? 0 : LEAN);
+    return new THREE.Vector3(this.pos.x, this.floorY + this.lift + h * this.group.scale.y + 0.25, this.pos.y);
   }
   where() {
     return { x: this.pos.x, z: this.pos.y };
+  }
+
+  /** 点到的这个东西算不算点到助手：藏起来的毛绒模型（插画在用时）、地上的影子不算 */
+  hittable(o: THREE.Object3D | null) {
+    if (o?.userData.noHit) return false;
+    for (; o && o !== this.group; o = o.parent) if (!o.visible) return false;
+    return true;
+  }
+  /** 插画卡片（测试用：找头 / 肚子 / 脚在屏幕上的位置） */
+  get artCard() {
+    return this.art?.ready ? this.art.card : null;
+  }
+  artPartV(part: 'head' | 'belly' | 'foot') {
+    return this.art?.partV(part) ?? 0.5;
   }
 
   /** 这个物体是不是助手身上的（包括后来戴上的装扮） */
@@ -542,12 +715,15 @@ export class PetActor {
 
   /** 点到哪：头 / 肚子 / 脚 */
   partAt(y: number): 'head' | 'belly' | 'foot' {
+    if (this.art?.ready) return this.art.partAt((y - (this.floorY + this.lift)) / this.group.scale.y);
     // 往后仰了，竖直方向的高度短一点；弯腰进门时也变小
     const k = (y - (this.floorY + this.lift)) / (this.height * Math.cos(this.card ? 0 : LEAN) * this.group.scale.y);
     return k > 0.56 ? 'head' : k > 0.16 ? 'belly' : 'foot';
   }
 
   dispose() {
+    this.art?.dispose();
+    this.art = null;
     this.dropCard();
     this.pet.dispose();
     this.zzz.material.map?.dispose();

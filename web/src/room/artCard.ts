@@ -75,7 +75,7 @@ const loader = new THREE.TextureLoader();
 const masks = new Map<string, { w: number; h: number; a: Uint8ClampedArray } | null>();
 
 /** 读图的不透明度（缩小到 128 宽，只用来判断点没点到） */
-function loadMask(src: string, img: HTMLImageElement) {
+export function loadMask(src: string, img: HTMLImageElement) {
   if (masks.has(src)) return;
   try {
     const w = 128;

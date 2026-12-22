@@ -69,7 +69,9 @@ export type PetEvent =
   | { type: 'grab'; caught: boolean }
   | { type: 'drop'; fling: boolean }
   | { type: 'land'; bounces: number }
-  | { type: 'pat' };
+  | { type: 'pat' }
+  /** 这个形象第一次以插画出现（试用开关后面） */
+  | { type: 'art'; kind: string };
 
 interface Node {
   slot: Slot;
@@ -541,6 +543,7 @@ export class RoomScene {
       this.pet.setImage(image);
       this.pet.setLight(this.layout?.light ?? 'day');
       if (this.petFollows && this.inside) this.pet.placeInRoom();
+      this.pet.onArt = (kind) => this.ev.onPet?.({ type: 'art', kind });
       this.pet.onLand = (l) => {
         if (!l.caught) this.ev.onPet?.({ type: 'land', bounces: l.bounces });
       };
@@ -990,7 +993,7 @@ export class RoomScene {
         n.tag.center.set(0.5, 0.5 + Math.sin(t * 2 + n.obj.position.x) * 0.06);
       }
     });
-    if (this.pet) this.pet.update(dt);
+    if (this.pet) this.pet.update(dt, this.camera);
     if (this.wobbles.length) this.stepWobbles(dt);
     if (this.roll) this.stepRoll(dt);
     // 雪别落在助手脸上：告诉飘落层助手在哪（y 从院子地面算）
@@ -1027,7 +1030,11 @@ export class RoomScene {
       const o = h.object;
       // 插画卡片：透明的地方不算点到
       if (o.userData.artCard && !artHit(o, h.uv)) continue;
-      if (this.pet?.owns(o)) return { pick: { kind: 'pet' }, point: h.point };
+      if (this.pet?.owns(o)) {
+        // 藏起来的毛绒模型（插画在用时）、地上的影子不算点到
+        if (!this.pet.hittable(o)) continue;
+        return { pick: { kind: 'pet' }, point: h.point };
+      }
       // 书桌上的便签“今日任务”
       if (o.userData.note && this.inside) return { pick: { kind: 'note' }, point: h.point };
       // 还在外面：点到房子（外墙、屋顶、地基、屋里露出来的东西）就是要进屋
@@ -1360,6 +1367,44 @@ export class RoomScene {
   /** 只给测试用（开发服务器上 window.__room）：让助手站到屋里的 (x, z) */
   testPet(x: number, z: number) {
     this.pet?.testPlace(x, z);
+  }
+  /** 测试用：助手正在走的路马上走完（进屋、出门、在屋里溜达） */
+  petFinish() {
+    this.pet?.testFinish();
+  }
+  /** 测试用：插画助手摆一个姿势（'A'～'F'、'B.L'；null 恢复），可带手里的东西（'🍎'） */
+  petPose(p: 'A' | 'B' | 'B.L' | 'C' | 'D' | 'E' | 'F' | null, prop?: string) {
+    this.pet?.testPose(p, prop);
+  }
+  /** 测试用：助手固定离地多高（看影子；null 恢复） */
+  petLift(h: number | null) {
+    this.pet?.testLift(h);
+  }
+  /** 测试用：插画助手在用没有 */
+  petArt() {
+    return !!this.pet?.artOn;
+  }
+  /** 测试用：助手头 / 肚子 / 脚在屏幕上的一点（CSS 像素）；'empty' 是插画卡片上透明的地方（不该算点到助手） */
+  petPoint(part: 'head' | 'belly' | 'foot' | 'empty'): [number, number] | null {
+    const pet = this.pet;
+    if (!pet) return null;
+    pet.group.updateMatrixWorld(true);
+    const card = pet.artCard;
+    let v: THREE.Vector3 | null = null;
+    if (card) {
+      const geo = card.geometry as THREE.PlaneGeometry;
+      if (part === 'empty') v = card.localToWorld(new THREE.Vector3(-0.46 * geo.parameters.width, 0.46 * geo.parameters.height, 0));
+      else v = artSolidPoint(card, pet.artPartV(part));
+    } else {
+      const f = pet.headWorld();
+      const k = part === 'head' ? 0.8 : part === 'belly' ? 0.45 : 0.06;
+      const y0 = f.y - pet.height - 0.25;
+      v = new THREE.Vector3(f.x, y0 + (f.y - 0.25 - y0) * k, f.z);
+    }
+    if (!v) return null;
+    v.project(this.camera);
+    const r = this.renderer.domElement.getBoundingClientRect();
+    return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height];
   }
   /** 左墙挂件的名字牌：放在中间，抬到它在屏幕上比挂件最高的那个角还高（换算回世界高度），再留 0.5 */
   private placeWallTag(n: Node) {
