@@ -82,6 +82,8 @@ export class PetActor {
   private camera: THREE.Camera | null = null;
   /** 测试用：固定离地高度（看影子） */
   private testLiftH: number | null = null;
+  /** 测试用：固定手里的东西（大脑做完动作会把道具清掉，测试摆的不能被它清） */
+  private testProp: string | null = null;
   /** 自定义形象立牌在开关后面也用插画的软影子（spec 第 4 节） */
   private cardShadow: THREE.Mesh | null = null;
   /** 某个形象第一次以插画出现（大脑说“还是我”） */
@@ -416,8 +418,7 @@ export class PetActor {
   /** 只给测试用：插画固定摆一个姿势（null = 恢复），可以带上手里的东西（F 抱零食） */
   testPose(p: ArtPose | null, prop?: string) {
     if (this.art) this.art.force = p;
-    if (prop !== undefined) this.prop = prop;
-    if (p === 'F' && prop) this.brain.action = 'eat';
+    this.testProp = p === null ? null : (prop ?? this.testProp);
   }
   /** 只给测试用：固定离地高度（null = 恢复） */
   testLift(h: number | null) {
@@ -622,7 +623,7 @@ export class PetActor {
         flying: !!this.fly,
         lift: this.lift,
         reduced: this.reduced,
-        prop: this.prop,
+        prop: this.testProp ?? this.prop,
       });
       // 插画不随身体转（卡片自己正对镜头），影子也不投真影子
       if (this.art.ready) this.pet.holder.visible = false;
