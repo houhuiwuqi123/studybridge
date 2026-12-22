@@ -12,6 +12,7 @@
 //     { "name": "day", "path": "#/", "time": "2026-12-21T12:00", "wait": 5000,
 //       "steps": ["__room.setInside(true, true)", 3000, "__room.testPet(3.6, -3.2)", 2000],
 //       "storage": { "key": "value" } }        // 打开前写进 localStorage（可选）
+//     另可加 "media": [{ "name": "prefers-reduced-motion", "value": "reduce" }]   // 模拟系统设置（可选，减少动态效果等）
 //   ]
 // }
 // steps 里的字符串在页面里执行（开发服务器上 window.__room 是书屋场景、window.__lesson 是故事课的 runner），数字是等多少毫秒，
@@ -72,6 +73,7 @@ for (const s of plan.shots) {
   const t0 = Date.now();
   let err = '';
   try {
+    if (s.media) await page.emulateMediaFeatures(s.media);
     await page.goto(new URL(s.path || '#/', base).href, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await sleep(s.wait ?? 5000);
     for (const st of s.steps || []) {
