@@ -1,0 +1,689 @@
+[
+  {
+    "name": "room-out-day",
+    "ms": 17736,
+    "url": "http://127.0.0.1:5190/#/",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "room-day",
+    "ms": 21694,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "room-dusk",
+    "ms": 24576,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "room-night",
+    "ms": 24115,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "room-summer-day",
+    "ms": 23700,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "pet-shelf",
+    "ms": 24720,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "pet-desk-side",
+    "ms": 24257,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "pet-front",
+    "ms": 26439,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "lesson-cover-resume",
+    "ms": 6510,
+    "url": "http://127.0.0.1:5190/#/sample",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "lesson-cover-learned",
+    "ms": 1656,
+    "url": "http://127.0.0.1:5190/#/sample",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "lesson-cover-learned-5s",
+    "ms": 6348,
+    "url": "http://127.0.0.1:5190/#/sample",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "room-day-walkin",
+    "ms": 39287,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "pet-front-dusk",
+    "ms": 25170,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "room-in-direct",
+    "ms": 16408,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "pet-front-night",
+    "ms": 25598,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-desk",
+    "ms": 16439,
+    "url": "http://127.0.0.1:5190/#/course/book",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-bookshelf",
+    "ms": 16757,
+    "url": "http://127.0.0.1:5190/#/story/hall",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-telescope",
+    "ms": 16201,
+    "url": "http://127.0.0.1:5190/#/lab/hall",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-tv",
+    "ms": 16650,
+    "url": "http://127.0.0.1:5190/#/video/hall",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-chest",
+    "ms": 16448,
+    "url": "http://127.0.0.1:5190/#/english/words",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-honor",
+    "ms": 25509,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-works",
+    "ms": 25462,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "works-2",
+    "ms": 25942,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "works-4-night",
+    "ms": 21896,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "lesson-ask-reading",
+    "ms": 19682,
+    "url": "http://127.0.0.1:5190/#/sample",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently"
+    ]
+  },
+  {
+    "name": "lesson-ask-after",
+    "ms": 36698,
+    "url": "http://127.0.0.1:5190/#/sample",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently"
+    ]
+  },
+  {
+    "name": "lesson-homework",
+    "ms": 23432,
+    "url": "http://127.0.0.1:5190/#/sample",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently"
+    ]
+  },
+  {
+    "name": "lesson-homework-picked",
+    "ms": 23505,
+    "url": "http://127.0.0.1:5190/#/sample",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently"
+    ]
+  },
+  {
+    "name": "tap-desk-top",
+    "ms": 16556,
+    "url": "http://127.0.0.1:5190/#/course/book",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-desk-books",
+    "ms": 16650,
+    "url": "http://127.0.0.1:5190/#/course/book",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-desk-drawer",
+    "ms": 18982,
+    "url": "http://127.0.0.1:5190/#/course/book",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-desk-note",
+    "ms": 22608,
+    "url": "http://127.0.0.1:5190/#/study/space",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-desk-note-hold",
+    "ms": 25124,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-note-then-away",
+    "ms": 29315,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "owl-walkin-finish",
+    "ms": 25169,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:walkin {\"art\":true,\"pose\":\"A\",\"tint\":\"ffffff\",\"shadow\":[1.26,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-shelf",
+    "ms": 26686,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:shelf {\"art\":true,\"pose\":\"C\",\"tint\":\"ffffff\",\"shadow\":[1.46,0.38],\"food\":false,\"scale\":1,\"pos\":[3.6,-3.2],\"left\":true,\"act\":\"wave\"}"
+    ]
+  },
+  {
+    "name": "owl-desk-side",
+    "ms": 27436,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:desk-side {\"art\":true,\"pose\":\"A\",\"tint\":\"ffffff\",\"shadow\":[1.26,0.38],\"food\":false,\"scale\":1,\"pos\":[-0.8,-3.6],\"left\":true,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-bed-front",
+    "ms": 25359,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:bed-front {\"art\":true,\"pose\":\"C\",\"tint\":\"ffffff\",\"shadow\":[1.46,0.38],\"food\":false,\"scale\":1,\"pos\":[3.6,1.1],\"left\":true,\"act\":\"wave\"}"
+    ]
+  },
+  {
+    "name": "owl-bed-behind",
+    "ms": 25549,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:bed-behind {\"art\":true,\"pose\":\"C\",\"tint\":\"ffffff\",\"shadow\":[1.46,0.38],\"food\":false,\"scale\":1,\"pos\":[3.4,-2.6],\"left\":true,\"act\":\"wave\"}"
+    ]
+  },
+  {
+    "name": "owl-tv-front",
+    "ms": 27779,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:tv-front {\"art\":true,\"pose\":\"C\",\"tint\":\"ffffff\",\"shadow\":[1.46,0.38],\"food\":false,\"scale\":1,\"pos\":[-3,-0.4],\"left\":true,\"act\":\"wave\"}"
+    ]
+  },
+  {
+    "name": "owl-pose-BL",
+    "ms": 23439,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:pose-BL {\"art\":true,\"pose\":\"B.L\",\"tint\":\"ffffff\",\"shadow\":[1.27,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"wave\"}"
+    ]
+  },
+  {
+    "name": "owl-pose-C",
+    "ms": 27742,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:pose-C {\"art\":true,\"pose\":\"C\",\"tint\":\"ffffff\",\"shadow\":[1.46,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":true,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-pose-E",
+    "ms": 25334,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:pose-E {\"art\":true,\"pose\":\"E\",\"tint\":\"ffffff\",\"shadow\":[1.17,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":true,\"act\":\"wave\"}"
+    ]
+  },
+  {
+    "name": "owl-pose-F",
+    "ms": 26951,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:pose-F {\"art\":true,\"pose\":\"F\",\"tint\":\"ffffff\",\"shadow\":[1.16,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":true,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-F-apple",
+    "ms": 25417,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:F-apple {\"art\":true,\"pose\":\"F\",\"tint\":\"ffffff\",\"shadow\":[1.16,0.38],\"food\":true,\"scale\":1,\"pos\":[1.8,4],\"left\":true,\"act\":\"wave\"}"
+    ]
+  },
+  {
+    "name": "owl-F-cookie",
+    "ms": 27743,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:F-cookie {\"art\":true,\"pose\":\"F\",\"tint\":\"ffffff\",\"shadow\":[1.16,0.38],\"food\":true,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"wave\"}"
+    ]
+  },
+  {
+    "name": "owl-F-cake",
+    "ms": 28642,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:F-cake {\"art\":true,\"pose\":\"F\",\"tint\":\"ffffff\",\"shadow\":[1.16,0.38],\"food\":true,\"scale\":1,\"pos\":[1.8,4],\"left\":true,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-lift-09",
+    "ms": 24365,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:lift-0.9 {\"art\":true,\"pose\":\"D\",\"tint\":\"ffffff\",\"shadow\":[1.03,0.243],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"wave\"}"
+    ]
+  },
+  {
+    "name": "owl-lift-2",
+    "ms": 20166,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:lift-2 {\"art\":true,\"pose\":\"D\",\"tint\":\"ffffff\",\"shadow\":[0.74,0.076],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"wave\"}"
+    ]
+  },
+  {
+    "name": "owl-walk-left",
+    "ms": 25837,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:roomWalk true",
+      "warn: T:walk-left {\"art\":true,\"pose\":\"B.L\",\"tint\":\"ffffff\",\"shadow\":[1.24,0.369],\"food\":false,\"scale\":1,\"pos\":[2.33,3],\"left\":true,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-walk-right",
+    "ms": 24789,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:roomWalk true",
+      "warn: T:walk-right {\"art\":true,\"pose\":\"B\",\"tint\":\"ffffff\",\"shadow\":[1.27,0.38],\"food\":false,\"scale\":1,\"pos\":[-2.35,3],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-dusk",
+    "ms": 22594,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:dusk {\"art\":true,\"pose\":\"C\",\"tint\":\"f0cbac\",\"shadow\":[1.46,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":true,\"act\":\"wave\"}"
+    ]
+  },
+  {
+    "name": "owl-night",
+    "ms": 28127,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:night {\"art\":true,\"pose\":\"C\",\"tint\":\"998585\",\"shadow\":[1.46,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":true,\"act\":\"wave\"}"
+    ]
+  },
+  {
+    "name": "owl-night-desk",
+    "ms": 26735,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:night-desk {\"art\":true,\"pose\":\"C\",\"tint\":\"998585\",\"shadow\":[1.46,0.38],\"food\":false,\"scale\":1,\"pos\":[-1.6,-2.7],\"left\":true,\"act\":\"wave\"}"
+    ]
+  },
+  {
+    "name": "owl-tap-head",
+    "ms": 25834,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:point [554.1379752660605,587.6048125916254]",
+      "warn: T:onPet [{\"type\":\"tap\",\"part\":\"head\"}]",
+      "warn: T:tap-head {\"art\":true,\"pose\":\"C\",\"tint\":\"ffffff\",\"shadow\":[1.46,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":true,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-tap-belly",
+    "ms": 26227,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:point [554.1327363948686,648.0865396565714]",
+      "warn: T:onPet [{\"type\":\"tap\",\"part\":\"belly\"}]",
+      "warn: T:tap-belly {\"art\":true,\"pose\":\"A\",\"tint\":\"ffffff\",\"shadow\":[1.26,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":true,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-tap-foot",
+    "ms": 26096,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:point [552.616363780858,674.8323644887273]",
+      "warn: T:onPet [{\"type\":\"tap\",\"part\":\"foot\"}]",
+      "warn: T:tap-foot {\"art\":true,\"pose\":\"A\",\"tint\":\"ffffff\",\"shadow\":[1.26,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":true,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-tap-empty",
+    "ms": 26488,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:point [504.40619300205555,560.8692518134205]",
+      "warn: T:onPet []",
+      "warn: T:tap-empty {\"art\":true,\"pose\":\"A\",\"tint\":\"ffffff\",\"shadow\":[1.26,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":true,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-still-me",
+    "ms": 27294,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:stillme true 4.9s",
+      "warn: T:stillme-0s {\"art\":true,\"pose\":\"A\",\"tint\":\"ffffff\",\"shadow\":[1.26,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"wave\"}",
+      "warn: T:stillme-2.5s {\"art\":true,\"pose\":\"A\",\"tint\":\"ffffff\",\"shadow\":[1.26,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"\"}",
+      "warn: T:met [\"owl\"]"
+    ]
+  },
+  {
+    "name": "owl-still-me-met",
+    "ms": 33386,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:stillme false 14.1s",
+      "warn: T:stillme-met {\"art\":true,\"pose\":\"A\",\"tint\":\"ffffff\",\"shadow\":[1.26,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-yard-door-E",
+    "ms": 21945,
+    "url": "http://127.0.0.1:5190/#/",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:yard-door-E {\"art\":true,\"pose\":\"E\",\"tint\":\"ffffff\",\"shadow\":[1.17,0.38],\"food\":false,\"scale\":0.898,\"pos\":[11.6,-1.8],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-yard-night",
+    "ms": 21530,
+    "url": "http://127.0.0.1:5190/#/",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:yard-night {\"art\":true,\"pose\":\"A\",\"tint\":\"948690\",\"shadow\":[1.26,0.38],\"food\":false,\"scale\":1,\"pos\":[9,1.5],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-reduced-motion",
+    "ms": 24224,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:reduced true",
+      "warn: T:roomWalk true",
+      "warn: T:anim [1,1,0,0]",
+      "warn: T:reduced {\"art\":true,\"pose\":\"B.L\",\"tint\":\"ffffff\",\"shadow\":[1.27,0.38],\"food\":false,\"scale\":1,\"pos\":[2.35,3],\"left\":true,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-menu-pat",
+    "ms": 24550,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:btn true",
+      "warn: T:owl-menu-pat {\"art\":true,\"pose\":\"C\",\"tint\":\"ffffff\",\"shadow\":[1.46,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"\"}",
+      "warn: T:bubble 再摸摸嘛 💗"
+    ]
+  },
+  {
+    "name": "owl-menu-feed",
+    "ms": 24638,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:btn false",
+      "warn: T:owl-menu-feed {\"art\":true,\"pose\":\"A\",\"tint\":\"ffffff\",\"shadow\":[1.26,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"\"}",
+      "warn: T:bubble "
+    ]
+  },
+  {
+    "name": "owl-bubble-bottom",
+    "ms": 26586,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:bubble {\"docked\":false,\"box\":[494,593,306,46]}"
+    ]
+  },
+  {
+    "name": "owl-bubble-shelf",
+    "ms": 23997,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:bubble {\"docked\":false,\"box\":[821,367,306,46]}"
+    ]
+  },
+  {
+    "name": "owl-bubble-tv",
+    "ms": 24250,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:bubble {\"docked\":false,\"box\":[365,258,340,51]}"
+    ]
+  },
+  {
+    "name": "pet3d-bubble-front",
+    "ms": 24801,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:bubble {\"docked\":false,\"box\":[258,534,306,46]}"
+    ]
+  }
+]
