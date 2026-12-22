@@ -79,6 +79,8 @@ interface Node {
   /** 用的是插画（artCard） */
   art?: boolean;
   tag?: THREE.Sprite;
+  /** 左墙挂件的名字牌：挂件各个角（世界坐标）和名字牌的中心，每帧按镜头算抬多高（进出门镜头俯角会变） */
+  tagWall?: { corners: THREE.Vector3[]; c: THREE.Vector3; top: number };
   light?: THREE.PointLight;
 }
 
@@ -496,6 +498,13 @@ export class RoomScene {
       const box = new THREE.Box3();
       obj.updateMatrixWorld(true);
       let floatTop = -Infinity;
+      // 左墙在画面里往右上斜：挂件右边的角在屏幕上比中间高。记下各个角，按“屏幕上最高的那个角”算名字牌高度（作品架挂 4 件时最右边的画框被名字牌压住，测试 12-22 第 5 轮）
+      const corners: THREE.Vector3[] = [];
+      obj.traverse((c) => {
+        if (slot.wall !== 'left' || !(c as THREE.Mesh).isMesh) return;
+        const b = new THREE.Box3().setFromObject(c, true);
+        for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) corners.push(new THREE.Vector3(x, y, z));
+      });
       obj.traverse((c) => {
         if (c.userData.bob !== undefined) floatTop = Math.max(floatTop, obj.position.y + 1.54 + c.scale.y / 2); // 浮动的最高处（不按这一帧的位置）
         else if ((c as THREE.Mesh).isMesh) box.expandByObject(c, true);
@@ -505,7 +514,10 @@ export class RoomScene {
       // 插画卡片：名字牌在图的最高点上面（updateArtCard 算好的）
       const artTop = n.art ? (obj.userData.artTop as THREE.Vector3 | undefined) : undefined;
       if (artTop) n.tag.position.copy(artTop);
-      else if (slot.place === 'wall' && slot.wall === 'left') n.tag.position.set(obj.position.x + 0.3, top + 0.9, obj.position.z); // 左墙在画面里往右上斜，挂件右上角比中间高：名字牌再抬（测试 12-22 第 2 轮：“荣誉墙”截掉板子右上角）
+      else if (slot.place === 'wall' && slot.wall === 'left') {
+        n.tagWall = { corners, c: new THREE.Vector3(obj.position.x + 0.3, top, obj.position.z), top };
+        this.placeWallTag(n);
+      } // 左墙在画面里往右上斜，挂件右上角比中间高：名字牌再抬（测试 12-22 第 2 轮：“荣誉墙”截掉板子右上角）
       else n.tag.position.set(obj.position.x, Math.min(top + 0.55, WALL_H + 0.2), obj.position.z + (slot.place === 'wall' ? 0.3 : 0));
     }
   }
@@ -971,6 +983,7 @@ export class RoomScene {
         // 插画家具：镜头进屋往下转时图的最高点跟着变，名字牌跟着走
         const artTop = n.art ? (n.obj.userData.artTop as THREE.Vector3 | undefined) : undefined;
         if (artTop) n.tag.position.copy(artTop);
+        else if (n.tagWall) this.placeWallTag(n);
         const base = n.tag.userData.base as THREE.Vector2;
         const k = this.hoverTag === n.slot.id ? 1.15 : 1;
         n.tag.scale.set(base.x * k, base.y * k, 1);
@@ -1348,6 +1361,17 @@ export class RoomScene {
   testPet(x: number, z: number) {
     this.pet?.testPlace(x, z);
   }
+  /** 左墙挂件的名字牌：放在中间，抬到它在屏幕上比挂件最高的那个角还高（换算回世界高度），再留 0.5 */
+  private placeWallTag(n: Node) {
+    const w = n.tagWall;
+    if (!w || !n.tag) return;
+    const up = this._camUp.set(0, 1, 0).applyQuaternion(this.camera.quaternion);
+    let hi = -Infinity;
+    for (const p of w.corners) hi = Math.max(hi, p.dot(up));
+    const lift = Number.isFinite(hi) && up.y > 0.05 ? Math.max(0, (hi - w.c.dot(up)) / up.y) : 0.4;
+    n.tag.position.set(w.c.x, w.top + lift + 0.5, w.c.z);
+  }
+  private _camUp = new THREE.Vector3();
   /** 测试用：插画家具图上 (px, py) 像素在屏幕上的位置（CSS 像素，相对页面） */
   screenAt(id: string, px: number, py: number): [number, number] | null {
     const n = this.nodes.get(id);

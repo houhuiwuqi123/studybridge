@@ -35,6 +35,7 @@
     {"name": "tap-desk-books", "path": "#/", "time": "2026-12-21T12:00", "wait": 6000, "steps": ["__room.setInside(true, true)", 4000, {"tap": "__room.screenAt('desk', 200, 225)"}, 1500]},
     {"name": "tap-desk-drawer", "path": "#/", "time": "2026-12-21T12:00", "wait": 6000, "steps": ["__room.setInside(true, true)", 4000, {"tap": "__room.screenAt('desk', 400, 470)"}, 1500]},
     {"name": "tap-desk-note", "path": "#/", "time": "2026-12-21T12:00", "wait": 6000, "steps": ["__room.setInside(true, true)", 4000, {"tap": "__room.screenAt('desk', 565, 470)"}, 1500]},
+    {"name": "tap-desk-note-hold", "path": "#/", "time": "2026-12-21T12:00", "wait": 6000, "steps": ["__room.setInside(true, true)", 4000, "window.__st = window.setTimeout; window.setTimeout = (f, ms, ...a) => (ms === 3500 ? 0 : window.__st(f, ms, ...a))", {"tap": "__room.screenAt('desk', 565, 470)"}, 1500]},
     {"name": "tap-note-then-away", "path": "#/", "time": "2026-12-21T12:00", "wait": 6000, "steps": ["__room.setInside(true, true)", 4000, {"tap": "__room.screenAt('desk', 565, 470)"}, 800, {"tap": "__room.screenOf('rug')"}, 5000]}
   ]
 }

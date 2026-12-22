@@ -40,7 +40,7 @@
                                 <!-- 没有凭证、体验账号也没领到（连不上，或者这个网络今天领得太多） -->
                                 <p>现在打不开，等一下再试试；也可以请爸爸妈妈登录。</p>
                                 <button class="pill primary" @click="retry">再试一次</button>
-                                <button class="pill" @click="router.push({ path: '/setup', query: { back: route.fullPath } })">登录</button>
+                                <button class="pill plain" @click="router.push({ path: '/setup', query: { back: route.fullPath } })">登录</button>
                                 <button class="pill ghost" @click="router.push('/')">回书屋</button>
                             </template>
                         </div>
@@ -391,6 +391,12 @@ html[data-sb-theme='calm'] {
     overflow: auto;
     -webkit-overflow-scrolling: touch;
     padding: 16px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+/* 夜空底上的第二个按钮：奶油底深字（原来没写样式，白底浅字看不见，测试 12-22） */
+.plain {
+    margin-left: 10px;
+    background: #fffaf0;
+    color: #3a2c1c;
 }
 .ghost {
     margin-left: 10px;
