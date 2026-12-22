@@ -1417,6 +1417,32 @@ export class RoomScene {
     n.tag.position.set(w.c.x, w.top + lift + 0.5, w.c.z);
   }
   private _camUp = new THREE.Vector3();
+  /** 家具名字牌在屏幕上占的长方形（CSS 像素，相对页面）：助手的气泡躲开它们 */
+  tagRects() {
+    const cam = this.camera;
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const ppu = r.height / ((cam.top - cam.bottom) / cam.zoom);
+    const out: { l: number; t: number; r: number; b: number }[] = [];
+    for (const n of this.nodes.values()) {
+      const t = n.tag;
+      if (!t?.visible) continue;
+      const v = t.position.clone().project(cam);
+      const cx = r.left + ((v.x + 1) / 2) * r.width;
+      const cy = r.top + ((1 - v.y) / 2) * r.height;
+      const w = t.scale.x * ppu;
+      const h = t.scale.y * ppu;
+      out.push({ l: cx - w * t.center.x, r: cx + w * (1 - t.center.x), t: cy - h * (1 - t.center.y), b: cy + h * t.center.y });
+    }
+    return out;
+  }
+  /** 书桌上“今日任务”便签在屏幕上的位置（CSS 像素，相对页面）：任务条贴在它上方 */
+  noteScreen(): [number, number] | null {
+    for (const [id, n] of this.nodes) {
+      const d = n.obj.userData.art as { note?: [number, number] } | undefined;
+      if (n.art && d?.note) return this.screenAt(id, d.note[0], d.note[1]);
+    }
+    return null;
+  }
   /** 测试用：插画家具图上 (px, py) 像素在屏幕上的位置（CSS 像素，相对页面） */
   screenAt(id: string, px: number, py: number): [number, number] | null {
     const n = this.nodes.get(id);

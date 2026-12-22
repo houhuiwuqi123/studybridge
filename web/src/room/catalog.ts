@@ -88,6 +88,19 @@ export interface Slot {
 
 const BOOK_COLORS = ['#e8604c', '#4a90d9', '#5bb36a', '#f5c542', '#8e6cc9', '#3fb5a8', '#f29bb2', '#2c3e66'];
 const pick = (i: number) => BOOK_COLORS[i % BOOK_COLORS.length];
+/**
+ * 作品画心的底色：书的颜色往奶油色 #fffaf0 调浅，直到亮度 Y >= 170
+ * (设计总监 12-22 可以等的一条：绿橙紫青的底太深，深色图标放上去对比低)
+ */
+const lightBg = (hex: string) => {
+  const c = [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16));
+  const cream = [255, 250, 240];
+  for (let t = 0; t <= 1; t += 0.05) {
+    const m = c.map((v, k) => Math.round(v + (cream[k] - v) * t));
+    if (0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2] >= 170) return `rgb(${m.join(',')})`;
+  }
+  return '#fffaf0';
+};
 const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
 
 function books(n: number, x0: number, y: number, z: number, maxW: number, hMin = 0.42, seed = 1) {
@@ -843,11 +856,23 @@ function worksFrames(dyn: Dyn) {
     const contact = flatOn(soft(0.3), fw * 1.12, 0.05, x, 0.13, 0.055);
     if (t) {
       // 画心单独一层：夜里按 0xc8b4a0 染（整框按木头的 0x8a7468 染太暗，紫底上的望远镜看不见，设计总监 12-22 上线前）
-      const inner = flatOn(
+      // 衬边（画框和画心之间那圈奶油色）再单独一层，夜里按 0xa8947e 染：和画心一起染太亮，像一圈发光的白边（设计总监 12-22 可以等的一条）
+      const mat = flatOn(
         canvasTex(256, 300, (ctx) => {
           ctx.fillStyle = '#fffaf0';
           ctx.fillRect(16, 16, 224, 268);
-          workArt(ctx, t, 32, 32, 192, 236, pick(i + 2), null);
+          ctx.clearRect(32, 32, 192, 236);
+        }),
+        fw,
+        fh,
+        x,
+        cy,
+        0.061,
+      );
+      mat.userData.nightTint = 0xa8947e;
+      const inner = flatOn(
+        canvasTex(256, 300, (ctx) => {
+          workArt(ctx, t, 32, 32, 192, 236, lightBg(pick(i + 2)), null);
         }),
         fw,
         fh,
@@ -856,7 +881,7 @@ function worksFrames(dyn: Dyn) {
         0.062,
       );
       inner.userData.nightTint = 0xc8b4a0;
-      return [wallShadow, contact, flatOn(frameTex(null, i, null), fw, fh, x, cy), inner];
+      return [wallShadow, contact, flatOn(frameTex(null, i, null), fw, fh, x, cy), mat, inner];
     }
     // 空框：星星单独一层。白天 / 傍晚胡桃木 0.70；夜里换成不吃染色的金黄 #f5c542 0.85，像夜光贴纸（不加光晕、不闪）
     const starTex = (color: string) =>

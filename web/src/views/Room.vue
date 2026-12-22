@@ -55,8 +55,9 @@
 
         <!-- 点了书桌上的便签：一张任务条，几秒后进今天的任务（点它马上进） -->
         <transition name="strip">
-            <div v-if="strip" class="task-strip" role="button" @click="goTasks">
-                <div class="strip-pin">📌</div>
+            <div v-if="strip" class="task-strip" :class="{ anchored: !!stripAt }" :style="stripStyle" role="button" @click="goTasks">
+                <div v-if="!stripAt" class="strip-pin">📌</div>
+                <i v-else class="strip-tip" :style="{ left: `${stripAt.tip}px` }" />
                 <b>今日任务</b>
                 <p v-if="strip.loading">正在看今天有什么任务……</p>
                 <template v-else-if="strip.items.length">
@@ -185,11 +186,36 @@ function follow() {
     // 菜单开着（在左下角）：气泡左边不进菜单；屏幕太窄放不下就算了（气泡在菜单上面一层）
     const menuRight = h.menu.value ? Math.min(380, w * 0.92) + 22 : 0;
     const lo = menuRight && menuRight + half * 2 <= w ? menuRight + half : half;
-    const x = Math.max(lo, Math.min(w - half, p.x));
-    const y = Math.max(140, p.y);
+    let x = Math.max(lo, Math.min(w - half, p.x));
+    let y = Math.max(140, p.y);
+    // 屋里：气泡和任何名字牌之间 ≥ 12 px（设计总监 12-22 可以等的一条：直接进屋的欢迎气泡挡住“单词宝箱”名字牌）。
+    // 往左上挪着找；挪不开就放到屏幕下方正中（不带尖角）
+    const b = el.querySelector('.bubble') as HTMLElement | null;
+    let docked = false;
+    if (b && inside.value && scene.value) {
+        const bw = b.offsetWidth;
+        const bh = b.offsetHeight;
+        // 名字牌自己上下飘几像素，多留 4 px，免得气泡跟着来回跳
+        const rects = scene.value.tagRects();
+        const clear = (cx: number, cy: number) => rects.every((q) => cx - bw / 2 - 16 >= q.r || cx + bw / 2 + 16 <= q.l || cy - 10 - bh - 16 >= q.b || cy - 10 + 16 <= q.t);
+        const at = (k: number) => [Math.max(lo, Math.min(w - half, x - k * 24)), Math.max(bh + 24, y - k * 14)] as const;
+        let k = clear(...at(bubbleK)) ? bubbleK : -1;
+        for (let i = 0; k < 0 && i <= 10; i++) if (clear(...at(i))) k = i;
+        if (k >= 0) {
+            bubbleK = k;
+            [x, y] = at(k);
+        } else {
+            docked = true;
+            x = w / 2;
+            y = window.innerHeight - 96;
+        }
+    }
+    el.classList.toggle('docked', docked);
     el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
     el.style.setProperty('--tail', `${Math.round(Math.max(-half + 20, Math.min(half - 20, p.x - x)))}px`);
 }
+/** 气泡上一帧往左上挪了几步（先试它，免得来回跳） */
+let bubbleK = 0;
 
 // ---------------------------------------------------------------- 聊天：第一次打开时创建并朗读开场白
 const chatMade = ref(false);
@@ -391,10 +417,25 @@ function closePicker() {
 
 // ---------------------------------------------------------------- 书桌上的便签：今日任务条
 const strip = ref<{ loading: boolean; done: number; items: { title: string; done: boolean }[] } | null>(null);
+/**
+ * 任务条贴在便签上方、尖角指着便签（设计总监 12-22 可以等的一条：原来的大纸条盖住上半屋的名字牌）：
+ * 宽 ≤ 屏宽 45%，水平按便签居中、不出屏幕；在屋外（或没有 3D）时还是屏幕正中那张
+ */
+const stripAt = ref<{ x: number; bottom: number; w: number; tip: number } | null>(null);
+const stripStyle = computed(() => (stripAt.value ? { left: `${stripAt.value.x}px`, bottom: `${stripAt.value.bottom}px`, width: `${stripAt.value.w}px` } : undefined));
+function anchorStrip() {
+    const p = inside.value ? scene.value?.noteScreen() : null;
+    if (!p) return void (stripAt.value = null);
+    const vw = window.innerWidth;
+    const w = Math.min(380, vw * 0.45);
+    const x = Math.min(Math.max(p[0], w / 2 + 12), vw - w / 2 - 12);
+    stripAt.value = { x, bottom: window.innerHeight - (p[1] - 30), w, tip: Math.min(Math.max(p[0] - (x - w / 2), 24), w - 24) };
+}
 let stripTimer = 0;
 async function openTasks() {
     h.menu.value = false;
     picker.value = null;
+    anchorStrip();
     strip.value = { loading: kid.bound, done: 0, items: [] };
     clearTimeout(stripTimer);
     stripTimer = window.setTimeout(goTasks, 3500);
@@ -587,6 +628,25 @@ onBeforeUnmount(() => {
     align-items: center;
     gap: 10px;
 }
+/* 贴在便签上方的任务条：紧凑一点，底下一个尖角指着便签 */
+.task-strip.anchored {
+    top: auto;
+    padding: 16px 18px 14px;
+}
+.task-strip.anchored b {
+    font-size: 22px;
+    letter-spacing: 2px;
+}
+.strip-tip {
+    position: absolute;
+    bottom: -13px;
+    width: 0;
+    height: 0;
+    margin-left: -14px;
+    border-left: 14px solid transparent;
+    border-right: 14px solid transparent;
+    border-top: 14px solid #ffe27a;
+}
 /* 便签点开的任务条：像一张贴在屏幕上的纸条 */
 .task-strip {
     position: fixed;
@@ -610,7 +670,7 @@ onBeforeUnmount(() => {
 }
 .task-strip p {
     margin: 8px 0 0;
-    font-size: 17px;
+    font-size: 18px;
 }
 .strip-pin {
     position: absolute;
@@ -626,7 +686,7 @@ onBeforeUnmount(() => {
     margin: 10px 0 0;
     padding: 0;
     list-style: none;
-    font-size: 17px;
+    font-size: 18px;
     line-height: 1.7;
 }
 .task-strip li.ok {
@@ -689,6 +749,9 @@ onBeforeUnmount(() => {
     box-shadow:
         0 3px 0 var(--paper-edge),
         0 8px 20px rgba(70, 45, 20, 0.2);
+}
+.anchor.docked .bubble::after {
+    display: none;
 }
 .bubble::after {
     content: '';
