@@ -1,0 +1,88 @@
+// 测试截图：在 GitHub Actions 上跑（.github/workflows/shots.yml），本机不跑（本机 4 核没显卡）。
+// 按 web/test/plan.json 打开孩子端开发服务器的页面，iPad 横屏尺寸截图，把截图和页面报错写进 out 目录。
+//
+//   node web/test/shots.mjs [plan.json] [outDir]
+//
+// plan.json：
+// {
+//   "base": "http://127.0.0.1:5190/",           // 开发服务器
+//   "viewport": { "width": 1180, "height": 820, "dpr": 2 },
+//   "timezone": "Asia/Shanghai",
+//   "shots": [
+//     { "name": "day", "path": "#/", "time": "2026-12-21T12:00", "wait": 5000,
+//       "steps": ["__room.setInside(true, true)", 3000, "__room.testPet(3.6, -3.2)", 2000],
+//       "storage": { "key": "value" } }        // 打开前写进 localStorage（可选）
+//   ]
+// }
+// steps 里的字符串在页面里执行（开发服务器上 window.__room 是书屋场景），数字是等多少毫秒。
+// 天色、季节靠把页面里的 Date 固定到 time（时间照常往前走）。
+import fs from 'node:fs';
+import path from 'node:path';
+import puppeteer from 'puppeteer-core';
+
+const planFile = process.argv[2] || path.join(import.meta.dirname, 'plan.json');
+const outDir = process.argv[3] || 'shots-out';
+const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+const base = plan.base || 'http://127.0.0.1:5190/';
+const vp = plan.viewport || { width: 1180, height: 820, dpr: 2 };
+fs.mkdirSync(outDir, { recursive: true });
+
+const browser = await puppeteer.launch({
+  executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome',
+  headless: true,
+  args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
+});
+
+const report = [];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+for (const s of plan.shots) {
+  const page = await browser.newPage();
+  const logs = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error' || m.type() === 'warn') logs.push(`${m.type()}: ${m.text()}`);
+  });
+  page.on('pageerror', (e) => logs.push(`pageerror: ${e.message}`));
+  await page.setViewport({ width: vp.width, height: vp.height, deviceScaleFactor: vp.dpr || 2, hasTouch: true, isMobile: false });
+  await page.emulateTimezone(plan.timezone || 'Asia/Shanghai');
+  if (s.time) {
+    await page.evaluateOnNewDocument((iso) => {
+      const RD = Date;
+      const off = new RD(iso).getTime() - RD.now();
+      class D extends RD {
+        constructor(...a) {
+          if (a.length) super(...a);
+          else super(RD.now() + off);
+        }
+        static now() {
+          return RD.now() + off;
+        }
+      }
+      window.Date = D;
+    }, s.time);
+  }
+  if (s.storage) {
+    await page.evaluateOnNewDocument((kv) => {
+      for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
+    }, s.storage);
+  }
+  const t0 = Date.now();
+  let err = '';
+  try {
+    await page.goto(new URL(s.path || '#/', base).href, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await sleep(s.wait ?? 5000);
+    for (const st of s.steps || []) {
+      if (typeof st === 'number') await sleep(st);
+      else await page.evaluate(st);
+    }
+    await page.screenshot({ path: path.join(outDir, `${s.name}.png`) });
+  } catch (e) {
+    err = String(e?.message || e);
+  }
+  report.push({ name: s.name, ms: Date.now() - t0, error: err, logs });
+  console.log(`${s.name}: ${err ? 'FAIL ' + err : 'ok'} (${logs.length} logs)`);
+  await page.close();
+}
+
+await browser.close();
+fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify(report, null, 2));

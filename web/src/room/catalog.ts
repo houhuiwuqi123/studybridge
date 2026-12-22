@@ -46,8 +46,8 @@ export type Feature = 'textbook' | 'story' | 'academy' | 'video' | 'words' | 'ho
 export interface Dyn {
   /** 已经得到的勋章（emoji） */
   badges: string[];
-  /** 星辰学院的作品名 */
-  works: string[];
+  /** 星辰学院做完的作品（新的在前） */
+  works: { icon: string; name: string }[];
   night: boolean;
 }
 
@@ -355,19 +355,12 @@ function worksShelf(board: string, frame: string) {
   return (dyn: Dyn) => {
     const g = new THREE.Group();
     g.add(rbox(2.3, 0.1, 0.42, board, 0, -0.62, 0.21));
-    const list = dyn.works.length ? dyn.works.slice(0, 4) : ['我的第一件作品'];
+    const list = dyn.works.length ? dyn.works.slice(0, 4) : [null];
     list.forEach((t, i) => {
-      const tex = canvasTex(256, 300, (ctx, w) => {
+      const tex = canvasTex(256, 300, (ctx, w, h) => {
         ctx.fillStyle = '#fffaf0';
-        ctx.fillRect(0, 0, w, 300);
-        ctx.fillStyle = pick(i + 2);
-        ctx.fillRect(18, 18, w - 36, 170);
-        ctx.font = `90px ${EMOJI_FONT}`;
-        ctx.textAlign = 'center';
-        ctx.fillText(['🚀', '🤖', '🔭', '💡'][i % 4], w / 2, 135);
-        ctx.fillStyle = '#3b2f2a';
-        ctx.font = `700 30px ${FONT}`;
-        ctx.fillText(t.length > 7 ? t.slice(0, 7) + '…' : t, w / 2, 250);
+        ctx.fillRect(0, 0, w, h);
+        workArt(ctx, t, 18, 18, w - 36, h - 36, pick(i + 2));
       });
       const f = group(rbox(0.5, 0.6, 0.05, frame, 0, 0, 0), plane(0.42, 0.5, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }), 0, 0, 0.03));
       f.position.set(-0.85 + i * 0.57, -0.27, 0.2);
@@ -376,6 +369,38 @@ function worksShelf(board: string, frame: string) {
     });
     return g;
   };
+}
+
+
+/** 作品架画框的画心（产品设计师 12-22）：框上不写名字（iPad 上只有 4～5 pt），画这件作品自己的 icon；没有作品就是空框 */
+function workArt(ctx: CanvasRenderingContext2D, w: { icon: string } | null, x: number, y: number, cw: number, ch: number, bg: string) {
+  ctx.fillStyle = w ? bg : '#fffaf0';
+  ctx.fillRect(x, y, cw, ch);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if (w) {
+    ctx.font = `${Math.round(cw * 0.7)}px ${EMOJI_FONT}`;
+    ctx.fillText(w.icon, x + cw / 2, y + ch / 2 + cw * 0.04);
+  } else {
+    // 空框（设计总监 12-22）：正中一颗虚线五角星 = 空位，等孩子的第一件作品；不用“？”（像考题，不像邀请）
+    const R = cw * 0.25;
+    const cx = x + cw / 2;
+    const cy = y + ch / 2;
+    ctx.strokeStyle = 'rgba(122,74,42,0.45)';
+    ctx.lineWidth = cw * 0.04;
+    ctx.lineJoin = 'round';
+    ctx.setLineDash([cw * 0.06, cw * 0.045]);
+    ctx.beginPath();
+    for (let k = 0; k < 10; k++) {
+      const r = k % 2 ? R * 0.45 : R;
+      const t = -Math.PI / 2 + (k * Math.PI) / 5;
+      ctx.lineTo(cx + r * Math.cos(t), cy + r * Math.sin(t) + R * 0.08);
+    }
+    ctx.closePath();
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.textBaseline = 'alphabetic';
 }
 
 // ---------------------------------------------------------------- 其他家具
@@ -778,7 +803,7 @@ function honorBadges(dyn: Dyn) {
 
 /** 作品架：一排画框（画在画布上，立在搁板插画上） */
 function worksFrames(dyn: Dyn) {
-  const list = dyn.works.length ? dyn.works.slice(0, 4) : ['我的第一件作品'];
+  const list = dyn.works.length ? dyn.works.slice(0, 4) : [null];
   const n = list.length;
   // 柔影（设计总监 works.oak 第 1 轮：画框像贴上去的）：墙上投影往右下一点、底边贴着板面一条接触影，和字母块影子同色
   const soft = (a: number) =>
@@ -798,14 +823,7 @@ function worksFrames(dyn: Dyn) {
       ctx.fill();
       ctx.fillStyle = '#fffaf0';
       ctx.fillRect(16, 16, w - 32, h - 32);
-      ctx.fillStyle = pick(i + 2);
-      ctx.fillRect(32, 32, w - 64, 150);
-      ctx.font = `86px ${EMOJI_FONT}`;
-      ctx.textAlign = 'center';
-      ctx.fillText(['🚀', '🤖', '🔭', '💡'][i % 4], w / 2, 140);
-      ctx.fillStyle = '#3b2f2a';
-      ctx.font = `700 30px ${FONT}`;
-      ctx.fillText(t.length > 7 ? t.slice(0, 7) + '…' : t, w / 2, 245);
+      workArt(ctx, t, 32, 32, w - 64, h - 64, pick(i + 2));
     });
     // 插画架子板面上沿比图中心高约 0.15：画框底边落在板面上（中心 0.15 + 0.3 - 0.03）；按个数居中排
     const x = (i - (n - 1) / 2) * 0.55;

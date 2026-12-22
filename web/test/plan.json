@@ -1,0 +1,16 @@
+{
+  "base": "http://127.0.0.1:5190/",
+  "viewport": { "width": 1180, "height": 820, "dpr": 2 },
+  "timezone": "Asia/Shanghai",
+  "shots": [
+    { "name": "room-out-day", "path": "#/", "time": "2026-12-21T12:00", "wait": 6000 },
+    { "name": "room-day", "path": "#/", "time": "2026-12-21T12:00", "wait": 6000, "steps": ["__room.setInside(true, true)", 4000] },
+    { "name": "room-dusk", "path": "#/", "time": "2026-12-21T18:00", "wait": 6000, "steps": ["__room.setInside(true, true)", 4000] },
+    { "name": "room-night", "path": "#/", "time": "2026-12-21T21:30", "wait": 6000, "steps": ["__room.setInside(true, true)", 4000] },
+    { "name": "room-summer-day", "path": "#/", "time": "2026-07-10T10:00", "wait": 6000, "steps": ["__room.setInside(true, true)", 4000] },
+    { "name": "pet-shelf", "path": "#/", "time": "2026-12-21T12:00", "wait": 6000, "steps": ["__room.setInside(true, true)", 2000, "__room.testPet(3.6, -3.2)", 3000] },
+    { "name": "pet-desk-side", "path": "#/", "time": "2026-12-21T12:00", "wait": 6000, "steps": ["__room.setInside(true, true)", 2000, "__room.testPet(-0.8, -3.6)", 3000] },
+    { "name": "pet-front", "path": "#/", "time": "2026-12-21T12:00", "wait": 6000, "steps": ["__room.setInside(true, true)", 2000, "__room.testPet(1.8, 4.0)", 3000] },
+    { "name": "pet-front-night", "path": "#/", "time": "2026-12-21T21:30", "wait": 6000, "steps": ["__room.setInside(true, true)", 2000, "__room.testPet(1.8, 4.0)", 3000] }
+  ]
+}

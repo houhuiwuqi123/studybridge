@@ -1,0 +1,72 @@
+# 孩子端测试截图（代替原来 box 上的测试员环境；2026-12-22 用户定不用 box，改用 GitHub Actions）
+# main 上孩子端有改动就跑：开发服务器 + 无头 Chrome（SwiftShader 软件渲染）按 web/test/plan.json 截 iPad 横屏图，
+# 截图和页面报错（report.json）提交到 shots 分支的 <时间>-<提交号>/ 目录。本机 `git fetch origin shots` 后取回看。
+name: shots
+
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', 'frontadmin/src/**', '.github/workflows/shots.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: shots
+  cancel-in-progress: false
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            frontadmin/package-lock.json
+
+      - name: 装依赖
+        run: |
+          npm ci --prefix frontadmin --no-audit --no-fund
+          npm ci --prefix web --no-audit --no-fund
+          npm i --prefix web/test --no-save --no-audit --no-fund puppeteer-core@23
+
+      - name: 起开发服务器
+        working-directory: web
+        env:
+          DEV_SERVER_PORT: '5190'
+        run: |
+          nohup npx vite --port 5190 --strictPort > ../vite.log 2>&1 &
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:5190/ > /dev/null && break; sleep 2; done
+          curl -fs http://127.0.0.1:5190/ > /dev/null
+
+      - name: 截图
+        run: node web/test/shots.mjs web/test/plan.json shots-out
+
+      - name: 提交到 shots 分支
+        if: always()
+        env:
+          REPO: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
+        run: |
+          [ -d shots-out ] || exit 0
+          cp vite.log shots-out/ 2>/dev/null || true
+          DIR="$(TZ=Asia/Shanghai date +%m%d-%H%M)-${GITHUB_SHA::7}"
+          mkdir pub && cd pub
+          git init -q
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git remote add origin "$REPO"
+          if git fetch -q --depth 1 origin shots; then git checkout -q -b shots FETCH_HEAD; else git checkout -q --orphan shots; fi
+          mkdir -p "$DIR" && cp -r ../shots-out/. "$DIR"/
+          # 只留最近 20 次，分支别越长越大
+          ls -d */ 2>/dev/null | sort | head -n -20 | xargs -r git rm -rq
+          git add -A
+          git commit -qm "shots $DIR"
+          git push -q origin shots
+          echo "截图在 shots 分支 $DIR/"

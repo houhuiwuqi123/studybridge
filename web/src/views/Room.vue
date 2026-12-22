@@ -75,6 +75,7 @@
                 <div class="card">
                     <button class="x" @click="card = null">✕</button>
                     <h2>{{ card.title }}</h2>
+                    <p v-if="card.note" class="note">{{ card.note }}</p>
                     <div v-if="card.rows.length" class="rows">
                         <div v-for="(r, i) in card.rows" :key="i" class="row">
                             <span class="ic">{{ r.icon }}</span>
@@ -85,6 +86,7 @@
                         </div>
                     </div>
                     <p v-else class="empty">{{ card.empty }}</p>
+                    <button v-if="card.go" class="go" @click="router.push(card.go.to)">{{ card.go.label }}</button>
                 </div>
             </div>
         </transition>
@@ -155,7 +157,7 @@ const host = ref<HTMLElement | null>(null);
 const anchor = ref<HTMLElement | null>(null);
 const scene = shallowRef<RoomScene | null>(null);
 const layout = reactive<Layout>(defaultLayout());
-const card = ref<{ title: string; empty: string; rows: { icon: string; name: string; sub: string }[] } | null>(null);
+const card = ref<{ title: string; note?: string; empty: string; rows: { icon: string; name: string; sub: string }[]; go?: { label: string; to: string } } | null>(null);
 const no3d = ref(false);
 /** 进屋了（平时在外面看房子，点房子进去） */
 const inside = ref(false);
@@ -255,8 +257,13 @@ async function showHonor() {
 
 function showWorks() {
     if (!kid.bound) return needSetup();
+    // 产品设计师 12-22：名字在这里看（架子上只画 icon）；新的在最上面；助手说一句固定的话；没作品给个去做的按钮
     const rows = works.value.map((w) => ({ icon: w.icon, name: w.name, sub: '星辰学院 · 探索工坊' }));
-    card.value = { title: '🖼️ 我的作品', empty: '还没有作品。去星辰学院做一件作品，就会摆到这个架子上。', rows };
+    const n = rows.length;
+    card.value = n
+        ? { title: '🖼️ 我的作品', note: `一共 ${n} 件，新做的在最上面`, empty: '', rows }
+        : { title: '🖼️ 我的作品', empty: '还没有作品。去星辰学院做一件作品，就会挂到这个架子上。', rows, go: { label: '去星辰学院', to: '/lab/hall' } };
+    h.say(n ? '这些都是你在星辰学院亲手做的！' : '这里还空着呢，去星辰学院做一件，就挂到这里！', 4000);
 }
 
 // ---------------------------------------------------------------- 勋章、作品（荣誉墙和作品架上显示）
@@ -269,7 +276,7 @@ async function loadDyn() {
         const seen = new Set<number>();
         works.value = w.value.list.filter((a) => a.status === 'done' && !seen.has(a.challenge_id) && seen.add(a.challenge_id)).map((a) => ({ icon: a.challenge?.emoji || '🛠️', name: a.challenge?.title || '作品' }));
     }
-    scene.value?.setDyn({ badges, works: works.value.map((x) => x.name) });
+    scene.value?.setDyn({ badges, works: works.value.map((x) => ({ ...x })) });
 }
 
 // ---------------------------------------------------------------- 布局：本机一份，绑定了同步到后端
@@ -809,6 +816,24 @@ onBeforeUnmount(() => {
     color: var(--ink-2);
     font-size: 17px;
     line-height: 1.6;
+}
+.note {
+    margin: -8px 0 12px;
+    color: var(--ink-2);
+    font-size: 16px;
+}
+.go {
+    display: block;
+    margin: 14px auto 0;
+    min-height: 48px;
+    padding: 0 28px;
+    border: 0;
+    border-radius: 24px;
+    background: #d9785a;
+    color: #fffaf0;
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
 }
 .pop-enter-active,
 .pop-leave-active {
