@@ -89,6 +89,8 @@ for (const s of plan.shots) {
     err = String(e?.message || e);
   }
   report.push({ name: s.name, ms: Date.now() - t0, url: page.url(), error: err, logs });
+  // 每截一张就写一次：超时被掐掉时已截的那些也有报告
+  fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify(report, null, 2));
   console.log(`${s.name}: ${err ? 'FAIL ' + err : 'ok'} (${logs.length} logs)`);
   await ctx.close();
 }
