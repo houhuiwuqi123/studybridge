@@ -305,6 +305,8 @@ export function useHelper(getScene: () => RoomScene | null) {
   const prop = ref('');
   // 插画助手吃东西时把零食抱在怀里
   watch(prop, (v) => actor()?.setProp(v));
+  // 说话时告诉身体（插画困了也不坐着闭眼说）
+  watch(bubble, (v) => actor()?.setTalking(!!v));
   let bubbleTimer = 0;
   let actTimer = 0;
   let loopTimer = 0;

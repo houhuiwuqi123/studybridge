@@ -1435,6 +1435,7 @@ export class RoomScene {
   private sortPet() {
     const pet = this.pet;
     const parts = pet?.artParts;
+    this.attachOrder(!!parts);
     if (!pet || !parts) return;
     const cam = this.camera;
     const { shadow, card, food } = parts;
@@ -1492,7 +1493,7 @@ export class RoomScene {
       n.obj.traverse((o) => {
         const m = o as THREE.Mesh;
         if (!m.isMesh || !(m.material as THREE.Material).transparent || !m.visible) return;
-        const k: Key = [m.renderOrder, zOf(m)];
+        const k: Key = [m.renderOrder, (m.userData.sortZ as number | undefined) ?? zOf(m)];
         if (inFront) {
           if (!front || later(k, front)) front = k;
           if (s.place !== 'wall' && s.place !== 'flat' && (!frontFloor || later(k, frontFloor))) frontFloor = k;
@@ -1521,6 +1522,37 @@ export class RoomScene {
   }
   private _sv = new THREE.Vector3();
   private _sb = new THREE.Vector3();
+  /**
+   * 便签、灯罩原来是 renderOrder 1（比所有家具都后画，保证盖在自己的书桌上）。插画助手在用时改成和书桌同一层、
+   * 紧跟着书桌卡片画：不然助手站在书桌前、椅子后时，便签总画在助手脸上（测试 12-22 第 2 轮 owl-desk-side）。
+   * 插画助手不在用时恢复原样（开关关着时和以前完全一样）
+   */
+  private attachOrder(on: boolean) {
+    if (!on && !this.attachMoved) return;
+    this.attachMoved = on;
+    const cam = this.camera;
+    for (const n of this.nodes.values()) {
+      if (!n.art) continue;
+      const card = n.obj.children.find((c) => c.userData.artCard);
+      if (!card) continue;
+      let z = 0;
+      if (on) {
+        card.updateMatrixWorld();
+        z = this._sv.setFromMatrixPosition(card.matrixWorld).project(cam).z;
+      }
+      for (const o of n.obj.children) {
+        if (!o.userData.artNote && !o.userData.artShade) continue;
+        if (on) {
+          o.renderOrder = 0;
+          o.userData.sortZ = z - (o.userData.artNote ? 2e-6 : 1e-6);
+        } else {
+          o.renderOrder = 1;
+          delete o.userData.sortZ;
+        }
+      }
+    }
+  }
+  private attachMoved = false;
 
   /** 世界坐标 → 页面 CSS 像素 */
   private toPage(v: THREE.Vector3): [number, number] {

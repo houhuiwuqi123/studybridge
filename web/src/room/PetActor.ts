@@ -156,6 +156,11 @@ export class PetActor {
   setProp(p: string) {
     this.prop = p;
   }
+  /** 正在说话（气泡开着） */
+  private talking = false;
+  setTalking(on: boolean) {
+    this.talking = on;
+  }
 
   /**
    * 自定义形象（图片地址；空 = 用毛绒模型）：图片贴在一张有奶油色纸边的立牌上，底下一个小纸托，
@@ -416,6 +421,8 @@ export class PetActor {
     }
     this.lift = this.liftTarget;
     this.tintT = 1;
+    // 进屋后颜色要按屋里的重算（测试 12-22 第 2 轮：定的还是院子的值）
+    this.tintTo.setHex(this.tintFor());
     this.tintNow.copy(this.tintTo);
     this.applyTint();
   }
@@ -628,6 +635,7 @@ export class PetActor {
         lift: this.lift,
         reduced: this.reduced,
         prop: this.testProp ?? this.prop,
+        talking: this.talking,
       });
       // 插画不随身体转（卡片自己正对镜头），影子也不投真影子
       if (this.art.ready) this.pet.holder.visible = false;

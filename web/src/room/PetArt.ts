@@ -78,6 +78,8 @@ export interface ArtState {
   reduced: boolean;
   /** 手里的小道具（emoji；吃东西时抱在 F 的怀里） */
   prop: string;
+  /** 正在说话（气泡开着）：困了也不坐着闭眼说 */
+  talking?: boolean;
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -248,7 +250,8 @@ export class PetArt {
     if (s.petted || a === 'eat' || a === 'heart' || s.expr === 'love') return 'F';
     // 打招呼、欢呼这类短动作比“困了”优先（测试 12-22：夜里第一次见面闭着眼坐着说“看，我变成画里的样子啦”）
     if ((s.expr === 'laugh' || CHEER.has(a)) && this.t - this.actT < 2) return 'C';
-    if (s.mood === 'sleepy') return 'E';
+    // 困了坐着睡（E），但说话的时候站着（A）：闭着眼坐着说话不对（测试 12-22 第 2 轮：夜里第一次见面招完手又坐下说完“还是我”）
+    if (s.mood === 'sleepy' && !s.talking) return 'E';
     return 'A';
   }
 

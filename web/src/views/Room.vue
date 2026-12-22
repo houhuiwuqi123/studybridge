@@ -38,9 +38,10 @@
                     <span v-if="bubbleDocked && petArtOn" class="bubble-face" :style="{ backgroundImage: `url(${base}room/helper/${h.tutor.config.avatar || 'owl'}.A.webp)` }" />
                     <b v-else-if="bubbleDocked" class="bubble-name">{{ h.tutor.config.name || '小智' }}：</b>
                     <span v-if="h.prop.value" class="prop">{{ h.prop.value }}</span>{{ h.bubble.value }}
+                    <!-- 尖角放在气泡里面：跟着气泡一起淡入淡出（测试 12-22 第 2 轮：尖角先出来） -->
+                    <svg v-if="!bubbleDocked" class="box-tail" width="1" height="1"><polygon ref="bubbleTail" /></svg>
                 </div>
             </transition>
-            <svg v-show="h.bubble.value && !bubbleDocked" class="box-tail" width="1" height="1"><polygon ref="bubbleTail" /></svg>
         </div>
 
         <!-- 没有 3D 时助手只剩气泡和菜单入口 -->
