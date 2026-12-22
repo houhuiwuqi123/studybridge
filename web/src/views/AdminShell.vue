@@ -17,6 +17,8 @@
                         <main v-if="kid.child && !needGrade" class="body"><component :is="meta.page" /></main>
                     </div>
                     <div v-if="!kid.child || needGrade" class="need">
+                        <!-- 提示层盖住了顶上那条：一般页面在这里补一个左上角浮着的“回书屋”（星辰学院自己那个浮在上面）。测试 12-22 第 6 轮 -->
+                        <button v-if="!meta.full" class="pill home float" @click="router.push('/')">🏠 回书屋</button>
                         <div class="need-card">
                             <div class="need-icon">{{ meta.icon }}</div>
                             <h2>{{ meta.title }}</h2>
