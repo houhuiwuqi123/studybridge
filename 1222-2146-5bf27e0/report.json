@@ -1,0 +1,318 @@
+[
+  {
+    "name": "room-out-day",
+    "ms": 27214,
+    "url": "http://127.0.0.1:5190/#/",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "room-day",
+    "ms": 28378,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "room-dusk",
+    "ms": 31878,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "room-night",
+    "ms": 28492,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "room-summer-day",
+    "ms": 28598,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "pet-shelf",
+    "ms": 28226,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "pet-desk-side",
+    "ms": 28405,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "pet-front",
+    "ms": 31463,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "lesson-cover-resume",
+    "ms": 7031,
+    "url": "http://127.0.0.1:5190/#/sample",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "lesson-cover-learned",
+    "ms": 2305,
+    "url": "http://127.0.0.1:5190/#/sample",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "lesson-cover-learned-5s",
+    "ms": 6836,
+    "url": "http://127.0.0.1:5190/#/sample",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "room-day-walkin",
+    "ms": 47682,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "pet-front-dusk",
+    "ms": 28182,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "room-in-direct",
+    "ms": 27996,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "pet-front-night",
+    "ms": 31538,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-desk",
+    "ms": 23797,
+    "url": "http://127.0.0.1:5190/#/course/book",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-bookshelf",
+    "ms": 23895,
+    "url": "http://127.0.0.1:5190/#/story/hall",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-telescope",
+    "ms": 27085,
+    "url": "http://127.0.0.1:5190/#/lab/hall",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-tv",
+    "ms": 27094,
+    "url": "http://127.0.0.1:5190/#/video/hall",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-chest",
+    "ms": 26948,
+    "url": "http://127.0.0.1:5190/#/english/words",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-honor",
+    "ms": 31961,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-works",
+    "ms": 38565,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "works-2",
+    "ms": 28502,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "works-4-night",
+    "ms": 31505,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "lesson-ask-reading",
+    "ms": 20772,
+    "url": "http://127.0.0.1:5190/#/sample",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently"
+    ]
+  },
+  {
+    "name": "lesson-ask-after",
+    "ms": 37562,
+    "url": "http://127.0.0.1:5190/#/sample",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently"
+    ]
+  },
+  {
+    "name": "lesson-homework",
+    "ms": 23931,
+    "url": "http://127.0.0.1:5190/#/sample",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently"
+    ]
+  },
+  {
+    "name": "lesson-homework-picked",
+    "ms": 23976,
+    "url": "http://127.0.0.1:5190/#/sample",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently"
+    ]
+  },
+  {
+    "name": "tap-desk-top",
+    "ms": 24011,
+    "url": "http://127.0.0.1:5190/#/course/book",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-desk-books",
+    "ms": 24189,
+    "url": "http://127.0.0.1:5190/#/course/book",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-desk-drawer",
+    "ms": 24358,
+    "url": "http://127.0.0.1:5190/#/course/book",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-desk-note",
+    "ms": 28916,
+    "url": "http://127.0.0.1:5190/#/study/space",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-desk-note-hold",
+    "ms": 35639,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-note-then-away",
+    "ms": 39477,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  }
+]
