@@ -8,7 +8,8 @@
                     <div class="cover-avatar">{{ emoji }}</div>
                     <h1>{{ lesson.title }}</h1>
                     <p>{{ sub }}</p>
-                    <div v-if="learned" class="cover-done">学过啦 ⭐</div>
+                    <!-- 章上的星星用程序画（黄色 ⭐ 压在黄章上看不见，设计总监 12-22），和字一样高 -->
+                    <div v-if="learned" class="cover-done">学过啦<svg class="done-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" /></svg></div>
                     <!-- 上次没讲完：接着讲还是从头讲（2026-12-22 打磨清单第 8 条）；点了按钮书再翻开 -->
                     <div v-if="resumeAt" class="cover-choose">
                         <button class="paper-btn primary" @click.stop="openFrom(resumeAt)">▶ 接着讲（第 {{ resumeAt + 1 }} 页）</button>
@@ -396,6 +397,16 @@ button.tab {
     font-size: 22px;
     font-weight: 900;
     transform: rotate(-6deg);
+}
+.cover-done {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.done-star {
+    width: 1em;
+    height: 1em;
+    fill: #d9785a;
 }
 .cover-choose {
     margin-top: 18px;

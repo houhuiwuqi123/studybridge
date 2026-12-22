@@ -138,9 +138,44 @@ export class PetActor {
   setPose(p: Partial<PetPose>) {
     Object.assign(this.brain, p);
   }
-  /** 毛发不受场景灯光影响，按昼夜调暗 */
+  /**
+   * 毛发不受场景灯光影响，按昼夜调暗。屋里和家具一起偏暖（设计总监 12-22：院子里的冷月光让毛在暖深棕的家具旁发灰紫）：
+   * 屋里夜里 0xa69480（比家具 0x8a7468 亮一档，助手是主角；iPad 上发橙就换备用 0xa08a7c）、傍晚 0xf0d2b4；院子里照旧。进出门 0.6 秒渐变
+   */
+  private lightMode: 'day' | 'dusk' | 'night' = 'day';
+  private tintNow = new THREE.Color(0xffffff);
+  private tintFrom = new THREE.Color(0xffffff);
+  private tintTo = new THREE.Color(0xffffff);
+  private tintT = 1;
   setLight(mode: 'day' | 'dusk' | 'night') {
-    this.pet.setTint(mode === 'night' ? 0x8a93c8 : mode === 'dusk' ? 0xf0c8a8 : 0xffffff);
+    this.lightMode = mode;
+    this.retint(true);
+  }
+  private tintFor() {
+    const m = this.lightMode;
+    if (this.inRoom) return m === 'night' ? 0xa69480 : m === 'dusk' ? 0xf0d2b4 : 0xffffff;
+    return m === 'night' ? 0x8a93c8 : m === 'dusk' ? 0xf0c8a8 : 0xffffff;
+  }
+  /** now：马上换（换昼夜时）；否则从现在的颜色渐变过去（进出门） */
+  private retint(now = false) {
+    const to = this.tintFor();
+    if (this.tintTo.getHex() === to && (this.tintT >= 1 || !now)) return;
+    this.tintTo.setHex(to);
+    if (now) {
+      this.tintNow.setHex(to);
+      this.tintT = 1;
+      this.pet.setTint(this.tintNow);
+    } else {
+      this.tintFrom.copy(this.tintNow);
+      this.tintT = 0;
+    }
+  }
+  private stepTint(dt: number) {
+    if (this.tintTo.getHex() !== this.tintFor()) this.retint();
+    if (this.tintT >= 1) return;
+    this.tintT = Math.min(1, this.tintT + dt / 0.6);
+    this.tintNow.copy(this.tintFrom).lerp(this.tintTo, this.tintT);
+    this.pet.setTint(this.tintNow);
   }
 
   /** 缩放到院子里的大小（大约到书桌那么高） */
@@ -388,6 +423,7 @@ export class PetActor {
 
   // ---------------------------------------------------------------- 每帧
   update(dt: number) {
+    this.stepTint(dt);
     let walking = false;
     const now = performance.now();
     if (this.fly) {

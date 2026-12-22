@@ -303,6 +303,8 @@ function chestLetters() {
     // 贴着盖子顶（插画盖顶约 1.14）浮，浮到最低也离盖顶约 0.04；三块不叠（box 测试、设计总监 12-21 chest.wood 第 1 轮）
     sp.position.set(-0.46 + i * 0.46, 1.44 + (i % 2) * 0.1, 0);
     sp.userData.bob = i;
+    // 插画宝箱的卡片在字母块前面（离镜头近）、不写深度：字母块最后画，不被盖住（测试 12-22 回退）；助手照样能挡住它们（助手写深度）
+    sp.renderOrder = 2;
     return sp;
   });
 }
@@ -373,7 +375,7 @@ function worksShelf(board: string, frame: string) {
 
 
 /** 作品架画框的画心（产品设计师 12-22）：框上不写名字（iPad 上只有 4～5 pt），画这件作品自己的 icon；没有作品就是空框 */
-function workArt(ctx: CanvasRenderingContext2D, w: { icon: string } | null, x: number, y: number, cw: number, ch: number, bg: string) {
+function workArt(ctx: CanvasRenderingContext2D, w: { icon: string } | null, x: number, y: number, cw: number, ch: number, bg: string, star: string | null = 'rgba(122,74,42,0.70)') {
   ctx.fillStyle = w ? bg : '#fffaf0';
   ctx.fillRect(x, y, cw, ch);
   ctx.textAlign = 'center';
@@ -383,24 +385,27 @@ function workArt(ctx: CanvasRenderingContext2D, w: { icon: string } | null, x: n
     ctx.fillText(w.icon, x + cw / 2, y + ch / 2 + cw * 0.04);
   } else {
     // 空框（设计总监 12-22）：正中一颗虚线五角星 = 空位，等孩子的第一件作品；不用“？”（像考题，不像邀请）
-    const R = cw * 0.25;
-    const cx = x + cw / 2;
-    const cy = y + ch / 2;
-    ctx.strokeStyle = 'rgba(122,74,42,0.45)';
-    ctx.lineWidth = cw * 0.04;
-    ctx.lineJoin = 'round';
-    ctx.setLineDash([cw * 0.06, cw * 0.045]);
-    ctx.beginPath();
-    for (let k = 0; k < 10; k++) {
-      const r = k % 2 ? R * 0.45 : R;
-      const t = -Math.PI / 2 + (k * Math.PI) / 5;
-      ctx.lineTo(cx + r * Math.cos(t), cy + r * Math.sin(t) + R * 0.08);
-    }
-    ctx.closePath();
-    ctx.stroke();
-    ctx.setLineDash([]);
+    if (star) emptyStar(ctx, x + cw / 2, y + ch / 2, cw, star);
   }
   ctx.textBaseline = 'alphabetic';
+}
+
+/** 空框的虚线五角星（设计总监 12-22 第 2 次：半径 0.34、线宽 0.07、虚线 0.10 / 0.065，按画心宽算） */
+function emptyStar(ctx: CanvasRenderingContext2D, cx: number, cy: number, cw: number, color: string) {
+  const R = cw * 0.34;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = cw * 0.07;
+  ctx.lineJoin = 'round';
+  ctx.setLineDash([cw * 0.1, cw * 0.065]);
+  ctx.beginPath();
+  for (let k = 0; k < 10; k++) {
+    const r = k % 2 ? R * 0.45 : R;
+    const t = -Math.PI / 2 + (k * Math.PI) / 5;
+    ctx.lineTo(cx + r * Math.cos(t), cy + r * Math.sin(t) + R * 0.08);
+  }
+  ctx.closePath();
+  ctx.stroke();
+  ctx.setLineDash([]);
 }
 
 // ---------------------------------------------------------------- 其他家具
@@ -732,7 +737,7 @@ const S = (id: string, name: string, swatch: string, unlock: number, build: (dyn
  * 数字来自 art-work/room-illust/process.py 输出的 <名字>.art.json：图大小、脚下地面中心、每单位像素、家具高度；note 是书桌上“今日任务”便签的位置
  */
 const ART: Record<string, ArtDef> = {
-  desk: { src: `${import.meta.env.BASE_URL}room/desk.oak.webp`, w: 698, h: 750, base: [320.8, 580.8], ppu: 244.92, top: 1.9, note: [370, 285], lamp: [486, 172] },
+  desk: { src: `${import.meta.env.BASE_URL}room/desk.oak.webp`, w: 698, h: 750, base: [320.8, 580.8], ppu: 244.92, top: 1.9, note: [370, 285], lamp: [486, 172], labelX: 165 },
   bookshelf: { src: `${import.meta.env.BASE_URL}room/bookshelf.oak.webp`, w: 515, h: 911, base: [232.1, 777.2], ppu: 244.92, top: 3.0 },
   // 第 2 批（12-21，设计总监第 2 轮通过）：床头实际约 2.1 高（guide 2.25）
   bed: { src: `${import.meta.env.BASE_URL}room/bed.blue.webp`, w: 924, h: 883, base: [456.5, 630.5], ppu: 244.92, top: 2.1 },
@@ -747,15 +752,15 @@ const ART: Record<string, ArtDef> = {
   // 皮球：直径 0.64（和 3D 版一样大），触地点当地面中心
   ball: { src: `${import.meta.env.BASE_URL}room/toy.ball.webp`, w: 174, h: 199, base: [86.2, 151.2], ppu: 244.92, top: 0.64 },
   // 挂墙的：正面平视，图中心对准位子中心
-  window: { kind: 'wall', src: `${import.meta.env.BASE_URL}room/window.round.webp`, w: 588, h: 612, base: [294.0, 306.0], ppu: 245.0, top: 0 },
-  clock: { kind: 'wall', src: `${import.meta.env.BASE_URL}room/clock.yellow.webp`, w: 245, h: 250, base: [122.5, 125.0], ppu: 245.0, top: 0 },
-  honor: { kind: 'wall', src: `${import.meta.env.BASE_URL}room/honor.cork.webp`, w: 603, h: 421, base: [301.5, 210.5], ppu: 245.12, top: 0 },
+  window: { kind: 'wall', src: `${import.meta.env.BASE_URL}room/window.round.webp`, w: 588, h: 612, base: [294.0, 306.0], ppu: 306.0, top: 0 },
+  clock: { kind: 'wall', src: `${import.meta.env.BASE_URL}room/clock.yellow.webp`, w: 245, h: 250, base: [122.5, 125.0], ppu: 272.0, top: 0 },
+  honor: { kind: 'wall', src: `${import.meta.env.BASE_URL}room/honor.cork.webp`, w: 603, h: 421, base: [301.5, 210.5], ppu: 326.8, top: 0 },
   works: { kind: 'wall', src: `${import.meta.env.BASE_URL}room/works.oak.webp`, w: 563, h: 81, base: [281.5, 40.5], ppu: 244.78, top: 0 },
   // 地毯：俯视图平铺，图中心对准位子中心
   rug: { kind: 'flat', src: `${import.meta.env.BASE_URL}room/rug.woven.webp`, w: 735, h: 742, base: [367.5, 371.0], ppu: 245.0, top: 0 },
   tv: { src: `${import.meta.env.BASE_URL}room/tv.teal.webp`, w: 504, h: 716, base: [250.8, 579.1], ppu: 244.92, top: 1.95 },
   // 椅子背对镜头、推在书桌前（设计总监第 2 轮通过）
-  seat: { src: `${import.meta.env.BASE_URL}room/seat.wood.webp`, w: 378, h: 461, base: [187.8, 361.0], ppu: 244.92, top: 1.3 },
+  seat: { src: `${import.meta.env.BASE_URL}room/seat.wood.webp`, w: 378, h: 461, base: [187.8, 361.0], ppu: 244.92, top: 1.3, nudge: 0.4 },
 };
 
 // ---------------------------------------------------------------- 叠在插画上会变的东西（StyleDef.extra）
@@ -798,7 +803,8 @@ function honorBadges(dyn: Dyn) {
       ctx.fillText(ic, cx, cy + 16);
     });
   });
-  return [flatOn(tex, 2.0, 1.48)];
+  // 荣誉板搬到左墙、缩到 0.75（设计总监 12-22）
+  return [flatOn(tex, 1.5, 1.11)];
 }
 
 /** 作品架：一排画框（画在画布上，立在搁板插画上） */
@@ -815,21 +821,37 @@ function worksFrames(dyn: Dyn) {
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
     });
-  return list.flatMap((t, i) => {
-    const tex = canvasTex(256, 300, (ctx, w, h) => {
+  // 0～2 件画框大一点（设计总监 12-22：空框的星星在 iPad 上太小）：0.62×0.74、间距 0.70；3～4 件 0.5×0.6、间距 0.55。底边都落在板面上（0.12）
+  const big = n <= 2;
+  const fw = big ? 0.62 : 0.5;
+  const fh = big ? 0.74 : 0.6;
+  const gap = big ? 0.7 : 0.55;
+  const cy = 0.12 + fh / 2;
+  const frameTex = (t: { icon: string } | null, i: number, star: string | null) =>
+    canvasTex(256, 300, (ctx, w, h) => {
       ctx.fillStyle = '#7a4a2a';
       ctx.beginPath();
       ctx.roundRect(0, 0, w, h, 14);
       ctx.fill();
       ctx.fillStyle = '#fffaf0';
       ctx.fillRect(16, 16, w - 32, h - 32);
-      workArt(ctx, t, 32, 32, w - 64, h - 64, pick(i + 2));
+      workArt(ctx, t, 32, 32, w - 64, h - 64, pick(i + 2), star);
     });
-    // 插画架子板面上沿比图中心高约 0.15：画框底边落在板面上（中心 0.15 + 0.3 - 0.03）；按个数居中排
-    const x = (i - (n - 1) / 2) * 0.55;
-    const wallShadow = flatOn(soft(0.18), 0.6, 0.7, x + 0.03, 0.39, 0.045);
-    const contact = flatOn(soft(0.3), 0.56, 0.05, x, 0.13, 0.055);
-    return [wallShadow, contact, flatOn(tex, 0.5, 0.6, x, 0.42)];
+  return list.flatMap((t, i) => {
+    const x = (i - (n - 1) / 2) * gap;
+    const wallShadow = flatOn(soft(0.18), fw * 1.2, fh * 1.17, x + 0.03, cy - 0.03, 0.045);
+    const contact = flatOn(soft(0.3), fw * 1.12, 0.05, x, 0.13, 0.055);
+    if (t) return [wallShadow, contact, flatOn(frameTex(t, i, null), fw, fh, x, cy)];
+    // 空框：星星单独一层。白天 / 傍晚胡桃木 0.70；夜里换成不吃染色的金黄 #f5c542 0.85，像夜光贴纸（不加光晕、不闪）
+    const starTex = (color: string) =>
+      canvasTex(256, 300, (ctx, w, h) => {
+        emptyStar(ctx, w / 2, h / 2, w - 64, color);
+      });
+    const dayStar = flatOn(starTex('rgba(122,74,42,0.70)'), fw, fh, x, cy, 0.065);
+    dayStar.userData.dayOnly = true;
+    const nightStar = flatOn(starTex('rgba(245,197,66,0.85)'), fw, fh, x, cy, 0.066);
+    nightStar.userData.nightOnly = true;
+    return [wallShadow, contact, flatOn(frameTex(null, i, null), fw, fh, x, cy), dayStar, nightStar];
   });
 }
 
@@ -852,9 +874,10 @@ function clockHands() {
       ctx.lineTo(w / 2, h / 2 - len);
       ctx.stroke();
     });
-  const hr = flatOn(hand(44, 10), 0.8, 0.8);
+  // 挂钟缩到 0.9（设计总监 12-22），针跟着缩
+  const hr = flatOn(hand(44, 10), 0.72, 0.72);
   hr.userData.clockHand = 'h';
-  const mn = flatOn(hand(66, 8), 0.8, 0.8, 0, 0, 0.065);
+  const mn = flatOn(hand(66, 8), 0.72, 0.72, 0, 0, 0.065);
   mn.userData.clockHand = 'm';
   const dot = flatOn(
     canvasTex(200, 200, (ctx, w, h) => {
@@ -863,8 +886,8 @@ function clockHands() {
       ctx.arc(w / 2, h / 2, 9, 0, Math.PI * 2);
       ctx.fill();
     }),
-    0.8,
-    0.8,
+    0.72,
+    0.72,
     0,
     0,
     0.07,
@@ -875,8 +898,9 @@ function clockHands() {
 /** 圆窗：窗框插画的玻璃是空的，后面垫一块天（白天云、夜里月亮星星） */
 function windowBehind(dyn: Dyn) {
   // 插画量出来玻璃内圆半径约 0.90、圆心比图中心高 0.05；天比内圆大一点，边藏在木框下面
-  const sky = new THREE.Mesh(new THREE.CircleGeometry(0.93, 48), new THREE.MeshBasicMaterial({ map: windowSky(dyn), toneMapped: false }));
-  sky.position.set(0, 0.05, 0.01);
+  // 圆窗缩到 0.8（设计总监 12-22）：0.93 → 0.744、上移 0.05 → 0.04
+  const sky = new THREE.Mesh(new THREE.CircleGeometry(0.744, 48), new THREE.MeshBasicMaterial({ map: windowSky(dyn), toneMapped: false }));
+  sky.position.set(0, 0.04, 0.01);
   return [sky];
 }
 
@@ -899,7 +923,7 @@ export const SLOTS: Slot[] = [
     styles: [{ ...S('blue', '蓝色望远镜', '#7797ab', 0, telescope('#7797ab', '#7a4a2a', '#f5c542')), art: ART.telescope }, S('red', '红色望远镜', '#e85d4a', 30, telescope('#e85d4a', '#2c3e66', '#fffaf0')), S('gold', '金色望远镜', '#f5c542', 150, telescope('#f5c542', '#2c3e66', '#e85d4a'))],
   },
   {
-    id: 'tv', name: '电视机', emoji: '📺', place: 'floor', x: -4.3, z: -1.0, rot: 1, w: 1.8, d: 0.9, feature: 'video', label: '视频库',
+    id: 'tv', name: '电视机', emoji: '📺', place: 'floor', x: -4.3, z: -0.2, rot: 1, w: 1.8, d: 0.9, feature: 'video', label: '视频库',
     styles: [{ ...S('teal', '青绿电视', '#87b1a5', 0, tv('#c98a55', '#87b1a5', '#7daad0')), art: ART.tv }, S('yellow', '黄色电视', '#f5c542', 30, tv('#fffaf0', '#f5c542', '#5bb36a')), S('retro', '复古电视', '#8b5a3c', 80, tv('#7a4a2a', '#a86c3d', '#e8604c'))],
   },
   {
@@ -907,7 +931,7 @@ export const SLOTS: Slot[] = [
     styles: [{ ...S('wood', '木头宝箱', '#b9844a', 0, chest('#a86c3d', '#c98a55', '#f5c542')), art: ART.chest, extra: () => chestLetters() }, S('pirate', '海盗宝箱', '#5a3a26', 50, chest('#5a3a26', '#7a4a2a', '#e0b13a')), S('candy', '糖果宝箱', '#f29bb2', 100, chest('#f7c6d5', '#f29bb2', '#ffffff'))],
   },
   {
-    id: 'honor', name: '荣誉墙', emoji: '🏅', place: 'wall', wall: 'back', x: -2.6, z: 0, y: 3.2, w: 2.4, d: 0.2, h: 1.8, feature: 'honor', label: '荣誉墙',
+    id: 'honor', name: '荣誉墙', emoji: '🏅', place: 'wall', wall: 'left', x: 0, z: -3.05, y: 2.7, w: 1.8, d: 0.2, h: 1.35, feature: 'honor', label: '荣誉墙',
     styles: [{ ...S('cork', '软木板', '#9e7953', 0, honorBoard('#a86c3d', '#e0b47c', '#7a4a2a', 'rgba(160,110,60,0.35)')), art: ART.honor, extra: (dyn) => honorBadges(dyn) }, S('chalk', '小黑板', '#2f4a3a', 40, honorBoard('#c98a55', '#2f4a3a', '#fffaf0', 'rgba(255,255,255,0.06)')), S('sky', '天蓝板', '#bfe0fa', 90, honorBoard('#fffaf0', '#bfe0fa', '#2c3e66', 'rgba(255,255,255,0.4)'))],
   },
   {
@@ -915,11 +939,11 @@ export const SLOTS: Slot[] = [
     styles: [{ ...S('oak', '原木作品架', '#bd9255', 0, worksShelf('#c98a55', '#7a4a2a')), art: ART.works, extra: (dyn) => worksFrames(dyn) }, S('white', '白色作品架', '#f4efe6', 0, worksShelf('#f4efe6', '#9a8a7a'))],
   },
   {
-    id: 'window', name: '窗户', emoji: '🪟', place: 'wall', wall: 'back', x: 0.6, z: 0, y: 3.0, w: 2.2, d: 0.2, h: 2.2,
+    id: 'window', name: '窗户', emoji: '🪟', place: 'wall', wall: 'back', x: -1.7, z: 0, y: 3.05, w: 1.76, d: 0.2, h: 1.76,
     styles: [{ ...S('round', '圆木窗', '#c08a52', 0, roundWindow('#9a6438')), art: ART.window, extra: (dyn) => windowBehind(dyn) }, S('red', '红窗帘', '#e8604c', 0, windowFrame('#e8604c', '#fffaf0')), S('blue', '蓝窗帘', '#4a90d9', 0, windowFrame('#4a90d9', '#fffaf0')), S('yellow', '黄窗帘', '#f5c542', 20, windowFrame('#f5c542', '#c98a55')), S('purple', '紫窗帘', '#8e6cc9', 70, windowFrame('#8e6cc9', '#fffaf0'))],
   },
   {
-    id: 'clock', name: '墙上挂的', emoji: '🕰️', place: 'wall', wall: 'back', x: 2.9, z: 0, y: 4.2, w: 1.0, d: 0.12, h: 1.0,
+    id: 'clock', name: '墙上挂的', emoji: '🕰️', place: 'wall', wall: 'back', x: 0.5, z: 0, y: 3.7, w: 0.9, d: 0.12, h: 0.9,
     styles: [{ ...S('clock', '黄色挂钟', '#f8c760', 0, clock('#f5c542')), art: ART.clock, extra: () => clockHands() }, S('clock2', '红色挂钟', '#e85d4a', 0, clock('#e85d4a')), S('poster', '星空海报', '#2c3e66', 100, poster)],
   },
   {

@@ -37,6 +37,13 @@ export interface ArtDef {
   lamp?: [number, number];
   /** 灯罩下沿在图上的 y（像素）：这条线以上只有灯罩，夜里这一截自己发光、不跟着压暗（设计总监 lamp.yellow 第 1 轮） */
   shade?: number;
+  /**
+   * 卡片再往镜头挪多少（书屋单位）：两件插画挨着、按“最近地面角”排前后排错时用。
+   * 椅子塞在书桌前：书桌占地大，最近的角比椅子还近，桌腿会画到椅子前面（测试 12-22），椅子往前挪一点
+   */
+  nudge?: number;
+  /** 名字牌对准图上的这个 x（像素），不写就对准图中心（设计总监 12-22：“我的课本”对准那摞课本，让开墙上的东西） */
+  labelX?: number;
 }
 
 /** 灯光一团（中间暖白、往外淡成透明） */
@@ -239,7 +246,7 @@ export function updateArtCard(g: THREE.Group, camera: THREE.Camera, fw: number, 
       _p.set((sx * fw) / 2, 0, (sz * fd) / 2).applyQuaternion(g.quaternion);
       near = Math.max(near, _p.dot(back));
     }
-  near += SHADOW_MARGIN;
+  near += SHADOW_MARGIN + (def.nudge ?? 0);
   // 地面中心往镜头挪 near，会被抬高 near·sin(俯角)；图上地面中心以下的部分（脚下阴影）要整个在地板上面
   const below = (def.h - def.base[1]) / def.ppu;
   if (fw > 0 && back.y > 0.05) near = Math.max(near, below / (lift * back.y) + 0.02);
@@ -278,7 +285,8 @@ export function updateArtCard(g: THREE.Group, camera: THREE.Camera, fw: number, 
   }
   // 名字牌放在图的最高点再往上一点（屏幕上 0.3 单位）
   const top = (g.userData.artTop ??= new THREE.Vector3()) as THREE.Vector3;
-  top.copy(_b).addScaledVector(back, near).addScaledVector(_h, ox).addScaledVector(UP, (def.base[1] / def.ppu + 0.3) / lift);
+  const lx = def.labelX !== undefined ? (def.labelX - def.base[0]) / def.ppu : ox;
+  top.copy(_b).addScaledVector(back, near).addScaledVector(_h, lx).addScaledVector(UP, (def.base[1] / def.ppu + 0.3) / lift);
 }
 
 /**
@@ -292,6 +300,12 @@ export function tintArtCard(g: THREE.Group, light: string, lit = false) {
     const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
     if (!m || !(o as THREE.Mesh).isMesh) return;
     // 灯光一团：白天不亮，傍晚是夜里的 6 成（傍晚图本身亮，再叠满会比夜里还抢眼），夜里最亮；不跟着染色
+    // 作品架空框的星星：白天 / 傍晚那层跟着染色，夜里换成不染色的夜光那层（设计总监 12-22）
+    if (o.userData.nightOnly) {
+      o.visible = light === 'night';
+      return;
+    }
+    if (o.userData.dayOnly) o.visible = light !== 'night';
     if (o.userData.artGlow) {
       o.visible = light !== 'day';
       m.opacity = light === 'night' ? 1 : 0.4;
