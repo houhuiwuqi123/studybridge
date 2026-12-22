@@ -47,7 +47,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import ViewsGrid from './ViewsGrid.vue';
 import { sfxRight, sfxWrong } from '../fx-sound';
 import { OPT_NO, JUDGE_ASK, RIGHT_AGAIN, answerIs } from '../lessons/runner';
-import { speak, stopSpeak } from '@/utils/speech';
+import { isSpeaking, speak, stopSpeak } from '@/utils/speech';
 import { useKidStore } from '@/store/kid';
 import type { HomeworkState, PopHomework, PopLesson } from '../types';
 
@@ -94,7 +94,13 @@ watch(
     ([, flat, done]) => {
         clearTimeout(readTimer);
         if (!autoRead.value || flat || done) return;
-        readTimer = window.setTimeout(readQ, 700);
+        // 翻到作业页时书还在说“讲完啦！最后做一做作业……”：等它说完再读题（最多等 10 秒）
+        const t0 = Date.now();
+        const tryRead = () => {
+            if (isSpeaking() && Date.now() - t0 < 10000) readTimer = window.setTimeout(tryRead, 300);
+            else readQ();
+        };
+        readTimer = window.setTimeout(tryRead, 700);
     },
     { immediate: true },
 );

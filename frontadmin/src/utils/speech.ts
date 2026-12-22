@@ -195,6 +195,9 @@ export function speak(text: string, options: SpeakOptions = {}) {
 /** 以前让服务器提前合成；现在声音都是故事课确认后提前合成好的，这里不用做什么（留着给老的调用） */
 export function prefetchSpeech(_list: { text: string; opts?: SpeakOptions }[]) {}
 
+/** 有没有正在读的（等别的话读完再读用） */
+export const isSpeaking = () => currentEnd !== null;
+
 export function stopSpeak() {
   speakSeq++;
   finishCurrent();

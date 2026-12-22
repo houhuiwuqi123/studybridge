@@ -105,6 +105,29 @@ export function artHit(card: THREE.Object3D, uv: THREE.Vector2 | undefined) {
   return m.a[y * m.w + x] / 255 >= HIT_ALPHA;
 }
 
+/**
+ * 卡片上一个不透明的点（世界坐标）：从图中心往外一圈圈找，找到图上实心的地方（测试点家具用，web/test/plan.json）
+ */
+export function artSolidPoint(card: THREE.Mesh): THREE.Vector3 | null {
+  const m = masks.get(card.userData.artSrc as string);
+  const geo = card.geometry as THREE.PlaneGeometry;
+  const W = geo.parameters.width;
+  const H = geo.parameters.height;
+  const at = (u: number, v: number) => card.localToWorld(new THREE.Vector3((u - 0.5) * W, (0.5 - v) * H, 0));
+  if (!m) return at(0.5, 0.5);
+  for (let r = 0; r <= 0.5; r += 0.02)
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      const u = 0.5 + r * Math.cos(a);
+      const v = 0.5 + r * Math.sin(a);
+      if (u < 0 || u > 1 || v < 0 || v > 1) continue;
+      const x = Math.min(m.w - 1, Math.floor(u * m.w));
+      const y = Math.min(m.h - 1, Math.floor(v * m.h));
+      if (m.a[y * m.w + x] / 255 >= 0.6) return at(u, v);
+    }
+  return null;
+}
+
 /** 便签画多大、能点多大（书屋单位）：画 0.6，四周透明的一圈也算点到，点的范围 0.8（≥ 48pt） */
 const NOTE_DRAW = 0.6;
 const NOTE_HIT = 0.8;

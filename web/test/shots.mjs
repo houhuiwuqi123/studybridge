@@ -14,7 +14,8 @@
 //       "storage": { "key": "value" } }        // 打开前写进 localStorage（可选）
 //   ]
 // }
-// steps 里的字符串在页面里执行（开发服务器上 window.__room 是书屋场景），数字是等多少毫秒。
+// steps 里的字符串在页面里执行（开发服务器上 window.__room 是书屋场景、window.__lesson 是故事课的 runner），数字是等多少毫秒，
+//   { "tap": "表达式" }：表达式算出 [x, y]（页面 CSS 像素，比如 __room.screenOf('desk')），用鼠标真的点一下。
 // 天色、季节靠把页面里的 Date 固定到 time（时间照常往前走）。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -73,13 +74,17 @@ for (const s of plan.shots) {
     await sleep(s.wait ?? 5000);
     for (const st of s.steps || []) {
       if (typeof st === 'number') await sleep(st);
-      else await page.evaluate(st);
+      else if (st && typeof st === 'object' && st.tap) {
+        const xy = await page.evaluate(st.tap);
+        if (!Array.isArray(xy)) throw new Error(`tap: ${st.tap} 没算出位置`);
+        await page.mouse.click(xy[0], xy[1]);
+      } else await page.evaluate(st);
     }
     await page.screenshot({ path: path.join(outDir, `${s.name}.png`) });
   } catch (e) {
     err = String(e?.message || e);
   }
-  report.push({ name: s.name, ms: Date.now() - t0, error: err, logs });
+  report.push({ name: s.name, ms: Date.now() - t0, url: page.url(), error: err, logs });
   console.log(`${s.name}: ${err ? 'FAIL ' + err : 'ok'} (${logs.length} logs)`);
   await page.close();
 }

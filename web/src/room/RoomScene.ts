@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { SLOTS, styleOf, type Dyn, type Slot } from './catalog';
 import { canvasTex, label, rbox } from './kit';
-import { artHit, buildArtCard, tintArtCard, updateArtCard } from './artCard';
+import { artHit, artSolidPoint, buildArtCard, tintArtCard, updateArtCard } from './artCard';
 import { FLOORS, HALF, HOUSES, WALLS, YARDS, type Layout, type Pos, type Theme } from './layout';
 import { Ambience } from './ambience';
 import { PetActor, ROOM_SPOT } from './PetActor';
@@ -1347,6 +1347,21 @@ export class RoomScene {
   /** 只给测试用（开发服务器上 window.__room）：让助手站到屋里的 (x, z) */
   testPet(x: number, z: number) {
     this.pet?.testPlace(x, z);
+  }
+  /** 测试用：家具在屏幕上一个点得到的位置（CSS 像素，相对页面）；插画家具取图上实心的地方，测试脚本拿它真的点一下 */
+  screenOf(id: string): [number, number] | null {
+    const n = this.nodes.get(id);
+    if (!n) return null;
+    n.obj.updateMatrixWorld(true);
+    let v: THREE.Vector3 | null = null;
+    if (n.art) {
+      const card = n.obj.children.find((c) => c.userData.artCard) as THREE.Mesh | undefined;
+      if (card) v = artSolidPoint(card);
+    }
+    if (!v) v = new THREE.Box3().setFromObject(n.obj).getCenter(new THREE.Vector3());
+    v.project(this.camera);
+    const r = this.renderer.domElement.getBoundingClientRect();
+    return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height];
   }
 
   dispose() {

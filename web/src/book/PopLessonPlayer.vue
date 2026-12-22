@@ -181,6 +181,9 @@ watch(
     },
 );
 
+// 测试截图用（web/test/plan.json）：开发服务器上能从页面里跳到某一页、某一步
+if (import.meta.env.DEV) (window as unknown as { __lesson: typeof runner }).__lesson = runner;
+
 let opening = false;
 async function openBook(from = 0) {
     const b = bookRef.value;
