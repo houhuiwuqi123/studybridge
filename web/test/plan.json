@@ -15,6 +15,7 @@
     { "name": "lesson-cover-learned", "path": "#/sample", "wait": 0, "steps": ["new Promise((r) => { const t = setInterval(() => { if (document.querySelector('.cover-done')) { clearInterval(t); r(); } }, 50); setTimeout(r, 20000); })"], "storage": { "sb-lesson-progress": { "sample:observe": { "si": 0, "done": true, "at": 1 } } } },
     { "name": "lesson-cover-learned-5s", "path": "#/sample", "wait": 5000, "storage": { "sb-lesson-progress": { "sample:observe": { "si": 0, "done": true, "at": 1 } } } },
     { "name": "room-day-walkin", "path": "#/", "time": "2026-12-21T12:00", "wait": 6000, "steps": ["__room.setInside(true, true)", 20000] },
+    { "name": "pet-front-dusk", "path": "#/", "time": "2026-12-21T18:00", "wait": 6000, "steps": ["__room.setInside(true, true)", 2000, "__room.testPet(1.8, 4.0)", 3000] },
     { "name": "pet-front-night", "path": "#/", "time": "2026-12-21T21:30", "wait": 6000, "steps": ["__room.setInside(true, true)", 2000, "__room.testPet(1.8, 4.0)", 3000] }
   ]
 }

@@ -395,6 +395,9 @@ void props;
 .views {
     position: absolute;
     left: 50%;
+    /* left: 50% 时盒子最宽只有一半屏幕，按钮会折行（“从前面 / 看”，测试 12-22）：按内容宽 */
+    width: max-content;
+    max-width: calc(100vw - 24px);
     bottom: max(110px, calc(env(safe-area-inset-bottom) + 100px));
     transform: translateX(-50%);
     z-index: 25;
@@ -465,6 +468,7 @@ void props;
     margin-right: 8px;
 }
 .vbtn {
+    white-space: nowrap;
     min-height: 44px;
     padding: 0 14px;
     border: 0;

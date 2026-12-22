@@ -740,7 +740,7 @@ const ART: Record<string, ArtDef> = {
   desk: { src: `${import.meta.env.BASE_URL}room/desk.oak.webp`, w: 698, h: 750, base: [320.8, 580.8], ppu: 244.92, top: 1.9, note: [370, 285], lamp: [486, 172], labelX: 165 },
   bookshelf: { src: `${import.meta.env.BASE_URL}room/bookshelf.oak.webp`, w: 515, h: 911, base: [232.1, 777.2], ppu: 244.92, top: 3.0 },
   // 第 2 批（12-21，设计总监第 2 轮通过）：床头实际约 2.1 高（guide 2.25）
-  bed: { src: `${import.meta.env.BASE_URL}room/bed.blue.webp`, w: 924, h: 883, base: [456.5, 630.5], ppu: 244.92, top: 2.1 },
+  bed: { src: `${import.meta.env.BASE_URL}room/bed.blue.webp`, w: 924, h: 883, base: [456.5, 630.5], ppu: 244.92, top: 2.1, nudge: -0.5 },
   // 电视靠左墙、屏幕朝右下（设计总监第 1 轮通过：屏幕蓝本地压过饱和）
   chest: { src: `${import.meta.env.BASE_URL}room/chest.wood.webp`, w: 457, h: 501, base: [227.5, 375.5], ppu: 244.92, top: 1.15 },
   // 望远镜靠后墙，镜筒朝左上（设计总监第 1 轮通过）；三脚架用左右脚中点当地面中心
@@ -899,7 +899,8 @@ function clockHands() {
 function windowBehind(dyn: Dyn) {
   // 插画量出来玻璃内圆半径约 0.90、圆心比图中心高 0.05；天比内圆大一点，边藏在木框下面
   // 圆窗缩到 0.8（设计总监 12-22）：0.93 → 0.744、上移 0.05 → 0.04
-  const sky = new THREE.Mesh(new THREE.CircleGeometry(0.744, 48), new THREE.MeshBasicMaterial({ map: windowSky(dyn), toneMapped: false }));
+  // 0.744 左下露一道缝（测试 12-22 第 2 轮），再大一点，边藏在木框下面
+  const sky = new THREE.Mesh(new THREE.CircleGeometry(0.77, 48), new THREE.MeshBasicMaterial({ map: windowSky(dyn), toneMapped: false }));
   sky.position.set(0, 0.04, 0.01);
   return [sky];
 }
@@ -947,7 +948,7 @@ export const SLOTS: Slot[] = [
     styles: [{ ...S('clock', '黄色挂钟', '#f8c760', 0, clock('#f5c542')), art: ART.clock, extra: () => clockHands() }, S('clock2', '红色挂钟', '#e85d4a', 0, clock('#e85d4a')), S('poster', '星空海报', '#2c3e66', 100, poster)],
   },
   {
-    id: 'bed', name: '小床', emoji: '🛏️', place: 'floor', x: 3.7, z: -0.8, rot: 1, w: 2, d: 3,
+    id: 'bed', name: '小床', emoji: '🛏️', place: 'floor', x: 3.45, z: -0.8, rot: 1, w: 2, d: 3,
     styles: [{ ...S('blue', '蓝被子', '#93abcf', 0, bed('#c98a55', '#93abcf', '#f5c542')), art: ART.bed }, S('pink', '粉被子', '#f29bb2', 0, bed('#fffaf0', '#f29bb2', '#ffffff')), S('green', '绿被子', '#5bb36a', 20, bed('#a86c3d', '#5bb36a', '#fffaf0')), S('stars', '星空被子', '#2c3e66', 100, bed('#2c3e66', '#3a55a8', '#f5c542'))],
   },
   {

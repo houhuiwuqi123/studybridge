@@ -162,6 +162,8 @@ const no3d = ref(false);
 /** 进屋了（平时在外面看房子，点房子进去） */
 const inside = ref(false);
 const INSIDE_KEY = 'sb-room-inside';
+/** 欢迎的话（进屋时还挂着就收起来） */
+let welcomeText = '';
 const flatEntries = SLOTS.filter((s) => s.feature);
 
 // ---------------------------------------------------------------- 学习助手（大脑在 useHelper，身体在场景的院子里）
@@ -442,6 +444,8 @@ onMounted(async () => {
             },
             onInside: (v) => {
                 inside.value = v;
+                // 刚进屋时“点房子进屋”的欢迎话还挂着：收起来，别盖住屋里的家具
+                if (v && welcomeText && h.bubble.value === welcomeText) h.bubble.value = '';
                 if (!v) picker.value = null; // Esc / 侧滑出门：屋里家具的款式框别留在外景上
                 if (!v && editable.value) setEditable(false); // 出门就锁上
                 syncInsideUrl(v);
@@ -476,7 +480,13 @@ onMounted(async () => {
     setupPet();
     void loadDyn();
     const name = kid.child?.nickname || kid.child?.name || '';
-    welcomeTimer = window.setTimeout(() => !h.bubble.value && h.react({ key: 'wave', prop: '👋' }, name ? `${name}，欢迎回到小书屋！点房子进屋学习，在院子里可以和我玩。` : '欢迎来到小书屋！点房子进屋学习，在院子里可以和我玩。', 5000), 900);
+    // 已经在屋里（从别的页面回来）就不说“点房子进屋”（测试 12-22）
+    const hi = name ? `${name}，欢迎回到小书屋！` : '欢迎来到小书屋！';
+    welcomeTimer = window.setTimeout(() => {
+        if (h.bubble.value) return;
+        welcomeText = inside.value ? `${hi}点一点家具，就能开始学习。` : `${hi}点房子进屋学习，在院子里可以和我玩。`;
+        h.react({ key: 'wave', prop: '👋' }, welcomeText, 5000);
+    }, 900);
 });
 onBeforeUnmount(() => {
     disposed = true;

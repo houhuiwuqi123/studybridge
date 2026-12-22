@@ -246,10 +246,12 @@ export function updateArtCard(g: THREE.Group, camera: THREE.Camera, fw: number, 
       _p.set((sx * fw) / 2, 0, (sz * fd) / 2).applyQuaternion(g.quaternion);
       near = Math.max(near, _p.dot(back));
     }
-  near += SHADOW_MARGIN + (def.nudge ?? 0);
+  near += SHADOW_MARGIN;
   // 地面中心往镜头挪 near，会被抬高 near·sin(俯角)；图上地面中心以下的部分（脚下阴影）要整个在地板上面
   const below = (def.h - def.base[1]) / def.ppu;
   if (fw > 0 && back.y > 0.05) near = Math.max(near, below / (lift * back.y) + 0.02);
+  // nudge 最后加：床靠右墙，卡片按最近的角放会伸出屋子外墙（院子里看得见床，测试 12-22），往回挪
+  near += def.nudge ?? 0;
   // 卡片的朝向：水平向右是屏幕向右，竖直向上是世界向上，正面朝镜头那边
   _h.copy(_r).setY(0).normalize();
   _n.crossVectors(_h, UP);

@@ -502,7 +502,7 @@ export class RoomScene {
       // 插画卡片：名字牌在图的最高点上面（updateArtCard 算好的）
       const artTop = n.art ? (obj.userData.artTop as THREE.Vector3 | undefined) : undefined;
       if (artTop) n.tag.position.copy(artTop);
-      else if (slot.place === 'wall' && slot.wall === 'left') n.tag.position.set(obj.position.x + 0.3, top + 0.5, obj.position.z); // 离挂件顶再高 0.1（设计总监 12-22：“荣誉墙”压着板子上框）
+      else if (slot.place === 'wall' && slot.wall === 'left') n.tag.position.set(obj.position.x + 0.3, top + 0.8, obj.position.z); // 左墙在画面里往右上斜，挂件右上角比中间高：名字牌再抬（测试 12-22 第 2 轮：“荣誉墙”截掉板子右上角）
       else n.tag.position.set(obj.position.x, Math.min(top + 0.55, WALL_H + 0.2), obj.position.z + (slot.place === 'wall' ? 0.3 : 0));
     }
   }
