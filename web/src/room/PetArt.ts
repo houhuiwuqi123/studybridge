@@ -119,12 +119,13 @@ function emojiTexture(e: string) {
   ctx.font = '100px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  // 柔影往右下（设计总监 放进书屋第 2 轮：rgba(122,74,42,0.25)、(2,3) px、模糊 4 px，按画布约 1.8 倍换算）
-  ctx.shadowColor = 'rgba(122,74,42,0.25)';
-  ctx.shadowOffsetX = 4;
-  ctx.shadowOffsetY = 5;
-  ctx.shadowBlur = 7;
-  ctx.fillText(e, 62, 66);
+  // 柔影往右下（设计总监 放进书屋第 3 轮：rgba(90,52,30,0.35)、(2,2) px、模糊 2.5 px，屏幕 CSS px；
+  // 画布 128 上看得见的零食约 105 px，屏幕上约 24 px，按 4.4 倍换算）
+  ctx.shadowColor = 'rgba(90,52,30,0.35)';
+  ctx.shadowOffsetX = 9;
+  ctx.shadowOffsetY = 9;
+  ctx.shadowBlur = 11;
+  ctx.fillText(e, 59, 62);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;

@@ -34,12 +34,14 @@
         <!-- 助手的气泡：每帧按设计总监的顺序找位置（头顶 → 抬高 → 头侧 → 停靠在屏幕边，见 room/placeBox.ts） -->
         <div v-show="!no3d" ref="bubbleBox" class="bubble-box" :class="{ docked: bubbleDocked }">
             <transition name="bubble">
-                <div v-if="h.bubble.value" ref="bubbleEl" class="bubble" @click="h.menu.value || h.openMenu()">
+                <div v-if="h.bubble.value" ref="bubbleEl" class="bubble" :class="{ lined: !!bubbleLines }" @click="h.menu.value || h.openMenu()">
                     <span v-if="bubbleDocked && petArtOn" class="bubble-face" :style="{ backgroundImage: `url(${base}room/helper/${h.tutor.config.avatar || 'owl'}.A.webp)` }" />
                     <b v-else-if="bubbleDocked" class="bubble-name">{{ h.tutor.config.name || '小智' }}：</b>
-                    <span v-if="h.prop.value" class="prop">{{ h.prop.value }}</span>{{ h.bubble.value }}
-                    <!-- 尖角放在气泡里面：跟着气泡一起淡入淡出（测试 12-22 第 2 轮：尖角先出来） -->
-                    <svg v-if="!bubbleDocked" class="box-tail" width="1" height="1"><polygon ref="bubbleTail" /></svg>
+                    <span v-if="h.prop.value" class="prop">{{ h.prop.value }}</span>
+                    <template v-if="bubbleLines"><template v-for="(ln, i) in bubbleLines" :key="i"><br v-if="i" />{{ ln }}</template></template>
+                    <template v-else>{{ h.bubble.value }}</template>
+                    <!-- 尖角放在气泡里面：跟着气泡一起淡入淡出（测试 12-22 第 2 轮：尖角先出来）；下面一层往下 3 px 是纸边（设计总监 第 3 轮） -->
+                    <svg v-if="!bubbleDocked" class="box-tail" width="1" height="1"><polygon ref="bubbleTailEdge" class="tail-edge" transform="translate(0 3)" /><polygon ref="bubbleTail" /></svg>
                 </div>
             </transition>
         </div>
@@ -188,6 +190,9 @@ const base = import.meta.env.BASE_URL;
 const bubbleBox = ref<HTMLElement | null>(null);
 const bubbleEl = ref<HTMLElement | null>(null);
 const bubbleTail = ref<SVGPolygonElement | null>(null);
+const bubbleTailEdge = ref<SVGPolygonElement | null>(null);
+/** 气泡按行显示（断在标点 / 词边界，不拆词）；断不出来时为 null，退回平均宽度 + text-wrap */
+const bubbleLines = ref<string[] | null>(null);
 /** 气泡停靠在屏幕边（不带尖角，左边一个小头像 / “名字：”） */
 const bubbleDocked = ref(false);
 /** 助手现在是插画（停靠时的小头像从插画裁） */
@@ -203,26 +208,71 @@ function blocksFor(sc: RoomScene): Rect[] {
     return out;
 }
 /**
- * 气泡宽度：不留孤字（折行时最后一行至少 4 个字）。按一行的总宽算要几行，宽 = 总宽 ÷ 行数 + 1 个字宽 + 内边距；
- * 停靠时左边多一个小头像（插画）或“名字：”
+ * 气泡怎么断行（设计总监 放进书屋第 3 轮）：先只在标点后面断，断不出来再加上词边界，都不行退回平均宽度。
+ * 每行 ≥ 4 个字（标点不算）、每行宽 ≤ 可用宽；行数最少的里面挑最长那行最短的。可用宽 308（带小头像 264）；
+ * 头一行前面的道具、“名字：”占的宽只扣头一行
  */
+const BREAK_AFTER = '，。！？；：～、…”’）》」』,.!?;:~)';
+const PUNCT = /[\p{P}\p{S}\s]/u;
+const segmenter = typeof Intl !== 'undefined' && 'Segmenter' in Intl ? new Intl.Segmenter('zh', { granularity: 'word' }) : null;
+function breakText(text: string, avail: number, first: number, width: (s: string) => number): string[] | null {
+    if (width(text) <= avail - first) return [text];
+    const chars = (s: string) => [...s].filter((c) => !PUNCT.test(c)).length;
+    const punct: number[] = [];
+    for (let i = 1; i < text.length; i++) if (BREAK_AFTER.includes(text[i - 1]) && !BREAK_AFTER.includes(text[i])) punct.push(i);
+    const words: number[] = [];
+    if (segmenter) for (const s of segmenter.segment(text)) if (s.index > 0) words.push(s.index);
+    for (const cuts of [punct, [...new Set([...punct, ...words])].sort((a, b) => a - b)]) {
+        const pos = [0, ...cuts.filter((c) => c > 0 && c < text.length), text.length];
+        // best[j]：前 pos[j] 个字分好的 [行数, 最长那行]
+        const best: ([number, number, number] | null)[] = pos.map(() => null);
+        best[0] = [0, 0, -1];
+        for (let j = 1; j < pos.length; j++)
+            for (let i = 0; i < j; i++) {
+                const b = best[i];
+                if (!b) continue;
+                const ln = text.slice(pos[i], pos[j]);
+                const w = width(ln) + (i === 0 ? first : 0);
+                if (w > avail || chars(ln) < 4) continue;
+                const cand: [number, number, number] = [b[0] + 1, Math.max(b[1], w), i];
+                const cur = best[j];
+                if (!cur || cand[0] < cur[0] || (cand[0] === cur[0] && cand[1] < cur[1])) best[j] = cand;
+            }
+        if (!best[pos.length - 1]) continue;
+        const out: string[] = [];
+        for (let j = pos.length - 1; j > 0; j = best[j]![2]) out.unshift(text.slice(pos[best[j]![2]], pos[j]));
+        return out;
+    }
+    return null;
+}
 const measure = document.createElement('canvas').getContext('2d');
-function bubbleWidth(dock: boolean) {
+function bubbleLayout(dock: boolean): { width: number; lines: string[] | null } {
     const el = bubbleEl.value;
-    if (!el || !measure) return 0;
+    if (!el || !measure) return { width: 0, lines: null };
     const cs = getComputedStyle(el);
     measure.font = `700 18px ${cs.fontFamily}`;
-    const name = `${h.tutor.config.name || '小智'}：`;
-    const extra = (h.prop.value ? 28 : 0) + (dock ? (petArtOn.value ? 48 : measure.measureText(name).width + 2) : 0);
-    const full = measure.measureText(h.bubble.value).width;
-    const maxInner = Math.min(340, window.innerWidth * 0.8) - 32 - extra;
-    const lines = Math.max(1, Math.ceil(full / maxInner));
-    const inner = lines === 1 ? full : Math.ceil(full / lines) + 18;
-    return Math.ceil(inner + extra + 32 + 2);
+    const width = (s: string) => measure.measureText(s).width;
+    const face = dock && petArtOn.value ? 44 : 0;
+    const first = (h.prop.value ? 28 : 0) + (dock && !petArtOn.value ? width(`${h.tutor.config.name || '小智'}：`) + 2 : 0);
+    const avail = Math.min(340, window.innerWidth * 0.8) - 32 - face;
+    const text = h.bubble.value;
+    const lines = breakText(text, avail, first, width);
+    if (lines) return { width: Math.ceil(Math.max(...lines.map((l, i) => width(l) + (i === 0 ? first : 0))) + face + 32 + 2), lines };
+    // 断不出来：平均宽度（不留孤字），交给 text-wrap
+    const full = width(text);
+    const n = Math.max(1, Math.ceil(full / (avail - first)));
+    const inner = n === 1 ? full : Math.ceil(full / n) + 18;
+    return { width: Math.ceil(inner + first + face + 32 + 2), lines: null };
+}
+function bubbleWidth(dock: boolean) {
+    return bubbleLayout(dock).width;
 }
 function sizeBubble() {
     const el = bubbleEl.value;
-    if (el) el.style.width = `${bubbleWidth(bubbleDocked.value)}px`;
+    if (!el) return;
+    const got = bubbleLayout(bubbleDocked.value);
+    bubbleLines.value = got.lines;
+    el.style.width = `${got.width}px`;
 }
 watch([() => h.bubble.value, () => h.prop.value, bubbleDocked, petArtOn], async () => {
     await nextTick();
@@ -257,8 +307,8 @@ function placeBubble(sc: RoomScene) {
     const dh = Math.max(bh, 64);
     const head: Rect = { l: (face.l + face.r) / 2, r: (face.l + face.r) / 2, t: face.t, b: face.t };
     const cands: Cand[] = [];
-    // ① 头顶正上方（尖离头顶 8）② 抬高 32、64（尖角拉长）
-    for (const raise of [0, 32, 64]) cands.push(...around(head, 'above', bw, bh, 8, 10 + raise, SLIDES, `top${raise}`));
+    // ① 头顶正上方 ② 抬高 32、64（尖角拉长）。奶油色的尖离头顶 9，下面 3 px 纸边的尖离头顶 6（设计总监 第 3 轮）
+    for (const raise of [0, 32, 64]) cands.push(...around(head, 'above', bw, bh, 9, 10 + raise, SLIDES, `top${raise}`));
     // ③ 头的侧面，先左后右：气泡侧边离头 14，尖角长 8、尖离头 6，尖对着头中心；上下可以滑，尖离圆角 ≥ 20（设计总监 放进书屋第 2 轮）
     const sideSlides = [0, -0.5, 0.5, -1, 1];
     cands.push(...around(face, 'left', bw, bh, 6, 8, sideSlides, 'side-l', 20), ...around(face, 'right', bw, bh, 6, 8, sideSlides, 'side-r', 20));
@@ -277,7 +327,11 @@ function placeBubble(sc: RoomScene) {
     const dock = got.cand.tail === null;
     if (dock !== bubbleDocked.value) bubbleDocked.value = dock;
     box.style.transform = `translate3d(${Math.round(got.rect.l)}px, ${Math.round(got.rect.t)}px, 0)`;
-    if (got.cand.tail && bubbleTail.value) bubbleTail.value.setAttribute('points', tailPoints(got.rect, { ...got.cand.tail, tip: [got.cand.tail.tip[0] + got.rect.l - got.cand.rect.l, got.cand.tail.tip[1] + got.rect.t - got.cand.rect.t] }));
+    if (got.cand.tail && bubbleTail.value) {
+        const pts = tailPoints(got.rect, { ...got.cand.tail, tip: [got.cand.tail.tip[0] + got.rect.l - got.cand.rect.l, got.cand.tail.tip[1] + got.rect.t - got.cand.rect.t] });
+        bubbleTail.value.setAttribute('points', pts);
+        bubbleTailEdge.value?.setAttribute('points', pts);
+    }
 }
 
 // ---------------------------------------------------------------- 聊天：第一次打开时创建并朗读开场白
@@ -831,6 +885,10 @@ onBeforeUnmount(() => {
 .task-strip .box-tail polygon {
     fill: #ffe27a;
 }
+/* 尖角下面的纸边：和气泡底边那条 3 px 同色（不用 filter，iPad Safari 对 SVG 里的元素不认） */
+.box-tail .tail-edge {
+    fill: var(--paper-edge);
+}
 /* 停靠时左边的小头像（从插画站姿 A 裁出头） */
 .bubble-face {
     float: left;
@@ -863,6 +921,11 @@ onBeforeUnmount(() => {
     box-shadow:
         0 3px 0 var(--paper-edge),
         0 8px 20px rgba(70, 45, 20, 0.2);
+}
+/* 已经按行断好：不再自动折行 */
+.bubble.lined {
+    text-wrap: wrap;
+    white-space: nowrap;
 }
 .prop {
     margin-right: 6px;
