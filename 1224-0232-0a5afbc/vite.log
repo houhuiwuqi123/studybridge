@@ -1,0 +1,125 @@
+
+  [32m[1mVITE[22m v8.4.1[39m  [2mready in [0m[1m417[22m[2m[0m ms[22m
+
+  [32m➜[39m  [1mLocal[22m:   [36mhttp://localhost:[1m5190[22m/[39m
+  [32m➜[39m  [1mNetwork[22m: [36mhttp://10.1.0.254:[1m5190[22m/[39m  [2meth0[22m
+[2m5:50:20 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m5:50:56 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m5:51:41 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m5:52:26 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m5:52:43 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m5:53:00 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m5:55:29 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m5:57:47 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:02:01 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:02:15 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:02:32 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:02:49 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:03:02 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:03:27 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:03:49 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:06:58 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:07:23 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:07:55 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:10:21 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:13:04 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:13:45 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:16:56 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:17:09 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:19:23 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:22:22 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:23:13 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:24:00 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:25:04 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:26:05 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:27:09 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:28:14 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:28:43 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:28:47 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/asset/pick?keys=nature.tree,nature.bush,nature.cloud,math.bus-front,math.bus-back,math.bus-side,math.bus-top,person.kid-red,person.kid-blue[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:29:21 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:29:25 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/asset/pick?keys=nature.tree,nature.bush,nature.cloud,math.bus-front,math.bus-back,math.bus-side,math.bus-top,person.kid-red,person.kid-blue[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:30:00 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:30:04 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/asset/pick?keys=nature.tree,nature.bush,nature.cloud,math.bus-front,math.bus-back,math.bus-side,math.bus-top,person.kid-red,person.kid-blue[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:30:39 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:31:25 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:32:13 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
