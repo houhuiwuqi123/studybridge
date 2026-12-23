@@ -578,6 +578,8 @@ export function useHelper(getScene: () => RoomScene | null) {
     if (!a) return;
     a.setOutfit(pet.outfit);
     a.setProp(prop.value);
+    // 新的身体也要知道正在说话（候选复测：夜里说“还是我”说到一半坐回去闭眼）
+    a.setTalking(!!bubble.value && !bubbleSleepy);
     a.setPose({ mood: face.value, expr: expr.value, petted: petted.value, action: action.value?.key ?? '' });
   };
 

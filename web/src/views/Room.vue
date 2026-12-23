@@ -305,7 +305,8 @@ function placeBubble(sc: RoomScene) {
     // 停靠时宽度不一样（多了小头像 / 名字），没停靠时按算出来的估
     const dw = bubbleDocked.value ? bw : bubbleWidth(true);
     const dh = Math.max(bh, 64);
-    const head: Rect = { l: (face.l + face.r) / 2, r: (face.l + face.r) / 2, t: face.t, b: face.t };
+    const top = face.top ?? face.t;
+    const head: Rect = { l: (face.l + face.r) / 2, r: (face.l + face.r) / 2, t: top, b: top };
     const cands: Cand[] = [];
     // ① 头顶正上方 ② 抬高 32、64（尖角拉长）。奶油色的尖离头顶 9，下面 3 px 纸边的尖离头顶 6（设计总监 第 3 轮）
     for (const raise of [0, 32, 64]) cands.push(...around(head, 'above', bw, bh, 9, 10 + raise, SLIDES, `top${raise}`));

@@ -170,6 +170,25 @@ function frontLayer(img: CanvasImageSource, d: PoseDef) {
   return { tex: t, x0, y0, x1, y1 };
 }
 
+/** 图上最上面一行明显不透明（alpha > 128）的像素行；读不了就返回 undefined */
+function topRow(img: HTMLImageElement): number | undefined {
+  try {
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    const ctx = c.getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(img, 0, 0);
+    const step = 4;
+    for (let y0 = 0; y0 < c.height; y0 += 32) {
+      const data = ctx.getImageData(0, y0, c.width, Math.min(32, c.height - y0)).data;
+      for (let i = 3; i < data.length; i += step) if (data[i] > 128) return y0 + Math.floor((i - 3) / step / c.width);
+    }
+  } catch {
+    /* 跨域等读不了 */
+  }
+  return undefined;
+}
+
 const FOODS = ['🍎', '🍪', '🍓', '🍌', '🥕', '🍰'];
 const CHEER = new Set(['jump', 'play', 'wave', 'dance']);
 const SLEEP = new Set(['doze', 'yawn']);
@@ -252,6 +271,8 @@ export class PetArt {
           this.tex.set(p, tex);
           loadMask(src, tex.image as HTMLImageElement);
           if (p === 'F') this.buildFront(tex.image as HTMLImageElement);
+          const row = topRow(tex.image as HTMLImageElement);
+          if (row !== undefined) this.topRows.set(p, row);
           if (p === 'A' && !this.failed) {
             this.ready = true;
             this.root.visible = true;
@@ -278,6 +299,14 @@ export class PetArt {
     this.frontMat.needsUpdate = true;
     this.front.scale.set((f.x1 - f.x0) / d.ppu, (f.y1 - f.y0) / d.ppu, 1);
     this.front.position.set(((f.x0 + f.x1) / 2 - d.base[0]) / d.ppu, (d.base[1] - (f.y0 + f.y1) / 2) / d.ppu, 0.03);
+  }
+
+  /** 每张姿势图最上面一行不透明的（耳羽尖）：气泡尖角对着它 */
+  private topRows = new Map<ArtPose, number>();
+  /** 看得见的最高点（耳羽尖）在图上的竖直位置（0 顶、1 底） */
+  earV() {
+    const d = this.def();
+    return (this.topRows.get(this.pose) ?? d.headTop) / d.h;
   }
 
   private def(p = this.pose) {

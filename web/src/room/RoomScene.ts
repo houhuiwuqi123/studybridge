@@ -1567,7 +1567,7 @@ export class RoomScene {
    * 助手的脸在屏幕上占的长方形（CSS 像素）：气泡指着头顶、不盖脸。插画按图上的头（不算耳羽）；
    * 3D 按身高估（头约占上面 45%、宽约身高的 0.6）；在小屋里时是小屋门上的一点
    */
-  petFace(): { l: number; t: number; r: number; b: number } | null {
+  petFace(): { l: number; t: number; r: number; b: number; top?: number } | null {
     const pet = this.pet;
     if (!pet) return null;
     if (pet.inside) {
@@ -1583,7 +1583,10 @@ export class RoomScene {
       const a = at(f.u0, f.v0);
       const b = at(f.u1, f.v1);
       // 头宽按图上最宽处量的，看得见的毛边左右各窄约 5 px：收进去，头侧尖角离毛约 6（测试 12-22 第 3 轮：10～12）
-      return { l: Math.min(a[0], b[0]) + 5, t: Math.min(a[1], b[1]), r: Math.max(a[0], b[0]) - 5, b: Math.max(a[1], b[1]) };
+      // top：看得见的最高点（耳羽尖），头顶的尖角对着它（候选复测：按头顶算，尖和耳尖齐平）
+      const ev = pet.artEarV();
+      const top = ev === null ? undefined : at(0.5, ev)[1];
+      return { l: Math.min(a[0], b[0]) + 5, t: Math.min(a[1], b[1]), r: Math.max(a[0], b[0]) - 5, b: Math.max(a[1], b[1]), top };
     }
     const top = pet.headWorld().add(new THREE.Vector3(0, -0.25, 0));
     const [x, y] = this.toPage(top);
@@ -1594,12 +1597,10 @@ export class RoomScene {
     const cam = this.camera;
     const r = this.renderer.domElement.getBoundingClientRect();
     const ppu = r.height / ((cam.top - cam.bottom) / cam.zoom);
-    let t = Infinity;
-    pet.modelSpheres((c, rad) => {
-      t = Math.min(t, this.toPage(c)[1] - rad * ppu);
-    });
+    const pv = new THREE.Vector3();
+    let t = pet.modelTop((v) => r.top + ((1 - pv.copy(v).project(cam).y) / 2) * r.height, ppu);
     if (!Number.isFinite(t)) t = y;
-    return { l: x - half, t, r: x + half, b: Math.max(y2, t + 10) };
+    return { l: x - half, t, r: x + half, b: Math.max(y2, t + 10), top: t };
   }
   /** 书桌上“今日任务”便签在屏幕上占的长方形（CSS 像素）：任务条贴着它放 */
   noteRect(): { l: number; t: number; r: number; b: number } | null {

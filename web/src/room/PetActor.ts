@@ -153,20 +153,34 @@ export class PetActor {
     this.group.add(art.root);
   }
   /**
-   * 3D 模型看得见的部分（含毛、装扮）每个网格的包围球（世界坐标）：只算看得见的网格，不算地上的影子（平面）、
-   * 藏起来的上传形象卡片和插画。正交相机下球在屏幕上就是同样半径的圆，所以用它求屏幕上的最高点最准
-   * （测试 12-22 第 3 轮：整组算轴对齐包围盒，后面的角投上去偏高，3D 气泡尖角飘在头上 37～55 px）
+   * 3D 模型看得见的部分（含耳羽、装扮）在屏幕上的最高点（screenY 把世界坐标换成屏幕 y，ppu 每世界单位多少像素）。
+   * 只算看得见的网格，不算地上的影子（平面）、藏起来的上传形象卡片和插画。先用包围球（正交相机下投成同半径的圆）
+   * 排出可能最高的几个网格，再把它们的顶点投上去取真正的最高点
+   * （测试 12-22：轴对齐包围盒后面的角偏高 37～55 px；包围球在耳羽尖锥上又偏高约 5.5 px）
    */
-  modelSpheres(each: (center: THREE.Vector3, radius: number) => void) {
+  modelTop(screenY: (v: THREE.Vector3) => number, ppu: number) {
     const c = new THREE.Vector3();
+    const list: { m: THREE.Mesh; top: number }[] = [];
     this.pet.holder.updateMatrixWorld();
     this.pet.holder.traverseVisible((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh || m.geometry instanceof THREE.PlaneGeometry) return;
       if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
       const s = m.geometry.boundingSphere!;
-      each(c.copy(s.center).applyMatrix4(m.matrixWorld), s.radius * m.matrixWorld.getMaxScaleOnAxis());
+      list.push({ m, top: screenY(c.copy(s.center).applyMatrix4(m.matrixWorld)) - s.radius * m.matrixWorld.getMaxScaleOnAxis() * ppu });
     });
+    list.sort((a, b) => a.top - b.top);
+    let best = Infinity;
+    for (const { m, top } of list) {
+      if (top >= best) break;
+      const pos = m.geometry.getAttribute('position');
+      if (!pos || (m as THREE.InstancedMesh).isInstancedMesh) {
+        best = Math.min(best, top);
+        continue;
+      }
+      for (let i = 0; i < pos.count; i++) best = Math.min(best, screenY(c.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld)));
+    }
+    return best;
   }
   /** 手里的小道具（emoji） */
   setProp(p: string) {
@@ -735,6 +749,10 @@ export class PetActor {
   /** 插画卡片（测试用：找头 / 肚子 / 脚在屏幕上的位置） */
   get artCard() {
     return this.art?.ready ? this.art.card : null;
+  }
+  /** 插画看得见的最高点（耳羽尖）在图上的竖直位置 */
+  artEarV() {
+    return this.art?.ready ? this.art.earV() : null;
   }
   artFaceUV() {
     return this.art?.ready ? this.art.faceUV() : null;
