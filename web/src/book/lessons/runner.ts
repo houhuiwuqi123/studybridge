@@ -77,6 +77,8 @@ export function useRunner(
     voice: () => string;
     goSpread: (i: number, dir: 1 | -1) => Promise<void>;
     fx?: (kind: Fx) => void;
+    /** 这一课讲完后真的有作业页（没有就不说“最后做一做作业”） */
+    hasHomework?: () => boolean;
     /** 故事徽章演到了（最后一页最后一个 gain，真的演出来时；往回跳步补书包、⏭ 跳过都不算） */
     onBadge?: (a: { emoji: string; name: string }) => void;
   },
@@ -793,7 +795,7 @@ export function useRunner(
     const stop = idleWatch(
       () => {
         st.nudge = true;
-        if (lesson.homework.length) void say(GO_HOMEWORK);
+        if (opts.hasHomework ? opts.hasHomework() : lesson.homework.length > 0) void say(GO_HOMEWORK);
       },
       () => undefined,
     );
@@ -821,7 +823,8 @@ export function useRunner(
       st.phase = 'done';
       st.playing = false;
       await opts.goSpread(st.si, 1);
-      void say(lesson.subject === 'academy' ? '讲完啦！接下来做个小检查。' : '讲完啦！最后做一做作业，看看你都学会了没有。');
+      if (lesson.subject === 'academy') void say('讲完啦！接下来做个小检查。');
+      else if (opts.hasHomework ? opts.hasHomework() : lesson.homework.length > 0) void say('讲完啦！最后做一做作业，看看你都学会了没有。');
       return;
     }
     st.phase = 'idle';

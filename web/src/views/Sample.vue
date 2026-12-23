@@ -11,6 +11,7 @@
  * 图画书直达页（不用课本数据）：
  *   #/sample            样课《观察物体》，看翻书和插图效果
  *   #/sample?learned=1  同一节样课带上“今天我学会了”3 句（截图测纸条用；不带时纸条只说“故事讲完啦！”）
+ *   &nohw=1             去掉作业（测没作业的课：纸条按钮“完成”、不说“做一做作业”、徽章照样存）
  *   #/sample?stage=1    3D 纸艺舞台样课《我是中国人》（校园操场，2026-12-09）
  *   #/sample?story=12&t=令牌   预览后台生成的故事课（还没确认的要带后台签的限时令牌，后台「课程库」里点“预览”打开这里）
  * 正式入口还是课本里的那一课。朗读用孩子学习助手设置的声音（家长在「学习助手」里选，或录家人的声音）。
@@ -58,9 +59,8 @@ watch(
             return;
         }
         if (!id) {
-            lesson.value = route.query.learned
-                ? { ...observeLesson, learned: ['从前面、侧面、上面看，同一个东西样子不一样。', '站的地方不一样，看到的面也不一样。', '一个盒子，最多一下子看到三个面。'] }
-                : observeLesson;
+            const learned = ['从前面、侧面、上面看，同一个东西样子不一样。', '站的地方不一样，看到的面也不一样。', '一个盒子，最多一下子看到三个面。'];
+            lesson.value = { ...observeLesson, ...(route.query.learned ? { learned } : {}), ...(route.query.nohw ? { homework: [] } : {}) };
             return;
         }
         try {

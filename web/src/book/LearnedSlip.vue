@@ -21,12 +21,13 @@
                     :key="i"
                     type="button"
                     class="line"
+                    :disabled="f.step === 'read'"
                     :class="{ now: i === f.cur || i === replaying, done: i <= f.lit && i !== f.cur && i !== replaying, lit: i <= f.lit }"
                     @click="replay(i)"
                 >
                     <svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" /></svg>
                     <span class="txt">{{ ln }}</span>
-                    <span class="ear" aria-hidden="true">🔊</span>
+                    <span class="ear" :class="{ off: f.step === 'read' }" aria-hidden="true">🔊</span>
                 </button>
             </div>
             <footer v-if="f.badge && f.step !== 'read'" class="badge-row" :class="{ hung: f.hung, btn: f.step === 'button' }">
@@ -77,6 +78,8 @@ const talking = computed(() => !!st.say && st.phase === 'finish');
 const replaying = ref(-1);
 let replayTimer = 0;
 function replay(i: number) {
+    // 顺着读的时候不能点（和重听叠在一起、互相切断，产品 12-23）；读完才出 🔊、能点
+    if (f.value?.step === 'read') return;
     props.runner.replayLine(i);
     replaying.value = i;
     clearTimeout(replayTimer);
@@ -300,6 +303,12 @@ h2 {
     background: #f3e8d3;
     font-size: 17px;
     opacity: 0.5;
+}
+.line:disabled {
+    cursor: default;
+}
+.line .ear.off {
+    visibility: hidden;
 }
 .line.done {
     color: #3b2f2a;

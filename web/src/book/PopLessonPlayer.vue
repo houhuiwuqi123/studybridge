@@ -41,7 +41,7 @@
             <span v-else class="buddy-face">{{ buddy }}</span>
         </div>
         <!-- 故事讲完的纸条“今天我学会了”（打磨第 9 条）：纸条显示时书角助手藏起来，一屏只留一个助手 -->
-        <LearnedSlip :runner="runner" :buddy="buddy" :buddy-image="buddyImage" :picture="picture" :homework="homework && lesson.homework.length > 0" />
+        <LearnedSlip :runner="runner" :buddy="buddy" :buddy-image="buddyImage" :picture="picture" :homework="hasHomework" />
         <GotCard :item="runner.st.justGot" @close="runner.closeGot()" />
         <FxLayer ref="fxRef" />
         <LessonBar v-if="runner.st.lesson" :runner="runner" :avatar="picture ? '' : helper" :compact="picture" :float-say="picture && onLesson && !atHome" />
@@ -151,12 +151,16 @@ function playFx(kind: Fx) {
 }
 
 const kid = useKidStore();
+const hasHomework = computed(() => props.homework && props.lesson.homework.length > 0);
 const runner = useRunner(() => bookRef.value, {
     voice: () => props.voice,
     fx: playFx,
     // 故事徽章演到就存（课本的故事课；星辰学院不存），按孩子分开、同一课只存一枚
+    // 真的有作业页：纸条按钮“去做作业 / 完成”、翻过去说不说“最后做一做作业”都看它（产品 12-23）
+    hasHomework: () => hasHomework.value,
+    // 纸条上出了徽章就一定存（星辰学院以外的课都存，产品 12-23：没作业的课说“回到书屋就能看到”却没存）
     onBadge: (a) => {
-        if (props.homework) saveStoryBadge({ key: props.lesson.key, emoji: a.emoji, name: a.name, title: props.lesson.title, child: kid.childId });
+        if (props.lesson.subject !== 'academy') saveStoryBadge({ key: props.lesson.key, emoji: a.emoji, name: a.name, title: props.lesson.title, child: kid.childId });
     },
     goSpread: async (i, dir) => {
         if (!bookRef.value) return;
