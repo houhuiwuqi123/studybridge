@@ -17,6 +17,16 @@ server {
         try_files $uri $uri/ /index.html;
         add_header Cache-Control "no-cache";
     }
+    # 可选（架构师 D2）：书屋插画和助手配音文件名不带 hash，默认 no-cache 每次进书屋都要回来问一遍；缓存 7 天。
+    # 换图 / 换声音时要改文件名或加 ?v=，否则 iPad 上最多 7 天看到旧的。孩子端在后台网址 /kid/ 下，孩子端单独的站点（root 指到 web/dist）去掉 /kid 那两段即可
+    location ^~ /kid/room/ {
+        expires 7d;
+        add_header Cache-Control "public";
+    }
+    location ^~ /kid/helper-voice/ {
+        expires 7d;
+        add_header Cache-Control "public";
+    }
 
     # 接口（含组队房间的 WebSocket）
     location /admin/ {
