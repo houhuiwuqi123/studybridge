@@ -1,7 +1,7 @@
 <template>
     <div class="pop-player" @pointerdown.capture="onPointer" @pointerup.capture="unlockFx">
         <StageView v-if="stage" ref="bookRef" :scene="stage" :art="lesson.stageArt" :title="lesson.title" :sub="sub" @ready="openBook" @tap="onTap" @swipe="onSwipe" />
-        <Book v-else ref="bookRef" :cover-color="coverColor" :captions="captions" :picture="picture" :nudge-dir="runner.st.nudgeView" @open="openBook(-1)" @tap="onTap" @swipe="onSwipe">
+        <Book v-else ref="bookRef" :cover-color="coverColor" :captions="captions" :picture="picture" :nudge-dir="runner.st.nudgeView" :hush="!!runner.st.finish" @open="openBook(-1)" @tap="onTap" @swipe="onSwipe">
             <template #cover>
                 <div class="cover">
                     <div class="cover-stars">✦ ✧ ✦</div>

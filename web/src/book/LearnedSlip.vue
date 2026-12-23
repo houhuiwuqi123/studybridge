@@ -45,13 +45,13 @@
                 </div>
                 <transition name="slip-btn">
                     <button v-if="f.step === 'button'" type="button" class="paper-btn primary go" :class="{ nudge: st.nudge }" @click="runner.nextSpread()">
-                        {{ homework ? '✏️ 去做作业 ▶' : '✓ 完成' }}
+                        {{ homework ? '✏️ 去做作业 ▶' : '🏠 回书屋' }}
                     </button>
                 </transition>
             </footer>
             <footer v-else-if="f.step === 'button'" class="badge-row only-btn">
                 <button type="button" class="paper-btn primary go" :class="{ nudge: st.nudge }" @click="runner.nextSpread()">
-                    {{ homework ? '✏️ 去做作业 ▶' : '✓ 完成' }}
+                    {{ homework ? '✏️ 去做作业 ▶' : '🏠 回书屋' }}
                 </button>
             </footer>
         </section>
@@ -303,12 +303,21 @@ h2 {
     background: #f3e8d3;
     font-size: 17px;
     opacity: 0.5;
+    /* 句子读完三行 🔊 同时出（设计总监 第 2 轮） */
+    transition:
+        opacity 220ms var(--paper-up),
+        transform 220ms var(--paper-up);
 }
 .line:disabled {
     cursor: default;
 }
-.line .ear.off {
+.line .ear.off,
+.line.done .ear.off,
+.line.now .ear.off {
     visibility: hidden;
+    opacity: 0;
+    transform: scale(0.8);
+    transition: none;
 }
 .line.done {
     color: #3b2f2a;
@@ -464,6 +473,7 @@ h2 {
     }
 }
 .go {
+    min-width: 176px;
     min-height: 60px;
     padding: 0 30px;
     border-radius: 16px;
@@ -631,6 +641,10 @@ h2 {
     opacity: 0;
 }
 @media (prefers-reduced-motion: reduce) {
+    .line .ear {
+        transition: opacity 150ms linear;
+        transform: none;
+    }
     .slip-enter-from,
     .slip-leave-to {
         transform: translateX(-50%);

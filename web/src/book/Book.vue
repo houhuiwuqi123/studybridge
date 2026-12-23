@@ -1,7 +1,7 @@
 <template>
     <div ref="stageRef" class="stage" @pointerdown="onDown" @pointerup="onUp" @pointercancel="onUp">
         <!-- 能换角度看的跨页：点按钮换角度（不用手指拖着转书，拖动只用来翻页） -->
-        <div v-if="viewDirs.length && !closed" class="views" :class="{ top: picture }" data-hit>
+        <div v-if="viewDirs.length && !closed" class="views" :class="{ top: picture, hush }" data-hit>
              <button v-for="d in viewDirs" :key="d.label" :class="['vbtn', { on: d.dir && isNow(d.dir), nudge: !!d.dir && d.dir === nudgeDir }]" @click.stop="lookFrom(d.dir)">{{ d.label }}</button>
         </div>
         <div class="world" :style="{ transform: `translate(-50%, -50%) scale(${scale})` }">
@@ -65,7 +65,7 @@ import { PAGE_W, type Dir, type PageSpec, type PopItem, type Spread, type View }
  */
 /** captions：图画书的字（left 讲的话、right 要做的事、page 页码）；不给就不印 */
 /** picture：图画书（换角度的按钮固定在书的上方，不跟着字幕有没有跳来跳去） */
-const props = withDefaults(defineProps<{ coverColor?: string; captions?: { left: string; right: string; page?: string } | null; picture?: boolean; nudgeDir?: string }>(), {
+const props = withDefaults(defineProps<{ coverColor?: string; captions?: { left: string; right: string; page?: string } | null; picture?: boolean; nudgeDir?: string; /** 纸条盖在书上：看法按钮排淡掉、不能点（STYLE 14.1） */ hush?: boolean }>(), {
     coverColor: '#e8604c',
     captions: null,
     picture: false,
@@ -392,7 +392,12 @@ void props;
 @media (prefers-reduced-motion: reduce) {
     .vbtn.nudge { animation: none; }
 }
+.views.hush {
+    opacity: 0;
+    pointer-events: none;
+}
 .views {
+    transition: opacity 200ms ease-out;
     position: absolute;
     left: 50%;
     /* left: 50% 时盒子最宽只有一半屏幕，按钮会折行（“从前面 / 看”，测试 12-22）：按内容宽 */
