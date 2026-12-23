@@ -148,6 +148,8 @@ export class StageDirector {
       this.placed.set(id, { item: it, key: this.keyOf(it), home });
       fresh.push(id);
     }
+    // 布景淡掉要用的透明版着色器先编好（不然数一数开始时第一次淡掉会顿一下）
+    E.warmFade();
     if (instant) {
       if (!this.opened) for (const p of E.pieces) if (p.shown) p.h.reset(1);
       this.opened = true;

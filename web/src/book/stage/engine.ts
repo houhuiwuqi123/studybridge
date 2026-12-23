@@ -573,12 +573,54 @@ export class StageEngine {
       const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
       if (!m) return;
       for (const mat of Array.isArray(m) ? m : [m]) {
-        if (!mat.userData.fadeKeep) mat.userData.fadeKeep = { transparent: mat.transparent, opacity: mat.opacity };
-        const k = mat.userData.fadeKeep as { transparent: boolean; opacity: number };
-        mat.transparent = p.fade < 1 || k.transparent;
+        const k = this.fadeKeep(mat);
+        // transparent 真的变了才重建程序（原来没设 needsUpdate：着色器里还是 OPAQUE，淡掉其实没效果——架构师 12-23）
+        const t = p.fade < 1 || k.transparent;
+        if (mat.transparent !== t) {
+          mat.transparent = t;
+          mat.needsUpdate = true;
+        }
         mat.opacity = k.opacity * p.fade;
       }
     });
+  }
+  /** 记下材质原来的透明设置；双面的（纸片中间那层）透明时只画一遍，不拆正反两遍 */
+  private fadeKeep(mat: THREE.Material) {
+    if (!mat.userData.fadeKeep) {
+      mat.userData.fadeKeep = { transparent: mat.transparent, opacity: mat.opacity };
+      if (mat.side === THREE.DoubleSide) mat.forceSinglePass = true;
+    }
+    return mat.userData.fadeKeep as { transparent: boolean; opacity: number };
+  }
+  /**
+   * 布景的透明版着色器摆页时先编好（架构师 12-23：第一次淡掉时当场编译，主线程卡住——云端 12～16 s，iPad 估 0.1～0.3 s，
+   * 正好在数一数开始孩子要点的时候）。编好的程序缓存在材质上，之后真淡掉直接用；每个材质只做一次
+   */
+  warmFade() {
+    const back: THREE.Material[] = [];
+    for (const p of this.pieces) {
+      if (p.pick || !p.h.group.visible) continue;
+      p.node.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+        if (!m) return;
+        for (const mat of Array.isArray(m) ? m : [m]) {
+          if (mat.userData.fadeWarm) continue;
+          mat.userData.fadeWarm = true;
+          const k = this.fadeKeep(mat);
+          if (k.transparent || mat.transparent) continue;
+          mat.transparent = true;
+          mat.needsUpdate = true;
+          back.push(mat);
+        }
+      });
+    }
+    if (!back.length) return;
+    // 同步那部分把程序建好，链接状态在后台查；建完马上改回不透明（不克隆材质：dispose 会把程序一起删掉）
+    void this.renderer.compileAsync(this.scene, this.camera).catch(() => {});
+    for (const mat of back) {
+      mat.transparent = false;
+      mat.needsUpdate = true;
+    }
   }
   /** 提醒孩子看这几样：脚下一圈光，一闪一闪 */
   focus(ids: string[]) {
