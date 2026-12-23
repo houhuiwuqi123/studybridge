@@ -715,30 +715,61 @@ export class RoomScene {
    * 菜单盖住往外走、门口停点整只在画面里）。找不到就不动，直到助手换了地方再试（不每秒白算一遍）
    */
   private settleMiss: { x: number; z: number } | null = null;
+  /** 最近一次 petSettle 的结果（测试员记日志用）：busy 正忙 / ok 站得好 / moved 挪了 / near 菜单盖住时退一步挪到离开菜单的地方 / none 找不到 */
+  lastSettle = '';
   petSettle(avoid?: { l: number; t: number; r: number; b: number } | null) {
     const pet = this.pet;
-    // 正往大房子门口走（roomBound 但还没进屋）不管；在屋里的照样管
-    if (!pet || pet.busy || pet.inside || (pet.roomBound && !pet.inRoom) || this.moving) return false;
-    if (pet.inRoom && this.open < 0.95) return false;
+    if (!pet || pet.busy || pet.inside || (pet.roomBound && !pet.inRoom) || this.moving) return (this.lastSettle = 'busy'), false;
+    if (pet.inRoom && this.open < 0.95) return (this.lastSettle = 'busy'), false;
     const from = pet.where();
-    if (this.stopOk(from, avoid)) return false;
-    if (!avoid && this.settleMiss && Math.hypot(this.settleMiss.x - from.x, this.settleMiss.z - from.z) < 0.05) return false;
+    if (this.stopOk(from, avoid)) return (this.lastSettle = 'ok'), false;
+    if (!avoid && this.settleMiss && Math.hypot(this.settleMiss.x - from.x, this.settleMiss.z - from.z) < 0.05) return (this.lastSettle = 'none'), false;
     const rects = pet.inRoom ? this.blockers() : [];
     const away = pet.inRoom ? this.blockers(0.6) : [];
-    for (const d of [0.8, 1.2, 1.7, 2.3, 3]) {
+    // 菜单这种大框：半径 3 以内常找不到样样都合适的，找远一点；还找不到就退一步，只要走得到、离开菜单、在画面里（测试 12-23：菜单盖住不走开）
+    let near: { x: number; z: number } | null = null;
+    for (const d of avoid ? [0.8, 1.2, 1.7, 2.3, 3, 4, 5, 6] : [0.8, 1.2, 1.7, 2.3, 3]) {
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2;
         const to = { x: from.x + Math.cos(a) * d, z: from.z + Math.sin(a) * d };
         if (pet.inRoom && (!this.roomFree(to.x, to.z, away) || !this.roomPath(from, to, rects))) continue;
-        if (!this.stopOk(to, avoid)) continue;
+        if (!this.stopOk(to, avoid)) {
+          if (avoid && !near && this.clearOf(to, avoid)) near = to;
+          continue;
+        }
         if (pet.inRoom ? pet.roomWalk([to]) : pet.yardWalk(to)) {
           this.settleMiss = null;
+          this.lastSettle = 'moved';
           return true;
         }
       }
     }
+    if (near && (pet.inRoom ? pet.roomWalk([near]) : pet.yardWalk(near))) {
+      this.lastSettle = 'near';
+      return true;
+    }
     this.settleMiss = from;
+    this.lastSettle = 'none';
     return false;
+  }
+  /** 站在 to 时身体框离开 rect、整只在画面里（不管家具、名字牌） */
+  private clearOf(to: { x: number; z: number }, rect: { l: number; t: number; r: number; b: number }) {
+    const pet = this.pet;
+    if (!pet) return false;
+    const cam = this.camera;
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const ppu = r.height / ((cam.top - cam.bottom) / cam.zoom);
+    const page = (v: THREE.Vector3) => {
+      const p = v.project(cam);
+      return [r.left + ((p.x + 1) / 2) * r.width, r.top + ((1 - p.y) / 2) * r.height];
+    };
+    const y0 = pet.group.position.y;
+    const [fx, fy] = page(new THREE.Vector3(to.x, y0, to.z));
+    const [, hy] = page(new THREE.Vector3(to.x, y0 + pet.height, to.z));
+    const half = (pet.height * ppu * 0.75) / 2;
+    const b = { l: fx - half, r: fx + half, t: hy, b: fy };
+    if (b.l < r.left + 16 || b.r > r.right - 16 || b.t < r.top + 16 || b.b > r.bottom - 16) return false;
+    return b.r <= rect.l || b.l >= rect.r || b.b <= rect.t || b.t >= rect.b;
   }
   /** 每秒看一次：站着不动的助手站得不合适就挪（放下、落地、走到门口迎接之后都走这里） */
   private settleAt = 0;
@@ -1557,7 +1588,8 @@ export class RoomScene {
   private sortPet() {
     const pet = this.pet;
     const parts = pet?.artParts;
-    this.attachOrder(!!parts);
+    // 便签、灯罩和助手的先后：插画助手、3D 助手都要（测试 12-23：3D 助手站书桌旁，便签画在头上）
+    this.attachOrder(!!parts || !!pet?.plushRoot);
     if (!pet) return;
     if (!parts) return this.sortPlush(pet);
     const cam = this.camera;
