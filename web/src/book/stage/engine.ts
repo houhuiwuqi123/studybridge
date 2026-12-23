@@ -578,20 +578,21 @@ export class StageEngine {
   /**
    * 纸片在画面上占的框（CSS px）：x 中线、top 头顶、foot 脚底、hw 半宽。数字签、小手按它摆（设计总监 数一数第 1 轮）
    */
-  box(id: string): { x: number; top: number; foot: number; hw: number } | null {
+  box(id: string, hop = true): { x: number; top: number; foot: number; hw: number } | null {
     const p = this.byId.get(id);
     if (!p || !p.h.group.visible) return null;
     const pos = p.h.group.position;
     const up = Math.max(0, p.h.p);
-    this.v.set(pos.x, pos.y + p.hopY, pos.z).project(this.camera);
+    const hy = hop ? p.hopY : 0;
+    this.v.set(pos.x, pos.y + hy, pos.z).project(this.camera);
     if (this.v.z > 1) return null;
     const x = ((this.v.x + 1) / 2) * this.cw;
     const foot = ((1 - this.v.y) / 2) * this.ch;
-    this.v.set(pos.x, pos.y + p.height * up + p.hopY, pos.z).project(this.camera);
+    this.v.set(pos.x, pos.y + p.height * up + hy, pos.z).project(this.camera);
     const top = ((1 - this.v.y) / 2) * this.ch;
     // 半宽：沿镜头的右方向挪 halfW 投过去
     this._r.setFromMatrixColumn(this.camera.matrixWorld, 0).multiplyScalar(p.halfW);
-    this.v.set(pos.x + this._r.x, pos.y + p.hopY, pos.z + this._r.z).project(this.camera);
+    this.v.set(pos.x + this._r.x, pos.y + hy, pos.z + this._r.z).project(this.camera);
     const hw = Math.abs(((this.v.x + 1) / 2) * this.cw - x);
     return { x, top, foot, hw };
   }

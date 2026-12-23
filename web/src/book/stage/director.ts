@@ -237,8 +237,8 @@ export class StageDirector {
     this.engine.fadeCover(ids, instant);
   }
   /** 纸片在画面上的框（头顶、脚底、半宽，CSS px） */
-  box(id: string) {
-    return this.engine.box(id);
+  box(id: string, hop = true) {
+    return this.engine.box(id, hop);
   }
   /** 能点的纸片 id（点在空地上返回 null） */
   pick(clientX: number, clientY: number) {

@@ -257,6 +257,11 @@ type Dir = keyof typeof HAND;
  * 小手放哪（设计总监 数一数第 1 轮）：默认头上（指尖离头顶 5），碰到别的纸片、数字签、字幕、屏幕边就放脚下，
  * 再不行放左边、右边；都碰就回头上。小手不盖别的纸片和数字签
  */
+/** 一次提醒里小手朝哪边：选定了就不换，除非那边被挡住（测试 12-24：纸片跳起来时一帧头上一帧脚下） */
+const handDir = new Map<string, Dir>();
+watch(focus, (ids) => {
+    for (const k of [...handDir.keys()]) if (!ids.includes(k)) handDir.delete(k);
+});
 function handAt(id: string, b: Box, others: Rect[], W: number, H: number): { dir: Dir; x: number; y: number } {
     const mid = (b.top + b.foot) / 2;
     const S = 44;
@@ -267,13 +272,11 @@ function handAt(id: string, b: Box, others: Rect[], W: number, H: number): { dir
         { dir: 'left', x: b.x - b.hw - 5, y: mid, r: { l: b.x - b.hw - 5 - S - 8, r: b.x - b.hw - 5, t: mid - S / 2, b: mid + S / 2 } },
         { dir: 'right', x: b.x + b.hw + 5, y: mid, r: { l: b.x + b.hw + 5, r: b.x + b.hw + 5 + S + 8, t: mid - S / 2, b: mid + S / 2 } },
     ];
-    void id;
-    for (const c of tries) {
-        if (c.r.l < 8 || c.r.t < 8 || c.r.r > W - 8 || c.r.b > H - 8) continue;
-        if (others.some((o) => meet(o, c.r))) continue;
-        return c;
-    }
-    return tries[0];
+    const ok = (c: (typeof tries)[number]) => !(c.r.l < 8 || c.r.t < 8 || c.r.r > W - 8 || c.r.b > H - 8) && !others.some((o) => meet(o, c.r));
+    const keep = tries.find((c) => c.dir === handDir.get(id));
+    const pick = keep && ok(keep) ? keep : (tries.find(ok) ?? tries[0]);
+    handDir.set(id, pick.dir);
+    return pick;
 }
 function placeMarks() {
     const host = hostRef.value;
@@ -309,10 +312,18 @@ function placeMarks() {
         els.forEach((el, i) => {
             if (el.dataset.cls !== 'point') return;
             const id = el.dataset.at || '';
-            const b = boxOf(id);
+            // 小手按纸片没跳时的位置摆（跳起来时不跟着换边、不压到花上）
+            const b = d.box(id, false);
             if (!b) return;
-            const near = ids.filter((x) => x !== id).map(boxOf).filter((x): x is Box => !!x).map(boxRect);
-            at[i] = handAt(id, b, [...others, ...near], host.clientWidth, host.clientHeight);
+            const near = ids
+                .filter((x) => x !== id)
+                .map((x) => d.box(x, false))
+                .filter((x): x is Box => !!x)
+                .map(boxRect);
+            const h = handAt(id, b, [...others, ...near], host.clientWidth, host.clientHeight);
+            // 边按没跳时选，位置跟着纸片一起跳
+            const now = boxOf(id);
+            at[i] = now ? { ...h, y: h.y + (h.dir === 'down' ? now.foot - b.foot : now.top - b.top) } : h;
         });
     }
     els.forEach((el, i) => {
