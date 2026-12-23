@@ -11,7 +11,8 @@ tools: Read, Glob, Grep, Write, Edit, Bash
 - **UI 设计总监（ui-director）**：管“长什么样”，写 `web/STYLE.md`，评审素材和截图。
 - **产品设计师（product-designer）**：管“做什么、怎么玩、怎么讲”，写 `web/PRODUCT.md` 和 `art-work/product/`。
 - **测试员（tester）**：把要测的情况写进 web/test/plan.json，GitHub Actions 推送后在云端截图（2026-12-22 起不用 box），报告在 `art-work/review/test-*.md`，截图在 `art-work/review/shots/`。
-- **开发（主 Claude）**：改代码、出素材（Claude in Chrome 指挥 ChatGPT）、提交推送、调度上面三个角色。
+- **技术架构师（architect）**：2026-12-23 用户新设，管技术选型、后端稳定省资源、页面加载快不卡，写 `web/ARCH.md`，报告在 `art-work/review/arch-*.md`。加依赖 / 新服务 / 新接口 / 新表前和上线前要过它这关。
+- **开发（主 Claude）**：改代码、出素材（Claude in Chrome 指挥 ChatGPT）、提交推送、调度上面四个角色。
 - 他们的报告和结论都交给你过目；你据此更新看板、定下一步。
 
 ## 你拍板的
