@@ -569,34 +569,39 @@ export class StageEngine {
   project(id: string, k = 1.05): { x: number; y: number } | null {
     const p = this.byId.get(id);
     if (!p || !p.h.group.visible) return null;
-    const pos = p.h.group.position;
-    this.v.set(pos.x, pos.y + p.height * k * Math.max(0, p.h.p) + p.hopY, pos.z).project(this.camera);
+    // 纸片自己坐标里 (0, 高 × k, 0) 换到世界：立起程度、风吹的歪、往后靠、跳都算在里面（原来按 h.p 乘高，布景的 h.p 是 0、跳的高度还多算了一遍）
+    p.node.localToWorld(this.v.set(0, p.height * k, 0)).project(this.camera);
     if (this.v.z > 1) return null;
     // 用 resize 时记下的画布大小（每帧每个标记都读 clientWidth 会和写样式交替、逼浏览器重排，架构师 12-23）
     return { x: ((this.v.x + 1) / 2) * this.cw, y: ((1 - this.v.y) / 2) * this.ch };
   }
+
   /**
    * 纸片在画面上占的框（CSS px）：x 中线、top 头顶、foot 脚底、hw 半宽。数字签、小手按它摆（设计总监 数一数第 1 轮）
    */
   box(id: string, hop = true): { x: number; top: number; foot: number; hw: number } | null {
     const p = this.byId.get(id);
     if (!p || !p.h.group.visible) return null;
-    const pos = p.h.group.position;
-    const up = Math.max(0, p.h.p);
-    const hy = hop ? p.hopY : 0;
-    this.v.set(pos.x, pos.y + hy, pos.z).project(this.camera);
+    // 脚底、头顶都按纸片现在真的样子（立起程度、歪、跳）换到世界；hop = false 去掉跳的高度（小手按没跳时选边）
+    const dy = hop ? 0 : -p.hopY;
+    p.node.localToWorld(this._f.set(0, 0, 0));
+    this._f.y += dy;
+    this.v.copy(this._f).project(this.camera);
     if (this.v.z > 1) return null;
     const x = ((this.v.x + 1) / 2) * this.cw;
     const foot = ((1 - this.v.y) / 2) * this.ch;
-    this.v.set(pos.x, pos.y + p.height * up + hy, pos.z).project(this.camera);
-    const top = ((1 - this.v.y) / 2) * this.ch;
+    p.node.localToWorld(this.v.set(0, p.height, 0));
+    this.v.y += dy;
+    this.v.project(this.camera);
+    const top = Math.min(foot, ((1 - this.v.y) / 2) * this.ch);
     // 半宽：沿镜头的右方向挪 halfW 投过去
     this._r.setFromMatrixColumn(this.camera.matrixWorld, 0).multiplyScalar(p.halfW);
-    this.v.set(pos.x + this._r.x, pos.y + hy, pos.z + this._r.z).project(this.camera);
+    this.v.copy(this._f).add(this._r).project(this.camera);
     const hw = Math.abs(((this.v.x + 1) / 2) * this.cw - x);
     return { x, top, foot, hw };
   }
   private _r = new THREE.Vector3();
+  private _f = new THREE.Vector3();
   /** (x, z) 在不在某个镜头的画面里（margin 留边，y 按多高的东西算）：只在看得到的地方摆东西 */
   inView(x: number, z: number, m = 0.12, y = 1) {
     return this.refCams.some((c) => {
