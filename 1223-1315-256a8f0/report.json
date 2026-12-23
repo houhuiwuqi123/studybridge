@@ -1,0 +1,881 @@
+[
+  {
+    "name": "room-out-day",
+    "ms": 32977,
+    "url": "http://127.0.0.1:5190/#/",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "room-day",
+    "ms": 34869,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "room-dusk",
+    "ms": 38789,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "room-night",
+    "ms": 34428,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "room-summer-day",
+    "ms": 34514,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "pet-shelf",
+    "ms": 38172,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "pet-desk-side",
+    "ms": 38569,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "pet-front",
+    "ms": 42706,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "lesson-cover-resume",
+    "ms": 7657,
+    "url": "http://127.0.0.1:5190/#/sample",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "lesson-cover-learned",
+    "ms": 3132,
+    "url": "http://127.0.0.1:5190/#/sample",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "lesson-cover-learned-5s",
+    "ms": 7451,
+    "url": "http://127.0.0.1:5190/#/sample",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "room-day-walkin",
+    "ms": 55965,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "pet-front-dusk",
+    "ms": 38487,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "room-in-direct",
+    "ms": 33720,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "pet-front-night",
+    "ms": 38402,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-desk",
+    "ms": 28573,
+    "url": "http://127.0.0.1:5190/#/course/book",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-bookshelf",
+    "ms": 32563,
+    "url": "http://127.0.0.1:5190/#/story/hall",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-telescope",
+    "ms": 36600,
+    "url": "http://127.0.0.1:5190/#/lab/hall",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-tv",
+    "ms": 36556,
+    "url": "http://127.0.0.1:5190/#/video/hall",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-chest",
+    "ms": 28391,
+    "url": "http://127.0.0.1:5190/#/english/words",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-honor",
+    "ms": 42842,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-works",
+    "ms": 38617,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "works-2",
+    "ms": 38991,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "works-4-night",
+    "ms": 43390,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "lesson-ask-reading",
+    "ms": 22393,
+    "url": "http://127.0.0.1:5190/#/sample",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently"
+    ]
+  },
+  {
+    "name": "lesson-ask-after",
+    "ms": 39674,
+    "url": "http://127.0.0.1:5190/#/sample",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently"
+    ]
+  },
+  {
+    "name": "lesson-homework",
+    "ms": 24673,
+    "url": "http://127.0.0.1:5190/#/sample",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently"
+    ]
+  },
+  {
+    "name": "lesson-homework-picked",
+    "ms": 24577,
+    "url": "http://127.0.0.1:5190/#/sample",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently"
+    ]
+  },
+  {
+    "name": "tap-desk-top",
+    "ms": 36869,
+    "url": "http://127.0.0.1:5190/#/course/book",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-desk-books",
+    "ms": 32838,
+    "url": "http://127.0.0.1:5190/#/course/book",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-desk-drawer",
+    "ms": 29239,
+    "url": "http://127.0.0.1:5190/#/course/book",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-desk-note",
+    "ms": 33717,
+    "url": "http://127.0.0.1:5190/#/study/space",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "tap-desk-note-hold",
+    "ms": 39224,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:strip {\"cls\":\"task-strip anchored strip-enter-from strip-enter-active\",\"vis\":\"visible\",\"op\":\"0\",\"r\":[461,170,260,96]}"
+    ]
+  },
+  {
+    "name": "tap-note-then-away",
+    "ms": 51777,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "finish-reading",
+    "ms": 28844,
+    "url": "http://127.0.0.1:5190/#/sample?learned=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:gain-step 7/8",
+      "warn: T:wait ok 6.3s __lesson.st.phase === 'finish'",
+      "warn: T:start {\"phase\":\"finish\",\"si\":2,\"k\":8,\"say\":\"今天我学会了！\",\"nudge\":false,\"muted\":false,\"f\":{\"lit\":-1,\"step\":\"read\",\"hung\":false,\"badge\":{\"emoji\":\"🏅\",\"name\":\"小小观察家\"},\"n\":3},\"title\":\"今天我学会了\",\"lines\":[\"\",\"\",\"\"],\"tight\":false,\"hit\":false,\"hand\":false,\"ring\":false,\"tag\":false,\"go\":null,\"sign\":false,\"ghost\":false,\"buddy\":false,\"endBar\":false,\"store\":[{\"key\":\"sample:observe\",\"emoji\":\"🏅\",\"name\":\"小小观察家\",\"title\":\"观察物体\",\"child\":0,\"at\":1798001131485}]}",
+      "warn: T:wait ok 6.1s __lesson.st.finish.lit >= 1",
+      "warn: T:reading {\"phase\":\"finish\",\"si\":2,\"k\":8,\"say\":\"站的地方不一样，看到的面也不一样。\",\"nudge\":false,\"muted\":false,\"f\":{\"lit\":1,\"step\":\"read\",\"hung\":false,\"badge\":{\"emoji\":\"🏅\",\"name\":\"小小观察家\"},\"n\":3},\"title\":\"今天我学会了\",\"lines\":[\"done lit\",\"now lit\",\"\"],\"tight\":false,\"hit\":false,\"hand\":false,\"ring\":false,\"tag\":false,\"go\":null,\"sign\":false,\"ghost\":false,\"buddy\":false,\"endBar\":false,\"store\":[{\"key\":\"sample:observe\",\"emoji\":\"🏅\",\"name\":\"小小观察家\",\"title\":\"观察物体\",\"child\":0,\"at\":1798001131485}]}",
+      "warn: T:geo-reading {\"vp\":[1180,820],\"slip\":[300,276,580,324],\"bar\":[948,12,218,64],\"lines\":[82,56,56],\"hit\":null,\"go\":null,\"sign\":null,\"scroll\":[324,324],\"font\":\"22px\"}"
+    ]
+  },
+  {
+    "name": "finish-badge",
+    "ms": 36775,
+    "url": "http://127.0.0.1:5190/#/sample?learned=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:gain-step 7/8",
+      "warn: T:wait ok 6.3s __lesson.st.phase === 'finish'",
+      "warn: T:tl 0.1s lit -1 read | 今天我学会了！",
+      "warn: T:tl 1.4s lit 0 read | 从前面、侧面、上面看，同一个东西样子不一样。",
+      "warn: T:tl 6.1s lit 1 read | 站的地方不一样，看到的面也不一样。",
+      "warn: T:tl 9.8s lit 2 read | 一个盒子，最多一下子看到三个面。",
+      "warn: T:tl 13.3s lit 2 badge | 点一下徽章，把它挂到书屋的荣誉墙上！",
+      "warn: T:badge {\"phase\":\"finish\",\"si\":2,\"k\":8,\"say\":\"点一下徽章，把它挂到书屋的荣誉墙上！\",\"nudge\":false,\"muted\":false,\"f\":{\"lit\":2,\"step\":\"badge\",\"hung\":false,\"badge\":{\"emoji\":\"🏅\",\"name\":\"小小观察家\"},\"n\":3},\"title\":\"今天我学会了\",\"lines\":[\"done lit\",\"done lit\",\"now done lit\"],\"tight\":false,\"hit\":true,\"hand\":true,\"ring\":false,\"tag\":false,\"go\":null,\"sign\":false,\"ghost\":false,\"buddy\":false,\"endBar\":false,\"store\":[{\"key\":\"sample:observe\",\"emoji\":\"🏅\",\"name\":\"小小观察家\",\"title\":\"观察物体\",\"child\":0,\"at\":1798001160718}]}",
+      "warn: T:hit {\"inside\":true,\"el\":\"text.null\",\"box\":[433,535,112,120]}",
+      "warn: T:geo-badge {\"vp\":[1180,820],\"slip\":[300,199,580,478],\"bar\":[948,12,218,64],\"lines\":[82,56,56],\"hit\":[433,535,112,120],\"go\":null,\"sign\":null,\"scroll\":[480,478],\"font\":\"22px\"}"
+    ]
+  },
+  {
+    "name": "finish-fly",
+    "ms": 37069,
+    "url": "http://127.0.0.1:5190/#/sample?learned=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:gain-step 7/8",
+      "warn: T:wait ok 6.3s __lesson.st.phase === 'finish'",
+      "warn: T:wait ok 13.3s __lesson.st.finish.step === 'badge'",
+      "warn: T:hit {\"inside\":true,\"el\":\"text.null\",\"box\":[432,532,114,122]}",
+      "warn: T:fly {\"phase\":\"finish\",\"si\":2,\"k\":8,\"say\":\"挂好啦！回到书屋就能看到它。\",\"nudge\":false,\"muted\":false,\"f\":{\"lit\":2,\"step\":\"badge\",\"hung\":true,\"badge\":{\"emoji\":\"🏅\",\"name\":\"小小观察家\"},\"n\":3},\"title\":\"今天我学会了\",\"lines\":[\"done lit\",\"done lit\",\"now done lit\"],\"tight\":false,\"hit\":false,\"hand\":false,\"ring\":true,\"tag\":true,\"go\":null,\"sign\":true,\"ghost\":false,\"buddy\":false,\"endBar\":false,\"store\":[{\"key\":\"sample:observe\",\"emoji\":\"🏅\",\"name\":\"小小观察家\",\"title\":\"观察物体\",\"child\":0,\"at\":1798001197649}]}",
+      "warn: T:geo-fly {\"vp\":[1180,820],\"slip\":[300,208,580,460],\"bar\":[948,12,218,64],\"lines\":[82,56,56],\"hit\":null,\"go\":null,\"sign\":[8,66,158,48],\"scroll\":[460,460],\"font\":\"22px\"}"
+    ]
+  },
+  {
+    "name": "finish-hung",
+    "ms": 40278,
+    "url": "http://127.0.0.1:5190/#/sample?learned=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:gain-step 7/8",
+      "warn: T:wait ok 6.4s __lesson.st.phase === 'finish'",
+      "warn: T:wait ok 13.2s __lesson.st.finish.step === 'badge'",
+      "warn: T:wait ok 2.8s __lesson.st.finish.step === 'button'",
+      "warn: T:hung {\"phase\":\"finish\",\"si\":2,\"k\":8,\"say\":\"挂好啦！回到书屋就能看到它。\",\"nudge\":false,\"muted\":false,\"f\":{\"lit\":2,\"step\":\"button\",\"hung\":true,\"badge\":{\"emoji\":\"🏅\",\"name\":\"小小观察家\"},\"n\":3},\"title\":\"今天我学会了\",\"lines\":[\"done lit\",\"done lit\",\"now done lit\"],\"tight\":false,\"hit\":false,\"hand\":false,\"ring\":true,\"tag\":true,\"go\":\"✏️ 去做作业 ▶\",\"sign\":false,\"ghost\":false,\"buddy\":false,\"endBar\":false,\"store\":[{\"key\":\"sample:observe\",\"emoji\":\"🏅\",\"name\":\"小小观察家\",\"title\":\"观察物体\",\"child\":0,\"at\":1798001235032}]}",
+      "warn: T:geo-hung {\"vp\":[1180,820],\"slip\":[300,208,580,460],\"bar\":[948,12,218,64],\"lines\":[82,56,56],\"hit\":null,\"go\":[646,565,208,60],\"sign\":null,\"scroll\":[460,460],\"font\":\"22px\"}"
+    ]
+  },
+  {
+    "name": "finish-auto",
+    "ms": 59448,
+    "url": "http://127.0.0.1:5190/#/sample?learned=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:gain-step 7/8",
+      "warn: T:wait ok 6.3s __lesson.st.phase === 'finish'",
+      "warn: T:wait ok 13.3s __lesson.st.finish.step === 'badge'",
+      "warn: T:badge {\"phase\":\"finish\",\"si\":2,\"k\":8,\"say\":\"点一下徽章，把它挂到书屋的荣誉墙上！\",\"nudge\":false,\"muted\":false,\"f\":{\"lit\":2,\"step\":\"badge\",\"hung\":false,\"badge\":{\"emoji\":\"🏅\",\"name\":\"小小观察家\"},\"n\":3},\"title\":\"今天我学会了\",\"lines\":[\"done lit\",\"done lit\",\"now done lit\"],\"tight\":false,\"hit\":true,\"hand\":true,\"ring\":false,\"tag\":false,\"go\":null,\"sign\":false,\"ghost\":false,\"buddy\":false,\"endBar\":false,\"store\":[{\"key\":\"sample:observe\",\"emoji\":\"🏅\",\"name\":\"小小观察家\",\"title\":\"观察物体\",\"child\":0,\"at\":1798001275350}]}",
+      "warn: T:wait ok 8.0s __lesson.st.nudge",
+      "warn: T:nudge {\"phase\":\"finish\",\"si\":2,\"k\":8,\"say\":\"点一下徽章，把它挂到书屋的荣誉墙上！\",\"nudge\":true,\"muted\":false,\"f\":{\"lit\":2,\"step\":\"badge\",\"hung\":false,\"badge\":{\"emoji\":\"🏅\",\"name\":\"小小观察家\"},\"n\":3},\"title\":\"今天我学会了\",\"lines\":[\"done lit\",\"done lit\",\"now done lit\"],\"tight\":false,\"hit\":true,\"hand\":true,\"ring\":false,\"tag\":false,\"go\":null,\"sign\":false,\"ghost\":false,\"buddy\":false,\"endBar\":false,\"store\":[{\"key\":\"sample:observe\",\"emoji\":\"🏅\",\"name\":\"小小观察家\",\"title\":\"观察物体\",\"child\":0,\"at\":1798001275350}]}",
+      "warn: T:wait ok 12.0s __lesson.st.finish.hung",
+      "warn: T:auto-hung {\"phase\":\"finish\",\"si\":2,\"k\":8,\"say\":\"挂好啦！回到书屋就能看到它。\",\"nudge\":false,\"muted\":false,\"f\":{\"lit\":2,\"step\":\"badge\",\"hung\":true,\"badge\":{\"emoji\":\"🏅\",\"name\":\"小小观察家\"},\"n\":3},\"title\":\"今天我学会了\",\"lines\":[\"done lit\",\"done lit\",\"now done lit\"],\"tight\":false,\"hit\":false,\"hand\":false,\"ring\":true,\"tag\":true,\"go\":null,\"sign\":true,\"ghost\":false,\"buddy\":false,\"endBar\":false,\"store\":[{\"key\":\"sample:observe\",\"emoji\":\"🏅\",\"name\":\"小小观察家\",\"title\":\"观察物体\",\"child\":0,\"at\":1798001275350}]}",
+      "warn: T:wait ok 2.8s __lesson.st.finish.step === 'button'",
+      "warn: T:auto-button {\"phase\":\"finish\",\"si\":2,\"k\":8,\"say\":\"挂好啦！回到书屋就能看到它。\",\"nudge\":false,\"muted\":false,\"f\":{\"lit\":2,\"step\":\"button\",\"hung\":true,\"badge\":{\"emoji\":\"🏅\",\"name\":\"小小观察家\"},\"n\":3},\"title\":\"今天我学会了\",\"lines\":[\"done lit\",\"done lit\",\"now done lit\"],\"tight\":false,\"hit\":false,\"hand\":false,\"ring\":true,\"tag\":true,\"go\":\"✏️ 去做作业 ▶\",\"sign\":false,\"ghost\":false,\"buddy\":false,\"endBar\":false,\"store\":[{\"key\":\"sample:observe\",\"emoji\":\"🏅\",\"name\":\"小小观察家\",\"title\":\"观察物体\",\"child\":0,\"at\":1798001275350}]}"
+    ]
+  },
+  {
+    "name": "finish-nolearned",
+    "ms": 24586,
+    "url": "http://127.0.0.1:5190/#/sample",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:gain-step 7/8",
+      "warn: T:wait ok 6.3s __lesson.st.phase === 'finish'",
+      "warn: T:start {\"phase\":\"finish\",\"si\":2,\"k\":8,\"say\":\"故事讲完啦！\",\"nudge\":false,\"muted\":false,\"f\":{\"lit\":-1,\"step\":\"read\",\"hung\":false,\"badge\":{\"emoji\":\"🏅\",\"name\":\"小小观察家\"},\"n\":0},\"title\":\"故事讲完啦\",\"lines\":[],\"tight\":false,\"hit\":false,\"hand\":false,\"ring\":false,\"tag\":false,\"go\":null,\"sign\":false,\"ghost\":false,\"buddy\":false,\"endBar\":false,\"store\":[{\"key\":\"sample:observe\",\"emoji\":\"🏅\",\"name\":\"小小观察家\",\"title\":\"观察物体\",\"child\":0,\"at\":1798001334978}]}",
+      "warn: T:wait ok 1.2s __lesson.st.finish.step === 'badge'",
+      "warn: T:badge {\"phase\":\"finish\",\"si\":2,\"k\":8,\"say\":\"点一下徽章，把它挂到书屋的荣誉墙上！\",\"nudge\":false,\"muted\":false,\"f\":{\"lit\":-1,\"step\":\"badge\",\"hung\":false,\"badge\":{\"emoji\":\"🏅\",\"name\":\"小小观察家\"},\"n\":0},\"title\":\"故事讲完啦\",\"lines\":[],\"tight\":false,\"hit\":true,\"hand\":true,\"ring\":false,\"tag\":false,\"go\":null,\"sign\":false,\"ghost\":false,\"buddy\":false,\"endBar\":false,\"store\":[{\"key\":\"sample:observe\",\"emoji\":\"🏅\",\"name\":\"小小观察家\",\"title\":\"观察物体\",\"child\":0,\"at\":1798001334978}]}",
+      "warn: T:geo-nolearned {\"vp\":[1180,820],\"slip\":[300,311,580,254],\"bar\":[948,12,218,64],\"lines\":[],\"hit\":[433,423,112,120],\"go\":null,\"sign\":null,\"scroll\":[256,254],\"font\":null}"
+    ]
+  },
+  {
+    "name": "finish-skip",
+    "ms": 19233,
+    "url": "http://127.0.0.1:5190/#/sample?learned=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:gain-step 7/8",
+      "warn: T:wait ok 0.1s __lesson.st.phase === 'finish'",
+      "warn: T:gain-skipped {\"phase\":\"finish\",\"si\":2,\"k\":8,\"say\":\"今天我学会了！\",\"nudge\":false,\"muted\":false,\"f\":{\"lit\":-1,\"step\":\"read\",\"hung\":false,\"badge\":null,\"n\":3},\"title\":\"今天我学会了\",\"lines\":[\"\",\"\",\"\"],\"tight\":false,\"hit\":false,\"hand\":false,\"ring\":false,\"tag\":false,\"go\":null,\"sign\":false,\"ghost\":false,\"buddy\":false,\"endBar\":false,\"store\":null}",
+      "warn: T:wait ok 1.3s __lesson.st.finish.lit >= 0",
+      "warn: T:skip {\"phase\":\"finish\",\"si\":2,\"k\":8,\"say\":\"从前面、侧面、上面看，同一个东西样子不一样。\",\"nudge\":false,\"muted\":false,\"f\":{\"lit\":2,\"step\":\"button\",\"hung\":false,\"badge\":null,\"n\":3},\"title\":\"今天我学会了\",\"lines\":[\"done lit\",\"done lit\",\"now done lit\"],\"tight\":false,\"hit\":false,\"hand\":false,\"ring\":false,\"tag\":false,\"go\":\"✏️ 去做作业 ▶\",\"sign\":false,\"ghost\":false,\"buddy\":false,\"endBar\":false,\"store\":null}"
+    ]
+  },
+  {
+    "name": "finish-reduced",
+    "ms": 36509,
+    "url": "http://127.0.0.1:5190/#/sample?learned=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:reduced true",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:gain-step 7/8",
+      "warn: T:wait ok 6.3s __lesson.st.phase === 'finish'",
+      "warn: T:wait ok 13.3s __lesson.st.finish.step === 'badge'",
+      "warn: T:reduced-badge {\"phase\":\"finish\",\"si\":2,\"k\":8,\"say\":\"点一下徽章，把它挂到书屋的荣誉墙上！\",\"nudge\":false,\"muted\":false,\"f\":{\"lit\":2,\"step\":\"badge\",\"hung\":false,\"badge\":{\"emoji\":\"🏅\",\"name\":\"小小观察家\"},\"n\":3},\"title\":\"今天我学会了\",\"lines\":[\"done lit\",\"done lit\",\"now done lit\"],\"tight\":false,\"hit\":true,\"hand\":true,\"ring\":false,\"tag\":false,\"go\":null,\"sign\":false,\"ghost\":false,\"buddy\":false,\"endBar\":false,\"store\":[{\"key\":\"sample:observe\",\"emoji\":\"🏅\",\"name\":\"小小观察家\",\"title\":\"观察物体\",\"child\":0,\"at\":1798001379064}]}",
+      "warn: T:anim {\"hit\":[\"none\",\"1e-05s\",\"rgb(245, 197, 66) 0px 0px 0px 3px\"],\"hand\":[\"none\",\"1e-05s\",\"none\"],\"face\":[\"none\",\"1e-05s\",\"rgb(255, 250, 240) 0px 0px 0px 2px inset\"],\"star\":[\"none\",\"1e-05s\",\"none\"],\"tag\":null,\"go\":null,\"sign\":null,\"ghost\":false,\"spark\":0}"
+    ]
+  },
+  {
+    "name": "finish-reduced-hung",
+    "ms": 42133,
+    "url": "http://127.0.0.1:5190/#/sample?learned=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:reduced true",
+      "warn: T:muted true",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:gain-step 7/8",
+      "warn: T:wait ok 6.4s __lesson.st.phase === 'finish'",
+      "warn: T:tl 0.1s lit -1 read | 今天我学会了！",
+      "warn: T:tl 1.9s lit 0 read | 从前面、侧面、上面看，同一个东西样子不一样。",
+      "warn: T:tl 6.8s lit 1 read | 站的地方不一样，看到的面也不一样。",
+      "warn: T:tl 10.8s lit 2 read | 一个盒子，最多一下子看到三个面。",
+      "warn: T:tl 14.6s lit 2 badge | 点一下徽章，把它挂到书屋的荣誉墙上！",
+      "warn: T:anim {\"hit\":null,\"hand\":null,\"face\":[\"none\",\"1e-05s\",\"rgb(255, 250, 240) 0px 0px 0px 2px inset\"],\"star\":[\"none\",\"1e-05s\",\"none\"],\"tag\":[\"none\",\"1e-05s\",\"none\"],\"go\":null,\"sign\":[\"none\",\"1e-05s\",\"rgb(227, 211, 182) 0px 2px 0px 0px, rgba(80, 55, 30, 0.18) 0px 4px 10px 0px\"],\"ghost\":false,\"spark\":0}",
+      "warn: T:reduced-click {\"phase\":\"finish\",\"si\":2,\"k\":8,\"say\":\"挂好啦！回到书屋就能看到它。\",\"nudge\":false,\"muted\":true,\"f\":{\"lit\":2,\"step\":\"badge\",\"hung\":true,\"badge\":{\"emoji\":\"🏅\",\"name\":\"小小观察家\"},\"n\":3},\"title\":\"今天我学会了\",\"lines\":[\"done lit\",\"done lit\",\"now done lit\"],\"tight\":false,\"hit\":false,\"hand\":false,\"ring\":true,\"tag\":true,\"go\":null,\"sign\":true,\"ghost\":false,\"buddy\":false,\"endBar\":false,\"store\":[{\"key\":\"sample:observe\",\"emoji\":\"🏅\",\"name\":\"小小观察家\",\"title\":\"观察物体\",\"child\":0,\"at\":1798001416231}]}",
+      "warn: T:wait ok 2.8s __lesson.st.finish.step === 'button'",
+      "warn: T:reduced-hung {\"phase\":\"finish\",\"si\":2,\"k\":8,\"say\":\"挂好啦！回到书屋就能看到它。\",\"nudge\":false,\"muted\":true,\"f\":{\"lit\":2,\"step\":\"button\",\"hung\":true,\"badge\":{\"emoji\":\"🏅\",\"name\":\"小小观察家\"},\"n\":3},\"title\":\"今天我学会了\",\"lines\":[\"done lit\",\"done lit\",\"now done lit\"],\"tight\":false,\"hit\":false,\"hand\":false,\"ring\":true,\"tag\":true,\"go\":\"✏️ 去做作业 ▶\",\"sign\":false,\"ghost\":false,\"buddy\":false,\"endBar\":false,\"store\":[{\"key\":\"sample:observe\",\"emoji\":\"🏅\",\"name\":\"小小观察家\",\"title\":\"观察物体\",\"child\":0,\"at\":1798001416231}]}"
+    ]
+  },
+  {
+    "name": "finish-storage",
+    "ms": 53694,
+    "url": "http://127.0.0.1:5190/#/sample?learned=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:gain-step 7/8",
+      "warn: T:wait ok 6.3s __lesson.st.phase === 'finish'",
+      "warn: T:first {\"phase\":\"finish\",\"si\":2,\"k\":8,\"say\":\"今天我学会了！\",\"nudge\":false,\"muted\":false,\"f\":{\"lit\":-1,\"step\":\"read\",\"hung\":false,\"badge\":{\"emoji\":\"🏅\",\"name\":\"小小观察家\"},\"n\":3},\"title\":\"今天我学会了\",\"lines\":[\"\",\"\",\"\"],\"tight\":false,\"hit\":false,\"hand\":false,\"ring\":false,\"tag\":false,\"go\":null,\"sign\":false,\"ghost\":false,\"buddy\":false,\"endBar\":false,\"store\":[{\"key\":\"sample:observe\",\"emoji\":\"🏅\",\"name\":\"小小观察家\",\"title\":\"观察物体\",\"child\":0,\"at\":1798001458253}]}",
+      "warn: T:gain-step 7/8",
+      "warn: T:wait ok 6.3s __lesson.st.phase === 'finish'",
+      "warn: T:again {\"phase\":\"finish\",\"si\":2,\"k\":8,\"say\":\"今天我学会了！\",\"nudge\":false,\"muted\":false,\"f\":{\"lit\":-1,\"step\":\"read\",\"hung\":false,\"badge\":{\"emoji\":\"🏅\",\"name\":\"小小观察家\"},\"n\":3},\"title\":\"今天我学会了\",\"lines\":[\"\",\"\",\"\"],\"tight\":false,\"hit\":false,\"hand\":false,\"ring\":false,\"tag\":false,\"go\":null,\"sign\":false,\"ghost\":false,\"buddy\":false,\"endBar\":false,\"store\":[{\"key\":\"sample:observe\",\"emoji\":\"🏅\",\"name\":\"小小观察家\",\"title\":\"观察物体\",\"child\":0,\"at\":1798001458253}]}",
+      "warn: T:wait ok 13.3s __lesson.st.finish.step === 'badge'",
+      "warn: T:wait ok 2.8s __lesson.st.finish.step === 'button'",
+      "warn: T:homework {\"phase\":\"done\",\"si\":3,\"k\":0,\"say\":\"讲完啦！最后做一做作业，看看你都学会了没有。\",\"nudge\":false,\"muted\":false,\"f\":null,\"title\":null,\"lines\":[],\"tight\":false,\"hit\":false,\"hand\":false,\"ring\":false,\"tag\":false,\"go\":null,\"sign\":false,\"ghost\":false,\"buddy\":false,\"endBar\":false,\"store\":[{\"key\":\"sample:observe\",\"emoji\":\"🏅\",\"name\":\"小小观察家\",\"title\":\"观察物体\",\"child\":0,\"at\":1798001458253}]}",
+      "warn: T:hw true [{\"key\":\"sample:observe\",\"emoji\":\"🏅\",\"name\":\"小小观察家\",\"title\":\"观察物体\",\"child\":0,\"at\":1798001458253}]"
+    ]
+  },
+  {
+    "name": "room-wall-day",
+    "ms": 42722,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:dyn-natural [{\"icon\":\"🏅\",\"kind\":\"story\"},{\"icon\":\"🏅\",\"kind\":\"story\"},{\"icon\":\"🎒\",\"kind\":\"story\"}]",
+      "warn: T:dyn-mix [{\"icon\":\"🏅\",\"kind\":\"story\"},{\"icon\":\"🏅\",\"kind\":\"task\"},{\"icon\":\"🎒\",\"kind\":\"story\"},{\"icon\":\"⭐\",\"kind\":\"task\"},{\"icon\":\"🏅\",\"kind\":\"story\"},{\"icon\":\"📚\",\"kind\":\"task\"}]"
+    ]
+  },
+  {
+    "name": "room-wall-night",
+    "ms": 46989,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:dyn-natural [{\"icon\":\"🏅\",\"kind\":\"story\"},{\"icon\":\"🏅\",\"kind\":\"story\"},{\"icon\":\"🎒\",\"kind\":\"story\"}]",
+      "warn: T:dyn-mix [{\"icon\":\"🏅\",\"kind\":\"story\"},{\"icon\":\"🏅\",\"kind\":\"task\"},{\"icon\":\"🎒\",\"kind\":\"story\"},{\"icon\":\"⭐\",\"kind\":\"task\"},{\"icon\":\"🏅\",\"kind\":\"story\"},{\"icon\":\"📚\",\"kind\":\"task\"}]"
+    ]
+  },
+  {
+    "name": "room-honor",
+    "ms": 46498,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:dyn-natural [{\"icon\":\"🏅\",\"kind\":\"story\"},{\"icon\":\"🏅\",\"kind\":\"story\"},{\"icon\":\"🎒\",\"kind\":\"story\"}]",
+      "warn: T:card {\"title\":\"🏅 我的荣誉墙\",\"note\":\"故事徽章 3 枚\",\"groups\":[],\"rows\":[\"🏅 / 小小观察家 / 故事课《观察物体》\",\"🏅 / 数学小玩家 / 故事课《野餐数一数》\",\"🎒 / 上学小能手 / 故事课《上学第一天》\"],\"story\":3,\"task\":0,\"smallPx\":\"15px\",\"rowH\":[73,73,73],\"bubble\":\"这些徽章，都是你听故事学来的！\"}"
+    ]
+  },
+  {
+    "name": "pet3d-bubble-side",
+    "ms": 51092,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:pet-before-say {\"pos\":[3.6,-3.2],\"left\":false,\"act\":\"\",\"route\":0}",
+      "warn: T:bubble {\"docked\":false,\"box\":[821,366,306,46],\"op\":\"0\",\"tail\":[\"block\",\"162.0,49.0 178.0,49.0 170.0,61.0\"],\"face\":[943,423,1004,496]}",
+      "warn: T:pet-shot {\"pos\":[3.6,-3.2],\"left\":false,\"act\":\"\",\"route\":0}"
+    ]
+  },
+  {
+    "name": "owl-night-still-me",
+    "ms": 46791,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:met-before null",
+      "warn: T:stillme true 9.8s",
+      "warn: T:night-stillme-0s {\"art\":true,\"pose\":\"E\",\"tint\":\"a08470\",\"shadow\":[1.17,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"wave\"}",
+      "warn: T:bubble {\"docked\":false,\"box\":[17,13,306,46],\"op\":\"0\",\"tail\":[\"block\",null],\"face\":[516,559,591,609]}"
+    ]
+  },
+  {
+    "name": "owl-walkin-finish",
+    "ms": 42305,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:walkin {\"art\":true,\"pose\":\"A\",\"tint\":\"ffffff\",\"shadow\":[1.26,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-shelf",
+    "ms": 42617,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:shelf {\"art\":true,\"pose\":\"A\",\"tint\":\"ffffff\",\"shadow\":[1.26,0.38],\"food\":false,\"scale\":1,\"pos\":[3.6,-3.2],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-desk-side",
+    "ms": 46380,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:desk-side {\"art\":true,\"pose\":\"A\",\"tint\":\"ffffff\",\"shadow\":[1.26,0.38],\"food\":false,\"scale\":1,\"pos\":[-0.8,-3.6],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-bed-front",
+    "ms": 42391,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:bed-front {\"art\":true,\"pose\":\"A\",\"tint\":\"ffffff\",\"shadow\":[1.26,0.38],\"food\":false,\"scale\":1,\"pos\":[3.6,1.1],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-bed-behind",
+    "ms": 46503,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:bed-behind {\"art\":true,\"pose\":\"A\",\"tint\":\"ffffff\",\"shadow\":[1.26,0.38],\"food\":false,\"scale\":1,\"pos\":[3.4,-2.6],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-tv-front",
+    "ms": 46623,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:tv-front {\"art\":true,\"pose\":\"A\",\"tint\":\"ffffff\",\"shadow\":[1.26,0.38],\"food\":false,\"scale\":1,\"pos\":[-3,-0.4],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-pose-BL",
+    "ms": 42249,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:pose-BL {\"art\":true,\"pose\":\"B.L\",\"tint\":\"ffffff\",\"shadow\":[1.27,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-pose-C",
+    "ms": 38389,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:pose-C {\"art\":true,\"pose\":\"C\",\"tint\":\"ffffff\",\"shadow\":[1.46,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-pose-E",
+    "ms": 46279,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:pose-E {\"art\":true,\"pose\":\"E\",\"tint\":\"ffffff\",\"shadow\":[1.17,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-pose-F",
+    "ms": 42738,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:pose-F {\"art\":true,\"pose\":\"F\",\"tint\":\"ffffff\",\"shadow\":[1.16,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-F-apple",
+    "ms": 42207,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:F-apple {\"art\":true,\"pose\":\"F\",\"tint\":\"ffffff\",\"shadow\":[1.16,0.38],\"food\":true,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-F-cookie",
+    "ms": 42457,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:F-cookie {\"art\":true,\"pose\":\"F\",\"tint\":\"ffffff\",\"shadow\":[1.16,0.38],\"food\":true,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-F-cake",
+    "ms": 41968,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:F-cake {\"art\":true,\"pose\":\"F\",\"tint\":\"ffffff\",\"shadow\":[1.16,0.38],\"food\":true,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-lift-09",
+    "ms": 46479,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:lift-0.9 {\"art\":true,\"pose\":\"D\",\"tint\":\"ffffff\",\"shadow\":[1.03,0.243],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-lift-2",
+    "ms": 42603,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:lift-2 {\"art\":true,\"pose\":\"D\",\"tint\":\"ffffff\",\"shadow\":[0.74,0.076],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-walk-left",
+    "ms": 37850,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:roomWalk true",
+      "warn: T:walk-left {\"art\":true,\"pose\":\"B.L\",\"tint\":\"ffffff\",\"shadow\":[1.24,0.368],\"food\":false,\"scale\":1,\"pos\":[2.35,3],\"left\":true,\"act\":\"wave\"}"
+    ]
+  },
+  {
+    "name": "owl-walk-right",
+    "ms": 38623,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:roomWalk true",
+      "warn: T:walk-right {\"art\":true,\"pose\":\"B\",\"tint\":\"ffffff\",\"shadow\":[1.24,0.368],\"food\":false,\"scale\":1,\"pos\":[-2.35,3],\"left\":false,\"act\":\"wave\"}"
+    ]
+  },
+  {
+    "name": "owl-dusk",
+    "ms": 42647,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:dusk {\"art\":true,\"pose\":\"A\",\"tint\":\"f0d2b4\",\"shadow\":[1.26,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-night",
+    "ms": 46390,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:night {\"art\":true,\"pose\":\"E\",\"tint\":\"a08470\",\"shadow\":[1.17,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"wave\"}"
+    ]
+  },
+  {
+    "name": "owl-night-desk",
+    "ms": 46608,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:night-desk {\"art\":true,\"pose\":\"E\",\"tint\":\"a08470\",\"shadow\":[1.17,0.38],\"food\":false,\"scale\":1,\"pos\":[-1.6,-2.7],\"left\":false,\"act\":\"wave\"}"
+    ]
+  },
+  {
+    "name": "owl-tap-head",
+    "ms": 46353,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:point [553.4768510712729,587.8017547540027]",
+      "warn: T:onPet [{\"type\":\"tap\",\"part\":\"head\"}]",
+      "warn: T:tap-head {\"art\":true,\"pose\":\"A\",\"tint\":\"ffffff\",\"shadow\":[1.26,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-tap-belly",
+    "ms": 46709,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:point [738.7236063305583,587.6835761940642]",
+      "warn: T:onPet []",
+      "warn: T:tap-belly {\"art\":true,\"pose\":\"A\",\"tint\":\"ffffff\",\"shadow\":[1.26,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-tap-foot",
+    "ms": 46576,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:point [738.0758970098631,603.2691466564916]",
+      "warn: T:onPet []",
+      "warn: T:tap-foot {\"art\":true,\"pose\":\"A\",\"tint\":\"ffffff\",\"shadow\":[1.26,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-tap-empty",
+    "ms": 46645,
+    "url": "http://127.0.0.1:5190/#/",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:point [717.6556222971011,526.1254707734641]",
+      "warn: T:onPet []",
+      "warn: T:tap-empty {\"art\":true,\"pose\":\"B\",\"tint\":\"ffffff\",\"shadow\":[1.24,0.368],\"food\":false,\"scale\":1,\"pos\":[6.96,2.75],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-still-me",
+    "ms": 54861,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:met-before null",
+      "warn: T:stillme true 10.6s",
+      "warn: T:met-at-say [\"owl\"]",
+      "warn: T:stillme-0s {\"art\":true,\"pose\":\"A\",\"tint\":\"ffffff\",\"shadow\":[1.26,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"wave\"}",
+      "warn: T:stillme-2.5s {\"art\":true,\"pose\":\"B\",\"tint\":\"ffffff\",\"shadow\":[1.24,0.369],\"food\":false,\"scale\":1,\"pos\":[1.74,3.86],\"left\":false,\"act\":\"\"}",
+      "warn: T:met [\"owl\"]"
+    ]
+  },
+  {
+    "name": "owl-still-me-met",
+    "ms": 50606,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:stillme false 14.1s",
+      "warn: T:stillme-met {\"art\":true,\"pose\":\"A\",\"tint\":\"ffffff\",\"shadow\":[1.26,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-yard-door-E",
+    "ms": 40408,
+    "url": "http://127.0.0.1:5190/#/",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:yard-door-E {\"art\":true,\"pose\":\"E\",\"tint\":\"ffffff\",\"shadow\":[1.17,0.38],\"food\":false,\"scale\":0.962,\"pos\":[11.6,-1.8],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-yard-night",
+    "ms": 34843,
+    "url": "http://127.0.0.1:5190/#/",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:yard-night {\"art\":true,\"pose\":\"A\",\"tint\":\"948690\",\"shadow\":[1,0.38],\"food\":false,\"scale\":1,\"pos\":[9,1.5],\"left\":false,\"act\":\"\"}"
+    ]
+  },
+  {
+    "name": "owl-yard-dusk",
+    "ms": 35914,
+    "url": "http://127.0.0.1:5190/#/",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:yard-dusk {\"art\":true,\"pose\":\"A\",\"tint\":\"f0c8a8\",\"shadow\":[1,0.38],\"food\":false,\"scale\":1,\"pos\":[9,1.5],\"left\":false,\"act\":\"\"}"
+    ]
+  }
+]
