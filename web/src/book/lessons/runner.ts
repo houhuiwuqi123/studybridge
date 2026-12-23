@@ -362,8 +362,11 @@ export function useRunner(
       return;
     }
     if (t.type === 'count') {
-      // 帮我做：助手从孩子停下的地方接着数（runCount 里每 0.7 秒点一个，要让孩子看着数）
+      // 帮我做：助手从孩子停下的地方接着数（runCount 里每个数字 1.0～1.6 秒，要让孩子看着数）；按钮收起、提醒停掉（产品 第 10 条第 1 轮）
       st.helping = true;
+      st.helpReady = false;
+      st.nudge = false;
+      st.remind = '';
       return;
     }
     if (t.type === 'view') {
@@ -572,8 +575,10 @@ export function useRunner(
       const word = CN_NUMS[n - 1];
       st.say = word;
       stopSpeak();
-      lastNum = done ? Date.now() : 0;
-      if (!st.muted) speak(word, { ...speakOpts([word]), onEnd: done ? () => (lastNum = 0) : undefined });
+      // 每个数字都记什么时候开始读：帮着数时等它读完再数下一个，数满时读完再说“一共几”
+      const mine = (lastNum = Date.now());
+      if (st.muted) lastNum = 0;
+      else speak(word, { ...speakOpts([word]), onEnd: () => lastNum === mine && (lastNum = 0) });
       return;
     }
     if (!byKid) return;
@@ -585,7 +590,7 @@ export function useRunner(
       aside(`${COUNT_WRONG}${t.hint}。`, undefined, [COUNT_WRONG, t.hint]);
     }
   }
-  /** 数满那个数字什么时候开始读的（0 = 读完了）：说“一共几”前等它读完，最多 1.2 秒 */
+  /** 上一个数字什么时候开始读的（0 = 读完了 / 静音）：帮着数、说“一共几”前等它读完 */
   let lastNum = 0;
   async function runCount(t: Extract<PopTask, { type: 'count' }>, who: string) {
     const b = getBook();
@@ -613,9 +618,15 @@ export function useRunner(
     try {
       while (st.counted.length < t.things.length) {
         if (st.mode === 'lecture' || st.helping) {
-          await sleep(700);
+          // 至少 1.0 秒，再等这个数字读完，最多 1.6 秒（“十一”～“二十”两个字，0.7 秒会被切断：产品 第 10 条第 1 轮）
+          const t0 = Date.now();
+          await sleep(1000);
+          while (lastNum && Date.now() - t0 < 1600) await sleep(50);
           const id = next();
-          if (id) countTap(t, id, false);
+          if (id) {
+            lastPoke = Date.now();
+            countTap(t, id, false);
+          }
           continue;
         }
         await until(() => st.counted.length >= t.things.length || st.mode === 'lecture' || st.helping);
