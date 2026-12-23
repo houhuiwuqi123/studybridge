@@ -88,6 +88,9 @@ export class Piece {
   height: number;
   /** 卡片半宽（世界单位，做的时候量一次）：在画面上占多宽 */
   halfW = 0.5;
+  /** 卡片在自己坐标里的左右边（不对称的东西：国旗旗杆在一边、旗面伸到另一边） */
+  minX = -0.5;
+  maxX = 0.5;
   /** 挡住要点的纸片时淡掉（1 → 0.3，200 ms） */
   fade = 1;
   fadeGoal = 1;
@@ -345,6 +348,24 @@ export class StageEngine {
     const p = new Piece(id, h, node, o, yaw);
     const bb = new THREE.Box3().setFromObject(node);
     if (!bb.isEmpty()) p.halfW = Math.max(0.1, (bb.max.x - bb.min.x) / 2);
+    // 自己坐标里的左右边：每块网格的包围盒换到 node 的坐标里合起来（测试 12-24：国旗的签放到右侧还盖住旗面）
+    node.updateWorldMatrix(true, true);
+    const inv = new THREE.Matrix4().copy(node.matrixWorld).invert();
+    const lb = new THREE.Box3();
+    const m4 = new THREE.Matrix4();
+    node.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.geometry) return;
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      lb.union(m.geometry.boundingBox!.clone().applyMatrix4(m4.multiplyMatrices(inv, m.matrixWorld)));
+    });
+    if (!lb.isEmpty()) {
+      p.minX = lb.min.x;
+      p.maxX = lb.max.x;
+    } else {
+      p.minX = -p.halfW;
+      p.maxX = p.halfW;
+    }
     p.order = (this.bounds.z1 - 13 - o.z) / 5 + this.lean() * 0.4; // 近处的压在上面，先立起来
     h.group.userData.pieceId = id;
     h.group.visible = !o.hidden;
@@ -618,7 +639,7 @@ export class StageEngine {
   /**
    * 纸片在画面上占的框（CSS px）：x 中线、top 头顶、foot 脚底、hw 半宽。数字签、小手按它摆（设计总监 数一数第 1 轮）
    */
-  box(id: string, hop = true): { x: number; top: number; foot: number; hw: number } | null {
+  box(id: string, hop = true): { x: number; top: number; foot: number; hw: number; l: number; r: number } | null {
     const p = this.byId.get(id);
     if (!p || !p.h.group.visible) return null;
     // 脚底、头顶都按纸片现在真的样子（立起程度、歪、跳）换到世界；hop = false 去掉跳的高度（小手按没跳时选边）
@@ -637,7 +658,16 @@ export class StageEngine {
     this._r.setFromMatrixColumn(this.camera.matrixWorld, 0).multiplyScalar(p.halfW);
     this.v.copy(this._f).add(this._r).project(this.camera);
     const hw = Math.abs(((this.v.x + 1) / 2) * this.cw - x);
-    return { x, top, foot, hw };
+    // 真的左右边（l / r）：卡片自己坐标里的左右边投过去
+    p.node.localToWorld(this.v.set(p.minX, 0, 0));
+    this.v.y += dy;
+    this.v.project(this.camera);
+    const xa = ((this.v.x + 1) / 2) * this.cw;
+    p.node.localToWorld(this.v.set(p.maxX, 0, 0));
+    this.v.y += dy;
+    this.v.project(this.camera);
+    const xb = ((this.v.x + 1) / 2) * this.cw;
+    return { x, top, foot, hw, l: Math.min(xa, xb, x - hw), r: Math.max(xa, xb, x + hw) };
   }
   private _r = new THREE.Vector3();
   private _f = new THREE.Vector3();

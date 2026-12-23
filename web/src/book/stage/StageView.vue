@@ -230,7 +230,7 @@ let markEls: HTMLElement[] | null = null;
 watch(marks, () => (markEls = null), { flush: 'post' });
 type Rect = { l: number; t: number; r: number; b: number };
 const meet = (a: Rect, b: Rect) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
-type Box = { x: number; top: number; foot: number; hw: number };
+type Box = { x: number; top: number; foot: number; hw: number; l: number; r: number };
 const boxRect = (b: Box): Rect => ({ l: b.x - b.hw, r: b.x + b.hw, t: b.top, b: b.foot });
 /** 字幕条、任务框、提问卡、顶上一排按钮（相对舞台）：0.5 秒读一次，不每帧读布局 */
 let ui: Rect[] = [];
@@ -258,6 +258,22 @@ function readUi(host: HTMLElement) {
         .map((r) => ({ l: r.left - h.left, t: r.top - h.top, r: r.right - h.left, b: r.bottom - h.top }));
 }
 /** 数字签 / 找一找的字占的框（底边在 y） */
+/** 签真的宽高（字变了才量一次；强调的放大 1.15 算进去）——测试 12-24：非数字签估 44 实际 52，夹边差 8 */
+const wordSize = new WeakMap<HTMLElement, { t: string; w: number; h: number }>();
+function sizeOf(el: HTMLElement): { w: number; h: number } {
+    const t = el.textContent?.trim() ?? '';
+    let s = wordSize.get(el);
+    if (!s || s.t !== t) {
+        const num = el.classList.contains('num');
+        const est = wordRect(0, 0, t, num);
+        const w = el.offsetWidth || est.r - est.l;
+        const h = el.offsetHeight || est.b - est.t;
+        s = { t, w, h };
+        if (el.offsetWidth) wordSize.set(el, s);
+    }
+    const k = el.classList.contains('hi') ? 1.15 : 1;
+    return { w: s.w * k, h: s.h * k };
+}
 function wordRect(x: number, y: number, text: string, num: boolean): Rect {
     const w = num ? (text.length > 1 ? 45 : 34) : text.length * 30 + 32;
     const h = num ? 34 : 44;
@@ -270,10 +286,8 @@ const grow = (r: Rect, m: number): Rect => ({ l: r.l - m, t: r.t - m, r: r.r + m
  * 上沿 ≥ topMin、左右离屏幕边 ≥ 8、离 hud / 控制条 ≥ 12，按跳到最高那一刻算，夹在线上就不动；
  * 往下推最多压住自己 16，再多放右边（左沿离纸片 6），右边放不下放左边
  */
-function fitWord(id: string, b: Box, text: string, num: boolean, W: number): { x: number; y: number } {
-    const r0 = wordRect(0, 0, text, num);
-    const w = r0.r - r0.l;
-    const h = r0.b - r0.t;
+function fitWord(id: string, b: Box, size: { w: number; h: number }, W: number): { x: number; y: number } {
+    const { w, h } = size;
     const rest = director?.box(id, false) ?? b;
     const peakTop = rest.top - (director?.hopPx(id) ?? 0) - 8 - h;
     const x = Math.min(Math.max(b.x, 8 + w / 2), W - 8 - w / 2);
@@ -289,8 +303,8 @@ function fitWord(id: string, b: Box, text: string, num: boolean, W: number): { x
     }
     // 放侧面：上沿和纸片头顶齐、不高过线；不跟着跳
     const y = Math.max(line, rest.top) + h;
-    let sx = b.x + b.hw + 6 + w / 2;
-    if (sx + w / 2 > W - 8) sx = b.x - b.hw - 6 - w / 2;
+    let sx = b.r + 6 + w / 2;
+    if (sx + w / 2 > W - 8) sx = b.l - 6 - w / 2;
     return { x: Math.min(Math.max(sx, 8 + w / 2), W - 8 - w / 2), y };
 }
 const HAND = { up: '👇', down: '👆', left: '👉', right: '👈' } as const;
@@ -343,7 +357,7 @@ function placeMarks() {
         // 字的底边离看得见的头顶 8（设计总监 数一数第 1 轮：原来 34 太高）
         if (cls === 'word') {
             const b = boxOf(id);
-            return b && fitWord(id, b, el.textContent?.trim() ?? '', el.classList.contains('num'), W);
+            return b && fitWord(id, b, sizeOf(el), W);
         }
         return d.project(id, Number(el.dataset.k) || 1);
     });
@@ -352,7 +366,10 @@ function placeMarks() {
         const others: Rect[] = ui.map((u) => grow(u, 12));
         els.forEach((el, i) => {
             const p = at[i];
-            if (el.dataset.cls === 'word' && p) others.push(wordRect(p.x, p.y, el.textContent?.trim() ?? '', el.classList.contains('num')));
+            if (el.dataset.cls === 'word' && p) {
+                const s = sizeOf(el);
+                others.push({ l: p.x - s.w / 2, r: p.x + s.w / 2, t: p.y - s.h, b: p.y });
+            }
         });
         const ids = (cur.value?.items ?? []).map((it) => it.id).filter((x): x is string => !!x);
         els.forEach((el, i) => {
