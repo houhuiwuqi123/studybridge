@@ -147,37 +147,42 @@ function item(v: unknown, used: Set<string>): PopItem | null {
   const m0 = obj(v);
   if (!m0) return null;
   const m = atSpot(m0);
+  // 写了 at 的是 3D 舞台上的站位：舞台上没有中缝、也没有书页底边，只收进整个场地（测试 12-23：中间的纸片被推挤在一起、第二排被挪）
+  const onStage = m !== m0;
   let id = str(m.id, 40) || undefined;
   if (id && used.has(id)) id = undefined;
   const rawX = num(m.x, 900, 0, 1200);
   const floor = rawX < 600 ? LEFT_FLOOR : RIGHT_FLOOR;
   /** 宽 w 的纸片放在原来那一页里：离页边、中缝各留一点 */
-  const xIn = (w: number) => (rawX < 600 ? num(rawX, 300, 30 + w / 2, 590 - w / 2) : num(rawX, 900, 610 + w / 2, 1170 - w / 2));
+  const xIn = (w: number) =>
+    onStage ? num(rawX, 600, w / 2, 1200 - w / 2) : rawX < 600 ? num(rawX, 300, 30 + w / 2, 590 - w / 2) : num(rawX, 900, 610 + w / 2, 1170 - w / 2);
+  /** 底边：书页上收进 lo～floor；舞台上只收进场地 */
+  const yIn = (v: unknown, d: number, lo: number, hi: number) => (onStage ? num(v, d, 0, 800) : num(v, d, lo, hi));
   const base = { id, label: str(m.label, 8) || undefined, hidden: m.hidden === true || undefined };
   let it: PopItem | null = null;
   if (m.kind === 'stand') {
     const asset = assetKey(m.asset);
     if (!asset) return null;
     const w = num(m.w, 60, 24, 180);
-    it = { kind: 'stand', ...base, asset, x: xIn(w), y: num(m.y, 420, w + 60, floor), w };
+    it = { kind: 'stand', ...base, asset, x: xIn(w), y: yIn(m.y, 420, w + 60, floor), w };
   } else if (m.kind === 'flap') {
     const w = num(m.w, 140, 80, 220);
     const h = num(m.h, 170, 80, 240);
     const under = print(m.under) ?? (str(m.under, 120) ? { t: 'text' as const, text: str(m.under, 120) } : null);
     const cover = str(m.cover, 8);
     if (!under || !cover || !id) return null;
-    it = { kind: 'flap', ...base, x: xIn(w), y: num(m.y, 420, 120 + h / 2, floor - h / 2), w, h, cover, color: color(m.color, '#e0775a'), under };
+    it = { kind: 'flap', ...base, x: xIn(w), y: yIn(m.y, 420, 120 + h / 2, floor - h / 2), w, h, cover, color: color(m.color, '#e0775a'), under };
   } else if (m.kind === 'sign') {
     const text = str(m.text, 10);
     if (!text) return null;
     const w = num(m.w, 90, 60, 200);
-    it = { kind: 'sign', ...base, x: xIn(w), y: num(m.y, 560, 200, floor), text, w, color: color(m.color, '#fffaf0') };
+    it = { kind: 'sign', ...base, x: xIn(w), y: yIn(m.y, 560, 200, floor), text, w, color: color(m.color, '#fffaf0') };
   } else if (m.kind === 'panel') {
     const w = num(m.w, 160, 80, 300);
     const h = num(m.h, 120, 60, 260);
     const lines = arr(m.lines).map((s) => str(s, 16)).filter(Boolean).slice(0, 3);
     const emoji = str(m.emoji, 16);
-    it = { kind: 'panel', ...base, x: xIn(w), y: num(m.y, 420, h + 40, floor), w, h, color: color(m.color, '#fbe7c6'), lines: lines.length ? lines : undefined, emoji: isEmoji(emoji) ? emoji : undefined };
+    it = { kind: 'panel', ...base, x: xIn(w), y: yIn(m.y, 420, h + 40, floor), w, h, color: color(m.color, '#fbe7c6'), lines: lines.length ? lines : undefined, emoji: isEmoji(emoji) ? emoji : undefined };
   }
   if (it?.id) used.add(it.id);
   return it;

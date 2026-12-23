@@ -628,7 +628,8 @@ export function useRunner(
     b.focus = [];
     // 最后那个数字读完再说（静音时稍停一下）
     const t0 = Date.now();
-    await until(() => !lastNum || Date.now() - t0 > 1200);
+    // lastNum 不是响应式的、时间也不会触发 watch：按时间轮询，不能用 until（测试 12-23：数完卡住，总数那句不出来）
+    while (lastNum && Date.now() - t0 < 1200) await sleep(50);
     if (st.muted) await sleep(500);
     fx('good');
     const last = st.counted[st.counted.length - 1];
