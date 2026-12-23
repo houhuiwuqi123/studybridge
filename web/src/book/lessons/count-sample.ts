@@ -7,24 +7,25 @@ import type { PopLesson } from '../types';
  */
 export function countSampleLesson(stage: boolean, many = false): PopLesson | null {
   const n = many ? 20 : 5;
-  // 图画书：右页 x 640～1150；3D 舞台：按场景地点“操场中间”左右排开（dx 每个 0.8，超过 10 个排两排）
+  // 图画书：右页 x 640～1150，宽 48、中心距 ≥ 56；3D 舞台：按场景地点“操场中间”左右排开，
+  // 同排 dx 0.9、超过 10 个排两排（前排 dz ≤ 1.1、两排差 1.2），避开下面的字幕条（设计总监 数一数第 1 轮）
   const flower = (i: number) =>
     stage
-      ? { at: '操场中间', dx: -3.6 + (i % 10) * 0.8, dz: i < 10 ? 0 : 1.4 }
-      : { x: 660 + (i % 10) * (many ? 50 : 100), y: i < 10 ? 470 : 560 };
-  const tulips = Array.from({ length: n }, (_, i) => ({ id: `tulip${i + 1}`, kind: 'stand', asset: 'emoji:🌷', w: 40, ...flower(i) }));
+      ? { at: '操场中间', dx: -4.05 + (i % 10) * 0.9, dz: many ? (i < 10 ? -0.9 : 0.3) : 0 }
+      : { x: (many ? 640 : 660) + (i % 10) * (many ? 56 : 100), y: i < 10 ? 470 : 570 };
+  const tulips = Array.from({ length: n }, (_, i) => ({ id: `tulip${i + 1}`, kind: 'stand', asset: 'emoji:🌷', w: 48, ...flower(i) }));
   const ming = stage ? { at: '花坛边' } : { x: 300, y: 520 };
   // 图画书没有人物纸卡：用 emoji 当小明
   const mingArt = stage ? 'kid.xiaoming' : 'emoji:👦';
-  const toys = ['🧸', '🚗', '⚽'].map((e, i) => ({ id: `toy${i + 1}`, kind: 'stand', asset: `emoji:${e}`, w: 44, ...(stage ? { at: '操场中间', dx: -2 + i * 1.6 } : { x: 680 + i * 150, y: 470 }) }));
-  const fruits = ['🍇', '🍌'].map((e, i) => ({ id: `fruit${i + 1}`, kind: 'stand', asset: `emoji:${e}`, w: 44, ...(stage ? { at: '操场中间', dx: -1.2 + i * 1.6, dz: 1.2 } : { x: 760 + i * 150, y: 560 }) }));
+  const toys = ['🧸', '🚗', '⚽'].map((e, i) => ({ id: `toy${i + 1}`, kind: 'stand', asset: `emoji:${e}`, w: 48, ...(stage ? { at: '操场中间', dx: -2 + i * 1.6 } : { x: 680 + i * 150, y: 470 }) }));
+  const fruits = ['🍇', '🍌'].map((e, i) => ({ id: `fruit${i + 1}`, kind: 'stand', asset: `emoji:${e}`, w: 48, ...(stage ? { at: '操场中间', dx: -1.2 + i * 1.6, dz: 1.1 } : { x: 760 + i * 150, y: 570 }) }));
   const script = {
     title: '数一数',
     ...(stage ? { stage: 'schoolyard' } : {}),
     spreads: [
       {
         title: '花坛里的花',
-        items: [{ id: 'xiaoming', kind: 'stand', asset: mingArt, label: '小明', w: 60, ...ming }, ...tulips, { id: 'apple1', kind: 'stand', asset: 'emoji:🍎', w: 40, ...(stage ? { at: '操场中间', dx: 4.4 } : { x: 1120, y: 560 }) }],
+        items: [{ id: 'xiaoming', kind: 'stand', asset: mingArt, label: '小明', w: 60, ...ming }, ...tulips, { id: 'apple1', kind: 'stand', asset: 'emoji:🍎', w: 48, ...(stage ? { at: '操场中间', dx: many ? 2 : 4.4, dz: many ? -2.3 : 0 } : { x: many ? 380 : 1120, y: 570 }) }],
         steps: [
           { say: '花坛里开了好多郁金香。', who: 'xiaoming' },
           { say: '花坛里的郁金香，我们一朵一朵点着数！', task: { type: 'count', prefix: 'tulip', n, unit: '朵', hint: '一朵一朵点着数郁金香', who: 'xiaoming' } },

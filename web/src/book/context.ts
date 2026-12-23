@@ -17,12 +17,17 @@ export interface BookCtx {
   shown: Record<string, boolean>;
   /** 正在说话的角色 */
   talk: Ref<string>;
-  /** 找一找：纸片上方大字显示的名字（按纸片 id） */
+  /** 找一找：纸片上方大字显示的名字（按纸片 id）；数一数：数到的数字。键 WORD_HI 存要强调的那个纸片 id */
   words: Record<string, string>;
+  /** 书现在的角度：头上的字要正对屏幕（设计总监 数一数第 1 轮：立在纸片上的字被透视压到一半高） */
+  view?: { pitch: number; yaw: number };
   setVal: (id: string, v: number) => void;
   toggle: (id: string) => void;
   tap: (item: PopItem) => void;
 }
+
+/** words 里的这个键：数完时强调最后数到的那个（值是纸片 id，不是要显示的字） */
+export const WORD_HI = '#hi';
 
 const KEY: InjectionKey<BookCtx> = Symbol('book');
 export const provideBook = (c: BookCtx) => provide(KEY, c);

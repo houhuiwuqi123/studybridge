@@ -86,6 +86,8 @@ export class Piece {
   heading: number;
   headingGoal: number;
   height: number;
+  /** 卡片半宽（世界单位，做的时候量一次）：在画面上占多宽 */
+  halfW = 0.5;
   sway: number;
   pick: boolean;
   stride?: (walked: number, gait: number) => void;
@@ -336,6 +338,8 @@ export class StageEngine {
     const size = Math.min(1, o.height / 12); // 越大的纸片立得越慢
     const h = hinge(node, { at: new THREE.Vector3(o.x, 0.02 + (o.z - this.bounds.z0) * 0.0006, o.z), yaw, open: 0, size, rest: (this.lean() - 0.5) * 0.07 });
     const p = new Piece(id, h, node, o, yaw);
+    const bb = new THREE.Box3().setFromObject(node);
+    if (!bb.isEmpty()) p.halfW = Math.max(0.1, (bb.max.x - bb.min.x) / 2);
     p.order = (this.bounds.z1 - 13 - o.z) / 5 + this.lean() * 0.4; // 近处的压在上面，先立起来
     h.group.userData.pieceId = id;
     h.group.visible = !o.hidden;
@@ -526,6 +530,27 @@ export class StageEngine {
     // 用 resize 时记下的画布大小（每帧每个标记都读 clientWidth 会和写样式交替、逼浏览器重排，架构师 12-23）
     return { x: ((this.v.x + 1) / 2) * this.cw, y: ((1 - this.v.y) / 2) * this.ch };
   }
+  /**
+   * 纸片在画面上占的框（CSS px）：x 中线、top 头顶、foot 脚底、hw 半宽。数字签、小手按它摆（设计总监 数一数第 1 轮）
+   */
+  box(id: string): { x: number; top: number; foot: number; hw: number } | null {
+    const p = this.byId.get(id);
+    if (!p || !p.h.group.visible) return null;
+    const pos = p.h.group.position;
+    const up = Math.max(0, p.h.p);
+    this.v.set(pos.x, pos.y + p.hopY, pos.z).project(this.camera);
+    if (this.v.z > 1) return null;
+    const x = ((this.v.x + 1) / 2) * this.cw;
+    const foot = ((1 - this.v.y) / 2) * this.ch;
+    this.v.set(pos.x, pos.y + p.height * up + p.hopY, pos.z).project(this.camera);
+    const top = ((1 - this.v.y) / 2) * this.ch;
+    // 半宽：沿镜头的右方向挪 halfW 投过去
+    this._r.setFromMatrixColumn(this.camera.matrixWorld, 0).multiplyScalar(p.halfW);
+    this.v.set(pos.x + this._r.x, pos.y + p.hopY, pos.z + this._r.z).project(this.camera);
+    const hw = Math.abs(((this.v.x + 1) / 2) * this.cw - x);
+    return { x, top, foot, hw };
+  }
+  private _r = new THREE.Vector3();
   /** (x, z) 在不在某个镜头的画面里（margin 留边，y 按多高的东西算）：只在看得到的地方摆东西 */
   inView(x: number, z: number, m = 0.12, y = 1) {
     return this.refCams.some((c) => {

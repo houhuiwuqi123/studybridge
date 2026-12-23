@@ -1,5 +1,5 @@
 <template>
-    <div class="lesson-ui" :class="{ compact, peek }">
+    <div class="lesson-ui" :class="{ compact, peek, up, down: !up }">
         <!-- 提问卡 -->
         <transition name="pop">
             <div v-if="st.ask" class="ask" data-hit="1">
@@ -41,11 +41,11 @@
 
         <!-- 动手任务 -->
         <transition name="pop">
-            <div v-if="st.task && st.mode === 'interactive'" class="task" data-hit="1">
+            <div v-if="st.task && st.mode === 'interactive'" class="task" :class="{ bare: !st.helpReady }" data-hit="1">
                 <span class="hand">👆</span>
                 <b>{{ st.taskHint || st.task.hint }}</b>
                 <!-- 孩子试过一次或 8 秒没动才出现；20 秒没动亮起来轻轻跳（2026-12-21 S1、S2） -->
-                <button v-if="st.helpReady" class="paper-btn ghost small help" :class="{ nudge: st.nudge }" @click="runner.help()">帮我做</button>
+                <button v-if="st.helpReady" class="paper-btn ghost help" :class="{ nudge: st.nudge }" @click="runner.help()">帮我做</button>
             </div>
         </transition>
 
@@ -59,7 +59,7 @@
 
         <!-- 图画书转着看的时候：书页底下的字看不清，在屏幕下面浮一条 -->
         <div v-if="compact && floatSay && !st.ask" class="float-say" data-hit="1">
-            {{ sayText }}
+            <FitText :text="sayText" :max="floatMax" />
             <b v-if="st.task && st.mode === 'interactive'" class="float-todo">👆 {{ st.taskHint || st.task.hint }}</b>
         </div>
 
@@ -67,7 +67,7 @@
         <div class="bar" data-hit="1">
             <div class="say">
                 <span v-if="avatar" class="who">{{ avatar }}</span>
-                <span class="text">{{ sayText }}</span>
+                <span class="text"><FitText :text="sayText" /></span>
             </div>
             <div class="ctrl">
                 <button class="icon" title="上一步" @click="runner.prevStep()">⏮</button>
@@ -80,8 +80,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import PaperImg from '../items/PaperImg.vue';
+import FitText from '../FitText.vue';
 import ViewsGrid from '../pages/ViewsGrid.vue';
 import type { Runner } from './runner';
 
@@ -90,8 +91,15 @@ import type { Runner } from './runner';
  * 讲座模式的开关不在这里（2026-12-21 S7：家长在学习助手设置的“讲课”里开）。
  * compact（图画书）：字印在书页底下，这里只剩右上角一排按钮；floatSay：书转着看、页上的字看不清时，屏幕下面浮一条字幕
  */
-const props = defineProps<{ runner: Runner; avatar: string; compact?: boolean; floatSay?: boolean }>();
+/** up：3D 舞台上要点 / 要数的纸片在字幕那一块，字幕挪到顶上（设计总监 数一数第 1 轮） */
+const props = defineProps<{ runner: Runner; avatar: string; compact?: boolean; floatSay?: boolean; up?: boolean }>();
 const st = props.runner.st;
+/** 图画书浮条能用的宽：max-width min(720px, 64vw) 减左右内边距 */
+const vw = ref(window.innerWidth);
+const onResize = () => (vw.value = window.innerWidth);
+window.addEventListener('resize', onResize);
+onBeforeUnmount(() => window.removeEventListener('resize', onResize));
+const floatMax = computed(() => Math.min(720, vw.value * 0.64) - 44);
 const sayText = computed(() => (st.praise && st.phase !== 'say' ? st.praise : st.say || '……'));
 
 /** 按住看图（2026-12-15）：提问卡、字幕条挡住画面时，按住“看图”先藏起来，松手回来 */
@@ -144,6 +152,26 @@ watch(
 .lesson-ui > * {
     pointer-events: auto;
 }
+/* 挪到顶上：在左上角按钮那排下面；字幕条在上、任务框在下。换位置时 200 ms 淡入 */
+.lesson-ui.up {
+    top: max(72px, calc(env(safe-area-inset-top) + 60px));
+    bottom: auto;
+    flex-direction: column-reverse;
+    animation: cap-in-up 0.2s ease-out;
+}
+.lesson-ui.down {
+    animation: cap-in-down 0.2s ease-out;
+}
+@keyframes cap-in-up {
+    from {
+        opacity: 0;
+    }
+}
+@keyframes cap-in-down {
+    from {
+        opacity: 0;
+    }
+}
 .bar {
     width: min(920px, 94vw);
     display: flex;
@@ -167,6 +195,8 @@ watch(
     font-size: 30px;
 }
 .text {
+    flex: 1;
+    min-width: 0;
     font-size: 19px;
     line-height: 1.5;
     font-weight: 600;
@@ -325,6 +355,14 @@ watch(
     font-size: 26px;
     animation: tap 1s ease-in-out infinite;
 }
+/* 帮我做：≥ 44 高、17 px（设计总监 数一数第 1 轮） */
+.help {
+    min-height: 44px;
+    padding: 0 16px;
+    font-size: 17px;
+    font-weight: 800;
+    color: #3b2f2a;
+}
 .small {
     min-height: 36px;
     font-size: 15px;
@@ -408,6 +446,10 @@ watch(
 .compact .say,
 .compact .task .hand,
 .compact .task b {
+    display: none;
+}
+/* 图画书里提示印在书页上，任务框只剩“帮我做”：还没到出按钮时整块不显示（测试 12-23：右上角一块空黄条） */
+.compact .task.bare {
     display: none;
 }
 /* 提问卡贴在屏幕最下面（书页底下印的就是这句问题）：中间留给转过去看的东西 */

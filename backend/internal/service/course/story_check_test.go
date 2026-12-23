@@ -449,3 +449,32 @@ func TestCheckCount(t *testing.T) {
 		t.Fatalf("有数一数就不报没选择题：%v", notes)
 	}
 }
+
+func TestCheckCountRoom(t *testing.T) {
+	has := func(notes []StoryNote, s string) bool {
+		for _, n := range notes {
+			if strings.Contains(n.Text, s) {
+				return true
+			}
+		}
+		return false
+	}
+	spread := func(items string) string {
+		return `{"spreads":[{"items":[` + items + `],"steps":[{"say":"数。","task":{"type":"count","prefix":"ap","n":2,"unit":"个"}}]}]}`
+	}
+	// 同一排中心距 50 → 太近；宽 40 → 不好点
+	if _, notes := checkStory(spread(`{"id":"ap1","kind":"stand","x":100,"y":500,"w":40},{"id":"ap2","kind":"stand","x":150,"y":500,"w":40}`), "math"); !has(notes, "挨得太近") || !has(notes, "宽不到 48") {
+		t.Fatalf("挤的没报：%v", notes)
+	}
+	// 中心距 60、宽 48：不报
+	if _, notes := checkStory(spread(`{"id":"ap1","kind":"stand","x":100,"y":500,"w":48},{"id":"ap2","kind":"stand","x":160,"y":500,"w":48}`), "math"); has(notes, "挨得太近") || has(notes, "宽不到") || has(notes, "两排") {
+		t.Fatalf("不挤的报了：%v", notes)
+	}
+	// 两排上下差 60 且左右对齐 → 两排太近；差 100 → 不报
+	if _, notes := checkStory(spread(`{"id":"ap1","kind":"stand","x":100,"y":440,"w":48},{"id":"ap2","kind":"stand","x":100,"y":500,"w":48}`), "math"); !has(notes, "两排靠得太近") {
+		t.Fatalf("两排太近没报：%v", notes)
+	}
+	if _, notes := checkStory(spread(`{"id":"ap1","kind":"stand","x":100,"y":400,"w":48},{"id":"ap2","kind":"stand","x":100,"y":500,"w":48}`), "math"); has(notes, "两排") {
+		t.Fatalf("两排够远的报了：%v", notes)
+	}
+}

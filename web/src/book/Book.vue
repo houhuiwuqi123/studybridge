@@ -16,7 +16,7 @@
                     <PageFace v-if="leftSpec" :spec="leftSpec.spec" side="left" :flat-items="leftSpec.items" :flat="!!flip" />
                     <!-- 图画书：讲的话印在左页底下（和朗读同步），翻页时不显示 -->
                     <div v-if="captions && !flip && !closed" class="cap say">
-                        <p>{{ captions.left }}</p>
+                        <p><FitText :text="captions.left" /></p>
                         <small v-if="captions.page">{{ captions.page }}</small>
                     </div>
                 </div>
@@ -24,7 +24,7 @@
                     <PageFace v-if="rightSpec" :spec="rightSpec.spec" side="right" :flat-items="rightSpec.items" :flat="!!flip" />
                     <!-- 要孩子做的事印在右页底下 -->
                     <div v-if="captions?.right && !flip && !closed" class="cap todo">
-                        <p><span class="hand">👆</span>{{ captions.right }}</p>
+                        <p><span class="hand">👆</span><FitText :text="captions.right" /></p>
                     </div>
                 </div>
 
@@ -50,6 +50,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
 import PageFace from './pages/PageFace.vue';
 import LeafStrip from './LeafStrip.vue';
+import FitText from './FitText.vue';
 import PopLayer from './items/PopLayer.vue';
 import { cutAssets, loadAssets, spreadAssets } from './assets';
 import { provideBook } from './context';
@@ -301,6 +302,7 @@ provideBook({
     shown,
     talk,
     words,
+    view,
     setVal: (id, v) => {
         vals[id] = v;
     },

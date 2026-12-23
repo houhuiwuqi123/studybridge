@@ -2,11 +2,10 @@
     <div ref="hostRef" class="stage" @pointerdown="onDown" @pointerup="onUp" @pointercancel="start = null">
         <!-- 画面上跟着纸片走的东西：名字牌、说话的气泡、找一找的字、提醒的小手、翻盖里的字（每帧摆位置） -->
         <div class="marks">
-            <div v-for="m in marks" :key="m.key" :data-at="m.id" :data-k="m.k" class="mark" :class="m.cls">
+            <div v-for="m in marks" :key="m.key" :data-at="m.id" :data-k="m.k" :data-cls="m.cls" class="mark" :class="[m.cls, { num: m.num, hi: m.hi }]">
                 <template v-if="m.cls === 'word'">{{ m.text }}</template>
                 <template v-else-if="m.cls === 'tag'">{{ m.text }}</template>
                 <template v-else-if="m.cls === 'talk'"><i /><i /><i /></template>
-                <template v-else-if="m.cls === 'point'">👇</template>
             </div>
         </div>
         <transition name="fade">
@@ -35,6 +34,7 @@ import { StageDirector } from './director';
 import { dataScene, type StageArt, type StageSceneData } from './scenes/data';
 import { paperFlap, unlockPaper } from '../sound';
 import type { Spread, View } from '../types';
+import { WORD_HI } from '../context';
 
 /**
  * 3D 纸艺舞台（2026-12-09）：故事课不翻书，在一个 3D 场景里演（PopLesson.stage）。
@@ -207,6 +207,9 @@ interface Mark {
     text?: string;
     /** 放在纸片多高（身高的倍数） */
     k: number;
+    /** 数一数的数字签、数完强调的那个 */
+    num?: boolean;
+    hi?: boolean;
 }
 const marks = computed<Mark[]>(() => {
     const out: Mark[] = [];
@@ -216,8 +219,8 @@ const marks = computed<Mark[]>(() => {
         if (!it.id) continue;
         if (it.label && !words[it.id]) out.push({ key: 'tag:' + it.id, id: it.id, cls: 'tag', text: it.label, k: -0.04 });
     }
-    for (const [id, w] of Object.entries(words)) out.push({ key: 'word:' + id, id, cls: 'word', text: w, k: 1.12 });
-    for (const id of focus.value) out.push({ key: 'point:' + id, id, cls: 'point', k: 1.18 });
+    for (const [id, w] of Object.entries(words)) if (!id.startsWith('#')) out.push({ key: 'word:' + id, id, cls: 'word', text: w, k: 1, num: /^\d+$/.test(w), hi: words[WORD_HI] === id });
+    for (const id of focus.value) out.push({ key: 'point:' + id, id, cls: 'point', k: 1 });
     if (talk.value) out.push({ key: 'talk', id: talk.value, cls: 'talk', k: 1.08 });
     return out;
 });
@@ -225,13 +228,92 @@ const marks = computed<Mark[]>(() => {
 // 标记元素列表：标记变了才重新找（数一数一页最多 20 多个，每帧 querySelectorAll 白找，架构师 12-23）
 let markEls: HTMLElement[] | null = null;
 watch(marks, () => (markEls = null), { flush: 'post' });
+type Rect = { l: number; t: number; r: number; b: number };
+const meet = (a: Rect, b: Rect) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+type Box = { x: number; top: number; foot: number; hw: number };
+const boxRect = (b: Box): Rect => ({ l: b.x - b.hw, r: b.x + b.hw, t: b.top, b: b.foot });
+/** 字幕条、任务框、提问卡、顶上一排按钮（相对舞台）：0.5 秒读一次，不每帧读布局 */
+let ui: Rect[] = [];
+let uiAt = 0;
+function readUi(host: HTMLElement) {
+    const now = performance.now();
+    if (now - uiAt < 500) return;
+    uiAt = now;
+    const h = host.getBoundingClientRect();
+    ui = [...document.querySelectorAll<HTMLElement>('.lesson-ui .bar, .lesson-ui .task, .lesson-ui .ask, .pop-player .hud > *')]
+        .map((e) => e.getBoundingClientRect())
+        .filter((r) => r.width > 1 && r.height > 1)
+        .map((r) => ({ l: r.left - h.left, t: r.top - h.top, r: r.right - h.left, b: r.bottom - h.top }));
+}
+/** 数字签 / 找一找的字占的框（底边在 y） */
+function wordRect(x: number, y: number, text: string, num: boolean): Rect {
+    const w = num ? (text.length > 1 ? 45 : 34) : text.length * 30 + 32;
+    const h = num ? 34 : 44;
+    return { l: x - w / 2, r: x + w / 2, t: y - h, b: y };
+}
+const HAND = { up: '👇', down: '👆', left: '👉', right: '👈' } as const;
+type Dir = keyof typeof HAND;
+/**
+ * 小手放哪（设计总监 数一数第 1 轮）：默认头上（指尖离头顶 5），碰到别的纸片、数字签、字幕、屏幕边就放脚下，
+ * 再不行放左边、右边；都碰就回头上。小手不盖别的纸片和数字签
+ */
+function handAt(id: string, b: Box, others: Rect[], W: number, H: number): { dir: Dir; x: number; y: number } {
+    const mid = (b.top + b.foot) / 2;
+    const S = 44;
+    const tries: { dir: Dir; x: number; y: number; r: Rect }[] = [
+        { dir: 'up', x: b.x, y: b.top - 5, r: { l: b.x - S / 2, r: b.x + S / 2, t: b.top - 5 - S - 8, b: b.top - 5 } },
+        { dir: 'down', x: b.x, y: b.foot + 5, r: { l: b.x - S / 2, r: b.x + S / 2, t: b.foot + 5, b: b.foot + 5 + S + 8 } },
+        { dir: 'left', x: b.x - b.hw - 5, y: mid, r: { l: b.x - b.hw - 5 - S - 8, r: b.x - b.hw - 5, t: mid - S / 2, b: mid + S / 2 } },
+        { dir: 'right', x: b.x + b.hw + 5, y: mid, r: { l: b.x + b.hw + 5, r: b.x + b.hw + 5 + S + 8, t: mid - S / 2, b: mid + S / 2 } },
+    ];
+    void id;
+    for (const c of tries) {
+        if (c.r.l < 8 || c.r.t < 8 || c.r.r > W - 8 || c.r.b > H - 8) continue;
+        if (others.some((o) => meet(o, c.r))) continue;
+        return c;
+    }
+    return tries[0];
+}
 function placeMarks() {
     const host = hostRef.value;
     const d = director;
     if (!host || !d) return;
     const els = (markEls ??= [...host.querySelectorAll<HTMLElement>('.mark')]);
+    if (!els.length) return;
+    const boxes = new Map<string, Box | null>();
+    const boxOf = (id: string) => {
+        if (!boxes.has(id)) boxes.set(id, d.box(id));
+        return boxes.get(id) ?? null;
+    };
     // 先全部算完再统一写样式（读写不交替）
-    const at = els.map((el) => d.project(el.dataset.at || '', Number(el.dataset.k) || 1));
+    const at: ({ x: number; y: number; dir?: Dir } | null)[] = els.map((el) => {
+        const id = el.dataset.at || '';
+        const cls = el.dataset.cls;
+        if (cls === 'point') return null;
+        // 字的底边离看得见的头顶 8（设计总监 数一数第 1 轮：原来 34 太高）
+        if (cls === 'word') {
+            const b = boxOf(id);
+            return b && { x: b.x, y: b.top - 8 };
+        }
+        return d.project(id, Number(el.dataset.k) || 1);
+    });
+    if (els.some((el) => el.dataset.cls === 'point')) {
+        readUi(host);
+        const others: Rect[] = [...ui];
+        els.forEach((el, i) => {
+            const p = at[i];
+            if (el.dataset.cls === 'word' && p) others.push(wordRect(p.x, p.y, el.textContent?.trim() ?? '', el.classList.contains('num')));
+        });
+        const ids = (cur.value?.items ?? []).map((it) => it.id).filter((x): x is string => !!x);
+        els.forEach((el, i) => {
+            if (el.dataset.cls !== 'point') return;
+            const id = el.dataset.at || '';
+            const b = boxOf(id);
+            if (!b) return;
+            const near = ids.filter((x) => x !== id).map(boxOf).filter((x): x is Box => !!x).map(boxRect);
+            at[i] = handAt(id, b, [...others, ...near], host.clientWidth, host.clientHeight);
+        });
+    }
     els.forEach((el, i) => {
         const p = at[i];
         if (!p) {
@@ -240,6 +322,20 @@ function placeMarks() {
         }
         el.style.visibility = 'visible';
         el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
+        // 小手用 CSS 画（::before 取 data-hand），不动 Vue 管的文字
+        if (p.dir && el.dataset.dir !== p.dir) {
+            el.dataset.dir = p.dir;
+            el.dataset.hand = HAND[p.dir];
+        }
+    });
+}
+/** 这几张纸片有没有落进 zone（相对舞台的 CSS px）：字幕要不要往上让（设计总监 数一数第 1 轮） */
+function covers(ids: string[], zone: Rect) {
+    const d = director;
+    if (!d) return false;
+    return ids.some((id) => {
+        const b = d.box(id);
+        return !!b && meet(boxRect(b), zone);
     });
 }
 
@@ -277,7 +373,7 @@ onBeforeUnmount(() => {
     director = null;
 });
 
-defineExpose({ open, go, replace, setView, tweenVal, move, show, hop, setTalk, resetActors, placeNow, shown, words, view, vals, opened, focus, busy, cur, closed });
+defineExpose({ open, go, replace, setView, tweenVal, move, show, hop, setTalk, resetActors, placeNow, covers, shown, words, view, vals, opened, focus, busy, cur, closed });
 </script>
 
 <style scoped>
@@ -361,15 +457,74 @@ defineExpose({ open, go, replace, setView, tweenVal, move, show, hop, setTalk, r
         opacity: 0.25;
     }
 }
+/* 数一数的数字签：和图画书同一种纸签，字 26、高 34、左右 7、最窄 34、等宽数字（设计总监 数一数第 1 轮 STYLE 13.9） */
+.word.num {
+    height: 34px;
+    min-width: 34px;
+    padding: 0 7px;
+    border-radius: 9px 12px 10px 13px;
+    background: #fffaf0 var(--grain);
+    box-shadow: var(--cut), var(--cut-shadow);
+    font-size: 26px;
+    line-height: 34px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+/* 数完：最后数到的那个强调 */
+.word.num.hi {
+    background: #fff1c2 var(--grain);
+    box-shadow:
+        0 0 0 3px rgba(245, 197, 66, 0.55),
+        var(--cut),
+        var(--cut-shadow);
+    scale: 1.15;
+    transition: scale 0.25s;
+}
+/* 小手：头上 👇 / 脚下 👆 / 左边 👉 / 右边 👈，朝着纸片跳 8 px。动 translate 不动 margin（不重排，架构师 12-23）；transform 由 placeMarks 摆位置 */
+.point::before {
+    content: attr(data-hand);
+}
 .point {
     translate: -50% -100%;
     font-size: 40px;
-    animation: point 0.8s infinite ease-in-out;
+    line-height: 44px;
+    animation: point-up 0.8s infinite ease-in-out;
 }
-/* 动 translate 不动 margin-top（不重排，架构师 12-23）；transform 由 placeMarks 摆位置 */
-@keyframes point {
+.point[data-dir='down'] {
+    translate: -50% 0;
+    animation-name: point-down;
+}
+.point[data-dir='left'] {
+    translate: -100% -50%;
+    animation-name: point-left;
+}
+.point[data-dir='right'] {
+    translate: 0 -50%;
+    animation-name: point-right;
+}
+@keyframes point-up {
     50% {
-        translate: -50% calc(-100% - 12px);
+        translate: -50% calc(-100% - 8px);
+    }
+}
+@keyframes point-down {
+    50% {
+        translate: -50% 8px;
+    }
+}
+@keyframes point-left {
+    50% {
+        translate: calc(-100% - 8px) -50%;
+    }
+}
+@keyframes point-right {
+    50% {
+        translate: 8px -50%;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .point {
+        animation: none;
     }
 }
 .veil {

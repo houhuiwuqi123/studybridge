@@ -14,9 +14,9 @@
         <div class="face front">
             <PaperImg :asset="item.asset" />
             <span v-if="item.label" class="tag">{{ item.label }}</span>
-            <!-- 找一找：点到的东西头上冒出它的名字 -->
-            <b v-if="word" :key="word" class="word">{{ word }}</b>
         </div>
+        <!-- 找一找：点到的东西头上冒出它的名字；数一数：数到的数字。正对屏幕、不跟着书页透视压扁（设计总监 数一数第 1 轮） -->
+        <b v-if="word" :key="word" class="word" :class="{ num: isNum, hi }" :style="wordStyle">{{ word }}</b>
         <!-- 纸片背面：同样的形状、纸的颜色（转到后面看时） -->
         <div class="face back">
             <div class="back-shape" :style="backStyle" />
@@ -28,7 +28,7 @@
 import { computed } from 'vue';
 import PaperImg from './PaperImg.vue';
 import { assetCache } from '../assets';
-import { useBook } from '../context';
+import { useBook, WORD_HI } from '../context';
 import type { StandItem } from '../types';
 
 /** 立起来的纸片：底边中点在 (x, y)；翻开时从平躺（往远处倒）立起来 */
@@ -40,6 +40,14 @@ const lifted = computed(() => (props.item.lift ?? 0) > 0);
 const hittable = computed(() => !props.flat && !!(props.item.go || props.item.say || props.item.id));
 const isFocus = computed(() => !!props.item.id && book.focus.value.includes(props.item.id));
 const word = computed(() => (props.item.id ? book.words[props.item.id] : '') || '');
+const isNum = computed(() => /^\d+$/.test(word.value));
+const hi = computed(() => !!props.item.id && book.words[WORD_HI] === props.item.id);
+/** 把书的角度、纸片立起来的角度反着转回去：字正对屏幕 */
+const wordStyle = computed(() => {
+    const { rot = 0, angle = 90 } = props.item;
+    const v = book.view ?? { pitch: 0, yaw: 0 };
+    return { transform: `rotateX(${angle * props.f}deg) rotateZ(${-rot - v.yaw}deg) rotateX(${-v.pitch}deg)` };
+});
 
 const standStyle = computed(() => {
     const { x, y, w, rot = 0, lift = 0, angle = 90 } = props.item;
@@ -158,12 +166,15 @@ const backStyle = computed(() => {
     white-space: nowrap;
     box-shadow: var(--cut), 1px 2px 2px rgba(110, 66, 28, 0.3);
 }
-/* 找一找：名字大字冒出来（只动位置和透明度） */
+/* 找一找：名字大字冒出来（只动大小和透明度）；底边离纸片头顶 8 */
 .word {
     position: absolute;
     left: 50%;
-    bottom: calc(100% + 10px);
-    transform: translateX(-50%);
+    bottom: calc(100% + 8px);
+    translate: -50% 0;
+    transform-origin: 50% 100%;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
     padding: 4px 16px 6px;
     border-radius: 9px 12px 10px 13px;
     background: #fffaf0 var(--grain);
@@ -179,12 +190,42 @@ const backStyle = computed(() => {
 @keyframes word-pop {
     from {
         opacity: 0;
-        translate: 0 14px;
+        scale: 0.6;
     }
     to {
         opacity: 1;
-        translate: 0 0;
+        scale: 1;
     }
+}
+/* 数一数的数字签：字 26、高 34、左右 7、最窄 34（一位数 34、两位数约 45），等宽数字（设计总监 数一数第 1 轮 STYLE 13.9） */
+.word.num {
+    height: 34px;
+    min-width: 34px;
+    padding: 0 7px;
+    font-size: 26px;
+    line-height: 34px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+/* 数完：最后数到的那个强调（底 #fff1c2、外圈 3 px 金、放大 1.15 保持） */
+.word.hi {
+    background: #fff1c2 var(--grain);
+    box-shadow:
+        0 0 0 3px rgba(245, 197, 66, 0.55),
+        var(--cut),
+        var(--cut-shadow);
+    scale: 1.15;
+    transition: scale 0.25s;
+}
+/* 点的地方至少 48 × 48（纸片小的时候往外扩；立着的纸片在屏幕上被压矮，竖着多扩一点） */
+.hit .front::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 52px);
+    height: max(100%, 80px);
+    translate: -50% -50%;
 }
 /* 要看的纸片：身后一圈暖光一闪一闪（只变透明度；iPad 上 3D 里做滤镜动画会让画面闪） */
 .focus .front {

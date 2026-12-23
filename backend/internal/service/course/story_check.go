@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"math/big"
 	"regexp"
+	"sort"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -73,8 +75,8 @@ type checker struct {
 	asks      int // 故事里的选择题（不算作业）
 	counts    int // 数一数（count）
 	countAsks int // calc 里用了 count( 的选择题
-	notes   []StoryNote
-	changed bool
+	notes     []StoryNote
+	changed   bool
 }
 
 func (c *checker) add(level, where, format string, a ...any) {
@@ -89,6 +91,7 @@ func (c *checker) spread(n int, m map[string]any) {
 	visible := map[string]bool{}
 	var stands []string
 	seen := map[string]bool{}
+	pos := map[string][3]float64{} // 纸片 x、y、w（数一数查挤不挤）
 	for _, it := range jarr(m, "items") {
 		im := jobj(it)
 		if im == nil || jstr(im, "id") == "" {
@@ -103,6 +106,12 @@ func (c *checker) spread(n int, m map[string]any) {
 		visible[id] = im["hidden"] != true
 		if jstr(im, "kind") == "stand" {
 			stands = append(stands, id)
+			x, okx := jnum(im, "x")
+			y, oky := jnum(im, "y")
+			w, _ := jnum(im, "w")
+			if okx && oky {
+				pos[id] = [3]float64{x, y, w}
+			}
 		}
 	}
 	count := func(prefix string) int {
@@ -114,7 +123,7 @@ func (c *checker) spread(n int, m map[string]any) {
 		}
 		return k
 	}
-	tasks, asks := 0, 0 // 这一页在书页上动手的、选择题
+	tasks, asks := 0, 0          // 这一页在书页上动手的、选择题
 	prevTap, prevCount := "", "" // 上一步是“点 X数字”/ 数一数 prefix（接着问同一个数时提醒）
 	for j, st := range jarr(m, "steps") {
 		sm := jobj(st)
@@ -154,6 +163,7 @@ func (c *checker) spread(n int, m map[string]any) {
 				// 数一数要在这一步 acts 演完以后数（和 ask 的 calc 一样）
 				c.counts++
 				thisCount = c.count(where, t, stands, count)
+				c.countRoom(where, thisCount, stands, visible, pos)
 			}
 		}
 		if q := jobj(sm["ask"]); q != nil {
@@ -334,6 +344,40 @@ func (c *checker) count(where string, t map[string]any, stands []string, count f
 		c.add("fixed", where, "数一数的量词「%s」太长，已改成“个”", u)
 	}
 	return prefix
+}
+
+// countRoom 数一数的纸片挤不挤（设计总监 数一数第 1 轮：头上的数字签两位数约 45 宽、点的地方 44，同一排中心距 ≥ 56、宽 ≥ 48）。
+// 同一排 = 底边上下差 < 40；只提醒不改位置
+func (c *checker) countRoom(where, prefix string, stands []string, visible map[string]bool, pos map[string][3]float64) {
+	if prefix == "" {
+		return
+	}
+	var ps [][3]float64
+	small := 0
+	for _, id := range stands {
+		if p, ok := pos[id]; ok && visible[id] && strings.HasPrefix(id, prefix) {
+			ps = append(ps, p)
+			if p[2] > 0 && p[2] < 48 {
+				small++
+			}
+		}
+	}
+	if small > 0 {
+		c.add("check", where, "数一数的 %s 有 %d 个宽不到 48，孩子不好点，w 写到 48 以上", prefix, small)
+	}
+	sort.Slice(ps, func(i, j int) bool { return ps[i][0] < ps[j][0] })
+	for i := range ps {
+		for j := i + 1; j < len(ps); j++ {
+			if math.Abs(ps[i][1]-ps[j][1]) < 40 && ps[j][0]-ps[i][0] < 56 {
+				c.add("check", where, "数一数的 %s 同一排挨得太近（中心距 %.0f），头上的数字会叠在一起：中心距 ≥ 56，放不下就排两排（两排底边差 ≥ 90）", prefix, ps[j][0]-ps[i][0])
+				return
+			}
+			if math.Abs(ps[i][1]-ps[j][1]) >= 40 && math.Abs(ps[i][1]-ps[j][1]) < 90 && math.Abs(ps[j][0]-ps[i][0]) < 56 {
+				c.add("check", where, "数一数的 %s 两排靠得太近（底边差 %.0f），后排会被前排和数字挡住：两排底边差 ≥ 90", prefix, math.Abs(ps[i][1]-ps[j][1]))
+				return
+			}
+		}
+	}
 }
 
 func (c *checker) homework(n int, h map[string]any) {

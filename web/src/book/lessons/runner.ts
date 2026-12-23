@@ -1,3 +1,4 @@
+import { WORD_HI } from '../context';
 import { reactive, watch } from 'vue';
 import { speak, stopSpeak } from '@/utils/speech';
 import { angleDiff, isDirView } from '../views';
@@ -644,7 +645,11 @@ export function useRunner(
     if (st.muted) await sleep(500);
     fx('good');
     const last = st.counted[st.counted.length - 1];
-    if (last) void guard(b.hop(last)).catch(() => undefined);
+    if (last) {
+      // 最后数到的那个数字签强调（设计总监 数一数第 1 轮）
+      b.words[WORD_HI] = last;
+      void guard(b.hop(last)).catch(() => undefined);
+    }
     const n = t.things.length;
     b.setTalk(t.who ?? who);
     try {

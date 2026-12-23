@@ -44,7 +44,7 @@
         <LearnedSlip :runner="runner" :buddy="buddy" :buddy-image="buddyImage" :picture="picture" :homework="hasHomework" />
         <GotCard :item="runner.st.justGot" @close="runner.closeGot()" />
         <FxLayer ref="fxRef" />
-        <LessonBar v-if="runner.st.lesson" :runner="runner" :avatar="picture ? '' : helper" :compact="picture" :float-say="picture && onLesson && !atHome" />
+        <LessonBar v-if="runner.st.lesson" :runner="runner" :avatar="picture ? '' : helper" :compact="picture" :float-say="picture && onLesson && !atHome" :up="capUp" />
     </div>
 </template>
 
@@ -272,7 +272,37 @@ onMounted(() => {
             speak(LEARNED_INVITE, { preset: pre ? (t: string) => pre[t] : undefined });
         }, 8000);
 });
+// ---------------------------------------------------------------- 3D 舞台：要点 / 要数的纸片落在下面字幕条那一块时，字幕挪到顶上（设计总监 数一数第 1 轮）
+// 任务开始、换页、改窗口大小时各算一次（镜头还在动，隔 0.4 s、1.5 s 各看一次），任务中不来回跳
+const capUp = ref(false);
+function taskTargets(): string[] {
+    const t = runner.st.task;
+    if (!t || runner.st.phase !== 'task') return [];
+    if (t.type === 'count') return t.things.filter((x) => !runner.st.counted.includes(x));
+    if (t.type === 'tap' || t.type === 'open' || t.type === 'set') return [t.id];
+    if (t.type === 'find') return t.things.map((x) => x.id);
+    return [];
+}
+function checkCap() {
+    const sv = bookRef.value as unknown as { covers?: (ids: string[], zone: { l: number; t: number; r: number; b: number }) => boolean } | null;
+    if (!stage.value || !sv?.covers) return (capUp.value = false);
+    const ids = taskTargets();
+    if (!ids.length) return (capUp.value = false);
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const bw = Math.min(920, W * 0.94);
+    capUp.value = sv.covers(ids, { l: (W - bw) / 2, r: (W + bw) / 2, t: H - 124, b: H });
+}
+const capTimers: number[] = [];
+function capSoon() {
+    capTimers.splice(0).forEach((t) => clearTimeout(t));
+    capTimers.push(window.setTimeout(checkCap, 400), window.setTimeout(checkCap, 1500));
+}
+watch(() => [runner.st.phase === 'task', runner.st.si, runner.st.task], capSoon);
+window.addEventListener('resize', capSoon);
 onBeforeUnmount(() => {
+    capTimers.forEach((t) => clearTimeout(t));
+    window.removeEventListener('resize', capSoon);
     clearTimeout(openTimer);
     clearTimeout(inviteTimer);
     clearTimeout(doneTimer);
