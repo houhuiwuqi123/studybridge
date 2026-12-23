@@ -1589,11 +1589,16 @@ export class RoomScene {
     const [x, y] = this.toPage(top);
     const [, y2] = this.toPage(top.clone().add(new THREE.Vector3(0, -pet.height * 0.45, 0)));
     const half = (y2 - y) * 0.65;
-    // 头顶按屏幕上含毛的包围盒最高点（设计总监 放进书屋第 2 轮：按估的身高算，尖角扎进毛里 6～8 px）
-    let t = y;
-    const box = pet.modelBox(new THREE.Box3());
-    if (!box.isEmpty())
-      for (let i = 0; i < 8; i++) t = Math.min(t, this.toPage(new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z))[1]);
+    // 头顶按屏幕上看得见的模型（含毛、耳羽）的最高点（设计总监 放进书屋第 2、3 轮：尖离它 6～8）：
+    // 每个网格的包围球投到屏幕上是同样半径的圆，取圆顶最高的；没有网格时用估的身高
+    const cam = this.camera;
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const ppu = r.height / ((cam.top - cam.bottom) / cam.zoom);
+    let t = Infinity;
+    pet.modelSpheres((c, rad) => {
+      t = Math.min(t, this.toPage(c)[1] - rad * ppu);
+    });
+    if (!Number.isFinite(t)) t = y;
     return { l: x - half, t, r: x + half, b: Math.max(y2, t + 10) };
   }
   /** 书桌上“今日任务”便签在屏幕上占的长方形（CSS 像素）：任务条贴着它放 */

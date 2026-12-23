@@ -153,20 +153,20 @@ export class PetActor {
     this.group.add(art.root);
   }
   /**
-   * 3D 模型本身看得见的部分（含毛、装扮）的世界包围盒：只算看得见的网格，不算地上的影子（平面）、
-   * 藏起来的上传形象卡片和插画（测试 12-22 第 3 轮：整组算包围盒，3D 气泡尖角飘在头上 37～55 px）
+   * 3D 模型看得见的部分（含毛、装扮）每个网格的包围球（世界坐标）：只算看得见的网格，不算地上的影子（平面）、
+   * 藏起来的上传形象卡片和插画。正交相机下球在屏幕上就是同样半径的圆，所以用它求屏幕上的最高点最准
+   * （测试 12-22 第 3 轮：整组算轴对齐包围盒，后面的角投上去偏高，3D 气泡尖角飘在头上 37～55 px）
    */
-  modelBox(out: THREE.Box3) {
-    out.makeEmpty();
-    const tmp = new THREE.Box3();
+  modelSpheres(each: (center: THREE.Vector3, radius: number) => void) {
+    const c = new THREE.Vector3();
     this.pet.holder.updateMatrixWorld();
     this.pet.holder.traverseVisible((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh || m.geometry instanceof THREE.PlaneGeometry) return;
-      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
-      out.union(tmp.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld));
+      if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+      const s = m.geometry.boundingSphere!;
+      each(c.copy(s.center).applyMatrix4(m.matrixWorld), s.radius * m.matrixWorld.getMaxScaleOnAxis());
     });
-    return out;
   }
   /** 手里的小道具（emoji） */
   setProp(p: string) {
