@@ -746,6 +746,8 @@ export function useRunner(
     st.playing = false;
     if (!st.doneSpreads.includes(st.si)) st.doneSpreads.push(st.si);
     st.finish = { lines, lit: skip ? lines.length - 1 : -1, badge: g ? { emoji: g.emoji, name: g.name } : null, step: 'read', hung: false };
+    // 纸条上点 ⏭：字幕别停在点之前那句（测试 12-23）
+    if (skip) st.say = '';
     const f = st.finish;
     if (!skip) {
       await say(lines.length ? LEARNED_HEAD : STORY_END);

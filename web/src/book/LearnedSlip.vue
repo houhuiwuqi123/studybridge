@@ -83,14 +83,18 @@ function replay(i: number) {
 // 放不下时收紧一档（出来时量一次）
 const slipEl = ref<HTMLElement | null>(null);
 const tight = ref(false);
+// 纸条刚出来、出徽章区时各量一次；差几 px 不算放不下（测试 12-23：比内容高 2 px 就能滚，一拖会晃）
 watch(
-    () => !!f.value,
-    async (on) => {
-        tight.value = false;
-        if (!on) return;
+    () => [!!f.value, f.value?.step === 'read'] as const,
+    async ([on], [wasOn]) => {
+        if (!on) {
+            tight.value = false;
+            return;
+        }
+        if (!wasOn) tight.value = false;
         await nextTick();
         const el = slipEl.value;
-        if (el && el.scrollHeight > el.clientHeight + 1) tight.value = true;
+        if (el && el.scrollHeight > el.clientHeight + 6) tight.value = true;
     },
 );
 
@@ -108,7 +112,9 @@ watch(
     async ([obj, hung], [oldObj, was]) => {
         // 只在同一张纸条上从“没挂”变“挂好”时飞；纸条上点 ⏭ 新建的纸条一出来就挂好了，不飞、不出小牌
         if (!hung || was || obj !== oldObj) return;
+        // 徽章马上就要被“已挂好 ✓”换掉：先量好位置、克隆好（测试 12-23：等一帧再克隆，徽章已经卸掉了，不飞）
         const from = badgeEl.value?.getBoundingClientRect();
+        const src = badgeEl.value?.querySelector('svg')?.cloneNode(true) as SVGElement | undefined;
         sign.value = true;
         signBump.value = false;
         clearTimeout(signTimer);
@@ -118,14 +124,11 @@ watch(
             signBump.value = true;
             signTimer = window.setTimeout(() => (sign.value = false), reduced ? 1500 : 1200);
         };
-        if (reduced || !from || !to || !from.width || typeof document.body.animate !== 'function') return done();
-        fly(from, to, done);
+        if (reduced || !from || !to || !from.width || !src || typeof document.body.animate !== 'function') return done();
+        fly(src, from, to, done);
     },
 );
-function fly(from: DOMRect, to: DOMRect, done: () => void) {
-    const src = badgeEl.value?.querySelector('svg');
-    if (!src) return done();
-    const ghost = src.cloneNode(true) as SVGElement;
+function fly(ghost: SVGElement, from: DOMRect, to: DOMRect, done: () => void) {
     ghost.classList.add('fly-ghost');
     Object.assign(ghost.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px` });
     document.body.appendChild(ghost);
@@ -181,13 +184,16 @@ function fly(from: DOMRect, to: DOMRect, done: () => void) {
     margin: auto 0;
     transform: translateX(-50%);
     padding: 22px 26px;
-    overflow: auto;
+    overflow: hidden;
     border-radius: 28px;
     background: #fffaf0 var(--grain);
     box-shadow:
         0 4px 0 var(--paper-edge),
         0 16px 36px rgba(70, 45, 20, 0.28);
     color: #3b2f2a;
+}
+.slip.tight {
+    overflow: auto;
 }
 .slip.picture {
     --bottom: calc(max(12px, env(safe-area-inset-bottom)) + 8px);
@@ -332,6 +338,8 @@ h2 {
     display: flex;
     align-items: center;
     gap: 16px;
+    /* 挂好后（72 的虚线圈）和没挂时（120 的点击区）一样高，纸条不跳（测试 12-23：往下跳 9 px） */
+    min-height: 120px;
     transition: margin 0.3s;
 }
 .badge-hit {
