@@ -253,10 +253,15 @@ function task(v: unknown, stands: Set<string>, flaps: Set<string>, ids: Set<stri
     // 和后端 checkStory 的 count(prefix) 同一个数法：这一步 acts 演完后看得见的、立着的、id 以 prefix 开头（id 不重复）
     const prefix = str(t.prefix, 20);
     if (!COUNT_PREFIX.test(prefix)) return undefined;
-    const things = items
-      .filter((x) => x.kind === 'stand' && x.id && x.id.startsWith(prefix) && visible.get(x.id))
-      .sort((a, b) => a.x - b.x || a.y - b.y)
-      .map((x) => x.id!);
+    // 读书的顺序：一排一排（底边差 < 40 算同一排，书页上 / 舞台上越远的排越靠上），排里从左到右（产品 第 10 条第 2 轮）
+    const list = items.filter((x) => x.kind === 'stand' && x.id && x.id.startsWith(prefix) && visible.get(x.id)).sort((a, b) => a.y - b.y);
+    const rows: (typeof list)[] = [];
+    for (const it of list) {
+      const r = rows[rows.length - 1];
+      if (r && it.y - r[0].y < 40) r.push(it);
+      else rows.push([it]);
+    }
+    const things = rows.flatMap((r) => r.sort((a, b) => a.x - b.x)).map((x) => x.id!);
     if (things.length < 2 || things.length > 20) return undefined;
     const unit = str(t.unit, 4);
     const who = str(t.who, 40);

@@ -261,8 +261,9 @@ function handAt(id: string, b: Box, others: Rect[], W: number, H: number): { dir
     const mid = (b.top + b.foot) / 2;
     const S = 44;
     const tries: { dir: Dir; x: number; y: number; r: Rect }[] = [
-        { dir: 'up', x: b.x, y: b.top - 5, r: { l: b.x - S / 2, r: b.x + S / 2, t: b.top - 5 - S - 8, b: b.top - 5 } },
-        { dir: 'down', x: b.x, y: b.foot + 5, r: { l: b.x - S / 2, r: b.x + S / 2, t: b.foot + 5, b: b.foot + 5 + S + 8 } },
+        // 小手字形上下各有约 5 px 空白：框贴着纸片摆，看得见的指尖正好离 4～6（测试 12-24：脚下量到 10.8）
+        { dir: 'up', x: b.x, y: b.top, r: { l: b.x - S / 2, r: b.x + S / 2, t: b.top - S - 8, b: b.top } },
+        { dir: 'down', x: b.x, y: b.foot, r: { l: b.x - S / 2, r: b.x + S / 2, t: b.foot, b: b.foot + S + 8 } },
         { dir: 'left', x: b.x - b.hw - 5, y: mid, r: { l: b.x - b.hw - 5 - S - 8, r: b.x - b.hw - 5, t: mid - S / 2, b: mid + S / 2 } },
         { dir: 'right', x: b.x + b.hw + 5, y: mid, r: { l: b.x + b.hw + 5, r: b.x + b.hw + 5 + S + 8, t: mid - S / 2, b: mid + S / 2 } },
     ];
@@ -321,7 +322,10 @@ function placeMarks() {
             return;
         }
         el.style.visibility = 'visible';
-        el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
+        // 位置写在 translate 属性上：CSS 的 scale 在 transform 之后、translate 之前算，写在 transform 里会把位置也放大（测试 12-24：强调的“5”跑到右下）
+        el.style.translate = `${p.x.toFixed(1)}px ${p.y.toFixed(1)}px`;
+        // 测试员用：这一帧摆在哪（和同一帧的纸片框比，镜头在动时别拿下一刻的 box 去比）
+        if (import.meta.env.DEV) el.dataset.anchor = `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
         // 小手用 CSS 画（::before 取 data-hand），不动 Vue 管的文字
         if (p.dir && el.dataset.dir !== p.dir) {
             el.dataset.dir = p.dir;
@@ -373,7 +377,11 @@ onBeforeUnmount(() => {
     director = null;
 });
 
-defineExpose({ open, go, replace, setView, tweenVal, move, show, hop, setTalk, resetActors, placeNow, covers, shown, words, view, vals, opened, focus, busy, cur, closed });
+/** 挡住要点 / 要数的纸片的布景淡到 0.3（空数组淡回来；减少动态时直接换） */
+function fadeCover(ids: string[]) {
+    director?.fadeCover(ids, window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+defineExpose({ open, go, replace, setView, tweenVal, move, show, hop, setTalk, resetActors, placeNow, covers, fadeCover, shown, words, view, vals, opened, focus, busy, cur, closed });
 </script>
 
 <style scoped>
@@ -392,12 +400,14 @@ defineExpose({ open, go, replace, setView, tweenVal, move, show, hop, setTalk, r
     pointer-events: none;
     z-index: 2;
 }
+/* 位置在 translate 属性上（placeMarks 写），自己的对齐在 transform 上；以锚点（transform-origin 0 0 = 摆的那个点）为中心放大 */
 .mark {
     position: absolute;
     left: 0;
     top: 0;
     visibility: hidden;
-    will-change: transform;
+    transform-origin: 0 0;
+    will-change: translate;
 }
 /* 名字牌：脚底下一张小纸条 */
 .tag {
@@ -406,7 +416,7 @@ defineExpose({ open, go, replace, setView, tweenVal, move, show, hop, setTalk, r
 .tag,
 .word {
     white-space: nowrap;
-    translate: -50% 0;
+    transform: translate(-50%, 0);
     padding: 2px 10px;
     border-radius: 8px;
     background: rgba(255, 250, 240, 0.92);
@@ -417,7 +427,7 @@ defineExpose({ open, go, replace, setView, tweenVal, move, show, hop, setTalk, r
 }
 /* 找一找：头顶上大字 */
 .word {
-    translate: -50% -100%;
+    transform: translate(-50%, -100%);
     padding: 4px 16px;
     font-size: 30px;
     font-weight: 900;
@@ -431,7 +441,7 @@ defineExpose({ open, go, replace, setView, tweenVal, move, show, hop, setTalk, r
 }
 /* 说话：头顶三个点 */
 .talk {
-    translate: -50% -100%;
+    transform: translate(-50%, -100%);
     display: flex;
     gap: 5px;
     padding: 8px 12px;
@@ -480,46 +490,46 @@ defineExpose({ open, go, replace, setView, tweenVal, move, show, hop, setTalk, r
     scale: 1.15;
     transition: scale 0.25s;
 }
-/* 小手：头上 👇 / 脚下 👆 / 左边 👉 / 右边 👈，朝着纸片跳 8 px。动 translate 不动 margin（不重排，架构师 12-23）；transform 由 placeMarks 摆位置 */
+/* 小手：头上 👇 / 脚下 👆 / 左边 👉 / 右边 👈，朝着纸片跳 8 px。动 transform 不动 margin（不重排，架构师 12-23）；位置在 translate 属性上（placeMarks 摆） */
 .point::before {
     content: attr(data-hand);
 }
 .point {
-    translate: -50% -100%;
+    transform: translate(-50%, -100%);
     font-size: 40px;
     line-height: 44px;
     animation: point-up 0.8s infinite ease-in-out;
 }
 .point[data-dir='down'] {
-    translate: -50% 0;
+    transform: translate(-50%, 0);
     animation-name: point-down;
 }
 .point[data-dir='left'] {
-    translate: -100% -50%;
+    transform: translate(-100%, -50%);
     animation-name: point-left;
 }
 .point[data-dir='right'] {
-    translate: 0 -50%;
+    transform: translate(0, -50%);
     animation-name: point-right;
 }
 @keyframes point-up {
     50% {
-        translate: -50% calc(-100% - 8px);
+        transform: translate(-50%, calc(-100% - 8px));
     }
 }
 @keyframes point-down {
     50% {
-        translate: -50% 8px;
+        transform: translate(-50%, 8px);
     }
 }
 @keyframes point-left {
     50% {
-        translate: calc(-100% - 8px) -50%;
+        transform: translate(calc(-100% - 8px), -50%);
     }
 }
 @keyframes point-right {
     50% {
-        translate: 8px -50%;
+        transform: translate(8px, -50%);
     }
 }
 @media (prefers-reduced-motion: reduce) {

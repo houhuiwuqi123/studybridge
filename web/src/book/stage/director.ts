@@ -232,6 +232,10 @@ export class StageDirector {
   project(id: string, k?: number) {
     return this.engine.project(id, k);
   }
+  /** 挡住这几张纸片的布景淡掉（空数组淡回来） */
+  fadeCover(ids: string[], instant = false) {
+    this.engine.fadeCover(ids, instant);
+  }
   /** 纸片在画面上的框（头顶、脚底、半宽，CSS px） */
   box(id: string) {
     return this.engine.box(id);

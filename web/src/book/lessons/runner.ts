@@ -591,6 +591,19 @@ export function useRunner(
       aside(`${COUNT_WRONG}${t.hint}。`, undefined, [COUNT_WRONG, t.hint]);
     }
   }
+  /**
+   * 帮我做 / 讲解 / 8 秒提醒 / 滑动时跳一下的“下一个”（产品 第 10 条第 2 轮）：things 已按读书的顺序排好（一排一排、排里从左到右），
+   * 从孩子最后点的那个往后找没数过的，找到底回到开头补漏的；还没数就从第一个开始
+   */
+  function countNext(t: Extract<PopTask, { type: 'count' }>) {
+    const last = st.counted[st.counted.length - 1];
+    const from = last ? t.things.indexOf(last) + 1 : 0;
+    for (let k = 0; k < t.things.length; k++) {
+      const id = t.things[(from + k) % t.things.length];
+      if (!st.counted.includes(id)) return id;
+    }
+    return undefined;
+  }
   /** 上一个数字什么时候开始读的（0 = 读完了 / 静音）：帮着数、说“一共几”前等它读完 */
   let lastNum = 0;
   async function runCount(t: Extract<PopTask, { type: 'count' }>, who: string) {
@@ -600,7 +613,7 @@ export function useRunner(
     st.helping = false;
     countedSaid = false;
     st.taskHint = t.hint;
-    const next = () => t.things.find((x) => !st.counted.includes(x));
+    const next = () => countNext(t);
     // 8 秒没动：下一个没数过的跳一下、一闪一闪；一个都没数重说提示，数了一部分说“还有没数到的”
     const stopIdle = idleWatch(
       () => {
@@ -651,6 +664,7 @@ export function useRunner(
       void guard(b.hop(last)).catch(() => undefined);
     }
     const n = t.things.length;
+    // 镜头只在换页时动（engine.setShot），数一数到“一共几”说完都不动；setTalk 只挪景深焦点
     b.setTalk(t.who ?? who);
     try {
       // 不再说“真棒”：“一共几”这句本身就是具体的夸奖（产品 第 10 条）
@@ -983,6 +997,7 @@ export function useRunner(
 
   return {
     st,
+    countNext: () => (st.task?.type === 'count' ? countNext(st.task) : undefined),
     /** 从第 si 页开始讲（接着讲：前面的页算讲完过，能往回翻、往后快翻） */
     start(lesson: PopLesson, si = 0) {
       st.lesson = lesson;

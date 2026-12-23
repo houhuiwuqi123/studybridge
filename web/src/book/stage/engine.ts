@@ -88,6 +88,9 @@ export class Piece {
   height: number;
   /** 卡片半宽（世界单位，做的时候量一次）：在画面上占多宽 */
   halfW = 0.5;
+  /** 挡住要点的纸片时淡掉（1 → 0.3，200 ms） */
+  fade = 1;
+  fadeGoal = 1;
   sway: number;
   pick: boolean;
   stride?: (walked: number, gait: number) => void;
@@ -475,6 +478,48 @@ export class StageEngine {
     if (p) this.focusGoal.set(p.x, p.height * 0.75, p.z);
     else this.focusGoal.copy(this.goal.target);
   }
+  /**
+   * 要点 / 要数的纸片被离镜头更近的布景（前景虚化的树、灌木）挡住：那几件布景淡到 0.3（设计总监 数一数第 2 轮）。
+   * 占位框 = 纸片框 + 头上数字签和小手（8 + 34 + 48）、外扩 12。传空数组全部淡回 1。instant：减少动态时直接换
+   */
+  fadeCover(ids: string[], instant = false) {
+    const zone = ids
+      .map((id) => {
+        const b = this.box(id);
+        const p = this.byId.get(id);
+        if (!b || !p) return null;
+        const hw = Math.max(b.hw, 24);
+        return { l: b.x - hw - 12, r: b.x + hw + 12, t: b.top - 8 - 34 - 48 - 12, b: b.foot + 12, d: this.camera.position.distanceTo(p.h.group.position) };
+      })
+      .filter((z): z is NonNullable<typeof z> => !!z);
+    for (const p of this.pieces) {
+      if (p.pick) continue;
+      let goal = 1;
+      if (zone.length && p.h.group.visible) {
+        const b = this.box(p.id);
+        const d = this.camera.position.distanceTo(p.h.group.position);
+        if (b && zone.some((z) => d < z.d && b.x - b.hw < z.r && z.l < b.x + b.hw && b.top < z.b && z.t < b.foot)) goal = 0.3;
+      }
+      if (goal === p.fadeGoal) continue;
+      p.fadeGoal = goal;
+      if (instant) this.stepFade(p, 1);
+    }
+  }
+  private stepFade(p: Piece, dt: number) {
+    const s = Math.sign(p.fadeGoal - p.fade);
+    p.fade += s * (dt / 0.2) * 0.7;
+    if ((s > 0 && p.fade > p.fadeGoal) || (s < 0 && p.fade < p.fadeGoal)) p.fade = p.fadeGoal;
+    p.node.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      if (!m) return;
+      for (const mat of Array.isArray(m) ? m : [m]) {
+        if (!mat.userData.fadeKeep) mat.userData.fadeKeep = { transparent: mat.transparent, opacity: mat.opacity };
+        const k = mat.userData.fadeKeep as { transparent: boolean; opacity: number };
+        mat.transparent = p.fade < 1 || k.transparent;
+        mat.opacity = k.opacity * p.fade;
+      }
+    });
+  }
   /** 提醒孩子看这几样：脚下一圈光，一闪一闪 */
   focus(ids: string[]) {
     for (const [id, m] of this.rings) {
@@ -695,7 +740,7 @@ export class StageEngine {
   /** 有东西在动（纸片在立 / 倒、有人在走、镜头在移、在说话、在提醒）：每帧都画；不然每秒画 20 帧（风吹、旗子飘） */
   private busy() {
     if (this.rings.size) return true;
-    for (const p of this.pieces) if (p.walk || p.hopT >= 0 || p.talk || p.h.pending || Math.abs(p.h.p - p.h.open) > 0.003 || (p.open && (Math.abs(p.openK - p.openGoal) > 0.002 || Math.abs(p.openV) > 0.01))) return true;
+    for (const p of this.pieces) if (p.fade !== p.fadeGoal || p.walk || p.hopT >= 0 || p.talk || p.h.pending || Math.abs(p.h.p - p.h.open) > 0.003 || (p.open && (Math.abs(p.openK - p.openGoal) > 0.002 || Math.abs(p.openV) > 0.01))) return true;
     const c = this.cur;
     const g = this.goal;
     return c.target.distanceTo(g.target) > 0.01 || Math.abs(c.dist - g.dist) > 0.01 || Math.abs(c.pitch - g.pitch) > 0.01 || Math.abs(c.yaw - g.yaw) > 0.01;
@@ -729,6 +774,7 @@ export class StageEngine {
     const t = this.time;
     const hh = this.o.heroHeight ?? 3.8;
     for (const p of this.pieces) {
+      if (p.fade !== p.fadeGoal) this.stepFade(p, dt);
       p.h.update(dt);
       p.h.sway = p.sway ? windSway(t, p.x, p.z, { amp: 1.6 * p.sway, heroHeight: hh }) : 0;
       if (!p.shown && p.h.p < 0.02 && !p.h.pending) p.h.group.visible = false;

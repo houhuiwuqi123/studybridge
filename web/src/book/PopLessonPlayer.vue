@@ -229,7 +229,7 @@ function onSwipe(dir: 1 | -1) {
         if (b && t && 'id' in t) void b.hop(t.id).catch(() => undefined);
         // 数一数：跳下一个没数过的
         else if (b && t?.type === 'count') {
-            const id = t.things.find((x) => !runner.st.counted.includes(x));
+            const id = runner.countNext();
             if (id) void b.hop(id).catch(() => undefined);
         }
         return;
@@ -275,17 +275,19 @@ onMounted(() => {
 // ---------------------------------------------------------------- 3D 舞台：要点 / 要数的纸片落在下面字幕条那一块时，字幕挪到顶上（设计总监 数一数第 1 轮）
 // 任务开始、换页、改窗口大小时各算一次（镜头还在动，隔 0.4 s、1.5 s 各看一次），任务中不来回跳
 const capUp = ref(false);
-function taskTargets(): string[] {
+function taskTargets(all = false): string[] {
     const t = runner.st.task;
-    if (!t || runner.st.phase !== 'task') return [];
-    if (t.type === 'count') return t.things.filter((x) => !runner.st.counted.includes(x));
+    if (!t || (!all && runner.st.phase !== 'task')) return [];
+    if (t.type === 'count') return all ? t.things : t.things.filter((x) => !runner.st.counted.includes(x));
     if (t.type === 'tap' || t.type === 'open' || t.type === 'set') return [t.id];
     if (t.type === 'find') return t.things.map((x) => x.id);
     return [];
 }
 function checkCap() {
-    const sv = bookRef.value as unknown as { covers?: (ids: string[], zone: { l: number; t: number; r: number; b: number }) => boolean } | null;
+    const sv = bookRef.value as unknown as { covers?: (ids: string[], zone: { l: number; t: number; r: number; b: number }) => boolean; fadeCover?: (ids: string[]) => void } | null;
     if (!stage.value || !sv?.covers) return (capUp.value = false);
+    // 挡住要点 / 要数的纸片的前景布景淡掉，任务和“一共几”那句完了淡回来（设计总监 数一数第 2 轮）
+    sv.fadeCover?.(taskTargets(true));
     const ids = taskTargets();
     if (!ids.length) return (capUp.value = false);
     const W = window.innerWidth;

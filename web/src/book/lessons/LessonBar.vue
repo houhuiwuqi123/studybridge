@@ -162,6 +162,11 @@ watch(
 .lesson-ui.down {
     animation: cap-in-down 0.2s ease-out;
 }
+/* 图画书 / 3D 的字幕浮条也挪上去（测试 12-24：只挪了控制条，盖着花的浮条还在底下） */
+.lesson-ui.up .float-say {
+    top: max(72px, calc(env(safe-area-inset-top) + 60px));
+    bottom: auto;
+}
 @keyframes cap-in-up {
     from {
         opacity: 0;

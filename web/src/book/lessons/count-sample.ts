@@ -8,10 +8,10 @@ import type { PopLesson } from '../types';
 export function countSampleLesson(stage: boolean, many = false): PopLesson | null {
   const n = many ? 20 : 5;
   // 图画书：右页 x 640～1150，宽 48、中心距 ≥ 56；3D 舞台：按场景地点“操场中间”左右排开，
-  // 同排 dx 0.9、超过 10 个排两排（前排 dz ≤ 1.1、两排差 1.2），避开下面的字幕条（设计总监 数一数第 1 轮）
+  // 同排 dx 1.0、超过 10 个排两排：后排 z ≈ −2.1、前排 z ≈ −0.5（“操场中间”在 z 0.8，设计总监 数一数第 2 轮），避开下面的字幕条和前景
   const flower = (i: number) =>
     stage
-      ? { at: '操场中间', dx: -4.05 + (i % 10) * 0.9, dz: many ? (i < 10 ? -0.9 : 0.3) : 0 }
+      ? { at: '操场中间', dx: -4.5 + (i % 10) * 1.0, dz: many ? (i < 10 ? -2.9 : -1.3) : 0 }
       : { x: (many ? 640 : 660) + (i % 10) * (many ? 56 : 100), y: i < 10 ? 470 : 570 };
   const tulips = Array.from({ length: n }, (_, i) => ({ id: `tulip${i + 1}`, kind: 'stand', asset: 'emoji:🌷', w: 48, ...flower(i) }));
   const ming = stage ? { at: '花坛边' } : { x: 300, y: 520 };
@@ -25,7 +25,7 @@ export function countSampleLesson(stage: boolean, many = false): PopLesson | nul
     spreads: [
       {
         title: '花坛里的花',
-        items: [{ id: 'xiaoming', kind: 'stand', asset: mingArt, label: '小明', w: 60, ...ming }, ...tulips, { id: 'apple1', kind: 'stand', asset: 'emoji:🍎', w: 48, ...(stage ? { at: '操场中间', dx: many ? 2 : 4.4, dz: many ? -2.3 : 0 } : { x: many ? 380 : 1120, y: 570 }) }],
+        items: [{ id: 'xiaoming', kind: 'stand', asset: mingArt, label: '小明', w: 60, ...ming }, ...tulips, { id: 'apple1', kind: 'stand', asset: 'emoji:🍎', w: 48, ...(stage ? { at: '操场中间', dx: many ? 5.6 : 4.4, dz: many ? -2.9 : 0 } : { x: many ? 380 : 1120, y: 570 }) }],
         steps: [
           { say: '花坛里开了好多郁金香。', who: 'xiaoming' },
           { say: '花坛里的郁金香，我们一朵一朵点着数！', task: { type: 'count', prefix: 'tulip', n, unit: '朵', hint: '一朵一朵点着数郁金香', who: 'xiaoming' } },
