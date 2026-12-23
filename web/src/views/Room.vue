@@ -87,15 +87,23 @@
                     <h2>{{ card.title }}</h2>
                     <p v-if="card.note" class="note">{{ card.note }}</p>
                     <div v-if="card.rows.length" class="rows">
-                        <div v-for="(r, i) in card.rows" :key="i" class="row">
-                            <span class="ic">{{ r.icon }}</span>
+                        <template v-for="(r, i) in card.rows" :key="i">
+                        <h3 v-if="r.group" class="group">{{ r.group }}</h3>
+                        <div class="row">
+                            <StoryBadgeIcon v-if="r.kind === 'story'" class="ic-story" :emoji="r.icon" :size="44" />
+                            <span v-else-if="r.kind === 'task'" class="ic-task"><i />{{ r.icon }}</span>
+                            <span v-else class="ic">{{ r.icon }}</span>
                             <div>
                                 <b>{{ r.name }}</b>
                                 <small>{{ r.sub }}</small>
                             </div>
                         </div>
+                        </template>
                     </div>
-                    <p v-else class="empty">{{ card.empty }}</p>
+                    <template v-else>
+                        <span v-if="card.emptyRing" class="empty-ring" aria-hidden="true" />
+                        <p class="empty">{{ card.empty }}</p>
+                    </template>
                     <button v-if="card.go" class="go" @click="router.push(card.go.to)">{{ card.go.label }}</button>
                 </div>
             </div>
@@ -112,6 +120,8 @@ import HelperMenu from '@/helper/HelperMenu.vue';
 import HelperChat from '@/helper/HelperChat.vue';
 import { useHelper } from '@/helper/useHelper';
 import { RoomScene, type At, type Pick } from '@/room/RoomScene';
+import StoryBadgeIcon from '@/book/StoryBadgeIcon.vue';
+import { storyBadges } from '@/book/badges';
 import { Placer, SLIDES, around, fits, grow, rectOf, tailPoints, type Cand, type Rect } from '@/room/placeBox';
 import { SLOTS, type Slot } from '@/room/catalog';
 import { defaultLayout, loadLocal, normalize, saveLocal, type Layout } from '@/room/layout';
@@ -168,7 +178,8 @@ const host = ref<HTMLElement | null>(null);
 const anchor = ref<HTMLElement | null>(null);
 const scene = shallowRef<RoomScene | null>(null);
 const layout = reactive<Layout>(defaultLayout());
-const card = ref<{ title: string; note?: string; empty: string; rows: { icon: string; name: string; sub: string }[]; go?: { label: string; to: string } } | null>(null);
+type CardRow = { icon: string; name: string; sub: string; kind?: 'story' | 'task'; group?: string };
+const card = ref<{ title: string; note?: string; empty: string; rows: CardRow[]; go?: { label: string; to: string }; emptyRing?: boolean } | null>(null);
 const no3d = ref(false);
 /** 进屋了（平时在外面看房子，点房子进去） */
 const inside = ref(false);
@@ -386,19 +397,32 @@ function onPick(slot: Slot) {
     }
 }
 
+/**
+ * 荣誉墙（产品 12-22 打磨第 9 条）：本机的故事徽章总是有（没连服务器也显示、不弹“连不上”），连上了再合进任务勋章；
+ * 两种都有时分两组（故事徽章在前）；什么都没有：没连上 → needSetup，连上了 → 空状态 + “去翻课本”
+ */
 async function showHonor() {
-    if (!kid.bound) return needSetup();
-    try {
-        const res = await childBadges(kid.childId);
-        const got = res.list.filter((b) => b.earned_on > 0);
-        card.value = {
-            title: '🏅 我的勋章',
-            empty: '还没有勋章。每天完成学习任务，就会得到勋章，挂在墙上！',
-            rows: got.map((b) => ({ icon: b.icon, name: b.name, sub: b.reason || b.description })),
-        };
-    } catch {
-        /* 提示已经弹过 */
+    const story = storyBadges(kid.childId);
+    let task: { icon: string; name: string; sub: string }[] = [];
+    if (kid.bound) {
+        try {
+            const res = await childBadges(kid.childId);
+            task = res.list.filter((b) => b.earned_on > 0).map((b) => ({ icon: b.icon, name: b.name, sub: b.reason || b.description }));
+        } catch {
+            /* 提示已经弹过；故事徽章照样显示 */
+        }
     }
+    if (!story.length && !task.length && !kid.bound) return needSetup();
+    const both = story.length > 0 && task.length > 0;
+    const rows: CardRow[] = [
+        ...story.map((b, i) => ({ icon: b.emoji, name: b.name, sub: `故事课《${b.title}》`, kind: 'story' as const, group: both && i === 0 ? '故事徽章' : undefined })),
+        ...task.map((b, i) => ({ ...b, kind: 'task' as const, group: both && i === 0 ? '任务勋章' : undefined })),
+    ];
+    const note = [story.length ? `故事徽章 ${story.length} 枚` : '', task.length ? `任务勋章 ${task.length} 枚` : ''].filter(Boolean).join(' · ');
+    card.value = rows.length
+        ? { title: '🏅 我的荣誉墙', note, empty: '', rows }
+        : { title: '🏅 我的荣誉墙', empty: '还没有徽章。听完一个故事课，徽章就会挂到这里！', rows, go: { label: '去翻课本', to: '/course/book' }, emptyRing: true };
+    h.say(story.length ? '这些徽章，都是你听故事学来的！' : '这里还空着呢，听完一个故事，徽章就会挂到这里！', 4000);
 }
 
 function showWorks() {
@@ -415,9 +439,13 @@ function showWorks() {
 // ---------------------------------------------------------------- 勋章、作品（荣誉墙和作品架上显示）
 const works = ref<{ icon: string; name: string }[]>([]);
 async function loadDyn() {
+    // 本机的故事徽章不管连没连服务器都画（新得的在前），连上了再合进任务勋章
+    const story = storyBadges(kid.childId).map((x) => ({ icon: x.emoji, kind: 'story' as const, at: x.at }));
+    scene.value?.setDyn({ badges: story.map(({ icon, kind }) => ({ icon, kind })) });
     if (!kid.bound) return;
     const [b, w] = await Promise.allSettled([childBadges(kid.childId), listLabAttempts({ child_id: kid.childId, kind: 'make', page: 1, page_size: 20 })]);
-    const badges = b.status === 'fulfilled' ? b.value.list.filter((x) => x.earned_on > 0).map((x) => x.icon) : [];
+    const task = b.status === 'fulfilled' ? b.value.list.filter((x) => x.earned_on > 0).map((x) => ({ icon: x.icon, kind: 'task' as const, at: x.earned_on * 1000 })) : [];
+    const badges = [...story, ...task].sort((p, q) => q.at - p.at).map(({ icon, kind }) => ({ icon, kind }));
     if (w.status === 'fulfilled') {
         const seen = new Set<number>();
         works.value = w.value.list.filter((a) => a.status === 'done' && !seen.has(a.challenge_id) && seen.add(a.challenge_id)).map((a) => ({ icon: a.challenge?.emoji || '🛠️', name: a.challenge?.title || '作品' }));
@@ -1048,15 +1076,58 @@ onBeforeUnmount(() => {
     background: #fffdf6;
     box-shadow: 0 2px 0 var(--paper-edge);
 }
+.row {
+    min-height: 64px;
+}
 .row .ic {
     font-size: 34px;
 }
 .row b {
     display: block;
-    font-size: 17px;
+    font-size: 18px;
 }
 .row small {
     color: var(--ink-2);
+    font-size: 15px;
+}
+/* 荣誉墙卡片：故事徽章 / 任务勋章两种图标、分组名、空状态（STYLE 14.6） */
+.ic-story {
+    flex: none;
+}
+.ic-task {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin-top: 10px;
+    border-radius: 50%;
+    background: #f5c542;
+    font-size: 24px;
+}
+.ic-task i {
+    position: absolute;
+    left: 16px;
+    top: -12px;
+    width: 12px;
+    height: 14px;
+    background: #d9785a;
+    z-index: -1;
+}
+.group {
+    margin: 6px 0 0;
+    color: var(--ink-2);
+    font-size: 15px;
+    font-weight: 800;
+}
+.empty-ring {
+    display: block;
+    width: 64px;
+    height: 64px;
+    margin: 4px auto 10px;
+    border: 3px dashed #8fb3d9;
+    border-radius: 50%;
 }
 .empty {
     color: var(--ink-2);
@@ -1071,13 +1142,13 @@ onBeforeUnmount(() => {
 .go {
     display: block;
     margin: 14px auto 0;
-    min-height: 48px;
+    min-height: 56px;
     padding: 0 28px;
     border: 0;
-    border-radius: 24px;
+    border-radius: 28px;
     background: #d9785a;
     color: #fffaf0;
-    font-size: 18px;
+    font-size: 19px;
     font-weight: 700;
     cursor: pointer;
 }

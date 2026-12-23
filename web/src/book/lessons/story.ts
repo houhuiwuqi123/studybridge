@@ -363,6 +363,7 @@ export function storyLesson(raw: unknown, key: string, subject: string, voice?: 
     subject,
     title: str(m.title, 30) || spreads[0].title,
     goal: str(m.goal, 120),
+    learned: arr(m.learned).map((x) => str(x, 45)).filter(Boolean).slice(0, 3),
     layout: 'picture',
     spreads,
     homework: arr(m.homework).map(homework).filter((h): h is PopHomework => !!h).slice(0, 5),

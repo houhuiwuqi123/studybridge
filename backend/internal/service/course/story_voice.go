@@ -35,7 +35,9 @@ var (
 	// 读选项（runner.ts 的 OPT_NO：“第 1 个，”+ 选项）和作业页的固定句（JUDGE_ASK、RIGHT_AGAIN、answerIs），2026-12-22
 	runnerOptNo    = []string{"第 1 个，", "第 2 个，", "第 3 个，", "第 4 个，"}
 	runnerHomework = []string{"对，还是错？", "对啦！改对了！", "答对啦！"}
-	runnerFixed    = []string{"全都找到啦！", "不是这个哦。", "再想想，再仔细看看图。", "你猜好啦，我们掀开看看！", "讲完啦！最后做一做作业，看看你都学会了没有。", "这课你学过啦，想再听一遍就点这里。"}
+	runnerFixed    = []string{"全都找到啦！", "不是这个哦。", "再想想，再仔细看看图。", "你猜好啦，我们掀开看看！", "讲完啦！最后做一做作业，看看你都学会了没有。", "这课你学过啦，想再听一遍就点这里。",
+		// 故事讲完的纸条（打磨第 9 条；孩子端 runner.ts 的 LEARNED_HEAD … GO_HOMEWORK）
+		"今天我学会了！", "故事讲完啦！", "点一下徽章，把它挂到书屋的荣誉墙上！", "挂好啦！回到书屋就能看到它。", "我们去做一做作业吧！"}
 )
 
 // vstr 和孩子端 story.ts 的 str() 一样：字符串（或数字）去掉首尾空白、最多 max 个字
@@ -208,6 +210,12 @@ func StoryLines(script string) []VoiceLine {
 	}
 	for _, s := range runnerFixed {
 		add(s, "")
+	}
+	// 今天我学会了每一句（孩子端 story.ts 裁到 45 个字）
+	for _, v := range jarr(m, "learned") {
+		if s, _ := v.(string); strings.TrimSpace(s) != "" {
+			add(clip(strings.TrimSpace(s), 45), "")
+		}
 	}
 	return out
 }

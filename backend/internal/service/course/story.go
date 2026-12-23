@@ -560,7 +560,34 @@ func ImportStories(ctx context.Context, b *Book, t *Tree, f *StoryFile, userID i
 
 // ---------------------------------------------------------------- 写故事（调大模型）
 
-// storySystem 故事课的系统提示词：%[1]s 年级、%[2]s 能用的场景、%[3]s 能用的素材
+// learnedMax “今天我学会了”每句最多几个字（和孩子端 PRODUCT 第 5 节一样）：一二年级 25、三四年级 35、五六年级 45，不知道年级按 45
+func learnedMax(grade int) int {
+	switch {
+	case grade >= 1 && grade <= 2:
+		return 25
+	case grade >= 3 && grade <= 4:
+		return 35
+	}
+	return 45
+}
+
+// learnedLines 脚本里的 learned：去空、每句最多 60 个字、最多 3 句
+func learnedLines(raw map[string]any) []any {
+	var out []any
+	for _, v := range jarr(raw, "learned") {
+		s, _ := v.(string)
+		if s = strings.TrimSpace(s); s == "" {
+			continue
+		}
+		out = append(out, clip(s, 60))
+		if len(out) == 3 {
+			break
+		}
+	}
+	return out
+}
+
+// storySystem 故事课的系统提示词：%[1]s 年级、%[2]s 能用的场景、%[3]s 能用的素材、%[4]d “今天我学会了”每句最多几个字
 const storySystem = `你是给小学生做立体图画书课的编剧兼老师。把课本里的一课写成一个连着的小故事：孩子在 iPad 上翻一本立体图画书，一边听故事一边动手，把这一课的知识点学会。
 
 【故事】
@@ -599,10 +626,17 @@ const storySystem = `你是给小学生做立体图画书课的编剧兼老师�
   答案是一个数的选择题（算的、数的）都要加 "calc"：得出答案的算式，如 "calc":"5-2"、"calc":"(3+4)*2"、"calc":"3/4-1/4"；要数书页上的东西就写 count(纸片 id 的前缀)，如 "calc":"count(apple)" 数这一步看得见的 apple1、apple2……（所以同一种东西的 id 用同一个英文前缀加序号）。有余数的除法：商写 "a//b"，余数写 "a%%b"。程序会按 calc 算一遍核对答案。
 一步里 task 和 ask 只能用一个。task、ask、focus、acts 里的 id 都必须是这一跨页 items 里有的。
 
+【今天我学会了 learned】2～3 句，故事讲完时由学习助手一句一句读给孩子听。
+- 从拆解单里“掌握”“理解”的知识点挑最重要的 2～3 个，一个知识点一句，按讲的顺序。
+- 用孩子自己的话：像孩子回家跟爸爸妈妈说“我今天学会了……”后面接的那半句；最好带上故事里的一个例子（“5 比 3 大，写成 5>3”）。
+- 不写“了解”“掌握”“能够”“知识点”“本课”这类老师的话；不写故事情节（“帮小红找到了小鸟”不算学会的东西）。
+- 每句不超过 %[4]d 个字；算式、数、字词必须对。
+- 最后一页的最后一步发一枚徽章（gain），它会挂到孩子书屋的荣誉墙上。
+
 【作业 homework】3～4 道，照拆解单里“课后练习考的本领”出新题：{"type":"choice","stem":"..","options":["..",".."],"answer":0,"explain":"..","calc":"算式（答案是一个数时写，不能用 count）"} 或 {"type":"judge","stem":"..","answer":1,"explain":".."}（judge 的 answer：1 对、0 错）。
 
 只输出一个 JSON 对象，不要别的字：
-{"title":"故事名","goal":"这一课学会什么（一句话）","scenes":[],"spreads":[{"title":"这一页的小标题","art":"art:草地","left":{"prints":[{"t":"title","text":"这一页的小标题","sub":"课名 · 第一章"}]},"items":[],"steps":[]}],"homework":[]}`
+{"title":"故事名","goal":"这一课学会什么（一句话）","learned":["..",".."],"scenes":[],"spreads":[{"title":"这一页的小标题","art":"art:草地","left":{"prints":[{"t":"title","text":"这一页的小标题","sub":"课名 · 第一章"}]},"items":[],"steps":[]}],"homework":[]}`
 
 // codeScenes 孩子端用代码画好的场景（web/src/book/art.ts）
 var codeScenes = []Option{
@@ -667,7 +701,7 @@ func storyPrompt(in TalkInput, o *StoryOutline) string {
 
 // buildStory 照拆解单写故事，程序核对（数学、每页动手）；有要核对的地方，把问题告诉大模型改一轮（改完更少才用改过的）
 func buildStory(ctx context.Context, in TalkInput, o *StoryOutline, scenes, assets []Option) (script, scenesOut, title, model, notes string, err error) {
-	sys := fmt.Sprintf(storySystem, gradeText(in.Grade), optionText(scenes, true), optionText(assets, true))
+	sys := fmt.Sprintf(storySystem, gradeText(in.Grade), optionText(scenes, true), optionText(assets, true), learnedMax(in.Grade))
 	msgs := []llm.Message{{Role: "user", Content: storyPrompt(in, o)}}
 	var lastErr error
 	var found []StoryNote
@@ -798,6 +832,10 @@ func NormalizeStory(raw map[string]any) (script, scenes, title string, err error
 	}
 	if a := jobj(raw["art"]); a != nil {
 		out["art"] = a
+	}
+	// 今天我学会了（打磨第 9 条）：不留的话导入、生成都会把它丢掉
+	if l := learnedLines(raw); len(l) > 0 {
+		out["learned"] = l
 	}
 	if hw := jarr(raw, "homework"); len(hw) > 0 {
 		if len(hw) > maxHW {

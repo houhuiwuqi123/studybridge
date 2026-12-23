@@ -47,7 +47,9 @@ for (const s of plan.shots) {
     if (m.type() === 'error' || m.type() === 'warn') logs.push(`${m.type()}: ${m.text()}`);
   });
   page.on('pageerror', (e) => logs.push(`pageerror: ${e.message}`));
-  await page.setViewport({ width: vp.width, height: vp.height, deviceScaleFactor: vp.dpr || 2, hasTouch: true, isMobile: false });
+  // 每张可以单独设尺寸（"viewport": { "width": 1024, "height": 768 }，测横竖屏）
+  const v = { ...vp, ...(s.viewport || {}) };
+  await page.setViewport({ width: v.width, height: v.height, deviceScaleFactor: v.dpr || 2, hasTouch: true, isMobile: false });
   await page.emulateTimezone(plan.timezone || 'Asia/Shanghai');
   if (s.time) {
     await page.evaluateOnNewDocument((iso) => {

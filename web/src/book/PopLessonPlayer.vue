@@ -33,13 +33,15 @@
             </span>
         </div>
         <!-- 孩子自己的学习助手：在书的右下角陪着，讲话时轻轻晃，孩子卡住时冒出提醒（2026-12-21 S9） -->
-        <div v-if="buddy && runner.st.lesson" class="buddy" :class="{ talk: runner.st.phase === 'say', call: !!runner.st.remind }" aria-hidden="true">
+        <div v-if="buddy && runner.st.lesson && !runner.st.finish" class="buddy" :class="{ talk: runner.st.phase === 'say', call: !!runner.st.remind }" aria-hidden="true">
             <transition name="pop">
                 <span v-if="runner.st.remind" class="buddy-tip">{{ runner.st.remind }}</span>
             </transition>
             <img v-if="buddyImage" class="buddy-face" :src="buddyImage" alt="" />
             <span v-else class="buddy-face">{{ buddy }}</span>
         </div>
+        <!-- 故事讲完的纸条“今天我学会了”（打磨第 9 条）：纸条显示时书角助手藏起来，一屏只留一个助手 -->
+        <LearnedSlip :runner="runner" :buddy="buddy" :buddy-image="buddyImage" :picture="picture" :homework="homework && lesson.homework.length > 0" />
         <GotCard :item="runner.st.justGot" @close="runner.closeGot()" />
         <FxLayer ref="fxRef" />
         <LessonBar v-if="runner.st.lesson" :runner="runner" :avatar="picture ? '' : helper" :compact="picture" :float-say="picture && onLesson && !atHome" />
@@ -52,6 +54,9 @@ import Book from './Book.vue';
 import LessonBar from './lessons/LessonBar.vue';
 import FxLayer from './FxLayer.vue';
 import GotCard from './GotCard.vue';
+import LearnedSlip from './LearnedSlip.vue';
+import { saveStoryBadge } from './badges';
+import { useKidStore } from '@/store/kid';
 import { sfxRight, sfxWrong, unlockFx } from './fx-sound';
 import { lessonSpreads } from './chapters';
 import { useRunner, type BookApi, type Fx } from './lessons/runner';
@@ -144,9 +149,14 @@ function playFx(kind: Fx) {
     else sfxRight(kind === 'good');
 }
 
+const kid = useKidStore();
 const runner = useRunner(() => bookRef.value, {
     voice: () => props.voice,
     fx: playFx,
+    // 故事徽章演到就存（课本的故事课；星辰学院不存），按孩子分开、同一课只存一枚
+    onBadge: (a) => {
+        if (props.homework) saveStoryBadge({ key: props.lesson.key, emoji: a.emoji, name: a.name, title: props.lesson.title, child: kid.childId });
+    },
     goSpread: async (i, dir) => {
         if (!bookRef.value) return;
         if (i >= pages.value.length) {

@@ -46,3 +46,17 @@ func TestStoryLines(t *testing.T) {
 		t.Error("坏脚本应该没有句子")
 	}
 }
+
+// 今天我学会了（打磨第 9 条）：每句都要合成，纸条上的固定句每课都有
+func TestStoryLinesLearned(t *testing.T) {
+	lines := StoryLines(`{"spreads":[{"steps":[{"say":"开始。"}]}],"learned":["一个一个地数，最后数到几就是几个。"]}`)
+	has := map[string]bool{}
+	for _, l := range lines {
+		has[l.Text] = true
+	}
+	for _, s := range []string{"一个一个地数，最后数到几就是几个。", "今天我学会了！", "故事讲完啦！", "点一下徽章，把它挂到书屋的荣誉墙上！", "挂好啦！回到书屋就能看到它。", "我们去做一做作业吧！"} {
+		if !has[s] {
+			t.Fatalf("StoryLines 少了「%s」", s)
+		}
+	}
+}

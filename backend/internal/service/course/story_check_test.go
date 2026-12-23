@@ -119,7 +119,7 @@ func TestCheckStory(t *testing.T) {
 		{"type":"judge","stem":"6+2=9","answer":1},
 		{"type":"judge","stem":"小明说 6+2=9，他算错了","answer":1}
 	]}`
-	out, notes := checkStory(script, "math")
+	out, notes := checkCore(script, "math")
 	var raw map[string]any
 	if err := json.Unmarshal([]byte(out), &raw); err != nil {
 		t.Fatal(err)
@@ -165,7 +165,7 @@ func TestCheckStory(t *testing.T) {
 
 	// 没有问题的脚本原样返回；语文课选项是数也不要求 calc
 	clean := `{"spreads":[{"steps":[{"say":"一共 3+2=5 个。","ask":{"q":"几画？","options":[{"text":"3"},{"text":"4"}],"answer":0,"wrong":[null,{"say":"再数数"}]}},{"say":"掀开看看。","task":{"type":"open","id":"f1"}}]}]}`
-	if out, notes := checkStory(clean, "chinese"); out != clean || len(notes) != 0 {
+	if out, notes := checkCore(clean, "chinese"); out != clean || len(notes) != 0 {
 		t.Fatalf("没问题的脚本：%s %v", out, notes)
 	}
 }
@@ -222,7 +222,7 @@ func TestBuildStoryFlow(t *testing.T) {
 	var calls []llm.Request
 	story := func(opts string) string {
 		return `{"title":"分苹果","goal":"会算 5 以内的减法","spreads":[{"title":"一","items":[{"kind":"stand","id":"apple1","asset":"emoji:🍎"}],
-			"steps":[{"say":"点一点苹果。","task":{"type":"tap","id":"apple1"}},{"say":"小兔有 5 个苹果，吃了 2 个。","ask":{"q":"还剩几个？","options":[` + opts + `],"answer":0,"calc":"5-2","wrong":[null,{"say":"再算算"}]}}]}],"homework":[]}`
+			"steps":[{"say":"点一点苹果。","task":{"type":"tap","id":"apple1"}},{"say":"小兔有 5 个苹果，吃了 2 个。","ask":{"q":"还剩几个？","options":[` + opts + `],"answer":0,"calc":"5-2","wrong":[null,{"say":"再算算"}]}},{"say":"送你一枚徽章！","acts":[{"op":"gain","emoji":"🏅","name":"减法小能手"}]}]}],"learned":["5 个苹果吃了 2 个，还剩 3 个。","去掉一些，用减法算。"],"homework":[]}`
 	}
 	storyChat = func(_ context.Context, req llm.Request) (*llm.Result, error) {
 		calls = append(calls, req)
@@ -265,14 +265,14 @@ func TestBuildStoryFlow(t *testing.T) {
 
 func TestCheckOops(t *testing.T) {
 	s := `{"spreads":[{"steps":[{"say":"15÷4=3，3 条船就够了。","oops":true},{"say":"不对，15÷4=3……3，要 4 条船。","task":{"type":"open","id":"f1"}},{"say":"算一算。","ask":{"q":"要几条船？","options":["3","4"],"answer":1,"calc":"15//4+1","wrong":[{"say":"还剩 3 人"},null]}}]}]}`
-	if _, notes := checkStory(s, "math"); len(notes) != 0 {
+	if _, notes := checkCore(s, "math"); len(notes) != 0 {
 		t.Fatalf("故意说错的步骤不核对：%v", notes)
 	}
 }
 
 func TestCheckHands(t *testing.T) {
 	s := `{"spreads":[{"steps":[{"say":"只问不做。","ask":{"q":"对吗？","options":["对","不对"],"answer":0,"wrong":[null,{"say":"再想想"}]}}]},{"steps":[{"say":"点一点。","task":{"type":"tap","id":"a"}}]}]}`
-	_, notes := checkStory(s, "chinese")
+	_, notes := checkCore(s, "chinese")
 	if len(notes) != 1 || notes[0].Level != "check" || !strings.Contains(notes[0].Text, "第 1 页") || !strings.Contains(notes[0].Text, "动手") {
 		t.Fatalf("没有在书页上动手的页要记下来（只有选择题也算）：%v", notes)
 	}
@@ -283,11 +283,11 @@ func TestCheckFind(t *testing.T) {
 		return `{"spreads":[{"items":[{"kind":"stand","id":"tree1"},{"kind":"stand","id":"bird1"},{"kind":"flap","id":"f1"}],"steps":[{"say":"找一找！","task":` + task + `}]}]}`
 	}
 	ok := `{"type":"find","things":[{"id":"tree1","word":"树"},{"id":"bird1","word":"鸟"}],"asks":["bird1","tree1"]}`
-	if _, notes := checkStory(page(ok), "chinese"); len(notes) != 0 {
+	if _, notes := checkCore(page(ok), "chinese"); len(notes) != 0 {
 		t.Fatalf("好的找一找：%v", notes)
 	}
 	bad := `{"type":"find","things":[{"id":"tree1","word":"树"},{"id":"f1","word":"盖子"}],"asks":["bird1"]}`
-	_, notes := checkStory(page(bad), "chinese")
+	_, notes := checkCore(page(bad), "chinese")
 	text := fmt.Sprint(notes)
 	for _, s := range []string{"f1 不是这一页立着的纸片", "要找的 bird1 不在 things 里", "太少"} {
 		if !strings.Contains(text, s) {
@@ -298,10 +298,10 @@ func TestCheckFind(t *testing.T) {
 
 func TestCheckMathAsks(t *testing.T) {
 	s := `{"spreads":[{"steps":[{"say":"掀开看答案。","task":{"type":"open","id":"f1"}}]}]}`
-	if _, notes := checkStory(s, "math"); len(notes) != 1 || !strings.Contains(notes[0].Text, "自己算一算") {
+	if _, notes := checkCore(s, "math"); len(notes) != 1 || !strings.Contains(notes[0].Text, "自己算一算") {
 		t.Fatalf("数学课整课没有选择题要记下来：%v", notes)
 	}
-	if _, notes := checkStory(s, "chinese"); len(notes) != 0 {
+	if _, notes := checkCore(s, "chinese"); len(notes) != 0 {
 		t.Fatalf("语文课不要求：%v", notes)
 	}
 }
@@ -311,7 +311,7 @@ func TestSpreadAnswers(t *testing.T) {
 		{"type":"choice","stem":"50×6=？","options":["300","30","560"],"answer":0,"calc":"50*6"},
 		{"type":"choice","stem":"46×2=？","options":["92","82","812"],"answer":0},
 		{"type":"judge","stem":"对吗","answer":1}]}`
-	out, notes := checkStory(s, "chinese")
+	out, notes := checkCore(s, "chinese")
 	var raw map[string]any
 	_ = json.Unmarshal([]byte(out), &raw)
 	hw := jarr(raw, "homework")
@@ -323,7 +323,7 @@ func TestSpreadAnswers(t *testing.T) {
 		t.Fatalf("notes = %v", notes)
 	}
 	// 再核对一遍不再动
-	if out2, notes2 := checkStory(out, "chinese"); out2 != out || len(notes2) != 0 {
+	if out2, notes2 := checkCore(out, "chinese"); out2 != out || len(notes2) != 0 {
 		t.Fatalf("已经分开的不再动：%v", notes2)
 	}
 }
@@ -336,5 +336,60 @@ func TestOutlineFit(t *testing.T) {
 	o, _ = NormalizeOutline(map[string]any{"points": []any{map[string]any{"name": "数数"}}, "fit": "别的"})
 	if o.Fit != FitStory {
 		t.Fatalf("不认识的讲法按故事：%q", o.Fit)
+	}
+}
+
+// checkCore 只看别的核对：今天我学会了、最后一页的徽章另有 TestCheckLearned 测（这里的小脚本都没写）
+func checkCore(script, subject string) (string, []StoryNote) {
+	out, notes := checkStory(script, subject)
+	var keep []StoryNote
+	for _, n := range notes {
+		if strings.Contains(n.Text, "今天我学会了") || strings.Contains(n.Text, "徽章（gain）") {
+			continue
+		}
+		keep = append(keep, n)
+	}
+	return out, keep
+}
+
+// 今天我学会了（打磨第 9 条）：没写、太多、老师的话、算错、太长；最后一页要发徽章
+func TestCheckLearned(t *testing.T) {
+	page := func(learned, acts string) string {
+		return `{"spreads":[{"steps":[{"say":"点一点。","task":{"type":"tap","id":"a"}}]},{"steps":[{"say":"点一点。","task":{"type":"tap","id":"b"}},{"say":"送你徽章。","acts":[` + acts + `]}]}],"learned":[` + learned + `]}`
+	}
+	gain := `{"op":"gain","emoji":"🏅","name":"小能手"}`
+	has := func(notes []StoryNote, s string) bool {
+		for _, n := range notes {
+			if strings.Contains(n.Text, s) {
+				return true
+			}
+		}
+		return false
+	}
+	if _, notes := checkStory(page(`"一个一个地数，最后数到几就是几个。","5 比 3 大，写成 5>3。"`, gain), "chinese"); len(notes) != 0 {
+		t.Fatalf("好的 learned：%v", notes)
+	}
+	if _, notes := checkStory(page(``, gain), "chinese"); !has(notes, "没写今天我学会了") {
+		t.Fatalf("没写 learned 要记下来：%v", notes)
+	}
+	if _, notes := checkStory(page(`"只有一句。"`, gain), "chinese"); !has(notes, "没写今天我学会了") {
+		t.Fatalf("少于 2 句要记下来：%v", notes)
+	}
+	out, notes := checkStory(page(`"第一句话。","第二句话。","第三句话。","第四句话。"`, gain), "chinese")
+	if !has(notes, "只留前 3 句") || strings.Contains(out, "第四句话") {
+		t.Fatalf("多于 3 句只留 3 句：%v %s", notes, out)
+	}
+	if _, notes := checkStory(page(`"我了解了加法。","加起来就是一共有几个。"`, gain), "chinese"); !has(notes, "孩子的话") {
+		t.Fatalf("老师的话要记下来：%v", notes)
+	}
+	if _, notes := checkStory(page(`"2+3=6，合起来用加法。","加起来就是一共有几个。"`, gain), "math"); !has(notes, "算得不对") {
+		t.Fatalf("learned 里算错要记下来：%v", notes)
+	}
+	long := `"` + strings.Repeat("长", 46) + `","第二句话。"`
+	if _, notes := checkStory(page(long, gain), "chinese"); !has(notes, "太长了") {
+		t.Fatalf("太长要记下来：%v", notes)
+	}
+	if _, notes := checkStory(page(`"第一句话。","第二句话。"`, `{"op":"hop","id":"a"}`), "chinese"); !has(notes, "最后一页没有发徽章") {
+		t.Fatalf("最后一页没有 gain 要记下来：%v", notes)
 	}
 }

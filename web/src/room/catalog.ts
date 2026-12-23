@@ -44,8 +44,8 @@ function cyl(rTop: number, rBottom: number, h: number, c: string | number | THRE
 export type Feature = 'textbook' | 'story' | 'academy' | 'video' | 'words' | 'honor' | 'works';
 
 export interface Dyn {
-  /** 已经得到的勋章（emoji） */
-  badges: string[];
+  /** 墙上的徽章（新得的在前）：story 故事课的故事徽章（本机）、task 每天学习任务的勋章（服务器） */
+  badges: { icon: string; kind: 'story' | 'task' }[];
   /** 星辰学院做完的作品（新的在前） */
   works: { icon: string; name: string }[];
   night: boolean;
@@ -322,6 +322,56 @@ function chestLetters() {
   });
 }
 
+/**
+ * 在荣誉墙画布上画一枚徽章（STYLE 14.6）：任务勋章 = 金圆 + 上面挂带；故事徽章 = dusty blue 花边圆章 + 奶油芯 + 下面 sage 书签尾巴。
+ * 两种都带柔影；画 emoji 前把影子清掉
+ */
+function drawBadge(ctx: CanvasRenderingContext2D, b: Dyn['badges'][number], cx: number, cy: number, task = '#f5c542', strap = '#d9785a') {
+  ctx.save();
+  ctx.shadowColor = 'rgba(90,52,30,0.35)';
+  ctx.shadowBlur = 6;
+  ctx.shadowOffsetX = 2;
+  ctx.shadowOffsetY = 3;
+  if (b.kind === 'story') {
+    ctx.fillStyle = '#8fb47a';
+    ctx.beginPath();
+    ctx.moveTo(cx - 8, cy + 18);
+    ctx.lineTo(cx - 8, cy + 48);
+    ctx.lineTo(cx, cy + 42);
+    ctx.lineTo(cx + 8, cy + 48);
+    ctx.lineTo(cx + 8, cy + 18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#8fb3d9';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 30, 0, Math.PI * 2);
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6;
+      ctx.moveTo(cx + 28.5 * Math.cos(a) + 7.5, cy + 28.5 * Math.sin(a));
+      ctx.arc(cx + 28.5 * Math.cos(a), cy + 28.5 * Math.sin(a), 7.5, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = '#fffaf0';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 23, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.font = `30px ${EMOJI_FONT}`;
+    ctx.fillText(b.icon, cx, cy + 10);
+  } else {
+    ctx.fillStyle = strap;
+    ctx.fillRect(cx - 10, cy - 52, 20, 30);
+    ctx.fillStyle = task;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.font = `44px ${EMOJI_FONT}`;
+    ctx.fillText(b.icon, cx, cy + 16);
+  }
+  ctx.restore();
+}
+
 /** 墙上的荣誉墙：贴着勋章 */
 function honorBoard(frame: string, bg: string, ink: string, dots: string) {
   return (dyn: Dyn) => {
@@ -348,18 +398,7 @@ function honorBoard(frame: string, bg: string, ink: string, dots: string) {
         ctx.setLineDash([]);
         ctx.globalAlpha = 1;
       }
-      icons.forEach((ic, i) => {
-        const cx = 52 + (i % 6) * 82;
-        const cy = 120 + Math.floor(i / 6) * 120;
-        ctx.fillStyle = '#e85d4a';
-        ctx.fillRect(cx - 10, cy - 52, 20, 30);
-        ctx.fillStyle = '#ffd96a';
-        ctx.beginPath();
-        ctx.arc(cx, cy, 34, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.font = `44px ${EMOJI_FONT}`;
-        ctx.fillText(ic, cx, cy + 16);
-      });
+      icons.forEach((b, i) => drawBadge(ctx, b, 52 + (i % 6) * 82, 120 + Math.floor(i / 6) * 120, '#ffd96a', '#e85d4a'));
     });
     return group(rbox(W + 0.16, H + 0.16, 0.08, frame, 0, 0, 0.04), plane(W, H, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }), 0, 0, 0.085));
   };
@@ -803,18 +842,7 @@ function honorBadges(dyn: Dyn) {
       }
       return;
     }
-    icons.forEach((ic, i) => {
-      const cx = 52 + (i % 6) * 82;
-      const cy = 120 + Math.floor(i / 6) * 120;
-      ctx.fillStyle = '#d9785a';
-      ctx.fillRect(cx - 10, cy - 52, 20, 30);
-      ctx.fillStyle = '#f5c542';
-      ctx.beginPath();
-      ctx.arc(cx, cy, 34, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.font = `44px ${EMOJI_FONT}`;
-      ctx.fillText(ic, cx, cy + 16);
-    });
+    icons.forEach((b, i) => drawBadge(ctx, b, 52 + (i % 6) * 82, 120 + Math.floor(i / 6) * 120));
   });
   // 荣誉板搬到左墙、缩到 0.75（设计总监 12-22）
   return [flatOn(tex, 1.5, 1.11)];

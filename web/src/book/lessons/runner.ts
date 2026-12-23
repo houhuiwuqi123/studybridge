@@ -30,7 +30,7 @@ export interface BookApi {
 }
 
 export type Mode = 'interactive' | 'lecture';
-export type Phase = 'idle' | 'say' | 'task' | 'ask' | 'end' | 'done';
+export type Phase = 'idle' | 'say' | 'task' | 'ask' | 'end' | 'finish' | 'done';
 
 const CANCEL = Symbol('cancel');
 // 讲课时书自己说的话。故事课的声音是提前合成的（后端 course/story_voice.go 按这些话和拼句子的方式列出要合成的句子），改了要两边一起改
@@ -48,6 +48,20 @@ export const JUDGE_ASK = '对，还是错？';
 export const RIGHT_AGAIN = '对啦！改对了！';
 export const answerIs = (opt: string) => `答案是“${opt}”。`;
 export const optSay = (i: number, text?: string) => (text ? [OPT_NO[i], text] : [OPT_NO[i]]);
+/** 故事讲完的纸条（2026-12-22 打磨第 9 条；后端 story_voice.go 的 runnerFixed 一样，一字不差） */
+export const LEARNED_HEAD = '今天我学会了！';
+export const STORY_END = '故事讲完啦！';
+export const BADGE_ASK = '点一下徽章，把它挂到书屋的荣誉墙上！';
+export const BADGE_HUNG = '挂好啦！回到书屋就能看到它。';
+export const GO_HOMEWORK = '我们去做一做作业吧！';
+
+/** 这一课的故事徽章：最后一页里最后一个 gain（没有就是 null） */
+export function finalGain(lesson: PopLesson): (PopAct & { op: 'gain' }) | null {
+  const last = lesson.spreads[lesson.spreads.length - 1];
+  let got: (PopAct & { op: 'gain' }) | null = null;
+  for (const s of last?.steps ?? []) for (const a of s.acts ?? []) if (a.op === 'gain') got = a;
+  return got;
+}
 
 /**
  * 立体书讲课：一步一步讲（朗读 + 字幕），纸片跟着动；
@@ -59,7 +73,13 @@ export type Fx = 'good' | 'small' | 'bad';
 
 export function useRunner(
   getBook: () => BookApi | null,
-  opts: { voice: () => string; goSpread: (i: number, dir: 1 | -1) => Promise<void>; fx?: (kind: Fx) => void },
+  opts: {
+    voice: () => string;
+    goSpread: (i: number, dir: 1 | -1) => Promise<void>;
+    fx?: (kind: Fx) => void;
+    /** 故事徽章演到了（最后一页最后一个 gain，真的演出来时；往回跳步补书包、⏭ 跳过都不算） */
+    onBadge?: (a: { emoji: string; name: string }) => void;
+  },
 ) {
   const fx = (k: Fx) => opts.fx?.(k);
   // 新的一课声音是开着的（上一课的静音不带过来）
@@ -103,6 +123,17 @@ export function useRunner(
     reading: -1,
     /** 讲完过的页（没讲完过的页往后滑不翻，S4） */
     doneSpreads: [] as number[],
+    /**
+     * 故事讲完的纸条（打磨第 9 条）：lines 今天学会的话、lit 读到第几句（-1 还没读）、badge 故事徽章、
+     * step 走到哪（read 读句子 → badge 等孩子点徽章 → button 出“去做作业”按钮）、hung 挂好了没有
+     */
+    finish: null as null | {
+      lines: string[];
+      lit: number;
+      badge: { emoji: string; name: string } | null;
+      step: 'read' | 'badge' | 'button';
+      hung: boolean;
+    },
   });
   // ---------------------------------------------------------------- 孩子不动有人管（S1）
   /** 孩子最后一次动手（点、拖、选）的时间：播放器在孩子按下屏幕时调 poke() */
@@ -145,6 +176,8 @@ export function useRunner(
   /** 第几次选：选错的那句说完时，只处理最近一次选的 */
   let pickToken = 0;
   let gotTimer = 0;
+  /** 这一课的故事徽章这次真的演到了（跳过那一步不算） */
+  let badgeGot = false;
   function gain(a: { emoji: string; name: string }, show: boolean) {
     if (!st.bag.some((x) => x.name === a.name)) st.bag.push({ emoji: a.emoji, name: a.name });
     if (!show) return;
@@ -337,6 +370,11 @@ export function useRunner(
     else if (a.op === 'hop') await guard(b.hop(a.id));
     else if (a.op === 'wait') await sleep(a.ms);
     else if (a.op === 'gain') {
+      // 故事徽章演到就存（产品 12-22：“挂上”只是仪式）
+      if (st.lesson && a === finalGain(st.lesson)) {
+        badgeGot = true;
+        opts.onBadge?.(a);
+      }
       // 等卡片收进书包再往下演
       gain(a, true);
       await until(() => !st.justGot);
@@ -670,10 +708,16 @@ export function useRunner(
           if (step.task?.type === 'find') for (const x of step.task.things) b.shown[x.id] = true;
         }
       }
+      st.finish = null;
       while (st.k < sp.steps.length) {
         await runStep(sp.steps[st.k]);
         st.k++;
         await sleep(350);
+      }
+      // 最后一页讲完：出“今天我学会了”纸条（星辰学院的书不出，它有自己的检查）
+      if (st.si === lesson.spreads.length - 1 && lesson.subject !== 'academy' && (lesson.learned?.length || (badgeGot && finalGain(lesson)))) {
+        await runFinish(lesson);
+        return;
       }
       st.phase = 'end';
       st.playing = false;
@@ -690,6 +734,68 @@ export function useRunner(
     }
   }
 
+  /**
+   * 故事讲完的纸条（产品 12-22 打磨第 9 条）：标题 → 一句一句读今天学会的（读到哪句哪句亮）→ 点徽章挂上荣誉墙
+   * （8 秒没动重说一次、20 秒没动助手替孩子挂；讲座模式 1.5 秒自己挂）→ 出“去做作业”按钮（讲座模式 1.4 秒后自己翻）
+   */
+  async function runFinish(lesson: PopLesson, skip = false) {
+    const lines = lesson.learned ?? [];
+    // 用 ⏭ 跳过了发徽章那步：徽章没给、没存，纸条上也不出（测试 12-23：出了徽章又说“挂好啦”，墙上却没有）
+    const g = badgeGot ? finalGain(lesson) : null;
+    st.phase = 'finish';
+    st.playing = false;
+    if (!st.doneSpreads.includes(st.si)) st.doneSpreads.push(st.si);
+    st.finish = { lines, lit: skip ? lines.length - 1 : -1, badge: g ? { emoji: g.emoji, name: g.name } : null, step: 'read', hung: false };
+    const f = st.finish;
+    if (!skip) {
+      await say(lines.length ? LEARNED_HEAD : STORY_END);
+      for (let i = 0; i < lines.length; i++) {
+        f.lit = i;
+        await say(lines[i]);
+        await sleep(300);
+      }
+    }
+    if (f.badge && !f.hung) {
+      f.step = 'badge';
+      if (skip) f.hung = true;
+      else {
+        void say(BADGE_ASK);
+        const stop = idleWatch(
+          () => {
+            st.nudge = true;
+            void say(BADGE_ASK);
+          },
+          () => (f.hung = true),
+        );
+        await until(() => f.hung || st.mode === 'lecture');
+        stop();
+        if (!f.hung) {
+          await sleep(1500);
+          f.hung = true;
+        }
+        fx('good');
+        await say(BADGE_HUNG);
+      }
+    }
+    f.step = 'button';
+    if (st.mode === 'lecture') {
+      await sleep(1400);
+      await nextSpread();
+      return;
+    }
+    const stop = idleWatch(
+      () => {
+        st.nudge = true;
+        if (lesson.homework.length) void say(GO_HOMEWORK);
+      },
+      () => undefined,
+    );
+    await until(() => st.mode === 'lecture');
+    stop();
+    await sleep(1400);
+    await nextSpread();
+  }
+
   async function gotoSpread(i: number) {
     const lesson = st.lesson;
     if (!lesson) return;
@@ -702,6 +808,7 @@ export function useRunner(
     st.task = null;
     st.ask = null;
     st.say = '';
+    st.finish = null;
     if (st.si >= lesson.spreads.length) {
       // 讲完了：翻到作业页
       st.phase = 'done';
@@ -721,6 +828,7 @@ export function useRunner(
     /** 从第 si 页开始讲（接着讲：前面的页算讲完过，能往回翻、往后快翻） */
     start(lesson: PopLesson, si = 0) {
       st.lesson = lesson;
+      badgeGot = false;
       st.si = Math.max(0, Math.min(si, lesson.spreads.length - 1));
       st.k = 0;
       st.doneSpreads = Array.from({ length: st.si }, (_, i) => i);
@@ -751,10 +859,33 @@ export function useRunner(
     },
     nextStep() {
       if (!st.lesson) return;
+      // 纸条上点 ⏭：直接到“挂好了、出按钮”
+      if (st.phase === 'finish') {
+        const lesson = st.lesson;
+        interrupt();
+        void runFinish(lesson, true).catch((e) => {
+          if (e !== CANCEL) throw e;
+        });
+        return;
+      }
       st.k = Math.min(st.lesson.spreads[st.si].steps.length, st.k + 1);
       void runFrom();
     },
     nextSpread,
+    /** 纸条上点徽章：挂上荣誉墙 */
+    hangBadge() {
+      const f = st.finish;
+      if (!f || f.step !== 'badge' || f.hung) return;
+      lastPoke = Date.now();
+      f.hung = true;
+    },
+    /** 纸条上点一句：再读一遍（不影响往下走） */
+    replayLine(i: number) {
+      const line = st.finish?.lines[i];
+      if (!line) return;
+      lastPoke = Date.now();
+      void voice([line]).catch(() => undefined);
+    },
     prevSpread: () => gotoSpread(st.si - 1),
     gotoSpread,
     setMode(m: Mode) {

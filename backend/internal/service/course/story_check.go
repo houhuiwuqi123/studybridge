@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // 故事课的核对（2026-12-09，参考 Papermorph 的“答案用代码算”）：大模型写的数字不全信，程序再算一遍。
@@ -52,6 +53,8 @@ func checkStory(script, subject string) (string, []StoryNote) {
 		}
 	}
 	c.spreadAnswers(jarr(raw, "homework"))
+	c.learned(raw)
+	c.finalBadge(jarr(raw, "spreads"))
 	// 数学课光掀翻盖看答案不行：孩子要自己算一算
 	if c.math && c.asks == 0 && len(jarr(raw, "spreads")) > 0 {
 		c.add("check", "整课", "没有一道要孩子自己算一算的选择题（ask），数学课每页最好有 1 道，翻盖用来看提示或验证")
@@ -332,6 +335,55 @@ func (c *checker) judge(where string, h map[string]any) {
 		verdict := map[int]string{0: "错", 1: "对"}
 		c.add("fixed", where, "「%s」应该判%s，已改正", eqs[0].raw, verdict[want])
 	}
+}
+
+// learned 今天我学会了（打磨第 9 条）：2～3 句、孩子的话、算式对、不太长（不知道年级先按 45 字）
+func (c *checker) learned(raw map[string]any) {
+	list := jarr(raw, "learned")
+	if len(list) > 3 {
+		raw["learned"] = list[:3]
+		list = list[:3]
+		c.changed = true
+		c.add("fixed", "今天我学会了", "超过 3 句，只留前 3 句")
+	}
+	var lines []string
+	for _, v := range list {
+		if s, _ := v.(string); strings.TrimSpace(s) != "" {
+			lines = append(lines, strings.TrimSpace(s))
+		}
+	}
+	if len(lines) < 2 {
+		c.add("check", "整课", "没写今天我学会了（learned 2～3 句）")
+	}
+	for i, s := range lines {
+		where := fmt.Sprintf("今天我学会了第 %d 句", i+1)
+		for _, w := range []string{"了解", "掌握", "能够", "知识点", "本课", "学生"} {
+			if strings.Contains(s, w) {
+				c.add("check", where, "learned 要用孩子的话（不写“%s”这类老师的话）", w)
+				break
+			}
+		}
+		if n := utf8.RuneCountInString(s); n > 45 {
+			c.add("check", where, "太长了（%d 个字，最多 45）", n)
+		}
+		c.text(where, "今天我学会了", s)
+	}
+}
+
+// finalBadge 最后一页要发一枚徽章（gain）：它会挂到孩子书屋的荣誉墙上
+func (c *checker) finalBadge(spreads []any) {
+	if len(spreads) == 0 {
+		return
+	}
+	last := jobj(spreads[len(spreads)-1])
+	for _, s := range jarr(last, "steps") {
+		for _, a := range jarr(jobj(s), "acts") {
+			if jstr(jobj(a), "op") == "gain" {
+				return
+			}
+		}
+	}
+	c.add("check", fmt.Sprintf("第 %d 页", len(spreads)), "最后一页没有发徽章（gain）")
 }
 
 // text 讲的话里写出来的算式：算得不对记下来（可能是故事里故意写错让孩子找错，所以不自动改）

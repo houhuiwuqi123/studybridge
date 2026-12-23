@@ -52,6 +52,8 @@ jobs:
           curl -fs http://127.0.0.1:5190/ > /dev/null
 
       - name: 截图
+        # 留 10 分钟给提交：超时被掐也要把已截好的图交上去（report.json 每张写一次）
+        timeout-minutes: 50
         run: node web/test/shots.mjs web/test/plan.json shots-out
 
       - name: 提交到 shots 分支

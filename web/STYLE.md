@@ -184,6 +184,110 @@
 
 ---
 
+## 14. 故事课收尾：“今天我学会了”纸条、故事徽章（2026-12-23 定）
+
+方案：`art-work/product/story-finish-count-1222.md` 第 9 条；理由和实现细节见 `art-work/review/finish-slip-spec.md`。只用 CSS、内联 SVG、emoji，不用图片文件。数值是 CSS px（≈ iPad pt）。
+
+### 14.1 层次和位置
+- 层次：书（StageView / Book）< 压暗层 z 19 < 纸条 z 19（同一层里）< LessonBar z 20 < 飞行中的徽章 z 25 < hud z 30 < “书屋荣誉墙”小牌 z 31 < GotCard z 70。字幕条、⏮⏸⏭🔊、“✕ 合上书”在纸条显示时都还能点；LessonBar 的“一页讲完”那排按钮不出。
+- 压暗层：`position: fixed; inset: 0; background: rgba(40, 28, 16, 0.45)`，淡入 250 ms。不加 blur（3D 舞台上开销大）。点压暗层没反应，不关纸条。
+- 书角上的助手（`.buddy`）纸条显示时藏起来（opacity 0，200 ms），一屏只一个助手，头像在纸条上。
+- 纸条放在一个定位框里水平、垂直居中：框 `top: calc(max(12px, env(safe-area-inset-top)) + 64px)`、左右 `max(20px, safe-area)`、`bottom: calc(max(12px, env(safe-area-inset-bottom)) + 88px)`（让开字幕条）；图画书（compact，按钮在右上）`bottom: calc(max(16px, env(safe-area-inset-bottom)) + 8px)`。
+- 纸条：`width: min(580px, 100vw - 40px); max-height: 100%; overflow-y: auto`。横竖屏同一套，竖屏只是上下空得多。
+- 放不下时收紧：纸条出来后量一次，`scrollHeight > clientHeight` 就加 `.tight`：`padding: 18px 22px`，头像 48、标题 26，句子 20 px / 行高 1.5，徽章 84 px（点击区 100 × 108）。一二年级（每句 ≤ 25 字、两行）在 1024 × 768 横屏算下来约 530 高 < 可用 592，不会触发，保住第 10 节“一二年级 ≥ 22”；高年级三句各三行时才收紧（约 560）。滚动条只是兜底。
+
+### 14.2 纸条本身
+- 底：`background: #fffaf0 var(--grain)`；圆角 28；`box-shadow: 0 4px 0 var(--paper-edge), 0 16px 36px rgba(70, 45, 20, 0.28)`（和提问卡同一套纸）；`padding: 22px 26px`。不旋转（转了字会糊）。
+- 胶带：顶边正中一条 92 × 26 的半透明胶带，`background: rgba(245, 197, 66, 0.55) var(--grain)`、圆角 3、`top: -13px`、`rotate(-4deg)`，表示“贴在书上”。
+- 出场：`opacity 0 → 1`、`translateY(24px) scale(0.96) → 0`，380 ms `var(--paper-up)`。收起（点 ⏮）：220 ms ease-in，往下 12 px 淡出。
+- 头部（居中一组）：助手头像 + 标题，间距 12，下边距 14。
+  - 头像 56 × 56 圆，底 `#f3e8d3`，`box-shadow: inset 0 0 0 3px #fffaf0, 0 2px 0 var(--paper-edge)`；来源和书角助手同一条：`buddyImage`（`object-fit: cover`）→ `buddy` → `helper` emoji（34 px）。插画猫头鹰上线后换它的头像，位置大小不变。
+  - 说话时头像用 `buddy-talk`（±6°，0.9 s）；提醒时用 `buddy-call`（上跳 10 px，1.6 s）。
+  - 标题“今天我学会了” / “故事讲完啦！”：28 px、weight 800、`#3b2f2a`、`letter-spacing: 1px`，不带 emoji。
+
+### 14.3 句子行
+- 行之间 gap 8。每一整行是一个按钮（点了重听这一句）：`display: grid; grid-template-columns: 30px 1fr 44px; column-gap: 10px; align-items: center; min-height: 56px; padding: 6px 4px 6px 12px; border-radius: 14px`。
+- 字：22 px、行高 1.6、weight 600；字那一列 `max-width: 18em`（一行 ≤ 18 字）。折行用气泡那套（13.8：标点 → 词 → 平均，每行 ≥ 4 字），一句最多 3 行。
+- 星星：程序画的五角星（同封面“学过啦”的 SVG path），26 px 放在 30 px 格子里。**不用 emoji ⭐**（压在黄底上会看不见）。
+- 三种状态：
+
+| 状态 | 行底 | 字 | 星星 | 🔊 |
+|---|---|---|---|---|
+| 没读到 | 透明 | `#a08f7d`（对 #fffaf0 约 3:1，大字够用） | 空心，`stroke #cdb48e` 2 px | opacity 0.5 |
+| 正在读 | `#fff1c2`，外圈 `0 0 0 3px rgba(245,197,66,0.55)` | `#3b2f2a`，weight 700 | 实心 `#f5c542`，边 `#c98a17` 1.5 px | opacity 1 |
+| 读过了 | 透明 | `#3b2f2a`，weight 600 | 实心（同上） | opacity 0.8 |
+
+- 亮起：字色 300 ms ease-out、行底和外圈 250 ms；星星点亮时 `scale(0.5) rotate(-20deg) → 1`，420 ms `var(--paper-up)`。
+- 🔊：行尾 44 × 44 是这一行的一部分（不另做按钮），里面画 34 px 圆（`#f3e8d3`）+ 17 px 🔊。按下整行 `scale(0.98)`、行底 `#f3e8d3`，120 ms。点没读到的行：读这一句时临时用“正在读”的样子，读完回到原来的状态，星星不跟着亮（星星只按顺序亮）。
+
+### 14.4 徽章区（纸条底部）
+- 上边一条 2 px 虚线 `var(--paper-edge)`，`margin-top: 14px; padding-top: 16px; min-height: 120px`；`display: flex; align-items: center; justify-content: center; gap: 20px; flex-wrap: wrap`。
+- 徽章用**故事徽章的样子**（14.6，和墙上一样，孩子认得出“挂上去的就是它”）：内联 SVG 96 px 宽，emoji 44 px 盖在中间奶油圆上；`filter: drop-shadow(0 3px 0 rgba(122,74,42,0.18)) drop-shadow(0 6px 10px rgba(90,52,30,0.22))`。点击区 112 × 120（透明按钮）。
+- 徽章右边：名字 22 px weight 800 `#3b2f2a`（一行，最多 10 字，超了省略号）；下面一行提示“点一下，挂到书屋荣誉墙”17 px weight 600 `#7a6a5c`，margin-top 4（静音、图画书没字幕时也看得懂）。
+- 👆：34 px，放在徽章右下（`right: -14px; bottom: -18px`），`rotate(-20deg)` 指向徽章，`pointer-events: none`。讲座模式不出小手。
+- 轻跳：徽章和小手同一个节奏 1.6 s ease-in-out 循环。徽章 0% / 55% / 100% 原位，30% `translateY(-8px) scale(1.04)`；小手 25% `translate(-5px, -7px)`，55% 回原位。
+- 8 秒没动：徽章额外跳一下 `translateY(-14px)`，600 ms `var(--paper-up)`，只一次；头像 `buddy-call`。
+- 挂好以后（徽章飞走那一刻起）：
+  - 原位换成 72 px 虚线圆（`border: 3px dashed #cdb48e`），里面 ✓ 34 px weight 900 `#6f9a5c`。
+  - 名字变 20 px；提示那行换成“已挂好 ✓”小牌：高 34、`padding: 0 14px`、圆角 999、底 `#e8f1e0`、字 `#476f37` 17 px weight 800。飞行结束（900 ms）时 `scale(0.6) → 1` 弹出，360 ms `var(--paper-up)`。
+  - 小手 150 ms 淡出。左边这一组用 300 ms ease-out 移到左边（FLIP），按钮在右边出来（`justify-content: space-between`）。放不下就换行，按钮单独一行居中。
+
+### 14.5 徽章飞去书屋荣誉墙（≤ 1 秒）
+- 目的地：点徽章的同时，左上角 hud 下面出一块小牌“🏠 书屋荣誉墙”：`position: fixed; left: max(14px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 56px)`，样子同 `.tab`（高 44、圆角 999、`#fbf5e9`、17 px weight 800、`#3a2c1c`，🏠 22 px）。200 ms 从上 8 px 淡入落下。**不飞进书包**：书包也在左上角，没有这块牌子孩子会以为徽章又回书包了。
+- 点的那一刻：FxLayer 的 `good` 闪光 + 叮铃（已有），不另加全屏闪光。
+- 飞行：用徽章的复制品（`position: fixed`，不被纸条的 overflow 切掉），从徽章中心飞到小牌里 🏠 的中心，**900 ms**。
+  - 横向 `translateX`：`cubic-bezier(0.5, 0, 0.75, 1)`（先慢后快）。
+  - 纵向 + 大小：0% 原位、`scale(1)`；18% `translateY(-28px) scale(1.12) rotate(-6deg)`（先提起来）；100% 到终点、`scale(0.42)`（96 → 约 40 px）、`rotate(0)`；`ease-in-out`。合起来是一条先往上提、再弧线往左上的路线。
+  - 透明度到 88% 都是 1，最后 12% 淡到 0（“进了牌子”）。
+  - 复制品带金色柔光 `filter: drop-shadow(0 0 10px rgba(245,197,66,0.8))`；150 / 300 / 450 ms 各在它当时的位置留一颗小星 ✦（14 px、`#f5c542`），400 ms 内 `scale(1 → 0.4)` 淡掉。
+- 到达：小牌 `scale(1 → 1.1 → 1)`，300 ms `var(--paper-up)`；🏠 外一圈金环（3 px `#f5c542`）`scale(0.6 → 1.6)`、opacity 0.8 → 0，400 ms ease-out。不加第二个声音。小牌停 1.2 s 后 300 ms 淡出。
+
+### 14.6 故事徽章和任务勋章的样子（墙上、卡片里、纸条里同一套）
+- **任务勋章**（服务器的，不变）：金圆 `#f5c542` + 顶上 terracotta `#d9785a` 挂带，emoji 在金圆上。
+- **故事徽章**（新）：dusty blue `#8fb3d9` **花边圆章**（12 个小圆齿）+ 中间奶油圆 `#fffaf0` 放 emoji + 下面一条 sage `#8fb47a` **书签尾巴**（下端 V 形缺口）。三处不同：颜色（蓝 / 金）、边（花边 / 光边）、带子（下面书签 / 上面挂带），远看也分得出。
+- 墙上（`catalog.ts honorBadges`，512 × 380 画布，格子不变：列距 82、行 y 120 / 240、每行 6 个）：
+  - 故事徽章：先画尾巴（`cx-8`～`cx+8`，从 `cy+18` 到 `cy+48`，下端中间往上缺 6）；再画 12 个半径 7.5 的小圆（圆心在半径 28.5 的圆上）+ 半径 30 的圆，填 `#8fb3d9`；再画半径 23 的奶油圆 `#fffaf0`；emoji 30 px，基线 `cy + 10`。外沿约 36，不碰邻格。
+  - 任务勋章：照旧（挂带 `cx-10, cy-52, 20 × 30`；金圆半径 34；emoji 44 px）。
+  - 两种的底形状（不含 emoji）都加柔影：`shadowColor rgba(90,52,30,0.35)`、`shadowBlur 6`、偏移 (2, 3)；画 emoji 前把 shadow 清掉。
+  - 软木上的亮度差：蓝 Y ≈ 172、sage Y ≈ 162、奶油 Y ≈ 246，对软木（Y ≈ 130）都 ≥ 30。夜里跟画布一起染色；需要放进书屋里看。
+  - 混排，新得的在前（产品定）；最多 12 枚。
+- `showHonor` 卡片：
+  - 标题“🏅 我的荣誉墙”26 px；note“故事徽章 N 枚 · 任务勋章 M 枚”16 px `#7a6a5c`（为 0 的一半不写）。
+  - 两种都有时分两组，故事徽章在前；组名 15 px weight 700 `#7a6a5c`，组上边距 12。只有一种时不写组名。
+  - 行：`min-height: 64px; padding: 10px 14px; gap: 14px`，底 `#fffdf6`、`box-shadow: 0 2px 0 var(--paper-edge)`、圆角 14。名字 18 px weight 700；小字 15 px `#7a6a5c`（**现在的 `.row small` 没写字号，约 13 px，低于下限，一起改**；`.row b` 17 → 18）。
+  - 故事徽章行图标：内联 SVG 44 px 宽（同 14.6 的花边 + 书签），emoji 22 px；小字“故事课《课名》”。
+  - 任务勋章行图标：44 px 金圆 + 顶上 12 × 14 terracotta 挂带（伸出圆顶 8），emoji 24 px；小字照旧（reason / description）。
+  - 空状态：中间一个 64 px 的虚线花边圆（SVG，`stroke #cdb48e` 2 px、`stroke-dasharray 6 5`、不填色），下面文字 18 px、行高 1.6、`#7a6a5c`、居中；再下面按钮“去翻课本”。`.go` 按钮改成主要操作的尺寸：`min-height: 56px; padding: 0 30px; font-size: 19px`（作品架的空状态一起变）。
+
+### 14.7 底部按钮
+- “✏️ 去做作业 ▶” / “✓ 完成”：`.paper-btn.primary`（`--red` 底、白字、`0 3px 0 #b8402f` 边，和“翻到下一页 ▶”一样），`min-height: 60px; padding: 0 30px; font-size: 22px; font-weight: 800; border-radius: 16px`。
+- 出场：opacity 0 → 1、`translateY(12px) → 0`，300 ms `var(--paper-up)`，在“已挂好 ✓”弹出后 300 ms。没有徽章的课：句子读完直接出，居中。
+- 8 秒没动：`.nudge`（上跳 6 px、1.6 s，外圈 3 px `#f5c542`），同封面按钮。
+
+### 14.8 不放“书包一排”
+- 纸条顶上**不放**这一路得到的东西（🌷🐶🥛）。理由：句子是学会的本领，书包是故事里的东西，两排放一起孩子会去对“哪颗星是哪样东西”；最后的徽章在书包里又会出现两次；1024 × 768 横屏高度已经吃紧；图画书、3D 舞台的书包本来就在左上角 hud 里一直看得见。
+
+### 14.9 减少动态效果（`prefers-reduced-motion: reduce`）
+- 纸条、压暗层、按钮、“已挂好 ✓”、小牌：只淡入淡出 200 ms，不位移、不缩放。
+- 句子行：只变颜色（150 ms），星星直接变实心，不转不弹。
+- 头像不晃不跳；提醒时提示那行字换成 `#b0683e` weight 800。
+- 徽章不跳、小手不动（小手静止留着）；徽章加一圈静止的 `0 0 0 3px #f5c542` 表示能点。8 秒提醒不跳，只重说一句。
+- 飞行：不飞。徽章原地 200 ms 淡出、虚线圆 ✓ 淡入；小牌照常出来，到达时不脉冲、不出金环，静止加 3 px `#f5c542` 外圈停 1.5 s 后淡出。不留小星尾巴。
+- 按钮 8 秒提醒：静止的金色外圈，不跳。
+- FxLayer 闪光按它自己已有的 reduced-motion 规则。
+
+### 14.10 验收要点（截图看）
+- [ ] 纸条不挡字幕条和 hud；1024 × 768 横屏、768 × 1024 竖屏都放得下（三句各两行时不出滚动条）；字 22 px，一行 ≤ 18 字，不留孤字
+- [ ] 没读到 / 正在读 / 读过了三种分得出；星星是程序画的，黄底上看得见
+- [ ] 一屏只有一个助手（书角助手藏起来）
+- [ ] 点击区：每行 ≥ 56 高，徽章 112 × 120，按钮 60 高；相邻 ≥ 8
+- [ ] 徽章在纸条里和墙上是同一个样子；墙上故事徽章和任务勋章远看分得出（需要放进书屋里看，白天、夜里各一张）
+- [ ] 飞行 ≤ 1 秒，终点是“🏠 书屋荣誉墙”小牌，不是书包；没有全屏闪光
+- [ ] 卡片里的小字 ≥ 15 px，空状态按钮 ≥ 56 高
+- [ ] 减少动态效果打开时没有位移、跳动、循环动画
+
+---
+
 ## 评审记录里学到的（按日期追加）
 
 - 2026-12-21 书屋试做四件第 1 轮：
