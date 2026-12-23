@@ -523,8 +523,8 @@ export class StageEngine {
     const pos = p.h.group.position;
     this.v.set(pos.x, pos.y + p.height * k * Math.max(0, p.h.p) + p.hopY, pos.z).project(this.camera);
     if (this.v.z > 1) return null;
-    const el = this.renderer.domElement;
-    return { x: ((this.v.x + 1) / 2) * el.clientWidth, y: ((1 - this.v.y) / 2) * el.clientHeight };
+    // 用 resize 时记下的画布大小（每帧每个标记都读 clientWidth 会和写样式交替、逼浏览器重排，架构师 12-23）
+    return { x: ((this.v.x + 1) / 2) * this.cw, y: ((1 - this.v.y) / 2) * this.ch };
   }
   /** (x, z) 在不在某个镜头的画面里（margin 留边，y 按多高的东西算）：只在看得到的地方摆东西 */
   inView(x: number, z: number, m = 0.12, y = 1) {
@@ -634,10 +634,15 @@ export class StageEngine {
     this.last = performance.now();
     this.renderer.setAnimationLoop(this.loop);
   }
+  /** 画布的 CSS 大小（resize 时记下，project 用） */
+  private cw = 2;
+  private ch = 2;
   private resize() {
     if (this.disposed || !this.post) return;
     const w = Math.max(2, this.host.clientWidth);
     const h = Math.max(2, this.host.clientHeight);
+    this.cw = w;
+    this.ch = h;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, TIERS[this.tier].pr));
     this.renderer.setSize(w, h, false);
     const L = lensFor(this.fov, w / h);

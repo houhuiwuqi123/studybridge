@@ -220,8 +220,12 @@ function act(v: unknown, ids: Set<string>, flaps: Set<string>): PopAct | null {
 }
 const acts = (v: unknown, ids: Set<string>, flaps: Set<string>) => arr(v).map((a) => act(a, ids, flaps)).filter((a): a is PopAct => !!a).slice(0, 12);
 
-type StoryTask = Extract<PopTask, { type: 'tap' | 'open' | 'find' }>;
-function task(v: unknown, stands: Set<string>, flaps: Set<string>, ids: Set<string>): StoryTask | undefined {
+type StoryTask = Extract<PopTask, { type: 'tap' | 'open' | 'find' | 'count' }>;
+/** 数一数的前缀：字母开头、2～20 位（太短的像 t 会把 tulip1 和 tree1 一起数进去，架构师 12-23） */
+/** 数一数没写提示时（和后端 story_voice 的默认句一字不差） */
+export const COUNT_HINT = '一个一个点着数';
+const COUNT_PREFIX = /^[A-Za-z][A-Za-z0-9_-]{1,19}$/;
+function task(v: unknown, stands: Set<string>, flaps: Set<string>, ids: Set<string>, items: PopItem[] = [], visible = new Map<string, boolean>()): StoryTask | undefined {
   const t = obj(v);
   if (!t) return undefined;
   const id = str(t.id, 40);
@@ -239,6 +243,25 @@ function task(v: unknown, stands: Set<string>, flaps: Set<string>, ids: Set<stri
     if (things.length < 2 || !asks.length) return undefined;
     const who = str(t.who, 40);
     return { type: 'find', hint: str(t.hint, 24) || '找一找，点一点', who: ids.has(who) ? who : undefined, things, asks };
+  }
+  if (t.type === 'count') {
+    // 和后端 checkStory 的 count(prefix) 同一个数法：这一步 acts 演完后看得见的、立着的、id 以 prefix 开头（id 不重复）
+    const prefix = str(t.prefix, 20);
+    if (!COUNT_PREFIX.test(prefix)) return undefined;
+    const things = items
+      .filter((x) => x.kind === 'stand' && x.id && x.id.startsWith(prefix) && visible.get(x.id))
+      .sort((a, b) => a.x - b.x || a.y - b.y)
+      .map((x) => x.id!);
+    if (things.length < 2 || things.length > 20) return undefined;
+    const unit = str(t.unit, 4);
+    const who = str(t.who, 40);
+    return {
+      type: 'count',
+      hint: str(t.hint, 24) || COUNT_HINT,
+      things,
+      unit: unit && [...unit].length <= 2 ? unit : '个',
+      who: ids.has(who) ? who : undefined,
+    };
   }
   return undefined;
 }
@@ -291,12 +314,12 @@ function spread(v: unknown, n: number): LessonSpread | null {
     const q = ask(o.ask, ids, flaps);
     if (q) step.ask = q;
     else {
-      const t = task(o.task, stands, flaps, ids);
+      const t = task(o.task, stands, flaps, ids, items, visible);
       if (t) {
         step.task = t;
-        // 要点的东西在这一步之前出场（找一找由播放器让所有能点的出场）
+        // 要点的东西在这一步之前出场（找一找由播放器让所有能点的出场；数一数数的本来就是看得见的）
         if (t.type === 'find') for (const x of t.things) visible.set(x.id, true);
-        else if (!visible.get(t.id)) {
+        else if (t.type !== 'count' && !visible.get(t.id)) {
           step.acts = [...(step.acts ?? []), { op: 'show', id: t.id }];
           visible.set(t.id, true);
         }

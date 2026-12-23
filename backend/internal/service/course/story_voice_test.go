@@ -60,3 +60,26 @@ func TestStoryLinesLearned(t *testing.T) {
 		}
 	}
 }
+
+func TestStoryLinesCount(t *testing.T) {
+	lines := func(script string) map[string]bool {
+		has := map[string]bool{}
+		for _, l := range StoryLines(script) {
+			has[l.Text] = true
+		}
+		return has
+	}
+	// 没有数一数：不加数一数的句子（600 多课的合成进度不变）
+	plain := lines(`{"spreads":[{"steps":[{"say":"开始。"}]}]}`)
+	for _, s := range []string{"这个数过啦。", "还有没数到的，找一找。", "一", "二十"} {
+		if plain[s] {
+			t.Fatalf("没有数一数的课不该有「%s」", s)
+		}
+	}
+	has := lines(`{"spreads":[{"steps":[{"say":"数一数。","task":{"type":"count","prefix":"tulip","n":5,"unit":"朵","hint":"一朵一朵点着数郁金香"}},{"say":"再数。","task":{"type":"count","prefix":"toy","n":3}}]}]}`)
+	for _, s := range []string{"一朵一朵点着数郁金香", runnerCountHint, "数到 5，一共 5 朵！", "数到 3，一共 3 个！", "这个数过啦。", "还有没数到的，找一找。", "不是这个哦。", "一", "十一", "二十"} {
+		if !has[s] {
+			t.Fatalf("有数一数的课少了「%s」", s)
+		}
+	}
+}

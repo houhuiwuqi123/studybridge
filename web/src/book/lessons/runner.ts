@@ -37,6 +37,14 @@ const CANCEL = Symbol('cancel');
 const PRAISE = ['做到了！', '真棒！', '太厉害了！', '对啦！'];
 const RIGHT = ['答对啦！', '完全正确！', '你真会观察！'];
 const FOUND = ['找到啦！', '对啦！', '真会找！'];
+// 数一数（打磨第 10 条）：只有这一课有数一数时才进 StoryLines（后端 story_voice.go 一字不差）
+export const COUNTED = '这个数过啦。';
+export const COUNT_LEFT = '还有没数到的，找一找。';
+export const COUNT_WRONG = '不是这个哦。';
+/** 一到二十的读法（数到几读几） */
+export const CN_NUMS = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八', '十九', '二十'];
+/** 数完说的那句：“数到 5，一共 5 朵！” */
+export const countTotal = (n: number, unit: string) => `数到 ${n}，一共 ${n} ${unit}！`;
 const GUESSED = '你猜好啦，我们掀开看看！';
 /** 学过的课停在封面，8 秒没动助手说的话（产品 12-22；后端 runnerFixed 里也有） */
 export const LEARNED_INVITE = '这课你学过啦，想再听一遍就点这里。';
@@ -106,6 +114,10 @@ export function useRunner(
     taskHint: '',
     /** 找一找：已经找到的纸片 */
     found: [] as string[],
+    /** 数一数：已经数过的纸片（按数的先后） */
+    counted: [] as string[],
+    /** 数一数：孩子点了“帮我做”，助手从停下的地方接着数 */
+    helping: false,
     praise: '',
     /** 书包：故事里一路得到的东西（gain） */
     bag: [] as { emoji: string; name: string }[],
@@ -331,6 +343,8 @@ export function useRunner(
         return st.tapped === t.id;
       case 'find':
         return t.asks.every((id) => st.found.includes(id));
+      case 'count':
+        return t.things.every((id) => st.counted.includes(id));
       case 'set': {
         const it = b.cur?.items?.find((x) => x.id === t.id);
         const v = b.vals[t.id] ?? 0;
@@ -345,6 +359,11 @@ export function useRunner(
       // 帮我做：替孩子点现在要找的那个
       const id = t.asks.find((x) => !st.found.includes(x));
       if (id) st.tapped = id;
+      return;
+    }
+    if (t.type === 'count') {
+      // 帮我做：助手从孩子停下的地方接着数（runCount 里每 0.7 秒点一个，要让孩子看着数）
+      st.helping = true;
       return;
     }
     if (t.type === 'view') {
@@ -521,6 +540,109 @@ export function useRunner(
     st.taskHint = '';
   }
 
+  // ---------------------------------------------------------------- 数一数
+  /** 这一课第一次点到数过的才说“这个数过啦。” */
+  let countedSaid = false;
+  /**
+   * 点到一个（孩子点的、帮我做 / 讲座模式替他点的都走这里，在 onTap 里当场记，不靠 st.tapped：
+   * 孩子连着点不会少数，架构师 12-23）。数过的跳一下；不该数的红叉（角色等有名字牌的不理）
+   */
+  function countTap(t: Extract<PopTask, { type: 'count' }>, id: string, byKid: boolean) {
+    const b = getBook();
+    if (!b) return;
+    if (t.things.includes(id)) {
+      if (st.counted.includes(id)) {
+        void guard(b.hop(id)).catch(() => undefined);
+        if (byKid && !countedSaid) {
+          countedSaid = true;
+          aside(COUNTED);
+        }
+        return;
+      }
+      st.counted.push(id);
+      const n = st.counted.length;
+      b.words[id] = String(n);
+      if (b.focus.includes(id)) b.focus = [];
+      fx('small');
+      void guard(b.hop(id)).catch(() => undefined);
+      const done = n >= t.things.length;
+      // 数满的那一刻先出任务（再点不会掐断“一共几”）
+      if (done) st.phase = 'say';
+      // 读数字：打断上一个，孩子点得快就跟着快；数满的那个读完再说“一共几”（runCount 里等）
+      const word = CN_NUMS[n - 1];
+      st.say = word;
+      stopSpeak();
+      lastNum = done ? Date.now() : 0;
+      if (!st.muted) speak(word, { ...speakOpts([word]), onEnd: done ? () => (lastNum = 0) : undefined });
+      return;
+    }
+    if (!byKid) return;
+    const it = b.cur?.items?.find((x) => x.id === id);
+    // 不该数的：立着的、不在要数的里面、没有名字牌（角色有名字牌：不算错，没有反应）
+    if (it && it.kind === 'stand' && !it.label) {
+      fx('bad');
+      st.helpReady = true;
+      aside(`${COUNT_WRONG}${t.hint}。`, undefined, [COUNT_WRONG, t.hint]);
+    }
+  }
+  /** 数满那个数字什么时候开始读的（0 = 读完了）：说“一共几”前等它读完，最多 1.2 秒 */
+  let lastNum = 0;
+  async function runCount(t: Extract<PopTask, { type: 'count' }>, who: string) {
+    const b = getBook();
+    if (!b) return;
+    st.counted = [];
+    st.helping = false;
+    countedSaid = false;
+    st.taskHint = t.hint;
+    const next = () => t.things.find((x) => !st.counted.includes(x));
+    // 8 秒没动：下一个没数过的跳一下、一闪一闪；一个都没数重说提示，数了一部分说“还有没数到的”
+    const stopIdle = idleWatch(
+      () => {
+        st.helpReady = true;
+        const id = next();
+        if (id) {
+          b.focus = [id];
+          void guard(b.hop(id)).catch(() => undefined);
+        }
+        const text = st.counted.length ? COUNT_LEFT : t.hint;
+        st.remind = text;
+        aside(text);
+      },
+      () => (st.nudge = true),
+    );
+    try {
+      while (st.counted.length < t.things.length) {
+        if (st.mode === 'lecture' || st.helping) {
+          await sleep(700);
+          const id = next();
+          if (id) countTap(t, id, false);
+          continue;
+        }
+        await until(() => st.counted.length >= t.things.length || st.mode === 'lecture' || st.helping);
+      }
+    } finally {
+      stopIdle();
+      st.taskHint = '';
+      st.helping = false;
+    }
+    b.focus = [];
+    // 最后那个数字读完再说（静音时稍停一下）
+    const t0 = Date.now();
+    await until(() => !lastNum || Date.now() - t0 > 1200);
+    if (st.muted) await sleep(500);
+    fx('good');
+    const last = st.counted[st.counted.length - 1];
+    if (last) void guard(b.hop(last)).catch(() => undefined);
+    const n = t.things.length;
+    b.setTalk(t.who ?? who);
+    try {
+      // 不再说“真棒”：“一共几”这句本身就是具体的夸奖（产品 第 10 条）
+      await say(countTotal(n, t.unit), [countTotal(n, t.unit)]);
+    } finally {
+      b.setTalk('');
+    }
+  }
+
   // ---------------------------------------------------------------- 一步
   async function runStep(step: PopStep) {
     const b = getBook();
@@ -548,7 +670,16 @@ export function useRunner(
     }
     await acting;
 
-    if (step.task?.type === 'find') {
+    if (step.task?.type === 'count') {
+      const t = step.task;
+      st.task = t;
+      st.phase = 'task';
+      try {
+        await runCount(t, step.who ?? '');
+      } finally {
+        st.task = null;
+      }
+    } else if (step.task?.type === 'find') {
       const t = step.task;
       st.task = t;
       st.phase = 'task';
@@ -981,6 +1112,10 @@ export function useRunner(
           const want = t.asks.find((x) => !st.found.includes(x));
           if (id === want) fx('small');
           else if (t.things.some((x) => x.id === id)) fx('bad');
+        } else if (t.type === 'count') {
+          lastPoke = Date.now();
+          countTap(t, id, true);
+          return;
         }
       }
       st.tapped = id;

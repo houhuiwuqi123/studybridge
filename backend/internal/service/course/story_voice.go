@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/gogf/gf/v2/frame/g"
 
@@ -32,6 +33,10 @@ var (
 	runnerPraise = []string{"做到了！", "真棒！", "太厉害了！", "对啦！"}
 	runnerRight  = []string{"答对啦！", "完全正确！", "你真会观察！"}
 	runnerFound  = []string{"找到啦！", "对啦！", "真会找！"}
+	// 数一数（打磨第 10 条；runner.ts 的 COUNTED、COUNT_LEFT、CN_NUMS、countTotal，story.ts 的 COUNT_HINT）：只在这一课有数一数时加
+	runnerCountHint  = "一个一个点着数"
+	runnerCountLines = []string{"这个数过啦。", "还有没数到的，找一找。"}
+	runnerNums       = []string{"一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二", "十三", "十四", "十五", "十六", "十七", "十八", "十九", "二十"}
 	// 读选项（runner.ts 的 OPT_NO：“第 1 个，”+ 选项）和作业页的固定句（JUDGE_ASK、RIGHT_AGAIN、answerIs），2026-12-22
 	runnerOptNo    = []string{"第 1 个，", "第 2 个，", "第 3 个，", "第 4 个，"}
 	runnerHomework = []string{"对，还是错？", "对啦！改对了！", "答对啦！"}
@@ -75,6 +80,7 @@ func StoryLines(script string) []VoiceLine {
 		out = append(out, VoiceLine{text, mood})
 	}
 	asked := false
+	counted := false // 有数一数
 	for _, sp := range jarr(m, "spreads") {
 		spm := jobj(sp)
 		if spm == nil {
@@ -154,6 +160,22 @@ func StoryLines(script string) []VoiceLine {
 						add("看，"+w+"在这儿！", "")
 					}
 				}
+			case "count":
+				// 数一数（runner.ts runCount / countTap）：提示、一到二十（全站共用，合成一次）、“一共几”、三句插话
+				hint := vstr(t["hint"], 24)
+				if hint == "" {
+					hint = runnerCountHint
+				}
+				add(hint, "")
+				counted = true
+				n, _ := jnum(t, "n")
+				unit := vstr(t["unit"], 4)
+				if unit == "" || utf8.RuneCountInString(unit) > 2 {
+					unit = "个"
+				}
+				if k := int(n); k >= 2 && k <= 20 {
+					add(countTotal(k, unit), "")
+				}
 			}
 		}
 	}
@@ -210,6 +232,15 @@ func StoryLines(script string) []VoiceLine {
 	}
 	for _, s := range runnerFixed {
 		add(s, "")
+	}
+	// 数一数的句子只在这一课有数一数时才加（加进 runnerFixed 的话，600 多课都会显示没合成完，架构师 12-23）
+	if counted {
+		for _, s := range runnerCountLines {
+			add(s, "")
+		}
+		for _, s := range runnerNums {
+			add(s, "")
+		}
 	}
 	// 今天我学会了每一句（孩子端 story.ts 裁到 45 个字）
 	for _, v := range jarr(m, "learned") {
@@ -386,4 +417,9 @@ func importVoices(ctx context.Context, voices map[string]string) (int, error) {
 // isMP3 开头是 ID3 标签或 MP3 帧同步字
 func isMP3(b []byte) bool {
 	return string(b[:3]) == "ID3" || (b[0] == 0xFF && b[1]&0xE0 == 0xE0)
+}
+
+// countTotal 数完说的那句（runner.ts 的 countTotal，一字不差）
+func countTotal(n int, unit string) string {
+	return fmt.Sprintf("数到 %d，一共 %d %s！", n, n, unit)
 }

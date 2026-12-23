@@ -218,7 +218,12 @@ export type PopTask =
    * 找一找（2026-12-09，一二年级识字、英语单词；参考 Papermorph 的 listen-and-find）：角色一样一样地要（asks 按顺序），孩子在画面里点。
    * things：这一页能点的纸片和它们的名字（点到别的也跳一下、念出名字，从不说“错”）；who：要东西的角色
    */
-  | { type: 'find'; hint: string; who?: string; things: { id: string; word: string }[]; asks: string[] };
+  | { type: 'find'; hint: string; who?: string; things: { id: string; word: string }[]; asks: string[] }
+  /**
+   * 数一数（打磨第 10 条）：孩子一个一个点着数，点到的头上出现 1、2、3……并读出来，点过的不重复数；
+   * 数完 who 说“数到 n，一共 n unit！”。things：要数的纸片（这一步看得见的、id 以 prefix 开头的立着的纸片），从左到右
+   */
+  | { type: 'count'; hint: string; things: string[]; unit: string; who?: string };
 
 /** 停下来问孩子：选项可以是字，也可以是小正方体的形状图 */
 export interface PopAsk {

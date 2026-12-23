@@ -227,6 +227,11 @@ function onSwipe(dir: 1 | -1) {
         const b = bookRef.value;
         const t = st.task;
         if (b && t && 'id' in t) void b.hop(t.id).catch(() => undefined);
+        // 数一数：跳下一个没数过的
+        else if (b && t?.type === 'count') {
+            const id = t.things.find((x) => !runner.st.counted.includes(x));
+            if (id) void b.hop(id).catch(() => undefined);
+        }
         return;
     }
     if (dir === 1 && st.si < pages.value.length - 1) void runner.nextSpread();

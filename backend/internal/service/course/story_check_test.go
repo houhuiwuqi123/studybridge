@@ -344,7 +344,7 @@ func checkCore(script, subject string) (string, []StoryNote) {
 	out, notes := checkStory(script, subject)
 	var keep []StoryNote
 	for _, n := range notes {
-		if strings.Contains(n.Text, "今天我学会了") || strings.Contains(n.Text, "徽章（gain）") {
+		if strings.Contains(n.Text, "今天我学会了") || strings.Contains(n.Text, "徽章（gain）") || strings.Contains(n.Text, "没让孩子点着数") {
 			continue
 		}
 		keep = append(keep, n)
@@ -391,5 +391,61 @@ func TestCheckLearned(t *testing.T) {
 	}
 	if _, notes := checkStory(page(`"第一句话。","第二句话。"`, `{"op":"hop","id":"a"}`), "chinese"); !has(notes, "最后一页没有发徽章") {
 		t.Fatalf("最后一页没有 gain 要记下来：%v", notes)
+	}
+}
+
+func TestCheckCount(t *testing.T) {
+	has := func(notes []StoryNote, s string) bool {
+		for _, n := range notes {
+			if strings.Contains(n.Text, s) {
+				return true
+			}
+		}
+		return false
+	}
+	items := `{"id":"tulip1","kind":"stand","asset":"a","x":10,"y":0},{"id":"tulip2","kind":"stand","asset":"a","x":20,"y":0},{"id":"tulip3","kind":"stand","asset":"a","x":30,"y":0,"hidden":true},{"id":"tulip2","kind":"stand","asset":"a","x":40,"y":0}`
+	page := func(steps string) string {
+		return `{"spreads":[{"items":[` + items + `],"steps":[` + steps + `]}]}`
+	}
+	// 藏着的 tulip3 在这一步 acts 里出场才算；重复的 tulip2 只数一次 → 3 个；n 写 5 改成 3；量词太长改“个”
+	out, notes := checkStory(page(`{"say":"数一数。","acts":[{"op":"show","id":"tulip3"}],"task":{"type":"count","prefix":"tulip","n":5,"unit":"朵朵花"}}`), "math")
+	if !has(notes, "n 已改成书页上的个数 3") || !strings.Contains(out, `"n":3`) {
+		t.Fatalf("n 要按 acts 演完后的个数改：%v %s", notes, out)
+	}
+	if !has(notes, "量词") || !strings.Contains(out, `"unit":"个"`) {
+		t.Fatalf("量词太长改“个”：%v", notes)
+	}
+	// 没演出场：只有 2 个
+	if _, notes := checkStory(page(`{"say":"数一数。","task":{"type":"count","prefix":"tulip","n":2,"unit":"朵"}}`), "math"); has(notes, "n 已改") || has(notes, "2～20") {
+		t.Fatalf("2 个正好：%v", notes)
+	}
+	// 前缀太宽
+	if _, notes := checkStory(`{"spreads":[{"items":[{"id":"tulip1","kind":"stand","x":0,"y":0},{"id":"tree1","kind":"stand","x":1,"y":0}],"steps":[{"say":"数。","task":{"type":"count","prefix":"t","n":2}}]}]}`, "math"); !has(notes, "prefix") {
+		t.Fatalf("前缀 t 太短要记：%v", notes)
+	}
+	if _, notes := checkStory(`{"spreads":[{"items":[{"id":"tulip1","kind":"stand","x":0,"y":0},{"id":"tulipred","kind":"stand","x":1,"y":0}],"steps":[{"say":"数。","task":{"type":"count","prefix":"tulip","n":2}}]}]}`, "math"); !has(notes, "也会数到 tulipred") {
+		t.Fatalf("数到不是“前缀 + 数字”的要记：%v", notes)
+	}
+	// 数完又问同一个数
+	ask := `{"say":"有几朵？","ask":{"q":"有几朵？","options":["1","2","3"],"answer":1,"calc":"count(tulip)","explain":"2 朵。"}}`
+	if _, notes := checkStory(page(`{"say":"数一数。","task":{"type":"count","prefix":"tulip","n":2}},`+ask), "math"); !has(notes, "刚数完又问同一个数") {
+		t.Fatalf("数完又问同一个数要记：%v", notes)
+	}
+	// 点最后一个再问有几个
+	if _, notes := checkStory(page(`{"say":"点最后一朵。","task":{"type":"tap","id":"tulip2"}},`+ask), "math"); !has(notes, "改成数一数") {
+		t.Fatalf("点最后一个再问要记：%v", notes)
+	}
+	// 题目是算式（点新来的那个再问 2+1）：不是“点最后一个再问有几个”
+	addAsk := `{"say":"算一算。","ask":{"q":"1+1 等于几？","options":["1","2","3"],"answer":1,"calc":"count(tulip)","explain":"2。"}}`
+	if _, notes := checkStory(page(`{"say":"又来一朵。","task":{"type":"tap","id":"tulip2"}},`+addAsk), "math"); has(notes, "改成数一数") {
+		t.Fatalf("算式题不该报点最后一个：%v", notes)
+	}
+	// 有 count( 的题但没有数一数
+	if _, notes := checkStory(page(ask), "math"); !has(notes, "没让孩子点着数") {
+		t.Fatalf("有数的题没数一数要记：%v", notes)
+	}
+	// 有数一数、没选择题：不报“没有一道要孩子自己算一算”
+	if _, notes := checkStory(page(`{"say":"数一数。","task":{"type":"count","prefix":"tulip","n":2}}`), "math"); has(notes, "自己算一算") {
+		t.Fatalf("有数一数就不报没选择题：%v", notes)
 	}
 }

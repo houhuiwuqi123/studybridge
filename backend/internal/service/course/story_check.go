@@ -55,9 +55,12 @@ func checkStory(script, subject string) (string, []StoryNote) {
 	c.spreadAnswers(jarr(raw, "homework"))
 	c.learned(raw)
 	c.finalBadge(jarr(raw, "spreads"))
-	// 数学课光掀翻盖看答案不行：孩子要自己算一算
-	if c.math && c.asks == 0 && len(jarr(raw, "spreads")) > 0 {
-		c.add("check", "整课", "没有一道要孩子自己算一算的选择题（ask），数学课每页最好有 1 道，翻盖用来看提示或验证")
+	// 数学课光掀翻盖看答案不行：孩子要自己算一算（或一次数一数）
+	if c.math && c.asks == 0 && c.counts == 0 && len(jarr(raw, "spreads")) > 0 {
+		c.add("check", "整课", "没有一道要孩子自己算一算的选择题（ask），数学课每页最好有 1 道（或一次数一数），翻盖用来看提示或验证")
+	}
+	if c.math && c.countAsks > 0 && c.counts == 0 {
+		c.add("check", "整课", "有数书页上东西的题，但没让孩子点着数（用数一数 count）")
 	}
 	if !c.changed {
 		return script, c.notes
@@ -66,8 +69,10 @@ func checkStory(script, subject string) (string, []StoryNote) {
 }
 
 type checker struct {
-	math    bool
-	asks    int // 故事里的选择题（不算作业）
+	math      bool
+	asks      int // 故事里的选择题（不算作业）
+	counts    int // 数一数（count）
+	countAsks int // calc 里用了 count( 的选择题
 	notes   []StoryNote
 	changed bool
 }
@@ -83,12 +88,18 @@ func (c *checker) spread(n int, m map[string]any) {
 	// 每一步书页上看得见哪些纸片（count 按它数）：一开始不是 hidden 的，show 出场、hide 退场；要点的纸片孩子端会先让它出场
 	visible := map[string]bool{}
 	var stands []string
+	seen := map[string]bool{}
 	for _, it := range jarr(m, "items") {
 		im := jobj(it)
 		if im == nil || jstr(im, "id") == "" {
 			continue
 		}
 		id := jstr(im, "id")
+		// id 重复的孩子端只留第一个（story.ts 的 item），这里一样只数一次（架构师 12-23：前后端数法对齐）
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
 		visible[id] = im["hidden"] != true
 		if jstr(im, "kind") == "stand" {
 			stands = append(stands, id)
@@ -104,6 +115,7 @@ func (c *checker) spread(n int, m map[string]any) {
 		return k
 	}
 	tasks, asks := 0, 0 // 这一页在书页上动手的、选择题
+	prevTap, prevCount := "", "" // 上一步是“点 X数字”/ 数一数 prefix（接着问同一个数时提醒）
 	for j, st := range jarr(m, "steps") {
 		sm := jobj(st)
 		if sm == nil {
@@ -125,9 +137,41 @@ func (c *checker) spread(n int, m map[string]any) {
 				visible[jstr(am, "id")] = jstr(am, "op") == "show"
 			}
 		}
-		if t := jobj(sm["task"]); t != nil && jstr(t, "type") == "tap" {
-			visible[jstr(t, "id")] = true
+		thisTap, thisCount := "", ""
+		if t := jobj(sm["task"]); t != nil && jobj(sm["ask"]) == nil {
+			switch jstr(t, "type") {
+			case "tap":
+				visible[jstr(t, "id")] = true
+				thisTap = jstr(t, "id")
+			case "find":
+				// 孩子端找一找让能点的都出场（架构师 12-23：前后端数法对齐）
+				for _, x := range jarr(t, "things") {
+					if xm := jobj(x); xm != nil {
+						visible[jstr(xm, "id")] = true
+					}
+				}
+			case "count":
+				// 数一数要在这一步 acts 演完以后数（和 ask 的 calc 一样）
+				c.counts++
+				thisCount = c.count(where, t, stands, count)
+			}
 		}
+		if q := jobj(sm["ask"]); q != nil {
+			calc := strings.ReplaceAll(jstr(q, "calc"), " ", "")
+			if strings.Contains(calc, "count(") {
+				c.countAsks++
+			}
+			// 题目里有算式（“2+1 等于几？”）是在讲加减，不是“点最后一个再问有几个”
+			if c.math && prevTap != "" && !strings.ContainsAny(normMath(jstr(q, "q")), "+-×÷") {
+				if x := strings.TrimRight(prevTap, "0123456789"); x != prevTap && calc == "count("+x+")" {
+					c.add("check", where, "点最后一个再问有几个，改成数一数（count）")
+				}
+			}
+			if prevCount != "" && calc == "count("+prevCount+")" {
+				c.add("check", where, "刚数完又问同一个数，删掉这道题，或者改问用到这个数的新问题")
+			}
+		}
+		prevTap, prevCount = thisTap, thisCount
 		if sm["oops"] != true { // 这一步是角色故意说错（先错一次再弄明白），讲的话不核对
 			c.text(where, "讲的话", jstr(sm, "say"))
 		}
@@ -246,6 +290,50 @@ func (c *checker) find(where string, t map[string]any, stands []string) {
 	if len(things) < 2 {
 		c.add("check", where, "找一找能点的东西太少（things 至少 2 个）")
 	}
+}
+
+// countPrefix 数一数的 prefix：字母开头 2～20 位（和孩子端 story.ts 的 COUNT_PREFIX 一样）
+var countPrefix = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]{1,19}$`)
+
+// count 数一数：书页上这一步看得见的 prefix 纸片 2～20 个；n 不对按数出来的改；unit 最多 2 个字。返回 prefix（不合格返回空）
+func (c *checker) count(where string, t map[string]any, stands []string, count func(string) int) string {
+	prefix := jstr(t, "prefix")
+	if !countPrefix.MatchString(prefix) {
+		c.add("check", where, "数一数的 prefix「%s」要是字母开头、2～20 位的纸片 id 前缀", prefix)
+		return ""
+	}
+	// 太宽的前缀会把别的东西一起数进去（t 把 tulip1 和 tree1 都算上）：数到的 id 都要是“前缀 + 数字”
+	var odd []string
+	for _, id := range stands {
+		if strings.HasPrefix(id, prefix) && strings.Trim(id[len(prefix):], "0123456789") != "" {
+			odd = append(odd, id)
+		}
+	}
+	if len(odd) > 0 {
+		c.add("check", where, "数一数的 prefix「%s」也会数到 %s，要数的纸片 id 写成“前缀 + 数字”，别的东西换个前缀", prefix, strings.Join(odd, "、"))
+	}
+	k := count(prefix)
+	switch {
+	case k == 0:
+		c.add("check", where, "数一数要数的 %s 这一步书页上一个也没有", prefix)
+		return prefix
+	case k < 2 || k > 20:
+		c.add("check", where, "数一数要数 2～20 个，现在是 %d 个", k)
+	}
+	if n, ok := jnum(t, "n"); !ok || int(n) != k {
+		t["n"] = float64(k)
+		c.changed = true
+		c.add("fixed", where, "数一数的 n 已改成书页上的个数 %d", k)
+		if ok {
+			c.add("check", where, "书页上的 %s 有 %d 个，n 写的是 %d，讲的话和后面的题里的数也要对上", prefix, k, int(n))
+		}
+	}
+	if u := jstr(t, "unit"); utf8.RuneCountInString(u) > 2 {
+		t["unit"] = "个"
+		c.changed = true
+		c.add("fixed", where, "数一数的量词「%s」太长，已改成“个”", u)
+	}
+	return prefix
 }
 
 func (c *checker) homework(n int, h map[string]any) {

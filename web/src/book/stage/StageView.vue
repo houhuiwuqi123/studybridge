@@ -222,12 +222,18 @@ const marks = computed<Mark[]>(() => {
     return out;
 });
 /** 每画一帧：把标记摆到纸片在画面上的位置（直接改样式，不走 Vue） */
+// 标记元素列表：标记变了才重新找（数一数一页最多 20 多个，每帧 querySelectorAll 白找，架构师 12-23）
+let markEls: HTMLElement[] | null = null;
+watch(marks, () => (markEls = null), { flush: 'post' });
 function placeMarks() {
     const host = hostRef.value;
     const d = director;
     if (!host || !d) return;
-    host.querySelectorAll<HTMLElement>('.mark').forEach((el) => {
-        const p = d.project(el.dataset.at || '', Number(el.dataset.k) || 1);
+    const els = (markEls ??= [...host.querySelectorAll<HTMLElement>('.mark')]);
+    // 先全部算完再统一写样式（读写不交替）
+    const at = els.map((el) => d.project(el.dataset.at || '', Number(el.dataset.k) || 1));
+    els.forEach((el, i) => {
+        const p = at[i];
         if (!p) {
             el.style.visibility = 'hidden';
             return;
@@ -360,9 +366,10 @@ defineExpose({ open, go, replace, setView, tweenVal, move, show, hop, setTalk, r
     font-size: 40px;
     animation: point 0.8s infinite ease-in-out;
 }
+/* 动 translate 不动 margin-top（不重排，架构师 12-23）；transform 由 placeMarks 摆位置 */
 @keyframes point {
     50% {
-        margin-top: -12px;
+        translate: -50% calc(-100% - 12px);
     }
 }
 .veil {
