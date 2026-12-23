@@ -56,7 +56,7 @@ import { cutAssets, loadAssets, spreadAssets } from './assets';
 import { provideBook } from './context';
 import { paperFlap, unlockPaper } from './sound';
 import { DIR_VIEW, isDirView } from './views';
-import { PAGE_W, type Dir, type PageSpec, type PopItem, type Spread, type View } from './types';
+import { PAGE_W, type Dir, type PageSpec, type PopItem, type Spread, type StandItem, type View } from './types';
 
 /**
  * 立体书：一本放在桌上的书（CSS 3D）。
@@ -107,6 +107,23 @@ const leafFaces = computed(() => {
 
 // ---------------------------------------------------------------- 镜头
 const scale = ref(1);
+/**
+ * 数字签紧凑档（设计总监 数一数第 3 轮）：同排（底边差 < 40）相邻纸片在屏幕上的中心距最小 < 52 时，
+ * 整页换小签（字 22、高 30）；按这一页的摆法、屏幕大小定，任务中不来回换
+ */
+const compact = computed(() => {
+    const k = scale.value * (view.zoom ?? 1);
+    const pts = (cur.value?.items ?? []).filter((it): it is StandItem => it.kind === 'stand' && !!it.id).sort((a, b) => a.y - b.y);
+    let min = Infinity;
+    for (let i = 0; i < pts.length; ) {
+        let j = i + 1;
+        while (j < pts.length && pts[j].y - pts[i].y < 40) j++;
+        const xs = pts.slice(i, j).map((p) => p.x).sort((a, b) => a - b);
+        for (let n = 1; n < xs.length; n++) min = Math.min(min, (xs[n] - xs[n - 1]) * k);
+        i = j;
+    }
+    return min < 52;
+});
 const fit = () => {
     scale.value = Math.min(window.innerWidth / 1290, window.innerHeight / 930);
 };
@@ -303,6 +320,7 @@ provideBook({
     talk,
     words,
     view,
+    compact,
     setVal: (id, v) => {
         vals[id] = v;
     },

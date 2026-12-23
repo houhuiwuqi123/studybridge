@@ -16,7 +16,7 @@
             <span v-if="item.label" class="tag">{{ item.label }}</span>
         </div>
         <!-- 找一找：点到的东西头上冒出它的名字；数一数：数到的数字。正对屏幕、不跟着书页透视压扁（设计总监 数一数第 1 轮） -->
-        <b v-if="word" :key="word" class="word" :class="{ num: isNum, hi }" :style="wordStyle">{{ word }}</b>
+        <b v-if="word" :key="word" class="word" :class="{ num: isNum, hi, compact: isNum && book.compact?.value }" :style="wordStyle">{{ word }}</b>
         <!-- 纸片背面：同样的形状、纸的颜色（转到后面看时） -->
         <div class="face back">
             <div class="back-shape" :style="backStyle" />
@@ -216,6 +216,21 @@ const backStyle = computed(() => {
         var(--cut-shadow);
     scale: 1.15;
     transition: scale 0.25s;
+}
+/* 紧凑档（设计总监 数一数第 3 轮）：同排太挤时整页换小签；强调不放大，只换底色加 2 px 外圈 */
+.word.num.compact {
+    height: 30px;
+    min-width: 30px;
+    padding: 0 5px;
+    font-size: 22px;
+    line-height: 30px;
+}
+.word.num.compact.hi {
+    scale: none;
+    box-shadow:
+        0 0 0 2px rgba(245, 197, 66, 0.55),
+        var(--cut),
+        var(--cut-shadow);
 }
 /* 点的地方至少 48 × 48（纸片小的时候往外扩；立着的纸片在屏幕上被压矮，竖着多扩一点） */
 .hit .front::after {

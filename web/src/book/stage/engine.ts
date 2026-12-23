@@ -101,6 +101,8 @@ export class Piece {
   gait = 0;
   hopT = -1;
   hopY = 0;
+  /** 这次跳多高（世界单位）：后面还有一排纸片时限高，见 hopCap */
+  hopAmp = 0.9;
   talk = false;
   order = 0;
   open?: (k: number) => void;
@@ -468,8 +470,45 @@ export class StageEngine {
   hop(id: string) {
     const p = this.byId.get(id);
     if (!p || !p.shown) return Promise.resolve();
+    p.hopAmp = this.hopCap(p);
     p.hopT = 0;
     return sleep(650);
+  }
+  /**
+   * 跳多高（设计总监 数一数第 3 轮）：后面（屏幕上方）还有一排纸片时，签跟着跳会压到后排的花——
+   * 屏幕上抬高 = clamp(不算跳时到后排的空当 − 48, 8, 原高度)，48 = 签离头顶 8 + 签高 34 + 留 6。签照样跟着跳
+   */
+  private hopCap(p: Piece) {
+    const b = this.box(p.id, false);
+    if (!b) return 0.9;
+    let gap = Infinity;
+    for (const q of this.pieces) {
+      if (q === p || !q.pick || !q.shown) continue;
+      const c = this.box(q.id, false);
+      // 在后面（脚底比它高 20 以上）、左右和签（宽约 45）对得上
+      if (!c || c.foot >= b.foot - 20 || Math.abs(c.x - b.x) > c.hw + 23) continue;
+      gap = Math.min(gap, b.top - c.foot);
+    }
+    if (gap === Infinity) return 0.9;
+    const full = this.liftPx(p, 0.9);
+    if (full <= 0) return 0.9;
+    return (0.9 * Math.min(full, Math.max(8, gap - 48))) / full;
+  }
+  /** 纸片（不算跳）往上抬 dy 世界单位，在屏幕上是多少 CSS px */
+  private liftPx(p: Piece, dy: number) {
+    p.node.localToWorld(this._f.set(0, 0, 0));
+    this._f.y -= p.hopY;
+    this.v.copy(this._f).project(this.camera);
+    const y0 = this.v.y;
+    this.v.copy(this._f);
+    this.v.y += dy;
+    this.v.project(this.camera);
+    return ((this.v.y - y0) / 2) * this.ch;
+  }
+  /** 这张纸片跳到最高时在屏幕上抬多少 CSS px（签夹边按跳到最高那一刻算） */
+  hopPx(id: string) {
+    const p = this.byId.get(id);
+    return p && p.h.group.visible ? this.liftPx(p, p.hopAmp) : 0;
   }
   /** 谁在说话：轻轻晃（'' = 没人说） */
   setTalk(id: string) {
@@ -815,7 +854,8 @@ export class StageEngine {
       if (p.hopT >= 0) {
         p.hopT += dt;
         const k = p.hopT;
-        p.hopY = k < 0.5 ? Math.sin((Math.PI * k) / 0.5) * 0.9 : k < 0.65 ? Math.sin((Math.PI * (k - 0.5)) / 0.15) * 0.12 : 0;
+        const a = p.hopAmp / 0.9;
+        p.hopY = (k < 0.5 ? Math.sin((Math.PI * k) / 0.5) * 0.9 : k < 0.65 ? Math.sin((Math.PI * (k - 0.5)) / 0.15) * 0.12 : 0) * a;
         if (k >= 0.65) p.hopT = -1;
         p.h.group.position.y = 0.02 + (p.z - this.bounds.z0) * 0.0006 + p.hopY;
       }

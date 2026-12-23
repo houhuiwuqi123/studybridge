@@ -240,6 +240,10 @@ export class StageDirector {
   box(id: string, hop = true) {
     return this.engine.box(id, hop);
   }
+  /** 跳到最高时抬多少 CSS px */
+  hopPx(id: string) {
+    return this.engine.hopPx(id);
+  }
   /** 能点的纸片 id（点在空地上返回 null） */
   pick(clientX: number, clientY: number) {
     return this.engine.pickAt(clientX, clientY);

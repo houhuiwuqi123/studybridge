@@ -235,11 +235,23 @@ const boxRect = (b: Box): Rect => ({ l: b.x - b.hw, r: b.x + b.hw, t: b.top, b: 
 /** 字幕条、任务框、提问卡、顶上一排按钮（相对舞台）：0.5 秒读一次，不每帧读布局 */
 let ui: Rect[] = [];
 let uiAt = 0;
+/** 签和小手的上沿不高过这条线（相对舞台）：max(8, 安全区 + 8)——iPad 加到主屏幕全屏时顶上约 24 是状态栏（设计总监 数一数第 3 轮） */
+let topMin = 8;
+let probe: HTMLElement | null = null;
+function safeTop() {
+    if (!probe) {
+        probe = document.createElement('div');
+        probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none';
+        document.body.appendChild(probe);
+    }
+    return probe.offsetHeight;
+}
 function readUi(host: HTMLElement) {
     const now = performance.now();
     if (now - uiAt < 500) return;
     uiAt = now;
     const h = host.getBoundingClientRect();
+    topMin = Math.max(8, safeTop() + 8 - h.top);
     ui = [...document.querySelectorAll<HTMLElement>('.lesson-ui .bar, .lesson-ui .task, .lesson-ui .ask, .pop-player .hud > *')]
         .map((e) => e.getBoundingClientRect())
         .filter((r) => r.width > 1 && r.height > 1)
@@ -250,6 +262,36 @@ function wordRect(x: number, y: number, text: string, num: boolean): Rect {
     const w = num ? (text.length > 1 ? 45 : 34) : text.length * 30 + 32;
     const h = num ? 34 : 44;
     return { l: x - w / 2, r: x + w / 2, t: y - h, b: y };
+}
+/** 框往外扩 m（离 hud / 控制条 ≥ 12） */
+const grow = (r: Rect, m: number): Rect => ({ l: r.l - m, t: r.t - m, r: r.r + m, b: r.b + m });
+/**
+ * 数字签 / 找一找的字摆在哪（底边中点）：离看得见的头顶 8。夹边（设计总监 数一数第 3 轮）：
+ * 上沿 ≥ topMin、左右离屏幕边 ≥ 8、离 hud / 控制条 ≥ 12，按跳到最高那一刻算，夹在线上就不动；
+ * 往下推最多压住自己 16，再多放右边（左沿离纸片 6），右边放不下放左边
+ */
+function fitWord(id: string, b: Box, text: string, num: boolean, W: number): { x: number; y: number } {
+    const r0 = wordRect(0, 0, text, num);
+    const w = r0.r - r0.l;
+    const h = r0.b - r0.t;
+    const rest = director?.box(id, false) ?? b;
+    const peakTop = rest.top - (director?.hopPx(id) ?? 0) - 8 - h;
+    const x = Math.min(Math.max(b.x, 8 + w / 2), W - 8 - w / 2);
+    const across = (u: Rect) => u.l - 12 < x + w / 2 && x - w / 2 < u.r + 12;
+    // 上面的 hud / 控制条（让位到顶上时）：签的上沿压到它下边 + 12 以下
+    let line = topMin;
+    for (const u of ui) if (across(u) && (u.t + u.b) / 2 < peakTop + h / 2 && u.b + 12 > peakTop) line = Math.max(line, u.b + 12);
+    if (line - peakTop <= 16) {
+        let y = Math.max(b.top - 8, line + h);
+        // 下面的控制条 / 提问卡：签的底边在它上边 − 12 以上
+        for (const u of ui) if (across(u) && (u.t + u.b) / 2 > y - h / 2 && u.t - 12 < y && u.b > y - h) y = Math.min(y, u.t - 12);
+        return { x, y };
+    }
+    // 放侧面：上沿和纸片头顶齐、不高过线；不跟着跳
+    const y = Math.max(line, rest.top) + h;
+    let sx = b.x + b.hw + 6 + w / 2;
+    if (sx + w / 2 > W - 8) sx = b.x - b.hw - 6 - w / 2;
+    return { x: Math.min(Math.max(sx, 8 + w / 2), W - 8 - w / 2), y };
 }
 const HAND = { up: '👇', down: '👆', left: '👉', right: '👈' } as const;
 type Dir = keyof typeof HAND;
@@ -262,7 +304,7 @@ const handDir = new Map<string, Dir>();
 watch(focus, (ids) => {
     for (const k of [...handDir.keys()]) if (!ids.includes(k)) handDir.delete(k);
 });
-function handAt(id: string, b: Box, others: Rect[], W: number, H: number): { dir: Dir; x: number; y: number } {
+function handAt(id: string, b: Box, others: Rect[], W: number, H: number, lift = 0): { dir: Dir; x: number; y: number } {
     const mid = (b.top + b.foot) / 2;
     const S = 44;
     const tries: { dir: Dir; x: number; y: number; r: Rect }[] = [
@@ -272,7 +314,9 @@ function handAt(id: string, b: Box, others: Rect[], W: number, H: number): { dir
         { dir: 'left', x: b.x - b.hw - 5, y: mid, r: { l: b.x - b.hw - 5 - S - 8, r: b.x - b.hw - 5, t: mid - S / 2, b: mid + S / 2 } },
         { dir: 'right', x: b.x + b.hw + 5, y: mid, r: { l: b.x + b.hw + 5, r: b.x + b.hw + 5 + S + 8, t: mid - S / 2, b: mid + S / 2 } },
     ];
-    const ok = (c: (typeof tries)[number]) => !(c.r.l < 8 || c.r.t < 8 || c.r.r > W - 8 || c.r.b > H - 8) && !others.some((o) => meet(o, c.r));
+    // 头上那个按跳到最高算上沿（设计总监 数一数第 3 轮：上沿 ≥ topMin）
+    const ok = (c: (typeof tries)[number]) =>
+        !(c.r.l < 8 || c.r.t - (c.dir === 'up' ? lift : 0) < topMin || c.r.r > W - 8 || c.r.b > H - 8) && !others.some((o) => meet(o, c.r));
     const keep = tries.find((c) => c.dir === handDir.get(id));
     const pick = keep && ok(keep) ? keep : (tries.find(ok) ?? tries[0]);
     handDir.set(id, pick.dir);
@@ -284,6 +328,8 @@ function placeMarks() {
     if (!host || !d) return;
     const els = (markEls ??= [...host.querySelectorAll<HTMLElement>('.mark')]);
     if (!els.length) return;
+    readUi(host);
+    const W = host.clientWidth;
     const boxes = new Map<string, Box | null>();
     const boxOf = (id: string) => {
         if (!boxes.has(id)) boxes.set(id, d.box(id));
@@ -297,13 +343,13 @@ function placeMarks() {
         // 字的底边离看得见的头顶 8（设计总监 数一数第 1 轮：原来 34 太高）
         if (cls === 'word') {
             const b = boxOf(id);
-            return b && { x: b.x, y: b.top - 8 };
+            return b && fitWord(id, b, el.textContent?.trim() ?? '', el.classList.contains('num'), W);
         }
         return d.project(id, Number(el.dataset.k) || 1);
     });
     if (els.some((el) => el.dataset.cls === 'point')) {
-        readUi(host);
-        const others: Rect[] = [...ui];
+        // 小手离 hud / 控制条也 ≥ 12
+        const others: Rect[] = ui.map((u) => grow(u, 12));
         els.forEach((el, i) => {
             const p = at[i];
             if (el.dataset.cls === 'word' && p) others.push(wordRect(p.x, p.y, el.textContent?.trim() ?? '', el.classList.contains('num')));
@@ -320,7 +366,7 @@ function placeMarks() {
                 .map((x) => d.box(x, false))
                 .filter((x): x is Box => !!x)
                 .map(boxRect);
-            const h = handAt(id, b, [...others, ...near], host.clientWidth, host.clientHeight);
+            const h = handAt(id, b, [...others, ...near], W, host.clientHeight, d.hopPx(id));
             // 边按没跳时选，位置跟着纸片一起跳
             const now = boxOf(id);
             at[i] = now ? { ...h, y: h.y + (h.dir === 'down' ? now.foot - b.foot : now.top - b.top) } : h;
@@ -386,6 +432,8 @@ onMounted(async () => {
 onBeforeUnmount(() => {
     director?.dispose();
     director = null;
+    probe?.remove();
+    probe = null;
 });
 
 /** 挡住要点 / 要数的纸片的布景淡到 0.3（空数组淡回来；减少动态时直接换） */

@@ -21,6 +21,8 @@ export interface BookCtx {
   words: Record<string, string>;
   /** 书现在的角度：头上的字要正对屏幕（设计总监 数一数第 1 轮：立在纸片上的字被透视压到一半高） */
   view?: { pitch: number; yaw: number };
+  /** 数字签用紧凑档（同排太挤，整页一起换，任务中不来回换） */
+  compact?: Ref<boolean>;
   setVal: (id: string, v: number) => void;
   toggle: (id: string) => void;
   tap: (item: PopItem) => void;
