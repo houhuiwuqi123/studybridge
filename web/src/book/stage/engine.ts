@@ -88,9 +88,8 @@ export class Piece {
   height: number;
   /** 卡片半宽（世界单位，做的时候量一次）：在画面上占多宽 */
   halfW = 0.5;
-  /** 卡片在自己坐标里的左右边（不对称的东西：国旗旗杆在一边、旗面伸到另一边） */
-  minX = -0.5;
-  maxX = 0.5;
+  /** 卡片在自己坐标里的包围盒（不对称的东西：国旗旗杆在一边、旗面挂在杆顶伸到另一边） */
+  lbox = new THREE.Box3(new THREE.Vector3(-0.5, 0, -0.1), new THREE.Vector3(0.5, 1, 0.1));
   /** 挡住要点的纸片时淡掉（1 → 0.3，200 ms） */
   fade = 1;
   fadeGoal = 1;
@@ -360,12 +359,10 @@ export class StageEngine {
       lb.union(m.geometry.boundingBox!.clone().applyMatrix4(m4.multiplyMatrices(inv, m.matrixWorld)));
     });
     if (!lb.isEmpty()) {
-      p.minX = lb.min.x;
-      p.maxX = lb.max.x;
-    } else {
-      p.minX = -p.halfW;
-      p.maxX = p.halfW;
-    }
+      // 会转的部分（国旗在自己的转轴上飘）左右、前后各多留一点
+      lb.expandByVector(this.v.set(0.1, 0, 0.3));
+      p.lbox.copy(lb);
+    } else p.lbox.set(this.v.set(-p.halfW, 0, -0.1), this._f.set(p.halfW, o.height, 0.1));
     p.order = (this.bounds.z1 - 13 - o.z) / 5 + this.lean() * 0.4; // 近处的压在上面，先立起来
     h.group.userData.pieceId = id;
     h.group.visible = !o.hidden;
@@ -700,16 +697,19 @@ export class StageEngine {
     this._r.setFromMatrixColumn(this.camera.matrixWorld, 0).multiplyScalar(p.halfW);
     this.v.copy(this._f).add(this._r).project(this.camera);
     const hw = Math.abs(((this.v.x + 1) / 2) * this.cw - x);
-    // 真的左右边（l / r）：卡片自己坐标里的左右边投过去
-    p.node.localToWorld(this.v.set(p.minX, 0, 0));
-    this.v.y += dy;
-    this.v.project(this.camera);
-    const xa = ((this.v.x + 1) / 2) * this.cw;
-    p.node.localToWorld(this.v.set(p.maxX, 0, 0));
-    this.v.y += dy;
-    this.v.project(this.camera);
-    const xb = ((this.v.x + 1) / 2) * this.cw;
-    return { x, top, foot, hw, l: Math.min(xa, xb, x - hw), r: Math.max(xa, xb, x + hw) };
+    // 真的左右边（l / r）：卡片自己坐标里包围盒的 8 个角投过去（测试 12-24：国旗旗面在杆顶，按脚底那一层量短了约 27）
+    let l = x - hw;
+    let r = x + hw;
+    const bb = p.lbox;
+    for (let i = 0; i < 8; i++) {
+      p.node.localToWorld(this.v.set(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z));
+      this.v.y += dy;
+      this.v.project(this.camera);
+      const sx = ((this.v.x + 1) / 2) * this.cw;
+      if (sx < l) l = sx;
+      if (sx > r) r = sx;
+    }
+    return { x, top, foot, hw, l, r };
   }
   private _r = new THREE.Vector3();
   private _f = new THREE.Vector3();
