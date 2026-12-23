@@ -366,6 +366,7 @@ export class StageEngine {
     p.order = (this.bounds.z1 - 13 - o.z) / 5 + this.lean() * 0.4; // 近处的压在上面，先立起来
     h.group.userData.pieceId = id;
     h.group.visible = !o.hidden;
+    if (!o.pick) this.fadeReady(node);
     this.scene.add(h.group);
     this.pieces.push(p);
     this.byId.set(id, p);
@@ -571,53 +572,36 @@ export class StageEngine {
       if (!m) return;
       for (const mat of Array.isArray(m) ? m : [m]) {
         const k = this.fadeKeep(mat);
-        // transparent 真的变了才重建程序（原来没设 needsUpdate：着色器里还是 OPAQUE，淡掉其实没效果——架构师 12-23）
-        const t = p.fade < 1 || k.transparent;
-        if (mat.transparent !== t) {
-          mat.transparent = t;
-          mat.needsUpdate = true;
-        }
+        // 布景一做出来就是 transparent（见 fadeReady），这里只改数值、不重建程序；
+        // 卡片抠边用 alphaTest 0.42：透明度乘上去低于门槛整块被丢掉（测试 12-24：淡到 0.3 整棵树不见了），门槛跟着一起降
         mat.opacity = k.opacity * p.fade;
+        if (k.alphaTest > 0) mat.alphaTest = k.alphaTest * p.fade;
       }
     });
   }
-  /** 记下材质原来的透明设置；双面的（纸片中间那层）透明时只画一遍，不拆正反两遍 */
+  /** 记下材质原来的透明度、抠边门槛 */
   private fadeKeep(mat: THREE.Material) {
-    if (!mat.userData.fadeKeep) {
-      mat.userData.fadeKeep = { transparent: mat.transparent, opacity: mat.opacity };
-      if (mat.side === THREE.DoubleSide) mat.forceSinglePass = true;
-    }
-    return mat.userData.fadeKeep as { transparent: boolean; opacity: number };
+    if (!mat.userData.fadeKeep) mat.userData.fadeKeep = { transparent: mat.transparent, opacity: mat.opacity, alphaTest: mat.alphaTest };
+    return mat.userData.fadeKeep as { transparent: boolean; opacity: number; alphaTest: number };
   }
   /**
-   * 布景的透明版着色器摆页时先编好（架构师 12-23：第一次淡掉时当场编译，主线程卡住——云端 12～16 s，iPad 估 0.1～0.3 s，
-   * 正好在数一数开始孩子要点的时候）。编好的程序缓存在材质上，之后真淡掉直接用；每个材质只做一次
+   * 布景（不能点的）一做出来就画成 transparent（不透明度还是 1，看起来一样）：淡掉时只改 opacity，不用当场重建着色器
+   * （架构师 12-23：运行中改 transparent 要重编，第一次淡掉卡住主线程——云端 12～17 s，iPad 估 0.1～0.3 s；摆页预编在云端没编中）。
+   * 双面的（卡片中间那层）只画一遍，不拆正反两遍
    */
-  warmFade() {
-    const back: THREE.Material[] = [];
-    for (const p of this.pieces) {
-      if (p.pick || !p.h.group.visible) continue;
-      p.node.traverse((o) => {
-        const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-        if (!m) return;
-        for (const mat of Array.isArray(m) ? m : [m]) {
-          if (mat.userData.fadeWarm) continue;
-          mat.userData.fadeWarm = true;
-          const k = this.fadeKeep(mat);
-          if (k.transparent || mat.transparent) continue;
+  private fadeReady(node: THREE.Object3D) {
+    node.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      if (!m) return;
+      for (const mat of Array.isArray(m) ? m : [m]) {
+        this.fadeKeep(mat);
+        if (mat.side === THREE.DoubleSide) mat.forceSinglePass = true;
+        if (!mat.transparent) {
           mat.transparent = true;
           mat.needsUpdate = true;
-          back.push(mat);
         }
-      });
-    }
-    if (!back.length) return;
-    // 同步那部分把程序建好，链接状态在后台查；建完马上改回不透明（不克隆材质：dispose 会把程序一起删掉）
-    void this.renderer.compileAsync(this.scene, this.camera).catch(() => {});
-    for (const mat of back) {
-      mat.transparent = false;
-      mat.needsUpdate = true;
-    }
+      }
+    });
   }
   /** 提醒孩子看这几样：脚下一圈光，一闪一闪 */
   focus(ids: string[]) {
