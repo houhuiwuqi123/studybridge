@@ -68,7 +68,7 @@ func Run(ctx context.Context) error {
 	_ = os.MkdirAll(media, 0o755)
 	s.AddStaticPath("/media", media)
 	s.Group("/admin", func(group *ghttp.RouterGroup) {
-		group.Middleware(middleware.CORS)
+		group.Middleware(middleware.BodyLimit, middleware.CORS)
 		group.POST("/auth/login", resp.H(c.Login))
 		// 孩子端没登录时领体验账号（按 IP 限次数）
 		group.POST("/auth/guest", resp.H(c.KidGuest))

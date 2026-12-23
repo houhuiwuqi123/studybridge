@@ -118,6 +118,18 @@ export default defineConfig(async ({ command }) => ({
     dedupe: ['vue', 'vue-router', 'pinia', 'three', 'axios', 'naive-ui', '@vicons/ionicons5'],
   },
   build: {
-    chunkSizeWarningLimit: 1500,
+    // 两份 three 各成一块（架构师 12-23 基线 1）：three 从来不变，每次部署孩子只重下书屋自己的代码；
+    // 书屋用 three（0.170），立体书舞台用 three-stage（0.187）
+    chunkSizeWarningLimit: 800,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'three-room', test: /node_modules[\\/]three[\\/]/ },
+            { name: 'three-stage', test: /node_modules[\\/]three-stage[\\/]/ },
+          ],
+        },
+      },
+    },
   },
 }));

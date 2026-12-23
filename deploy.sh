@@ -693,6 +693,9 @@ ProtectSystem=full
 ReadWritePaths=$STORAGE $LOG_DIR
 # 不让后端吃光服务器：限制 Go 的并发线程（大模型调用、整理课本都是 IO 等待为主）
 Environment=GOMAXPROCS=2
+# 内存上限（架构师 12-23 基线 4）：Go 堆到 900MiB 开始勤回收；真超了 1500M 只重启后端自己，不让内核去杀 MySQL / 语音（不加 MemoryHigh）
+Environment=GOMEMLIMIT=900MiB
+MemoryMax=1500M
 
 [Install]
 WantedBy=multi-user.target
