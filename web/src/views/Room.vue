@@ -398,7 +398,13 @@ watch(h.chat, async (on) => {
 });
 // 菜单盖住助手：助手往外走到菜单旁边（设计总监 / 产品 12-23）；菜单展开动画完了再量
 watch(h.menu, async (on) => {
-    if (!on) return;
+    // 菜单关上：按全部停点规则再挪一次（菜单盖着时只顾着离开菜单，设计总监 3D 站位第 1 轮）
+    if (!on) {
+        window.setTimeout(() => {
+            if (!h.menu.value) scene.value?.petSettle();
+        }, 400);
+        return;
+    }
     await nextTick();
     window.setTimeout(() => {
         const el = document.querySelector('.menu-dock .menu');
