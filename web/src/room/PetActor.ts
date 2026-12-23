@@ -158,16 +158,22 @@ export class PetActor {
    * 排出可能最高的几个网格，再把它们的顶点投上去取真正的最高点
    * （测试 12-22：轴对齐包围盒后面的角偏高 37～55 px；包围球在耳羽尖锥上又偏高约 5.5 px）
    */
-  modelTop(screenY: (v: THREE.Vector3) => number, ppu: number) {
+  modelTop(screen: (v: THREE.Vector3, out: THREE.Vector2) => void, ppu: number) {
+    const now = performance.now();
+    if (this.topMemo && now - this.topMemo.at < 150) return this.topMemo.top;
     const c = new THREE.Vector3();
+    const o2 = new THREE.Vector2();
     const list: { m: THREE.Mesh; top: number }[] = [];
     this.pet.holder.updateMatrixWorld();
     this.pet.holder.traverseVisible((o) => {
       const m = o as THREE.Mesh;
-      if (!m.isMesh || m.geometry instanceof THREE.PlaneGeometry) return;
+      if (!m.isMesh || m.geometry instanceof THREE.PlaneGeometry || furOf(m) === 'skip') return;
       if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
       const s = m.geometry.boundingSphere!;
-      list.push({ m, top: screenY(c.copy(s.center).applyMatrix4(m.matrixWorld)) - s.radius * m.matrixWorld.getMaxScaleOnAxis() * ppu });
+      screen(c.copy(s.center).applyMatrix4(m.matrixWorld), o2);
+      const fur = furOf(m);
+      const extra = fur && fur !== 'skip' ? fur.len * FUR_EDGE : 0;
+      list.push({ m, top: o2.y - (s.radius + extra) * m.matrixWorld.getMaxScaleOnAxis() * ppu });
     });
     list.sort((a, b) => a.top - b.top);
     let best = Infinity;
@@ -178,9 +184,53 @@ export class PetActor {
         best = Math.min(best, top);
         continue;
       }
-      for (let i = 0; i < pos.count; i++) best = Math.min(best, screenY(c.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld)));
+      forEachFurVertex(m, c, () => {
+        screen(c, o2);
+        if (o2.y < best) best = o2.y;
+      });
     }
+    this.topMemo = { at: now, top: best };
     return best;
+  }
+  private topMemo: { at: number; top: number } | null = null;
+  /**
+   * 看得见的模型（含毛、耳羽）在屏幕 y0～y1 这一条里的左右外沿（像素）：侧放气泡的尖按它离头 6～8（设计总监 第 9 条第 3 轮：
+   * 不按包围盒的竖边量，侧身时包围盒比脸宽一截）。先用包围球筛掉够不着这一条的网格，再投顶点。
+   * 150 ms 内重复问直接给上次的（每帧都问，不要每帧投一遍顶点）
+   */
+  private sidesMemo: { at: number; y0: number; y1: number; l: number; r: number } | null = null;
+  modelSides(screen: (v: THREE.Vector3, out: THREE.Vector2) => void, y0: number, y1: number, ppu: number) {
+    const now = performance.now();
+    const m0 = this.sidesMemo;
+    if (m0 && now - m0.at < 150 && Math.abs(m0.y0 - y0) < 2 && Math.abs(m0.y1 - y1) < 2) return m0;
+    const c = new THREE.Vector3();
+    const o2 = new THREE.Vector2();
+    let l = Infinity;
+    let r = -Infinity;
+    this.pet.holder.updateMatrixWorld();
+    this.pet.holder.traverseVisible((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || m.geometry instanceof THREE.PlaneGeometry || furOf(m) === 'skip') return;
+      if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+      const s = m.geometry.boundingSphere!;
+      screen(c.copy(s.center).applyMatrix4(m.matrixWorld), o2);
+      const fur = furOf(m);
+      const rad = (s.radius + (fur && fur !== 'skip' ? fur.len * FUR_EDGE : 0)) * m.matrixWorld.getMaxScaleOnAxis() * ppu;
+      if (o2.y + rad < y0 || o2.y - rad > y1) return;
+      if (!m.geometry.getAttribute('position') || (m as THREE.InstancedMesh).isInstancedMesh) return;
+      forEachFurVertex(m, c, () => {
+        screen(c, o2);
+        if (o2.y < y0 || o2.y > y1) return;
+        if (o2.x < l) l = o2.x;
+        if (o2.x > r) r = o2.x;
+      });
+    });
+    this.sidesMemo = { at: now, y0, y1, l, r };
+    return this.sidesMemo;
+  }
+  /** 3D 毛绒模型（看得见时；插画助手、自定义图片立牌时为 null）：RoomScene 排前后用 */
+  get plushRoot(): THREE.Object3D | null {
+    return this.pet.holder.visible && !this.artOn ? this.pet.holder : null;
   }
   /** 手里的小道具（emoji） */
   setProp(p: string) {
@@ -483,6 +533,14 @@ export class PetActor {
   }
 
   /** 在屋里走一段路（自己玩、去捣蛋）；不在屋里、被拎着、正走着就不走 */
+  /** 院子里走到 to（RoomScene 挑好的停点）：在院子里、不穿过小屋才走 */
+  yardWalk(to: Point, then?: () => void) {
+    if (this.inRoom || this.inside || this.roomBound || this.busy) return false;
+    const p = clampYard(to.x, to.z, this.where());
+    if (Math.abs(p.x - to.x) > 1e-6 || Math.abs(p.z - to.z) > 1e-6 || crossesHouse(this.where(), p)) return false;
+    this.walk([p], then);
+    return true;
+  }
   roomWalk(route: Point[], then?: () => void) {
     if (!this.inRoom || this.held || this.busy) return false;
     this.walk(route, then);
@@ -848,17 +906,56 @@ export function clampYard(x: number, z: number, from?: Point): Point {
   return { x: cx, z: cz };
 }
 
+/**
+ * 毛绒壳（plush.ts 的 furPart）：一个零件 8～14 层网格，形状一样，毛往外鼓是着色器做的。量轮廓时只取最里层（uShell 0）
+ * 代表这个零件、在 CPU 上照着色器加毛的偏移；其余层跳过（架构师 12-23：原来每层都投一遍顶点，结果一样）。
+ * 'skip' = 外面的壳；null = 不是毛（眼睛、嘴、装扮）
+ */
+function furOf(m: THREE.Mesh): { len: number; sway: THREE.Vector3 } | null | 'skip' {
+  const u = (m.material as THREE.ShaderMaterial).uniforms;
+  if (!u?.uShell) return null;
+  if (u.uShell.value > 0) return 'skip';
+  return { len: u.uLen?.value ?? 0, sway: u.uSway?.value ?? new THREE.Vector3() };
+}
+/**
+ * 看得见的毛边在第几层：外层只剩稀疏的毛尖（片元着色器按 uShell² 丢掉大半），轮廓看上去在七成左右。
+ * 测试员按 STYLE 13.8 量“尖离含毛脸外沿 6～8”后可以调这个数
+ */
+const FUR_EDGE = 0.7;
+const _n = new THREE.Vector3();
+/** 网格的每个顶点（世界坐标，含毛的偏移）写进 out 再调 fn */
+function forEachFurVertex(m: THREE.Mesh, out: THREE.Vector3, fn: () => void) {
+  const pos = m.geometry.getAttribute('position');
+  const nor = m.geometry.getAttribute('normal');
+  const fur = furOf(m);
+  const f = fur && fur !== 'skip' && fur.len > 0 ? fur : null;
+  for (let i = 0; i < pos.count; i++) {
+    out.fromBufferAttribute(pos, i);
+    if (f && nor) {
+      _n.fromBufferAttribute(nor, i);
+      out.addScaledVector(_n, f.len * FUR_EDGE);
+      const k = FUR_EDGE * FUR_EDGE;
+      out.x += f.sway.x * k;
+      out.y += (-0.3 * f.len + f.sway.y) * k;
+      out.z += f.sway.z * k;
+    }
+    out.applyMatrix4(m.matrixWorld);
+    fn();
+  }
+}
+/** 从 from 直着走到 p 会不会穿过小屋 */
+function crossesHouse(from: Point, p: Point) {
+  const H = { x0: PET_HOUSE.x0 - BODY, x1: PET_HOUSE.x1 + BODY, z0: PET_HOUSE.z0 - BODY, z1: PET_HOUSE.z1 + BODY };
+  for (let k = 1; k <= 16; k++) {
+    const x = from.x + ((p.x - from.x) * k) / 16;
+    const z = from.z + ((p.z - from.z) * k) / 16;
+    if (x > H.x0 && x < H.x1 && z > H.z0 && z < H.z1) return true;
+  }
+  return false;
+}
 /** 院子里随便一个地方；从 from 直着走过去不能穿过小屋 */
 function randomSpot(from: Point): Point {
-  const H = { x0: PET_HOUSE.x0 - BODY, x1: PET_HOUSE.x1 + BODY, z0: PET_HOUSE.z0 - BODY, z1: PET_HOUSE.z1 + BODY };
-  const blocked = (p: Point) => {
-    for (let k = 1; k <= 16; k++) {
-      const x = from.x + ((p.x - from.x) * k) / 16;
-      const z = from.z + ((p.z - from.z) * k) / 16;
-      if (x > H.x0 && x < H.x1 && z > H.z0 && z < H.z1) return true;
-    }
-    return false;
-  };
+  const blocked = (p: Point) => crossesHouse(from, p);
   for (let i = 0; i < 40; i++) {
     const x = YARD.x0 + Math.random() * (YARD.x1 - YARD.x0);
     const z = YARD.z0 + Math.random() * (YARD.z1 - YARD.z0);

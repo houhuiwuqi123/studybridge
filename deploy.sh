@@ -706,7 +706,8 @@ EOF
 VOICE_BIN="$VOICE/bin/voice-server"
 voice_ready() { [ -x "$VOICE_BIN" ] && [ -f "$VOICE/models/kokoro-multi-lang-v1_0/model.onnx" ]; }
 # voice/ 的代码比程序新（git pull 之后）：要重新编译
-voice_stale() { [ -n "$(find "$VOICE" -maxdepth 3 \( -name '*.go' -o -name go.mod -o -name go.sum \) -newer "$VOICE_BIN" -not -path '*/models/*' 2>/dev/null | head -1)" ]; }
+voice_stale() { [ -n "$(find "$VOICE" -maxdepth 3 \( -name '*.go' -o -name go.mod -o -name go.sum \) -newer "$VOICE_BIN" -not -path '*/models/*' -not -path '*/cosyvoice/*' 2>/dev/null | head -1)" ]; }
+# cosyvoice/ 是做故事课的电脑上用的另一个程序（线上不装），它改了不用重编语音服务（架构师 D4）
 
 write_voice_unit() {
   cat > "$VOICE_UNIT" <<EOF

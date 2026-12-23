@@ -64,7 +64,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import StoryBadgeIcon from './StoryBadgeIcon.vue';
 import { LEARNED_HEAD, STORY_END, type useRunner } from './lessons/runner';
 
@@ -77,6 +77,15 @@ const talking = computed(() => !!st.say && st.phase === 'finish');
 // 点一行：再读一遍（临时显示成“正在读”，星星不跟着亮）
 const replaying = ref(-1);
 let replayTimer = 0;
+/** 纸条关掉（离开故事课）时还没到点的定时器、飞着的小星星都清掉（架构师 D3） */
+const sparkTimers = new Set<number>();
+onBeforeUnmount(() => {
+    clearTimeout(replayTimer);
+    clearTimeout(signTimer);
+    sparkTimers.forEach((t) => clearTimeout(t));
+    sparkTimers.clear();
+    document.querySelectorAll('.fly-spark').forEach((e) => e.remove());
+});
 function replay(i: number) {
     // 顺着读的时候不能点（和重听叠在一起、互相切断，产品 12-23）；读完才出 🔊、能点
     if (f.value?.step === 'read') return;
@@ -151,17 +160,23 @@ function fly(ghost: SVGElement, from: DOMRect, to: DOMRect, done: () => void) {
         { duration: 900, easing: 'cubic-bezier(0.5, 0, 0.75, 1)', fill: 'forwards' },
     );
     // 沿路留 3 颗小 ✦
-    [150, 300, 450].forEach((ms, i) =>
-        window.setTimeout(() => {
+    [150, 300, 450].forEach((ms, i) => {
+        const t = window.setTimeout(() => {
+            sparkTimers.delete(t);
             const r = ghost.getBoundingClientRect();
             const s = document.createElement('span');
             s.className = 'fly-spark';
             s.textContent = '✦';
             Object.assign(s.style, { left: `${r.left + r.width / 2}px`, top: `${r.top + r.height / 2}px`, animationDelay: `${i * 10}ms` });
             document.body.appendChild(s);
-            window.setTimeout(() => s.remove(), 700);
-        }, ms),
-    );
+            const u = window.setTimeout(() => {
+                sparkTimers.delete(u);
+                s.remove();
+            }, 700);
+            sparkTimers.add(u);
+        }, ms);
+        sparkTimers.add(t);
+    });
     a.onfinish = () => {
         ghost.remove();
         done();

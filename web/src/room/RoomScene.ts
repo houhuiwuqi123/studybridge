@@ -640,15 +640,128 @@ export class RoomScene {
     }
     // 玩：地毯上最好，没有就找块空地
     const rug = kind === 'play' ? [...this.nodes.values()].find((n) => n.slot.place === 'flat' && n.obj.visible) : undefined;
+    const away = this.blockers(0.6);
     for (let i = 0; i < 30; i++) {
       const c = rug && i < 10 ? this.posOf(rug.slot) : { x: 0, z: 0 };
       const r = rug && i < 10 ? 0.6 : HALF - 0.8;
       const to = { x: c.x + (Math.random() * 2 - 1) * r, z: c.z + (Math.random() * 2 - 1) * r };
       if (Math.hypot(to.x - from.x, to.z - from.z) < 1.2) continue;
       if (!this.roomFree(to.x, to.z, rects) || !this.roomPath(from, to, rects)) continue;
+      // 停下的地方别挡家具、名字牌、便签（设计总监 / 产品 12-23；走路经过不算）
+      if (!this.roomFree(to.x, to.z, away) || !this.stopOk(to)) continue;
       return pet.roomWalk([to], () => then?.());
     }
     return false;
+  }
+  /**
+   * 助手停在 to 合不合适（设计总监 / 产品 12-23）：屏幕上的身体框
+   *   和任何有名字牌的家具的插画框重叠 ≤ 那件家具框的 10%；离名字牌 ≥ 12 px；盖住书桌便签 ≤ 1/3
+   * （脚离家具 ≥ 0.6 单位由调用的地方用 blockers(0.6) 管）
+   */
+  stopOk(to: { x: number; z: number }, avoid?: { l: number; t: number; r: number; b: number } | null) {
+    const pet = this.pet;
+    if (!pet) return true;
+    const room = pet.inRoom;
+    const cam = this.camera;
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const ppu = r.height / ((cam.top - cam.bottom) / cam.zoom);
+    const page = (v: THREE.Vector3) => {
+      const p = v.project(cam);
+      return [r.left + ((p.x + 1) / 2) * r.width, r.top + ((1 - p.y) / 2) * r.height];
+    };
+    const y0 = pet.group.position.y;
+    const [fx, fy] = page(new THREE.Vector3(to.x, y0, to.z));
+    const [, hy] = page(new THREE.Vector3(to.x, y0 + pet.height, to.z));
+    const half = (pet.height * ppu * 0.75) / 2;
+    const body = { l: fx - half, r: fx + half, t: hy, b: fy };
+    const area = (q: { l: number; t: number; r: number; b: number }) => Math.max(0, q.r - q.l) * Math.max(0, q.b - q.t);
+    const cut = (a: typeof body, b: typeof body) => area({ l: Math.max(a.l, b.l), r: Math.min(a.r, b.r), t: Math.max(a.t, b.t), b: Math.min(a.b, b.b) });
+    // 整只在画面里：头顶、脚底（含影子）离屏幕四边 ≥ 16（设计总监 第 9 条第 3 轮：门口停点脚出了画面）；走路经过不管
+    const shadowB = body.b + pet.height * ppu * 0.08;
+    if (body.l < r.left + 16 || body.r > r.right - 16 || body.t < r.top + 16 || shadowB > r.bottom - 16) return false;
+    // 菜单这种盖在场景上面的东西（Room.vue 传进来）
+    if (avoid && cut(body, avoid) > 0) return false;
+    if (!room) return true;
+    const grown = { l: body.l - 12, r: body.r + 12, t: body.t - 12, b: body.b + 12 };
+    if (this.tagRects().some((q) => cut(grown, q) > 0)) return false;
+    const box = new THREE.Box3();
+    for (const n of this.nodes.values()) {
+      if (!n.tag?.visible || !n.obj.visible) continue;
+      let q = { l: Infinity, r: -Infinity, t: Infinity, b: -Infinity };
+      const add = (v: THREE.Vector3) => {
+        const [x, y] = page(v);
+        q = { l: Math.min(q.l, x), r: Math.max(q.r, x), t: Math.min(q.t, y), b: Math.max(q.b, y) };
+      };
+      // 插画卡片：按卡片四个角（正对镜头的平面，用轴对齐包围盒会大一圈）；不是插画的按包围盒
+      const card = n.obj.children.find((c) => c.userData.artCard) as THREE.Mesh | undefined;
+      const geo = card?.geometry as THREE.PlaneGeometry | undefined;
+      if (card && geo?.parameters?.width) {
+        card.updateMatrixWorld();
+        const { width: w, height: h } = geo.parameters;
+        for (const [u, v] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) add(card.localToWorld(new THREE.Vector3(u * w, v * h, 0)));
+      } else {
+        box.setFromObject(n.obj);
+        if (box.isEmpty()) continue;
+        for (let i = 0; i < 8; i++) add(new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z));
+      }
+      if (cut(body, q) > 0.1 * area(q)) return false;
+    }
+    const note = this.noteRect();
+    if (note && cut(body, note) > area(note) / 3) return false;
+    return true;
+  }
+  /**
+   * 停下 / 放下 / 落地后站的地方不合适（stopOk）：就近走到合适的地方（设计总监 / 产品 12-23：放下后让开名字牌、
+   * 菜单盖住往外走、门口停点整只在画面里）。找不到就不动，直到助手换了地方再试（不每秒白算一遍）
+   */
+  private settleMiss: { x: number; z: number } | null = null;
+  petSettle(avoid?: { l: number; t: number; r: number; b: number } | null) {
+    const pet = this.pet;
+    // 正往大房子门口走（roomBound 但还没进屋）不管；在屋里的照样管
+    if (!pet || pet.busy || pet.inside || (pet.roomBound && !pet.inRoom) || this.moving) return false;
+    if (pet.inRoom && this.open < 0.95) return false;
+    const from = pet.where();
+    if (this.stopOk(from, avoid)) return false;
+    if (!avoid && this.settleMiss && Math.hypot(this.settleMiss.x - from.x, this.settleMiss.z - from.z) < 0.05) return false;
+    const rects = pet.inRoom ? this.blockers() : [];
+    const away = pet.inRoom ? this.blockers(0.6) : [];
+    for (const d of [0.8, 1.2, 1.7, 2.3, 3]) {
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const to = { x: from.x + Math.cos(a) * d, z: from.z + Math.sin(a) * d };
+        if (pet.inRoom && (!this.roomFree(to.x, to.z, away) || !this.roomPath(from, to, rects))) continue;
+        if (!this.stopOk(to, avoid)) continue;
+        if (pet.inRoom ? pet.roomWalk([to]) : pet.yardWalk(to)) {
+          this.settleMiss = null;
+          return true;
+        }
+      }
+    }
+    this.settleMiss = from;
+    return false;
+  }
+  /** 每秒看一次：站着不动的助手站得不合适就挪（放下、落地、走到门口迎接之后都走这里） */
+  private settleAt = 0;
+  private stillSince = 0;
+  private stillAt: { x: number; z: number } | null = null;
+  private settleOff = false;
+  private checkSettle(t: number) {
+    if (this.settleOff) return;
+    const pet = this.pet;
+    if (!pet || pet.busy || pet.inside) {
+      this.stillAt = null;
+      return;
+    }
+    const p = pet.where();
+    if (!this.stillAt || Math.hypot(this.stillAt.x - p.x, this.stillAt.z - p.z) > 0.02) {
+      this.stillAt = p;
+      this.stillSince = t;
+      return;
+    }
+    // 站定 0.6 秒以后、每秒最多看一次
+    if (t - this.stillSince < 0.6 || t - this.settleAt < 1) return;
+    this.settleAt = t;
+    this.petSettle();
   }
   wobble(n: Node) {
     if (this.roll?.n === n || this.moving?.n === n) return;
@@ -1012,6 +1125,7 @@ export class RoomScene {
     this.amb.update(dt, t);
     if (this.ring.visible) (this.ring.material as THREE.MeshBasicMaterial).opacity = 0.6 + Math.sin(t * 5) * 0.3;
     this.sortPet();
+    this.checkSettle(t);
     this.renderer.render(this.scene, this.camera);
     this.ev.onFrame?.();
   };
@@ -1374,8 +1488,16 @@ export class RoomScene {
   }
 
   /** 只给测试用（开发服务器上 window.__room）：让助手站到屋里的 (x, z) */
-  testPet(x: number, z: number) {
+  testPet(x: number, z: number, settle = false) {
+    // 测试员故意摆的站位（书架前看前后关系等）：默认不自动挪开；要测“挪开”传 settle = true
+    this.settleOff = !settle;
     this.pet?.testPlace(x, z);
+  }
+  /** 测试用：马上按停点规则挪一次（菜单盖住时 Room.vue 也调） */
+  testSettle() {
+    this.settleOff = false;
+    this.settleMiss = null;
+    return this.petSettle();
   }
   /** 测试用：助手正在走的路马上走完（进屋、出门、在屋里溜达） */
   petFinish() {
@@ -1436,7 +1558,8 @@ export class RoomScene {
     const pet = this.pet;
     const parts = pet?.artParts;
     this.attachOrder(!!parts);
-    if (!pet || !parts) return;
+    if (!pet) return;
+    if (!parts) return this.sortPlush(pet);
     const cam = this.camera;
     const { shadow, card, food, front: wing } = parts;
     card.updateMatrixWorld();
@@ -1448,10 +1571,33 @@ export class RoomScene {
       const p = card.localToWorld(this._sv.set(u * geo.parameters.width, v * geo.parameters.height, 0)).project(cam);
       x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
     }
+    const key = this.petKey(x0, x1, y0, y1, pet.where());
+    if (!key) {
+      for (const o of [shadow, card, food, wing]) {
+        o.renderOrder = 0;
+        delete o.userData.sortZ;
+      }
+      // 零食在身体前面，翅膀尖前层再在零食前面
+      food.userData.sortZ = zOf(card) - 2e-6;
+      wing.userData.sortZ = zOf(card) - 3e-6;
+      return;
+    }
+    card.renderOrder = shadow.renderOrder = food.renderOrder = wing.renderOrder = key[0];
+    card.userData.sortZ = key[1];
+    shadow.userData.sortZ = key[1] + 2e-6;
+    food.userData.sortZ = key[1] - 2e-6;
+    wing.userData.sortZ = key[1] - 3e-6;
+  }
+  /**
+   * 助手（插画或 3D）该在哪些插画家具之后画、哪些之前画：x0～y1 是助手在屏幕上的范围（-1～1），foot 是脚底在地上的位置。
+   * 没有和助手重叠的家具时返回 null
+   */
+  private petKey(x0: number, x1: number, y0: number, y1: number, foot: { x: number; z: number }): [number, number] | null {
+    const cam = this.camera;
+    const zOf = (o: THREE.Object3D) => this._sv.setFromMatrixPosition(o.matrixWorld).project(cam).z;
     const back = this._sb.set(0, 0, 1).applyQuaternion(cam.quaternion);
     const bl = Math.hypot(back.x, back.z) || 1;
     const bx = back.x / bl, bz = back.z / bl;
-    const foot = pet.where();
     // 画的先后用 [renderOrder, z]：renderOrder 大的后画；同 renderOrder 时 z 小（近）的后画
     type Key = [number, number];
     const later = (a: Key, b: Key) => a[0] !== b[0] ? a[0] > b[0] : a[1] < b[1];
@@ -1507,21 +1653,49 @@ export class RoomScene {
     if (f && (!bh || later(bh, after(f)))) key = after(f);
     else if (fl && (!bh || later(bh, after(fl)))) key = after(fl);
     else if (bh) key = before(bh);
-    if (!key) {
-      for (const o of [shadow, card, food, wing]) {
-        o.renderOrder = 0;
-        delete o.userData.sortZ;
-      }
-      // 零食在身体前面，翅膀尖前层再在零食前面
-      food.userData.sortZ = zOf(card) - 2e-6;
-      wing.userData.sortZ = zOf(card) - 3e-6;
-      return;
+    return key;
+  }
+  /**
+   * 3D 助手和插画家具的前后（测试 12-23：站在书架前被书架卡片盖住半张脸，两次跑结果还不一样）。
+   * 插画卡片竖着立、往镜头挪到最近的地面角前面，又不写深度：上半截常比站在前面的助手离镜头更近，按深度比就盖住了助手。
+   * 改成和插画助手同一套：3D 助手整只放进透明那一轮（材质 transparent、不透明度还是 1、照样写深度，自己身上的遮挡不变），
+   * 按脚底往镜头的射线定它在哪些卡片之后画；卡片不写深度，后画的助手就盖在卡片上面
+   */
+  private _pb = new THREE.Box3();
+  private sortPlush(pet: PetActor) {
+    const holder = pet.plushRoot;
+    if (!holder) return;
+    const cam = this.camera;
+    holder.updateMatrixWorld();
+    const box = this._pb.makeEmpty();
+    holder.traverseVisible((o) => {
+      const m = o as THREE.Mesh;
+      // 毛的外层壳和最里层形状一样，只量最里层（架构师 12-23）
+      if (m.isMesh && !(m.geometry instanceof THREE.PlaneGeometry) && !((m.material as THREE.ShaderMaterial).uniforms?.uShell?.value > 0)) box.expandByObject(m);
+    });
+    if (box.isEmpty()) return;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i < 8; i++) {
+      const p = this._sv.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(cam);
+      x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
     }
-    card.renderOrder = shadow.renderOrder = food.renderOrder = wing.renderOrder = key[0];
-    card.userData.sortZ = key[1];
-    shadow.userData.sortZ = key[1] + 2e-6;
-    food.userData.sortZ = key[1] - 2e-6;
-    wing.userData.sortZ = key[1] - 3e-6;
+    const key = this.petKey(x0, x1, y0, y1, pet.where());
+    holder.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      // 每帧都看：换装扮（帽子、眼镜）是后加的网格，也要进透明那一轮（架构师 12-23）
+      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) if (!mat.transparent) mat.transparent = true;
+      // 影子（平面）先画、腮红这种贴在身上的小片后画；身体各块之间靠深度
+      const shadow = m.geometry instanceof THREE.PlaneGeometry;
+      const decal = !shadow && (m.material as THREE.Material).depthWrite === false;
+      if (!key) {
+        m.renderOrder = 0;
+        delete m.userData.sortZ;
+        return;
+      }
+      m.renderOrder = key[0];
+      m.userData.sortZ = key[1] + (shadow ? 2e-6 : decal ? -1e-6 : 0);
+    });
   }
   private _sv = new THREE.Vector3();
   private _sb = new THREE.Vector3();
@@ -1598,9 +1772,18 @@ export class RoomScene {
     const r = this.renderer.domElement.getBoundingClientRect();
     const ppu = r.height / ((cam.top - cam.bottom) / cam.zoom);
     const pv = new THREE.Vector3();
-    let t = pet.modelTop((v) => r.top + ((1 - pv.copy(v).project(cam).y) / 2) * r.height, ppu);
+    const toPage = (v: THREE.Vector3, out: THREE.Vector2) => {
+      pv.copy(v).project(cam);
+      out.set(r.left + ((pv.x + 1) / 2) * r.width, r.top + ((1 - pv.y) / 2) * r.height);
+    };
+    let t = pet.modelTop(toPage, ppu);
     if (!Number.isFinite(t)) t = y;
-    return { l: x - half, t, r: x + half, b: Math.max(y2, t + 10), top: t };
+    const b = Math.max(y2, t + 10);
+    // 左右按这一帧投到屏幕上、含毛的脸外沿在尖那一行（头中间 ±8 px）的位置（设计总监 第 9 条第 3 轮）；量不到用估的
+    const cy = (t + b) / 2;
+    const side = pet.modelSides(toPage, cy - 8, cy + 8, ppu);
+    const ok = Number.isFinite(side.l) && Number.isFinite(side.r) && side.r - side.l > 8;
+    return { l: ok ? side.l : x - half, t, r: ok ? side.r : x + half, b, top: t };
   }
   /** 书桌上“今日任务”便签在屏幕上占的长方形（CSS 像素）：任务条贴着它放 */
   noteRect(): { l: number; t: number; r: number; b: number } | null {

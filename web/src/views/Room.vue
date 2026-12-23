@@ -301,16 +301,31 @@ function bubbleLayout(dock: boolean): { width: number; lines: string[] | null } 
 function bubbleWidth(dock: boolean) {
     return bubbleLayout(dock).width;
 }
+/**
+ * 停靠时的宽度：换字时算一次存起来（架构师 D1：原来 placeBubble 每帧都断一遍行、量几十上百次字宽）；
+ * 底部安全区 resize 时才重量
+ */
+let dockWidth = 0;
+let safeBottom = -1;
+function onBubbleResize() {
+    safeBottom = -1;
+    dockWidth = 0;
+    sizeBubble();
+}
 function sizeBubble() {
     const el = bubbleEl.value;
     if (!el) return;
-    const got = bubbleLayout(bubbleDocked.value);
+    dockWidth = bubbleWidth(true);
+    const got = bubbleDocked.value ? { width: dockWidth, lines: bubbleLayout(true).lines } : bubbleLayout(false);
     bubbleLines.value = got.lines;
     el.style.width = `${got.width}px`;
 }
 watch([() => h.bubble.value, () => h.prop.value, bubbleDocked, petArtOn], async () => {
     await nextTick();
     sizeBubble();
+    // 场景不动时不重画、follow 不跑：换字改了宽，马上按新宽重摆一次（测试 12-23：侧放时气泡和尖分开 142）
+    await nextTick();
+    if (scene.value) placeBubble(scene.value);
 });
 /** 每帧：爱心跟着头顶；气泡按顺序找位置（直接改 transform，不走响应式） */
 function follow() {
@@ -323,7 +338,8 @@ function follow() {
 function placeBubble(sc: RoomScene) {
     const box = bubbleBox.value;
     const b = bubbleEl.value;
-    const face = sc.petFace();
+    // 没有气泡就别量助手的脸（架构师 12-23：每帧投几千个顶点白算）
+    const face = box && b && h.bubble.value ? sc.petFace() : null;
     if (!box || !b || !h.bubble.value || !face) {
         bubblePlacer.reset();
         if (bubbleDocked.value) bubbleDocked.value = false;
@@ -333,11 +349,13 @@ function placeBubble(sc: RoomScene) {
     if (art !== petArtOn.value) petArtOn.value = art;
     const W = window.innerWidth;
     const H = window.innerHeight;
-    const safe = parseFloat(getComputedStyle(box).paddingBottom) || 0;
+    if (safeBottom < 0) safeBottom = parseFloat(getComputedStyle(box).paddingBottom) || 0;
+    const safe = safeBottom;
     const bw = b.offsetWidth;
     const bh = b.offsetHeight;
     // 停靠时宽度不一样（多了小头像 / 名字），没停靠时按算出来的估
-    const dw = bubbleDocked.value ? bw : bubbleWidth(true);
+    if (!dockWidth) dockWidth = bubbleWidth(true);
+    const dw = bubbleDocked.value ? bw : dockWidth;
     const dh = Math.max(bh, 64);
     const top = face.top ?? face.t;
     const head: Rect = { l: (face.l + face.r) / 2, r: (face.l + face.r) / 2, t: top, b: top };
@@ -377,6 +395,17 @@ watch(h.chat, async (on) => {
     chatMade.value = true;
     await nextTick();
     if (kid.bound) chatRef.value?.greetAloud();
+});
+// 菜单盖住助手：助手往外走到菜单旁边（设计总监 / 产品 12-23）；菜单展开动画完了再量
+watch(h.menu, async (on) => {
+    if (!on) return;
+    await nextTick();
+    window.setTimeout(() => {
+        const el = document.querySelector('.menu-dock .menu');
+        if (!h.menu.value || !el) return;
+        const r = el.getBoundingClientRect();
+        scene.value?.petSettle({ l: r.left - 12, t: r.top - 12, r: r.right + 12, b: r.bottom + 12 });
+    }, 320);
 });
 /** Esc：先关聊天，再关菜单（电脑上用） */
 function onKey(e: KeyboardEvent) {
@@ -651,6 +680,7 @@ let welcomeTimer = 0;
 let disposed = false;
 onMounted(async () => {
     window.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onBubbleResize);
     skyTimer = window.setInterval(tickSky, 60_000);
     try {
         scene.value = new RoomScene(host.value!, {
@@ -720,6 +750,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
     disposed = true;
     window.removeEventListener('keydown', onKey);
+    window.removeEventListener('resize', onBubbleResize);
     clearTimeout(saveTimer);
     clearTimeout(welcomeTimer);
     clearTimeout(stripTimer);
