@@ -117,7 +117,8 @@ const atHome = computed(() => {
     return Math.abs(v.pitch - h.pitch) < 3 && yaw < 3 && Math.abs((v.zoom ?? 1) - (h.zoom ?? 1)) < 0.02 && Math.abs(px - vx) < 2 && Math.abs(py - vy) < 2;
 });
 const captions = computed(() => {
-    if (!picture.value || !onLesson.value || !atHome.value) return null;
+    // 纸条显示时书上的字幕卡藏掉（设计总监 第 1 轮：被纸条切成半截；纸条本身就当字幕）
+    if (!picture.value || !onLesson.value || !atHome.value || runner.st.finish) return null;
     const st = runner.st;
     return {
         left: (st.praise && st.phase !== 'say' ? st.praise : st.say) || props.lesson.spreads[st.si]?.title || '',

@@ -4,8 +4,10 @@
         <div v-if="f" class="slip-dim" :class="{ picture }" />
     </transition>
     <transition name="slip">
-        <section v-if="f" ref="slipEl" class="slip" :class="{ picture, tight }" aria-live="polite">
-            <i class="tape" aria-hidden="true" />
+        <!-- 外面一层负责定位和出场（overflow 可见，胶带不被裁）；里面的纸条放不下时才滚（设计总监 第 1 轮） -->
+        <div v-if="f" class="slip-wrap" :class="{ picture }">
+        <i class="tape" aria-hidden="true" />
+        <section ref="slipEl" class="slip" :class="{ tight }" aria-live="polite">
             <header class="slip-head">
                 <span class="face" :class="{ talk: talking, call: st.nudge && f.step === 'badge' }">
                     <img v-if="buddyImage" :src="buddyImage" alt="" />
@@ -19,7 +21,7 @@
                     :key="i"
                     type="button"
                     class="line"
-                    :class="{ now: i === f.lit || i === replaying, done: i < f.lit || (f.step !== 'read' && i <= f.lit), lit: i <= f.lit }"
+                    :class="{ now: i === f.cur || i === replaying, done: i <= f.lit && i !== f.cur && i !== replaying, lit: i <= f.lit }"
                     @click="replay(i)"
                 >
                     <svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" /></svg>
@@ -27,17 +29,17 @@
                     <span class="ear" aria-hidden="true">🔊</span>
                 </button>
             </div>
-            <footer v-if="f.badge && f.step !== 'read'" class="badge-row" :class="{ hung: f.hung }">
+            <footer v-if="f.badge && f.step !== 'read'" class="badge-row" :class="{ hung: f.hung, btn: f.step === 'button' }">
                 <div class="badge-group">
                     <button v-if="!f.hung" ref="badgeEl" type="button" class="badge-hit" :class="{ nudge: st.nudge, calm: reduced }" @click="hang">
-                        <StoryBadgeIcon :emoji="f.badge.emoji" :size="96" />
+                        <StoryBadgeIcon :emoji="f.badge.emoji" :size="96" :outline="reduced" />
                         <span v-if="st.mode === 'interactive'" class="hand" aria-hidden="true">👆</span>
                     </button>
                     <span v-else class="hung-ring" aria-hidden="true">✓</span>
                     <div class="badge-text">
                         <b>{{ f.badge.name }}</b>
                         <small v-if="!f.hung" :class="{ warn: st.nudge && reduced }">点一下，挂到书屋荣誉墙</small>
-                        <span v-else class="hung-tag">已挂好 ✓</span>
+                        <span v-else class="hung-tag">已挂到荣誉墙</span>
                     </div>
                 </div>
                 <transition name="slip-btn">
@@ -52,6 +54,7 @@
                 </button>
             </footer>
         </section>
+        </div>
     </transition>
     <!-- 飞去的终点：“🏠 书屋荣誉墙”小牌 -->
     <transition name="slip-sign">
@@ -170,7 +173,7 @@ function fly(ghost: SVGElement, from: DOMRect, to: DOMRect, done: () => void) {
     z-index: 19;
     background: rgba(40, 28, 16, 0.45);
 }
-.slip {
+.slip-wrap {
     --top: calc(max(12px, env(safe-area-inset-top)) + 64px);
     --bottom: calc(max(12px, env(safe-area-inset-bottom)) + 88px);
     position: absolute;
@@ -183,6 +186,15 @@ function fly(ghost: SVGElement, from: DOMRect, to: DOMRect, done: () => void) {
     max-height: calc(100% - var(--top) - var(--bottom));
     margin: auto 0;
     transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+}
+.slip-wrap.picture {
+    --bottom: calc(max(12px, env(safe-area-inset-bottom)) + 8px);
+}
+.slip {
+    position: relative;
+    min-height: 0;
     padding: 22px 26px;
     overflow: hidden;
     border-radius: 28px;
@@ -195,10 +207,8 @@ function fly(ghost: SVGElement, from: DOMRect, to: DOMRect, done: () => void) {
 .slip.tight {
     overflow: auto;
 }
-.slip.picture {
-    --bottom: calc(max(12px, env(safe-area-inset-bottom)) + 8px);
-}
 .tape {
+    z-index: 1;
     position: absolute;
     left: 50%;
     top: -13px;
@@ -327,7 +337,8 @@ h2 {
     padding-top: 16px;
     border-top: 2px dashed var(--paper-edge);
 }
-.badge-row:not(.hung) .badge-group {
+/* ✓ 那一组按钮出来那一刻才挪到左边（设计总监 第 1 轮） */
+.badge-row:not(.btn) .badge-group {
     margin: 0 auto;
 }
 .badge-row.only-btn {
@@ -394,8 +405,6 @@ h2 {
 }
 .badge-hit.calm {
     animation: none;
-    border-radius: 50%;
-    box-shadow: 0 0 0 3px #f5c542;
 }
 .badge-hit.calm .hand {
     animation: none;

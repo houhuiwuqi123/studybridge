@@ -133,6 +133,8 @@ export function useRunner(
       badge: { emoji: string; name: string } | null;
       step: 'read' | 'badge' | 'button';
       hung: boolean;
+      /** 正在读第几句（读完 -1：读过的都是“读过了”，不留黄底） */
+      cur: number;
     },
   });
   // ---------------------------------------------------------------- 孩子不动有人管（S1）
@@ -745,7 +747,7 @@ export function useRunner(
     st.phase = 'finish';
     st.playing = false;
     if (!st.doneSpreads.includes(st.si)) st.doneSpreads.push(st.si);
-    st.finish = { lines, lit: skip ? lines.length - 1 : -1, badge: g ? { emoji: g.emoji, name: g.name } : null, step: 'read', hung: false };
+    st.finish = { lines, lit: skip ? lines.length - 1 : -1, badge: g ? { emoji: g.emoji, name: g.name } : null, step: 'read', hung: false, cur: -1 };
     // 纸条上点 ⏭：字幕别停在点之前那句（测试 12-23）
     if (skip) st.say = '';
     const f = st.finish;
@@ -753,8 +755,11 @@ export function useRunner(
       await say(lines.length ? LEARNED_HEAD : STORY_END);
       for (let i = 0; i < lines.length; i++) {
         f.lit = i;
+        f.cur = i;
         await say(lines[i]);
-        await sleep(300);
+        // 读完这句：250 ms 变“读过了”，停 300 ms 再往下（设计总监 第 1 轮）
+        f.cur = -1;
+        await sleep(550);
       }
     }
     if (f.badge && !f.hung) {

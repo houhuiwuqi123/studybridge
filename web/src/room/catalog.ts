@@ -372,6 +372,17 @@ function drawBadge(ctx: CanvasRenderingContext2D, b: Dyn['badges'][number], cx: 
   ctx.restore();
 }
 
+/**
+ * 第 i 枚徽章画在哪（画布 512 宽）：每排按个数水平居中，≤ 6 枚只排一排（cy 175），7～12 枚两排（120 / 240）（设计总监 第 1 轮：挤在左上角）
+ */
+function badgeAt(i: number, n: number): [number, number] {
+  const rows = n > 6 ? 2 : 1;
+  const row = rows === 1 ? 0 : Math.floor(i / 6);
+  const inRow = rows === 1 ? n : row === 0 ? 6 : n - 6;
+  const k = rows === 1 ? i : i % 6;
+  return [256 + (k - (inRow - 1) / 2) * 82, rows === 1 ? 175 : 120 + row * 120];
+}
+
 /** 墙上的荣誉墙：贴着勋章 */
 function honorBoard(frame: string, bg: string, ink: string, dots: string) {
   return (dyn: Dyn) => {
@@ -398,7 +409,7 @@ function honorBoard(frame: string, bg: string, ink: string, dots: string) {
         ctx.setLineDash([]);
         ctx.globalAlpha = 1;
       }
-      icons.forEach((b, i) => drawBadge(ctx, b, 52 + (i % 6) * 82, 120 + Math.floor(i / 6) * 120, '#ffd96a', '#e85d4a'));
+      icons.forEach((b, i) => drawBadge(ctx, b, ...badgeAt(i, icons.length), '#ffd96a', '#e85d4a'));
     });
     return group(rbox(W + 0.16, H + 0.16, 0.08, frame, 0, 0, 0.04), plane(W, H, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }), 0, 0, 0.085));
   };
@@ -842,7 +853,7 @@ function honorBadges(dyn: Dyn) {
       }
       return;
     }
-    icons.forEach((b, i) => drawBadge(ctx, b, 52 + (i % 6) * 82, 120 + Math.floor(i / 6) * 120));
+    icons.forEach((b, i) => drawBadge(ctx, b, ...badgeAt(i, icons.length)));
   });
   // 荣誉板搬到左墙、缩到 0.75（设计总监 12-22）
   return [flatOn(tex, 1.5, 1.11)];

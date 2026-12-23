@@ -81,11 +81,17 @@
 
         <!-- 荣誉墙 / 作品架点开的卡片 -->
         <transition name="pop">
-            <div v-if="card" class="mask" @click.self="card = null">
+            <div v-if="card" class="mask" @click.self="closeCard()">
                 <div class="card">
-                    <button class="x" @click="card = null">✕</button>
+                    <button class="x" @click="closeCard()">✕</button>
                     <h2>{{ card.title }}</h2>
                     <p v-if="card.note" class="note">{{ card.note }}</p>
+                    <div v-if="card.say" class="card-say">
+                        <span v-if="petArtOn" class="say-face bubble-face" :style="{ backgroundImage: `url(${base}room/helper/${h.tutor.config.avatar || 'owl'}.A.webp)` }" />
+                        <img v-else-if="cardFace.img" class="say-face" :src="cardFace.img" alt="" />
+                        <span v-else class="say-face">{{ cardFace.emoji }}</span>
+                        <p>{{ card.say }}</p>
+                    </div>
                     <div v-if="card.rows.length" class="rows">
                         <template v-for="(r, i) in card.rows" :key="i">
                         <h3 v-if="r.group" class="group">{{ r.group }}</h3>
@@ -179,7 +185,24 @@ const anchor = ref<HTMLElement | null>(null);
 const scene = shallowRef<RoomScene | null>(null);
 const layout = reactive<Layout>(defaultLayout());
 type CardRow = { icon: string; name: string; sub: string; kind?: 'story' | 'task'; group?: string };
-const card = ref<{ title: string; note?: string; empty: string; rows: CardRow[]; go?: { label: string; to: string }; emptyRing?: boolean } | null>(null);
+const card = ref<{ title: string; note?: string; empty: string; rows: CardRow[]; go?: { label: string; to: string }; emptyRing?: boolean; say?: string } | null>(null);
+/**
+ * 打开卡片时助手说一句：显示在卡片里（场景里的气泡在遮罩下面看不见，设计总监 12-23），读出来照旧；
+ * 卡片关掉时这句气泡也收掉，不补出来
+ */
+function cardSay(text: string) {
+    if (card.value) card.value.say = text;
+    h.say(text, 4000);
+}
+function closeCard() {
+    if (card.value?.say && h.bubble.value === card.value.say) h.bubble.value = '';
+    card.value = null;
+}
+const HELPER_EMOJI: Record<string, string> = { owl: '🦉', robot: '🤖', panda: '🐼', fox: '🦊', cat: '🐱', rabbit: '🐰', dino: '🦖' };
+const cardFace = computed(() => {
+    const c = h.tutor.config as { avatar?: string; avatar_url?: string };
+    return { img: c.avatar === 'custom' ? c.avatar_url || '' : '', emoji: HELPER_EMOJI[c.avatar || 'owl'] ?? '🦉' };
+});
 const no3d = ref(false);
 /** 进屋了（平时在外面看房子，点房子进去） */
 const inside = ref(false);
@@ -422,7 +445,7 @@ async function showHonor() {
     card.value = rows.length
         ? { title: '🏅 我的荣誉墙', note, empty: '', rows }
         : { title: '🏅 我的荣誉墙', empty: '还没有徽章。听完一个故事课，徽章就会挂到这里！', rows, go: { label: '去翻课本', to: '/course/book' }, emptyRing: true };
-    h.say(story.length ? '这些徽章，都是你听故事学来的！' : '这里还空着呢，听完一个故事，徽章就会挂到这里！', 4000);
+    cardSay(story.length ? '这些徽章，都是你听故事学来的！' : '这里还空着呢，听完一个故事，徽章就会挂到这里！');
 }
 
 function showWorks() {
@@ -433,7 +456,7 @@ function showWorks() {
     card.value = n
         ? { title: '🖼️ 我的作品', note: `一共 ${n} 件，新做的在最上面`, empty: '', rows }
         : { title: '🖼️ 我的作品', empty: '还没有作品。去星辰学院做一件作品，就会挂到这个架子上。', rows, go: { label: '去星辰学院', to: '/lab/hall' } };
-    h.say(n ? '这些都是你在星辰学院亲手做的！' : '这里还空着呢，去星辰学院做一件，就挂到这里！', 4000);
+    cardSay(n ? '这些都是你在星辰学院亲手做的！' : '这里还空着呢，去星辰学院做一件，就挂到这里！');
 }
 
 // ---------------------------------------------------------------- 勋章、作品（荣誉墙和作品架上显示）
@@ -1120,6 +1143,53 @@ onBeforeUnmount(() => {
     color: var(--ink-2);
     font-size: 15px;
     font-weight: 800;
+}
+/* 卡片里助手说的那句（设计总监 12-23） */
+.card-say {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin: 4px 0 12px;
+}
+.say-face {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    margin: 0;
+    float: none;
+    overflow: hidden;
+    border-radius: 50%;
+    background-color: #f3e8d3;
+    box-shadow:
+        inset 0 0 0 2px #fffaf0,
+        0 2px 0 var(--paper-edge);
+    font-size: 24px;
+    object-fit: cover;
+}
+.card-say p {
+    position: relative;
+    margin: 0;
+    padding: 8px 14px;
+    border-radius: 14px;
+    background: #fff4d6;
+    color: #5a4636;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.5;
+    box-shadow: 0 2px 0 var(--paper-edge);
+    text-wrap: balance;
+}
+.card-say p::before {
+    content: '';
+    position: absolute;
+    left: -8px;
+    top: 50%;
+    margin-top: -7px;
+    border-style: solid;
+    border-width: 7px 8px 7px 0;
+    border-color: transparent #fff4d6 transparent transparent;
 }
 .empty-ring {
     display: block;
