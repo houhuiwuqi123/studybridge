@@ -152,6 +152,22 @@ export class PetActor {
     this.art = art;
     this.group.add(art.root);
   }
+  /**
+   * 3D 模型本身看得见的部分（含毛、装扮）的世界包围盒：只算看得见的网格，不算地上的影子（平面）、
+   * 藏起来的上传形象卡片和插画（测试 12-22 第 3 轮：整组算包围盒，3D 气泡尖角飘在头上 37～55 px）
+   */
+  modelBox(out: THREE.Box3) {
+    out.makeEmpty();
+    const tmp = new THREE.Box3();
+    this.pet.holder.updateMatrixWorld();
+    this.pet.holder.traverseVisible((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || m.geometry instanceof THREE.PlaneGeometry) return;
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      out.union(tmp.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld));
+    });
+    return out;
+  }
   /** 手里的小道具（emoji） */
   setProp(p: string) {
     this.prop = p;

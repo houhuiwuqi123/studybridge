@@ -1582,7 +1582,8 @@ export class RoomScene {
       const at = (u: number, v: number) => this.toPage(card.localToWorld(new THREE.Vector3((u - 0.5) * geo.parameters.width, (0.5 - v) * geo.parameters.height, 0)));
       const a = at(f.u0, f.v0);
       const b = at(f.u1, f.v1);
-      return { l: Math.min(a[0], b[0]), t: Math.min(a[1], b[1]), r: Math.max(a[0], b[0]), b: Math.max(a[1], b[1]) };
+      // 头宽按图上最宽处量的，看得见的毛边左右各窄约 5 px：收进去，头侧尖角离毛约 6（测试 12-22 第 3 轮：10～12）
+      return { l: Math.min(a[0], b[0]) + 5, t: Math.min(a[1], b[1]), r: Math.max(a[0], b[0]) - 5, b: Math.max(a[1], b[1]) };
     }
     const top = pet.headWorld().add(new THREE.Vector3(0, -0.25, 0));
     const [x, y] = this.toPage(top);
@@ -1590,7 +1591,7 @@ export class RoomScene {
     const half = (y2 - y) * 0.65;
     // 头顶按屏幕上含毛的包围盒最高点（设计总监 放进书屋第 2 轮：按估的身高算，尖角扎进毛里 6～8 px）
     let t = y;
-    const box = new THREE.Box3().setFromObject(pet.group);
+    const box = pet.modelBox(new THREE.Box3());
     if (!box.isEmpty())
       for (let i = 0; i < 8; i++) t = Math.min(t, this.toPage(new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z))[1]);
     return { l: x - half, t, r: x + half, b: Math.max(y2, t + 10) };

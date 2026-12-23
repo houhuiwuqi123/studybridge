@@ -452,7 +452,8 @@ export class PetArt {
     this.food.visible = !!food;
     this.front.visible = !!food && !!this.frontMat.map;
     if (food && d.hand) {
-      const w = foodPx(d) / d.ppu;
+      // emoji 在画布里四周有留白，实际看得见的约占 0.82：放大回去，让看得见的宽 = 头宽 28%（测试 12-22 第 3 轮：只有 21～25%）
+      const w = foodPx(d) / d.ppu / 0.82;
       this.food.scale.set(w, w, 1);
       this.food.position.set((d.hand[0] - d.base[0]) / d.ppu, (d.base[1] - d.hand[1]) / d.ppu, 0.02);
     }
