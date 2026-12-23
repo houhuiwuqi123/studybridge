@@ -1,0 +1,664 @@
+[
+  {
+    "name": "room-out-day",
+    "ms": 32928,
+    "url": "http://127.0.0.1:5190/#/",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:room-out-day {\"at\":[9.4,1.6],\"inRoom\":false,\"art\":false,\"route\":0,\"end\":null,\"ok\":true,\"okEnd\":null,\"body\":[706,533,771,617],\"margin\":[706,533,409,203],\"face\":[710,525,767,574],\"ord\":{\"ro\":[0],\"sortZ\":[]},\"act\":\"\",\"settleOff\":false,\"bubble\":\"欢迎来到小书屋！点房子进屋学习，在院子里可以和我玩。\"}"
+    ]
+  },
+  {
+    "name": "room-day",
+    "ms": 41742,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:room-day {\"at\":[9.26,1.65],\"inRoom\":false,\"art\":false,\"route\":1,\"end\":[6.7,2.6],\"ok\":false,\"okEnd\":true,\"body\":[964,731,1058,845],\"margin\":[964,731,122,-25],\"face\":[998,711,1076,787],\"ord\":{\"ro\":[0],\"sortZ\":[-0.7561,-0.756101,-0.756098]},\"act\":\"\",\"settleOff\":false,\"bubble\":\"欢迎来到小书屋！点房子进屋学习，在院子里可以和我玩。\"}"
+    ]
+  },
+  {
+    "name": "room-night",
+    "ms": 41292,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:room-night {\"at\":[9.26,1.65],\"inRoom\":false,\"art\":false,\"route\":1,\"end\":[6.7,2.6],\"ok\":false,\"okEnd\":true,\"body\":[964,731,1058,845],\"margin\":[964,731,122,-25],\"face\":[998,713,1076,787],\"ord\":{\"ro\":[0],\"sortZ\":[-0.7561,-0.756101,-0.756098]},\"act\":\"\",\"settleOff\":false,\"bubble\":\"💤欢迎来到小书屋！点房子进屋学习，在院子里可以和我玩。\"}"
+    ]
+  },
+  {
+    "name": "count-3",
+    "ms": 16341,
+    "url": "http://127.0.0.1:5190/#/sample?count=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:wait ok 1.8s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:wait ok 0.1s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:task {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[],\"helping\":false,\"helpReady\":false,\"say\":\"花坛里的郁金香，我们一朵一朵点着数！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:at-3 {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\",\"tulip2\",\"tulip3\"],\"helping\":false,\"helpReady\":false,\"say\":\"三\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[\"tulip1=1\",\"tulip2=2\",\"tulip3=3\"],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:pill-end {\"pts\":[\"DIV.stage\",\"DIV.pop-player\",\"DIV.\",\"BODY.\"],\"task\":[0,0,0,0,\"1\",\"none\",\"task bare\"],\"help\":null,\"helpReady\":false,\"helping\":false}"
+    ]
+  },
+  {
+    "name": "count-5",
+    "ms": 16873,
+    "url": "http://127.0.0.1:5190/#/sample?count=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:wait ok 0.9s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:wait ok 0.1s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:task {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[],\"helping\":false,\"helpReady\":false,\"say\":\"花坛里的郁金香，我们一朵一朵点着数！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:wait ok 0.1s /^数到/.test(__lesson.st.say || '')",
+      "warn: T:total {\"phase\":\"say\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\",\"tulip2\",\"tulip3\",\"tulip4\",\"tulip5\"],\"helping\":false,\"helpReady\":false,\"say\":\"数到 5，一共 5 朵！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[\"tulip1=1\",\"tulip2=2\",\"tulip3=3\",\"tulip4=4\",\"tulip5=5\"],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:geo-2d5 {\"k\":\"2d5\",\"vw\":1180,\"vh\":820,\"words\":[{\"id\":\"tulip1\",\"t\":\"1\",\"num\":true,\"r\":[629,385,659,415],\"dx\":null,\"gap\":4,\"hits\":[],\"g\":{\"fs\":\"26px\",\"fw\":\"900\",\"gh\":17.1,\"sx\":0.902,\"sy\":0.902,\"w\":34,\"h\":34,\"bg\":\"rgb(255, 250, 240)\",\"hi\":false}},{\"id\":\"tulip2\",\"t\":\"2\",\"num\":true,\"r\":[719,385,750,415],\"dx\":null,\"gap\":4,\"hits\":[],\"g\":{\"fs\":\"26px\",\"fw\":\"900\",\"gh\":18,\"sx\":0.902,\"sy\":0.902,\"w\":34,\"h\":34,\"bg\":\"rgb(255, 250, 240)\",\"hi\":false}},{\"id\":\"tulip3\",\"t\":\"3\",\"num\":true,\"r\":[809,385,840,415],\"dx\":null,\"gap\":4,\"hits\":[],\"g\":{\"fs\":\"26px\",\"fw\":\"900\",\"gh\":18.9,\"sx\":0.902,\"sy\":0.902,\"w\":34,\"h\":34,\"bg\":\"rgb(255, 250, 240)\",\"hi\":false}},{\"id\":\"tulip4\",\"t\":\"4\",\"num\":true,\"r\":[899,385,930,415],\"dx\":null,\"gap\":4,\"hits\":[],\"g\":{\"fs\":\"26px\",\"fw\":\"900\",\"gh\":17.1,\"sx\":0.902,\"sy\":0.902,\"w\":34,\"h\":34,\"bg\":\"rgb(255, 250, 240)\",\"hi\":false}},{\"id\":\"tulip5\",\"t\":\"5\",\"num\":true,\"r\":[987,383,1023,415],\"dx\":null,\"gap\":4,\"hits\":[],\"g\":{\"fs\":\"26px\",\"fw\":\"900\",\"gh\":18.8,\"sx\":1.049,\"sy\":0.942,\"w\":34,\"h\":34,\"bg\":\"rgb(255, 241, 194)\",\"hi\":true}}],\"numGapMin\":57,\"headGap\":[4,4,4,4,4],\"hands\":[],\"ui\":{\"cls\":\"lesson-ui compact down\",\"r\":[948,12,1166,76]},\"parts\":{\".bar\":{\"r\":[948,12,1166,76],\"cls\":\"bar\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"},\".bar .say\":{\"r\":[0,0,0,0],\"cls\":\"say\",\"disp\":\"none\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"},\".cap.say\":{\"r\":[57,597,549,693],\"cls\":\"cap say\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"},\".cap.todo\":{\"r\":[636,621,1123,693],\"cls\":\"cap todo\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"},\".task\":{\"r\":[0,0,0,0],\"cls\":\"task bare\",\"disp\":\"none\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"18px\",\"fw\":\"400\"},\".hud\":{\"r\":[14,12,319,56],\"cls\":\"hud\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"},\".ctrl\":{\"r\":[956,18,1158,70],\"cls\":\"ctrl\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"}},\"hudHit\":false}",
+      "warn: T:pill-end {\"pts\":[\"DIV.stage\",\"DIV.pop-player\",\"DIV.\",\"BODY.\"],\"task\":[0,0,0,0,\"1\",\"none\",\"task bare\"],\"help\":null,\"helpReady\":false,\"helping\":false}"
+    ]
+  },
+  {
+    "name": "count-3d-3",
+    "ms": 125679,
+    "url": "http://127.0.0.1:5190/#/sample?count=1&stage=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:wait ok 6.1s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:wait ok 0.1s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:task {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[],\"helping\":false,\"helpReady\":false,\"say\":\"花坛里的郁金香，我们一朵一朵点着数！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:after-real-tap {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\"],\"helping\":false,\"helpReady\":false,\"say\":\"一\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[\"tulip1=1@\"],\"helpBtn\":false}",
+      "warn: T:steady-0 {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\",\"tulip2\",\"tulip3\"],\"helping\":false,\"helpReady\":false,\"say\":\"三\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[\"tulip1=1@\",\"tulip2=2@\",\"tulip3=3@\"],\"helpBtn\":false}",
+      "warn: T:steady-1 {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\",\"tulip2\",\"tulip3\"],\"helping\":false,\"helpReady\":false,\"say\":\"三\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[\"tulip1=1@\",\"tulip2=2@\",\"tulip3=3@\"],\"helpBtn\":false}",
+      "warn: T:steady-2 {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\",\"tulip2\",\"tulip3\"],\"helping\":false,\"helpReady\":false,\"say\":\"三\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[\"tulip1=1@\",\"tulip2=2@\",\"tulip3=3@\"],\"helpBtn\":false}",
+      "warn: T:fg-count-3d-3 {\"k\":\"count-3d-3\",\"vw\":1180,\"vh\":820,\"cam\":[30,47,0,1.4,2.2,-4.2],\"words\":[{\"id\":\"tulip1\",\"t\":\"1\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":14,\"h\":14,\"hits\":[]},{\"id\":\"tulip2\",\"t\":\"2\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":14,\"h\":14,\"hits\":[]},{\"id\":\"tulip3\",\"t\":\"3\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":14,\"h\":14,\"hits\":[]}],\"gapRange\":[8,8],\"dxMax\":0,\"wordHits\":[],\"hands\":[{\"id\":\"tulip4\",\"dir\":\"up\",\"hand\":\"👇\",\"vis\":\"visible\",\"r\":[444,629,494,673],\"box\":{\"x\":468.3,\"top\":673,\"foot\":713.3,\"hw\":25.2},\"tip\":0,\"hits\":[]}],\"rows\":[{\"ids\":\"tulip1,tulip2,tulip3\",\"n\":3,\"foot\":680.5,\"top\":638,\"dMin\":65.5,\"dMax\":65.6},{\"ids\":\"tulip4,tulip5\",\"n\":2,\"foot\":732.9,\"top\":673,\"dMin\":64.8,\"dMax\":64.8}],\"rowGap\":-7.5,\"footLimit\":696,\"frontFoot\":732.9,\"ui\":\"lesson-ui compact up\",\"parts\":{\".float-say\":[[446,72,734,163],\"block\",\"1\"],\".bar\":[[948,72,1166,136],\"flex\",\"1\"],\".bar .say\":[[0,0,0,0],\"none\",\"1\"],\".task\":[[1051,148,1166,212],\"flex\",\"1\"],\".hud\":[[14,12,319,56],\"flex\",\"1\"]},\"underUi\":[],\"fades\":[]}"
+    ]
+  },
+  {
+    "name": "count-3d-5",
+    "ms": 116335,
+    "url": "http://127.0.0.1:5190/#/sample?count=1&stage=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:wait ok 6.1s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:wait ok 0.1s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:task {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[],\"helping\":false,\"helpReady\":false,\"say\":\"花坛里的郁金香，我们一朵一朵点着数！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:wait ok 0.1s /^数到/.test(__lesson.st.say || '')",
+      "warn: T:total {\"phase\":\"say\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\",\"tulip2\",\"tulip3\",\"tulip4\",\"tulip5\"],\"helping\":false,\"helpReady\":false,\"say\":\"数到 5，一共 5 朵！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[\"tulip1=1@\",\"tulip2=2@\",\"tulip3=3@\",\"tulip4=4@\",\"tulip5=5@\"],\"helpBtn\":false}",
+      "warn: T:steady-0 {\"phase\":\"say\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\",\"tulip2\",\"tulip3\",\"tulip4\",\"tulip5\"],\"helping\":false,\"helpReady\":false,\"say\":\"数到 5，一共 5 朵！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[\"tulip1=1@\",\"tulip2=2@\",\"tulip3=3@\",\"tulip4=4@\",\"tulip5=5@\"],\"helpBtn\":false}",
+      "warn: T:steady-1 {\"phase\":\"say\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\",\"tulip2\",\"tulip3\",\"tulip4\",\"tulip5\"],\"helping\":false,\"helpReady\":false,\"say\":\"数到 5，一共 5 朵！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[\"tulip1=1@\",\"tulip2=2@\",\"tulip3=3@\",\"tulip4=4@\",\"tulip5=5@\"],\"helpBtn\":false}",
+      "warn: T:steady-2 {\"phase\":\"end\",\"si\":0,\"k\":2,\"task\":null,\"counted\":[\"tulip1\",\"tulip2\",\"tulip3\",\"tulip4\",\"tulip5\"],\"helping\":false,\"helpReady\":false,\"say\":\"数到 5，一共 5 朵！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[\"tulip1=1@\",\"tulip2=2@\",\"tulip3=3@\",\"tulip4=4@\",\"tulip5=5@\"],\"helpBtn\":false}",
+      "warn: T:still {\"secs\":0.2,\"d\":0,\"cam\":[30,47,0,1.4,2.2,-4.2]}",
+      "warn: T:fg-count-3d-5 {\"k\":\"count-3d-5\",\"vw\":1180,\"vh\":820,\"cam\":[30,47,0,1.4,2.2,-4.2],\"words\":[{\"id\":\"tulip1\",\"t\":\"1\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[]},{\"id\":\"tulip2\",\"t\":\"2\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[]},{\"id\":\"tulip3\",\"t\":\"3\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[]},{\"id\":\"tulip4\",\"t\":\"4\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[]},{\"id\":\"tulip5\",\"t\":\"5\",\"num\":true,\"hi\":true,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":39,\"h\":39,\"hits\":[]}],\"gapRange\":[8,8],\"dxMax\":0,\"wordHits\":[],\"hands\":[],\"rows\":[{\"ids\":\"tulip1,tulip2,tulip3,tulip4,tulip5\",\"n\":5,\"foot\":713.4,\"top\":648,\"dMin\":65.1,\"dMax\":66.1}],\"footLimit\":696,\"frontFoot\":713.4,\"ui\":\"lesson-ui compact down\",\"parts\":{\".float-say\":[[469,749,711,804],\"block\",\"1\"],\".bar\":[[948,12,1166,76],\"flex\",\"1\"],\".bar .say\":[[0,0,0,0],\"none\",\"1\"],\".task\":[[0,0,0,0],\"none\",\"1\"],\".hud\":[[14,12,319,56],\"flex\",\"1\"]},\"underUi\":[],\"fades\":[]}"
+    ]
+  },
+  {
+    "name": "count-3d-20",
+    "ms": 235442,
+    "url": "http://127.0.0.1:5190/#/sample?count=1&stage=1&n=20",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:wait ok 6.2s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:wait ok 0.1s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:task {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[],\"helping\":false,\"helpReady\":false,\"say\":\"花坛里的郁金香，我们一朵一朵点着数！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:half {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\",\"tulip2\",\"tulip3\",\"tulip4\",\"tulip5\",\"tulip6\",\"tulip7\",\"tulip8\",\"tulip9\",\"tulip10\"],\"helping\":false,\"helpReady\":false,\"say\":\"十\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[\"tulip1=1@\",\"tulip2=2@\",\"tulip3=3@\",\"tulip4=4@\",\"tulip5=5@\",\"tulip6=6@\",\"tulip7=7@\",\"tulip8=8@\",\"tulip9=9@\",\"tulip10=10@\"],\"helpBtn\":false}",
+      "warn: T:perf3d {\"marks\":10,\"projectCalls\":5,\"projectPerFrame\":{\"n\":4,\"avg\":0,\"p95\":0,\"max\":0},\"renderPerFrame\":{\"n\":4,\"avg\":6.5,\"p95\":7.8,\"max\":7.8},\"passesPerFrame\":{\"n\":4,\"avg\":3,\"p95\":3,\"max\":3},\"callsPerFrame\":{\"n\":4,\"avg\":462.25,\"p95\":467,\"max\":467},\"trisPerFrame\":{\"n\":4,\"avg\":1098.5,\"p95\":1108,\"max\":1108},\"frameGap\":{\"n\":4,\"avg\":10424.6,\"p95\":27882.3,\"max\":27882.3},\"tex\":173,\"pr\":2}",
+      "warn: T:after-perf {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\",\"tulip2\",\"tulip3\",\"tulip4\",\"tulip5\",\"tulip6\",\"tulip7\",\"tulip8\",\"tulip9\",\"tulip10\"],\"helping\":false,\"helpReady\":true,\"say\":\"还有没数到的，找一找。\",\"note\":\"\",\"remind\":\"还有没数到的，找一找。\",\"tapped\":\"\",\"words\":[],\"marks\":[\"tulip1=1@\",\"tulip2=2@\",\"tulip3=3@\",\"tulip4=4@\",\"tulip5=5@\",\"tulip6=6@\",\"tulip7=7@\",\"tulip8=8@\",\"tulip9=9@\",\"tulip10=10@\"],\"helpBtn\":true}",
+      "warn: T:row2 {\"out\":{\"tulip1\":{\"shown\":true,\"p\":1,\"vis\":true,\"w\":[-3.5,-2.1],\"xy\":[284,498]},\"tulip2\":{\"shown\":true,\"p\":1,\"vis\":true,\"w\":[-2.5,-2.1],\"xy\":[346,498]},\"tulip3\":{\"shown\":true,\"p\":1,\"vis\":true,\"w\":[-1.5,-2.1],\"xy\":[409,498]},\"tulip4\":{\"shown\":true,\"p\":1,\"vis\":true,\"w\":[-0.5,-2.1],\"xy\":[471,498]},\"tulip5\":{\"shown\":true,\"p\":1,\"vis\":true,\"w\":[0.5,-2.1],\"xy\":[534,498]},\"tulip6\":{\"shown\":true,\"p\":1,\"vis\":true,\"w\":[1.5,-2.1],\"xy\":[596,498]},\"tulip7\":{\"shown\":true,\"p\":1,\"vis\":true,\"w\":[2.5,-2.1],\"xy\":[659,498]},\"tulip8\":{\"shown\":true,\"p\":1,\"vis\":true,\"w\":[3.5,-2.1],\"xy\":[721,498]},\"tulip9\":{\"shown\":true,\"p\":1,\"vis\":true,\"w\":[4.5,-2.1],\"xy\":[784,498]},\"tulip10\":{\"shown\":true,\"p\":1,\"vis\":true,\"w\":[5.5,-2.1],\"xy\":[846,498]},\"tulip11\":{\"shown\":true,\"p\":1,\"vis\":true,\"w\":[-3.5,-0.5],\"xy\":[272,578]},\"tulip12\":{\"shown\":true,\"p\":1,\"vis\":true,\"w\":[-2.5,-0.5],\"xy\":[348,645]},\"tulip13\":{\"shown\":true,\"p\":1,\"vis\":true,\"w\":[-1.5,-0.5],\"xy\":[410,645]},\"tulip14\":{\"shown\":true,\"p\":1,\"vis\":true,\"w\":[-0.5,-0.5],\"xy\":[472,645]},\"tulip15\":{\"shown\":true,\"p\":1,\"vis\":true,\"w\":[0.5,-0.5],\"xy\":[534,645]},\"tulip16\":{\"shown\":true,\"p\":1,\"vis\":true,\"w\":[1.5,-0.5],\"xy\":[596,645]},\"tulip17\":{\"shown\":true,\"p\":1,\"vis\":true,\"w\":[2.5,-0.5],\"xy\":[658,645]},\"tulip18\":{\"shown\":true,\"p\":1,\"vis\":true,\"w\":[3.5,-0.5],\"xy\":[720,645]},\"tulip19\":{\"shown\":true,\"p\":1,\"vis\":true,\"w\":[4.5,-0.5],\"xy\":[782,645]},\"tulip20\":{\"shown\":true,\"p\":1,\"vis\":true,\"w\":[5.5,-0.5],\"xy\":[844,645]}},\"rings\":[[\"tulip11\",-3.5,-0.5]]}",
+      "warn: T:still {\"secs\":0.2,\"d\":0,\"cam\":[30,47,0,1.4,2.2,-4.2]}",
+      "warn: T:fg-count-3d-20 {\"k\":\"count-3d-20\",\"vw\":1180,\"vh\":820,\"cam\":[30,47,0,1.4,2.2,-4.2],\"words\":[{\"id\":\"tulip1\",\"t\":\"1\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[]},{\"id\":\"tulip2\",\"t\":\"2\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[]},{\"id\":\"tulip3\",\"t\":\"3\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[]},{\"id\":\"tulip4\",\"t\":\"4\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[]},{\"id\":\"tulip5\",\"t\":\"5\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[]},{\"id\":\"tulip6\",\"t\":\"6\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[]},{\"id\":\"tulip7\",\"t\":\"7\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[]},{\"id\":\"tulip8\",\"t\":\"8\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[]},{\"id\":\"tulip9\",\"t\":\"9\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[]},{\"id\":\"tulip10\",\"t\":\"10\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":50,\"h\":34,\"hits\":[]}],\"gapRange\":[8,8],\"dxMax\":0,\"wordHits\":[],\"hands\":[{\"id\":\"tulip11\",\"dir\":\"down\",\"hand\":\"👆\",\"vis\":\"visible\",\"r\":[258,607,308,651],\"box\":{\"x\":276.1,\"top\":554.8,\"foot\":598.6,\"hw\":25.2},\"tip\":8.4,\"hits\":[]}],\"rows\":[{\"ids\":\"tulip1,tulip2,tulip3,tulip4,tulip5,tulip6,tulip7,tulip8,tulip9,tulip10\",\"n\":10,\"foot\":525.5,\"top\":481.1,\"dMin\":61.3,\"dMax\":61.4},{\"ids\":\"tulip11\",\"n\":1,\"foot\":598.6,\"top\":554.8,\"dMin\":null,\"dMax\":null},{\"ids\":\"tulip12,tulip13,tulip14,tulip15,tulip16,tulip17,tulip18,tulip19,tulip20\",\"n\":9,\"foot\":665.2,\"top\":624.9,\"dMin\":61.1,\"dMax\":61.2}],\"rowGap\":29.3,\"footLimit\":696,\"frontFoot\":665.2,\"ui\":\"lesson-ui compact down\",\"parts\":{\".float-say\":[[446,713,734,804],\"block\",\"1\"],\".bar\":[[948,12,1166,76],\"flex\",\"1\"],\".bar .say\":[[0,0,0,0],\"none\",\"1\"],\".task\":[[1051,88,1166,152],\"flex\",\"1\"],\".hud\":[[14,12,319,56],\"flex\",\"1\"]},\"underUi\":[],\"fades\":[],\"occ\":{\"id\":\"tulip11\",\"box\":[250.90000000000003,554.8,301.3,598.6],\"by\":[]}}",
+      "warn: T:hand-frames [[\"tulip11\",\"down\",561,604,607,651],[\"tulip11\",\"down\",573,616,622,666],[\"tulip11\",\"down\",590,632,635,679],[\"tulip11\",\"down\",611,651,652,696],[\"tulip11\",\"down\",622,662,670,714],[\"tulip11\",\"down\",616,656,657,701],[\"tulip11\",\"down\",619,659,667,711],[\"tulip11\",\"down\",625,665,665,709]]"
+    ]
+  },
+  {
+    "name": "count-fast",
+    "ms": 13120,
+    "url": "http://127.0.0.1:5190/#/sample?count=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:wait ok 0.8s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:wait ok 0.1s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:task {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[],\"helping\":false,\"helpReady\":false,\"say\":\"花坛里的郁金香，我们一朵一朵点着数！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:fast-ms 82",
+      "warn: T:after-fast {\"phase\":\"say\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\",\"tulip2\",\"tulip3\",\"tulip4\",\"tulip5\"],\"helping\":false,\"helpReady\":false,\"say\":\"五\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[\"tulip1=1\",\"tulip2=2\",\"tulip3=3\",\"tulip4=4\",\"tulip5=5\"],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:wait ok 0.5s /^数到/.test(__lesson.st.say || '')",
+      "warn: T:total {\"phase\":\"say\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\",\"tulip2\",\"tulip3\",\"tulip4\",\"tulip5\"],\"helping\":false,\"helpReady\":false,\"say\":\"数到 5，一共 5 朵！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[\"tulip1=1\",\"tulip2=2\",\"tulip3=3\",\"tulip4=4\",\"tulip5=5\"],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:pill-end {\"pts\":[\"DIV.stage\",\"DIV.pop-player\",\"DIV.\",\"BODY.\"],\"task\":[0,0,0,0,\"1\",\"none\",\"task bare\"],\"help\":null,\"helpReady\":false,\"helping\":false}"
+    ]
+  },
+  {
+    "name": "count-done-tap",
+    "ms": 16837,
+    "url": "http://127.0.0.1:5190/#/sample?count=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:wait ok 0.8s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:wait ok 0.1s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:task {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[],\"helping\":false,\"helpReady\":false,\"say\":\"花坛里的郁金香，我们一朵一朵点着数！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:wait ok 0.1s /^数到/.test(__lesson.st.say || '')",
+      "warn: T:total-start {\"phase\":\"say\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\",\"tulip2\",\"tulip3\",\"tulip4\",\"tulip5\"],\"helping\":false,\"helpReady\":false,\"say\":\"数到 5，一共 5 朵！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[\"tulip1=1\",\"tulip2=2\",\"tulip3=3\",\"tulip4=4\",\"tulip5=5\"],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:tap-during-total {\"phase\":\"say\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\",\"tulip2\",\"tulip3\",\"tulip4\",\"tulip5\"],\"helping\":false,\"helpReady\":false,\"say\":\"数到 5，一共 5 朵！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"tulip2\",\"words\":[\"tulip1=1\",\"tulip2=2\",\"tulip3=3\",\"tulip4=4\",\"tulip5=5\"],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:total-1.2s {\"phase\":\"say\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\",\"tulip2\",\"tulip3\",\"tulip4\",\"tulip5\"],\"helping\":false,\"helpReady\":false,\"say\":\"数到 5，一共 5 朵！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"tulip2\",\"words\":[\"tulip1=1\",\"tulip2=2\",\"tulip3=3\",\"tulip4=4\",\"tulip5=5\"],\"marks\":[],\"helpBtn\":false}"
+    ]
+  },
+  {
+    "name": "count-again",
+    "ms": 16292,
+    "url": "http://127.0.0.1:5190/#/sample?count=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:wait ok 0.8s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:wait ok 0.1s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:task {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[],\"helping\":false,\"helpReady\":false,\"say\":\"花坛里的郁金香，我们一朵一朵点着数！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:pill-task {\"pts\":[\"DIV.stage\",\"DIV.pop-player\",\"DIV.\",\"BODY.\"],\"task\":[0,0,0,0,\"1\"],\"help\":null,\"helpReady\":false,\"helping\":false}",
+      "warn: T:two {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\",\"tulip2\"],\"helping\":false,\"helpReady\":false,\"say\":\"二\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[\"tulip1=1\",\"tulip2=2\"],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:pill-two {\"pts\":[\"DIV.stage\",\"DIV.pop-player\",\"DIV.\",\"BODY.\"],\"task\":[0,0,0,0,\"1\"],\"help\":null,\"helpReady\":false,\"helping\":false}",
+      "warn: T:again-1 {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\",\"tulip2\"],\"helping\":false,\"helpReady\":false,\"say\":\"这个数过啦。\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[\"tulip1=1\",\"tulip2=2\"],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:again-2 {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\",\"tulip2\"],\"helping\":false,\"helpReady\":false,\"say\":\"这个数过啦。\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[\"tulip1=1\",\"tulip2=2\"],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:pill-again {\"pts\":[\"DIV.stage\",\"DIV.pop-player\",\"DIV.\",\"BODY.\"],\"task\":[0,0,0,0,\"1\"],\"help\":null,\"helpReady\":false,\"helping\":false}"
+    ]
+  },
+  {
+    "name": "count-wrong",
+    "ms": 12632,
+    "url": "http://127.0.0.1:5190/#/sample?count=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:wait ok 0.8s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:wait ok 0.1s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:task {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[],\"helping\":false,\"helpReady\":false,\"say\":\"花坛里的郁金香，我们一朵一朵点着数！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:bad-x 1",
+      "warn: T:geo-wrong {\"k\":\"wrong\",\"vw\":1180,\"vh\":820,\"words\":[{\"id\":\"tulip1\",\"t\":\"1\",\"num\":true,\"r\":[629,385,659,415],\"dx\":null,\"gap\":4,\"hits\":[],\"g\":{\"fs\":\"26px\",\"fw\":\"900\",\"gh\":18,\"sx\":0.902,\"sy\":0.902,\"w\":34,\"h\":34,\"bg\":\"rgb(255, 250, 240)\",\"hi\":false}}],\"numGapMin\":null,\"headGap\":[4],\"hands\":[],\"ui\":{\"cls\":\"lesson-ui compact down\",\"r\":[948,12,1166,152]},\"parts\":{\".bar\":{\"r\":[948,12,1166,76],\"cls\":\"bar\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"},\".bar .say\":{\"r\":[0,0,0,0],\"cls\":\"say\",\"disp\":\"none\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"},\".cap.say\":{\"r\":[57,597,549,693],\"cls\":\"cap say\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"},\".cap.todo\":{\"r\":[636,621,1123,693],\"cls\":\"cap todo\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"},\".task\":{\"r\":[1051,88,1166,152],\"cls\":\"task\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"18px\",\"fw\":\"400\"},\".task .help\":{\"r\":[1067,98,1150,142],\"cls\":\"paper-btn ghost help\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"17px\",\"fw\":\"800\"},\".hud\":{\"r\":[14,12,319,56],\"cls\":\"hud\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"},\".ctrl\":{\"r\":[956,18,1158,70],\"cls\":\"ctrl\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"}},\"hudHit\":false,\"cross\":{\"r\":[1069,467,1108,506],\"size\":[39,39],\"center\":[1088.5,486.5],\"tap\":[1064,510],\"d\":[24,-24],\"thing\":[1038,498,1090,523],\"cover\":0.13},\"caps\":[[\".cap p\",{\"html\":\"<!--v-if-->不是这个哦。<br data-v-55cf79f0=\\\"\\\">一朵一朵点着数郁金香。\",\"lines\":2,\"hasFit\":true}],[\".bar .text\",{\"html\":\"<!--v-if-->不是这个哦。一朵一朵点着数郁金香。\",\"lines\":0,\"hasFit\":true}],[\".float-say\",null]]}",
+      "warn: T:wrong {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\"],\"helping\":false,\"helpReady\":true,\"say\":\"不是这个哦。一朵一朵点着数郁金香。\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[\"tulip1=1\"],\"marks\":[],\"helpBtn\":true}",
+      "warn: T:cross-450 {\"w\":38,\"h\":38,\"l\":1072,\"t\":467,\"op\":\"1\"}"
+    ]
+  },
+  {
+    "name": "count-help",
+    "ms": 24584,
+    "url": "http://127.0.0.1:5190/#/sample?count=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:wait ok 0.8s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:wait ok 0.1s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:task {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[],\"helping\":false,\"helpReady\":false,\"say\":\"花坛里的郁金香，我们一朵一朵点着数！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:wait ok 7.3s document.querySelector('button.help')",
+      "warn: T:help-ready {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\",\"tulip2\"],\"helping\":false,\"helpReady\":true,\"say\":\"还有没数到的，找一找。\",\"note\":\"\",\"remind\":\"还有没数到的，找一找。\",\"tapped\":\"\",\"words\":[\"tulip1=1\",\"tulip2=2\"],\"marks\":[],\"helpBtn\":true}",
+      "warn: T:geo-help {\"k\":\"help\",\"vw\":1180,\"vh\":820,\"words\":[{\"id\":\"tulip1\",\"t\":\"1\",\"num\":true,\"r\":[629,385,659,415],\"dx\":null,\"gap\":4,\"hits\":[],\"g\":{\"fs\":\"26px\",\"fw\":\"900\",\"gh\":17.1,\"sx\":0.902,\"sy\":0.902,\"w\":34,\"h\":34,\"bg\":\"rgb(255, 250, 240)\",\"hi\":false}},{\"id\":\"tulip2\",\"t\":\"2\",\"num\":true,\"r\":[719,385,750,415],\"dx\":null,\"gap\":4,\"hits\":[],\"g\":{\"fs\":\"26px\",\"fw\":\"900\",\"gh\":18,\"sx\":0.902,\"sy\":0.902,\"w\":34,\"h\":34,\"bg\":\"rgb(255, 250, 240)\",\"hi\":false}}],\"numGapMin\":60,\"headGap\":[4,4],\"hands\":[],\"ui\":{\"cls\":\"lesson-ui compact down\",\"r\":[948,12,1166,152]},\"parts\":{\".bar\":{\"r\":[948,12,1166,76],\"cls\":\"bar\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"},\".bar .say\":{\"r\":[0,0,0,0],\"cls\":\"say\",\"disp\":\"none\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"},\".cap.say\":{\"r\":[57,597,549,693],\"cls\":\"cap say\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"},\".cap.todo\":{\"r\":[636,621,1123,693],\"cls\":\"cap todo\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"},\".task\":{\"r\":[1051,88,1166,152],\"cls\":\"task\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"18px\",\"fw\":\"400\"},\".task .help\":{\"r\":[1067,98,1150,142],\"cls\":\"paper-btn ghost help\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"17px\",\"fw\":\"800\"},\".hud\":{\"r\":[14,12,319,56],\"cls\":\"hud\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"},\".ctrl\":{\"r\":[956,18,1158,70],\"cls\":\"ctrl\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"}},\"hudHit\":false}",
+      "warn: T:help-0.3s {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\",\"tulip2\"],\"helping\":true,\"helpReady\":false,\"say\":\"还有没数到的，找一找。\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[\"tulip1=1\",\"tulip2=2\"],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:help-1.9s {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\",\"tulip2\",\"tulip3\"],\"helping\":true,\"helpReady\":false,\"say\":\"三\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[\"tulip1=1\",\"tulip2=2\",\"tulip3=3\"],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:wait ok 1.9s /^数到/.test(__lesson.st.say || '')",
+      "warn: T:total {\"phase\":\"say\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\",\"tulip2\",\"tulip3\",\"tulip4\",\"tulip5\"],\"helping\":false,\"helpReady\":false,\"say\":\"数到 5，一共 5 朵！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[\"tulip1=1\",\"tulip2=2\",\"tulip3=3\",\"tulip4=4\",\"tulip5=5\"],\"marks\":[],\"helpBtn\":false}"
+    ]
+  },
+  {
+    "name": "count-place",
+    "ms": 22110,
+    "url": "http://127.0.0.1:5190/#/sample?count=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:wait ok 0.8s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:wait ok 0.1s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:task {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[],\"helping\":false,\"helpReady\":false,\"say\":\"花坛里的郁金香，我们一朵一朵点着数！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[],\"helpBtn\":false}",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:wait ok 2.6s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:page2 {\"phase\":\"task\",\"si\":1,\"k\":0,\"task\":\"count\",\"counted\":[],\"helping\":false,\"helpReady\":false,\"say\":\"我们只数玩具，水果不数哦。\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:fruit {\"phase\":\"task\",\"si\":1,\"k\":0,\"task\":\"count\",\"counted\":[],\"helping\":false,\"helpReady\":true,\"say\":\"不是这个哦。只数玩具，水果不数。\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[],\"helpBtn\":true}",
+      "warn: T:wait ok 0.1s /^数到/.test(__lesson.st.say || '')",
+      "warn: T:total {\"phase\":\"say\",\"si\":1,\"k\":0,\"task\":\"count\",\"counted\":[\"toy1\",\"toy2\",\"toy3\"],\"helping\":false,\"helpReady\":true,\"say\":\"数到 3，一共 3 个！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[\"toy1=1\",\"toy2=2\",\"toy3=3\"],\"marks\":[],\"helpBtn\":true}"
+    ]
+  },
+  {
+    "name": "count-help-rows",
+    "ms": 128176,
+    "url": "http://127.0.0.1:5190/#/sample?count=1&stage=1&n=20",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:wait ok 6.1s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:wait ok 0.1s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:task {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[],\"helping\":false,\"helpReady\":false,\"say\":\"花坛里的郁金香，我们一朵一朵点着数！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:still {\"secs\":0.2,\"d\":0,\"cam\":[30,47,0,1.4,2.2,-4.2]}",
+      "warn: T:cam-before [30,47,0,1.4,2.2,-4.2]",
+      "warn: T:things [\"tulip1\",\"tulip2\",\"tulip3\",\"tulip4\",\"tulip5\",\"tulip6\",\"tulip7\",\"tulip8\",\"tulip9\",\"tulip10\",\"tulip11\",\"tulip12\",\"tulip13\",\"tulip14\",\"tulip15\",\"tulip16\",\"tulip17\",\"tulip18\",\"tulip19\",\"tulip20\"]",
+      "warn: T:wait ok 7.4s document.querySelector('button.help')",
+      "warn: T:help-ready {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\",\"tulip2\"],\"helping\":false,\"helpReady\":true,\"say\":\"还有没数到的，找一找。\",\"note\":\"\",\"remind\":\"还有没数到的，找一找。\",\"tapped\":\"\",\"words\":[],\"marks\":[\"tulip1=1@\",\"tulip2=2@\"],\"helpBtn\":true}",
+      "warn: T:seq {\"n\":20,\"order\":\"1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20\",\"newOrder\":\"3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20\",\"times\":[1041,2041,3041,4041,5041,6041,7041,8044,9043,10041,11046,12042,13044,14041,15041,16041,17041,18041],\"diffs\":[1000,1000,1000,1000,1000,1000,1003,999,998,1005,996,1002,997,1000,1000,1000,1000],\"minGap\":996,\"maxGap\":1005,\"btnGoneAt\":41,\"btnBack\":0,\"leftSaid\":0,\"end\":\"数到 20，一共 20 朵！\",\"endMs\":18841,\"words\":[[18841,\"数到 20，一共 20 朵！\"]]}",
+      "warn: T:cam-total [30,47,0,1.4,2.2,-4.2]",
+      "warn: T:fg-count-help-rows {\"k\":\"count-help-rows\",\"vw\":1180,\"vh\":820,\"cam\":[30,47,0,1.4,2.2,-4.2],\"words\":[{\"id\":\"tulip1\",\"t\":\"1\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[]},{\"id\":\"tulip2\",\"t\":\"2\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[]},{\"id\":\"tulip3\",\"t\":\"3\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[]},{\"id\":\"tulip4\",\"t\":\"4\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[]},{\"id\":\"tulip5\",\"t\":\"5\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[]},{\"id\":\"tulip6\",\"t\":\"6\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[]},{\"id\":\"tulip7\",\"t\":\"7\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[]},{\"id\":\"tulip8\",\"t\":\"8\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":14,\"h\":14,\"hits\":[]},{\"id\":\"tulip9\",\"t\":\"9\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":14,\"h\":14,\"hits\":[]},{\"id\":\"tulip10\",\"t\":\"10\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":20,\"h\":14,\"hits\":[]},{\"id\":\"tulip11\",\"t\":\"11\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":20,\"h\":14,\"hits\":[]},{\"id\":\"tulip12\",\"t\":\"12\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":20,\"h\":14,\"hits\":[]},{\"id\":\"tulip13\",\"t\":\"13\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":20,\"h\":14,\"hits\":[]},{\"id\":\"tulip14\",\"t\":\"14\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":20,\"h\":14,\"hits\":[]},{\"id\":\"tulip15\",\"t\":\"15\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":20,\"h\":14,\"hits\":[]},{\"id\":\"tulip16\",\"t\":\"16\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":20,\"h\":14,\"hits\":[]},{\"id\":\"tulip17\",\"t\":\"17\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":20,\"h\":14,\"hits\":[]},{\"id\":\"tulip18\",\"t\":\"18\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":20,\"h\":14,\"hits\":[]},{\"id\":\"tulip19\",\"t\":\"19\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":20,\"h\":14,\"hits\":[]},{\"id\":\"tulip20\",\"t\":\"20\",\"num\":true,\"hi\":true,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":20,\"h\":14,\"hits\":[]}],\"gapRange\":[8,8],\"dxMax\":0,\"wordHits\":[],\"hands\":[],\"rows\":[{\"ids\":\"tulip1,tulip2,tulip3,tulip4,tulip5,tulip6,tulip7,tulip8,tulip9,tulip10\",\"n\":10,\"foot\":547.9,\"top\":476.3,\"dMin\":59.8,\"dMax\":62.9},{\"ids\":\"tulip11,tulip12,tulip13,tulip14,tulip15,tulip16,tulip17,tulip18,tulip19,tulip20\",\"n\":10,\"foot\":645.2,\"top\":584.3,\"dMin\":60.3,\"dMax\":62.9}],\"rowGap\":36.4,\"footLimit\":696,\"frontFoot\":645.2,\"ui\":\"lesson-ui compact down\",\"parts\":{\".float-say\":[[454,749,726,804],\"block\",\"1\"],\".bar\":[[948,12,1166,76],\"flex\",\"1\"],\".bar .say\":[[0,0,0,0],\"none\",\"1\"],\".task\":[[0,0,0,0],\"none\",\"1\"],\".hud\":[[14,12,319,56],\"flex\",\"1\"]},\"underUi\":[],\"fades\":[],\"occ\":{\"id\":\"tulip11\",\"box\":[257.40000000000003,584.3,306.8,626.5],\"by\":[]}}",
+      "warn: T:cam-after [30,47,0,1.4,2.2,-4.2]"
+    ]
+  },
+  {
+    "name": "count-help-slow",
+    "ms": 24855,
+    "url": "http://127.0.0.1:5190/#/sample?count=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:wait ok 0.8s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:wait ok 0.1s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:task {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[],\"helping\":false,\"helpReady\":false,\"say\":\"花坛里的郁金香，我们一朵一朵点着数！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:wait ok 7.6s document.querySelector('button.help')",
+      "warn: T:help-ready {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\"],\"helping\":false,\"helpReady\":true,\"say\":\"还有没数到的，找一找。\",\"note\":\"\",\"remind\":\"还有没数到的，找一找。\",\"tapped\":\"\",\"words\":[\"tulip1=1\"],\"marks\":[],\"helpBtn\":true}",
+      "warn: T:pill-before {\"pts\":[\"DIV.task\",\"DIV.stage\",\"DIV.pop-player\",\"DIV.\"],\"task\":[1051,88,1166,152,\"1\"],\"help\":[1067,98,1150,142,\"1\"],\"helpReady\":true,\"helping\":false}",
+      "warn: T:seq {\"n\":5,\"order\":\"1,2,3,4,5\",\"newOrder\":\"2,3,4,5\",\"times\":[1042,2041,3041,4041],\"diffs\":[999,1000,1000],\"minGap\":999,\"maxGap\":1000,\"btnGoneAt\":41,\"btnBack\":0,\"leftSaid\":0,\"end\":\"数到 5，一共 5 朵！\",\"endMs\":4841,\"words\":[[4841,\"数到 5，一共 5 朵！\"]]}",
+      "warn: T:total {\"phase\":\"say\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\",\"tulip2\",\"tulip3\",\"tulip4\",\"tulip5\"],\"helping\":false,\"helpReady\":false,\"say\":\"数到 5，一共 5 朵！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[\"tulip1=1\",\"tulip2=2\",\"tulip3=3\",\"tulip4=4\",\"tulip5=5\"],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:pill-after {\"pts\":[\"DIV.stage\",\"DIV.pop-player\",\"DIV.\",\"BODY.\"],\"task\":[0,0,0,0,\"1\"],\"help\":null,\"helpReady\":false,\"helping\":false}"
+    ]
+  },
+  {
+    "name": "count-done",
+    "ms": 31629,
+    "url": "http://127.0.0.1:5190/#/sample?count=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:wait ok 0.8s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:wait ok 0.1s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:task {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[],\"helping\":false,\"helpReady\":false,\"say\":\"花坛里的郁金香，我们一朵一朵点着数！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:total-ms {\"ms\":850,\"say\":\"数到 5，一共 5 朵！\"}",
+      "warn: T:total {\"phase\":\"say\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\",\"tulip2\",\"tulip3\",\"tulip4\",\"tulip5\"],\"helping\":false,\"helpReady\":false,\"say\":\"数到 5，一共 5 朵！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[\"tulip1=1\",\"tulip2=2\",\"tulip3=3\",\"tulip4=4\",\"tulip5=5\"],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:wait ok 2.4s __lesson.st.phase === 'end' || __lesson.st.k > 1 || __lesson.st.si > 0",
+      "warn: T:after-total {\"phase\":\"say\",\"si\":0,\"k\":2,\"task\":null,\"counted\":[\"tulip1\",\"tulip2\",\"tulip3\",\"tulip4\",\"tulip5\"],\"helping\":false,\"helpReady\":false,\"say\":\"数到 5，一共 5 朵！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[\"tulip1=1\",\"tulip2=2\",\"tulip3=3\",\"tulip4=4\",\"tulip5=5\"],\"marks\":[],\"helpBtn\":false}",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:wait ok 2.6s __lesson.st.si === 1 && __lesson.st.phase === 'task' && __lesson.st.task && __lesson",
+      "warn: T:page2 {\"phase\":\"task\",\"si\":1,\"k\":0,\"task\":\"count\",\"counted\":[],\"helping\":false,\"helpReady\":false,\"say\":\"我们只数玩具，水果不数哦。\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:wait ok 0.2s /^数到/.test(__lesson.st.say || '')",
+      "warn: T:total2 {\"phase\":\"say\",\"si\":1,\"k\":0,\"task\":\"count\",\"counted\":[\"toy1\",\"toy2\",\"toy3\"],\"helping\":false,\"helpReady\":false,\"say\":\"数到 3，一共 3 个！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[\"toy1=1\",\"toy2=2\",\"toy3=3\"],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:wait ok 2.7s /徽章/.test(__lesson.st.say || '')",
+      "warn: T:badge {\"phase\":\"say\",\"si\":1,\"k\":1,\"task\":null,\"counted\":[\"toy1\",\"toy2\",\"toy3\"],\"helping\":false,\"helpReady\":false,\"say\":\"数完啦，送你一枚徽章！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[\"toy1=1\",\"toy2=2\",\"toy3=3\"],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:badge-dom []"
+    ]
+  },
+  {
+    "name": "count-mark-in",
+    "ms": 121288,
+    "url": "http://127.0.0.1:5190/#/sample?count=1&stage=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:wait ok 6.1s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:wait ok 0.1s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:task {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[],\"helping\":false,\"helpReady\":false,\"say\":\"花坛里的郁金香，我们一朵一朵点着数！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:still {\"secs\":0.2,\"d\":0,\"cam\":[30,47,0,1.4,2.2,-4.2]}",
+      "warn: T:mark-in-1 {\"r\":[334,651,347,665],\"bottomCenter\":[340,665],\"anchor\":[340,665],\"boxX\":340,\"boxTop8\":665,\"scale\":\"0.4\",\"anim\":[0]}",
+      "warn: T:mark-in-2 {\"r\":[330,632,344,646],\"bottomCenter\":[337,646],\"anchor\":[337,646],\"boxX\":337,\"boxTop8\":646,\"scale\":\"0.4\",\"anim\":[0]}",
+      "warn: T:mark-in-3 {\"r\":[317,596,351,630],\"bottomCenter\":[334,630],\"anchor\":[334,630],\"boxX\":334,\"boxTop8\":630,\"scale\":\"none\",\"anim\":[]}"
+    ]
+  },
+  {
+    "name": "count-lecture-rows",
+    "ms": 146025,
+    "url": "http://127.0.0.1:5190/#/",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:wait ok 6.2s __lesson.st.task && __lesson.st.task.type === 'count'",
+      "warn: T:mode lecture",
+      "warn: T:things [\"tulip1\",\"tulip2\",\"tulip3\",\"tulip4\",\"tulip5\",\"tulip6\",\"tulip7\",\"tulip8\",\"tulip9\",\"tulip10\",\"tulip11\",\"tulip12\",\"tulip13\",\"tulip14\",\"tulip15\",\"tulip16\",\"tulip17\",\"tulip18\",\"tulip19\",\"tulip20\"]",
+      "warn: T:seq {\"n\":20,\"order\":\"1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20\",\"newOrder\":\"1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20\",\"times\":[960,1960,2960,3960,4960,5960,6960,7960,8960,9960,10960,11960,12960,13962,14960,15960,16960,17960,18961,19960],\"diffs\":[1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1002,998,1000,1000,1000,1001,999],\"minGap\":998,\"maxGap\":1002,\"btnGoneAt\":null,\"btnBack\":0,\"leftSaid\":0,\"end\":\"数到 20，一共 20 朵！\",\"endMs\":20774,\"words\":[[20774,\"数到 20，一共 20 朵！\"]]}",
+      "warn: T:still {\"secs\":0.2,\"d\":0,\"cam\":[30,47,0,1.4,2.2,-4.2]}",
+      "warn: T:fg-count-lecture-rows {\"k\":\"count-lecture-rows\",\"vw\":1180,\"vh\":820,\"cam\":[30,47,0,1.4,2.2,-4.2],\"words\":[],\"gapRange\":null,\"dxMax\":null,\"wordHits\":[],\"hands\":[],\"rows\":[],\"footLimit\":696,\"frontFoot\":null,\"ui\":\"lesson-ui compact down\",\"parts\":{\".float-say\":[[547,749,633,804],\"block\",\"1\"],\".bar\":[[948,12,1166,76],\"flex\",\"1\"],\".bar .say\":[[0,0,0,0],\"none\",\"1\"],\".hud\":[[14,12,285,56],\"flex\",\"1\"]},\"underUi\":[],\"fades\":[]}",
+      "warn: WARNING: Multiple instances of Three.js being imported."
+    ]
+  },
+  {
+    "name": "count-help-mid",
+    "ms": 39579,
+    "url": "http://127.0.0.1:5190/#/sample?count=1&n=20",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:wait ok 0.8s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:wait ok 0.1s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:task {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[],\"helping\":false,\"helpReady\":false,\"say\":\"花坛里的郁金香，我们一朵一朵点着数！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:things [\"tulip1\",\"tulip2\",\"tulip3\",\"tulip4\",\"tulip5\",\"tulip6\",\"tulip7\",\"tulip8\",\"tulip9\",\"tulip10\",\"tulip11\",\"tulip12\",\"tulip13\",\"tulip14\",\"tulip15\",\"tulip16\",\"tulip17\",\"tulip18\",\"tulip19\",\"tulip20\"]",
+      "warn: T:wait ok 7.3s document.querySelector('button.help')",
+      "warn: T:help-ready {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip5\",\"tulip6\"],\"helping\":false,\"helpReady\":true,\"say\":\"还有没数到的，找一找。\",\"note\":\"\",\"remind\":\"还有没数到的，找一找。\",\"tapped\":\"\",\"words\":[\"tulip5=1\",\"tulip6=2\"],\"marks\":[],\"helpBtn\":true}",
+      "warn: T:seq {\"n\":20,\"order\":\"5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,1,2,3,4\",\"newOrder\":\"7,8,9,10,11,12,13,14,15,16,17,18,19,20,1,2,3,4\",\"times\":[1041,2041,3040,4041,5041,6041,7041,8041,9040,10041,11043,12058,13040,14041,15040,16043,17043,18040],\"diffs\":[1000,999,1001,1000,1000,1000,1000,999,1001,1002,1015,982,1001,999,1003,1000,997],\"minGap\":982,\"maxGap\":1015,\"btnGoneAt\":41,\"btnBack\":0,\"leftSaid\":0,\"end\":\"数到 20，一共 20 朵！\",\"endMs\":18840,\"words\":[[18840,\"数到 20，一共 20 朵！\"]]}"
+    ]
+  },
+  {
+    "name": "count-help-front",
+    "ms": 143033,
+    "url": "http://127.0.0.1:5190/#/sample?count=1&stage=1&n=20",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:wait ok 6.2s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:wait ok 0.1s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:task {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[],\"helping\":false,\"helpReady\":false,\"say\":\"花坛里的郁金香，我们一朵一朵点着数！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:still {\"secs\":0.2,\"d\":0,\"cam\":[30,47,0,1.4,2.2,-4.2]}",
+      "warn: T:things [\"tulip1\",\"tulip2\",\"tulip3\",\"tulip4\",\"tulip5\",\"tulip6\",\"tulip7\",\"tulip8\",\"tulip9\",\"tulip10\",\"tulip11\",\"tulip12\",\"tulip13\",\"tulip14\",\"tulip15\",\"tulip16\",\"tulip17\",\"tulip18\",\"tulip19\",\"tulip20\"]",
+      "warn: T:wait ok 7.3s document.querySelector('button.help')",
+      "warn: T:help-ready {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip11\",\"tulip12\"],\"helping\":false,\"helpReady\":true,\"say\":\"还有没数到的，找一找。\",\"note\":\"\",\"remind\":\"还有没数到的，找一找。\",\"tapped\":\"\",\"words\":[],\"marks\":[\"tulip11=1@\",\"tulip12=2@\"],\"helpBtn\":true}",
+      "warn: T:seq {\"n\":20,\"order\":\"11,12,13,14,15,16,17,18,19,20,1,2,3,4,5,6,7,8,9,10\",\"newOrder\":\"13,14,15,16,17,18,19,20,1,2,3,4,5,6,7,8,9,10\",\"times\":[1041,2041,3041,4041,5041,6041,7041,8041,9041,10041,11041,12041,13041,14041,15041,16041,17041,18041],\"diffs\":[1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000],\"minGap\":1000,\"maxGap\":1000,\"btnGoneAt\":41,\"btnBack\":0,\"leftSaid\":0,\"end\":\"数到 20，一共 20 朵！\",\"endMs\":18841,\"words\":[[18841,\"数到 20，一共 20 朵！\"]]}",
+      "warn: T:fg-count-help-front {\"k\":\"count-help-front\",\"vw\":1180,\"vh\":820,\"cam\":[30,47,0,1.4,2.2,-4.2],\"words\":[{\"id\":\"tulip11\",\"t\":\"1\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[\"tulip1\"]},{\"id\":\"tulip12\",\"t\":\"2\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[\"tulip2\"]},{\"id\":\"tulip13\",\"t\":\"3\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[\"tulip3\"]},{\"id\":\"tulip14\",\"t\":\"4\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[\"tulip4\"]},{\"id\":\"tulip15\",\"t\":\"5\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[\"tulip5\"]},{\"id\":\"tulip16\",\"t\":\"6\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[\"tulip6\"]},{\"id\":\"tulip17\",\"t\":\"7\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[\"tulip7\"]},{\"id\":\"tulip18\",\"t\":\"8\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[\"tulip8\"]},{\"id\":\"tulip19\",\"t\":\"9\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":14,\"h\":14,\"hits\":[]},{\"id\":\"tulip20\",\"t\":\"10\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":20,\"h\":14,\"hits\":[\"tulip10\"]},{\"id\":\"tulip1\",\"t\":\"11\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":20,\"h\":14,\"hits\":[]},{\"id\":\"tulip2\",\"t\":\"12\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":20,\"h\":14,\"hits\":[]},{\"id\":\"tulip3\",\"t\":\"13\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":20,\"h\":14,\"hits\":[]},{\"id\":\"tulip4\",\"t\":\"14\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":20,\"h\":14,\"hits\":[]},{\"id\":\"tulip5\",\"t\":\"15\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":20,\"h\":14,\"hits\":[]},{\"id\":\"tulip6\",\"t\":\"16\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":20,\"h\":14,\"hits\":[]},{\"id\":\"tulip7\",\"t\":\"17\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":20,\"h\":14,\"hits\":[]},{\"id\":\"tulip8\",\"t\":\"18\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":20,\"h\":14,\"hits\":[]},{\"id\":\"tulip9\",\"t\":\"19\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":20,\"h\":14,\"hits\":[]},{\"id\":\"tulip10\",\"t\":\"20\",\"num\":true,\"hi\":true,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":20,\"h\":14,\"hits\":[]}],\"gapRange\":[8,8],\"dxMax\":0,\"wordHits\":[\"1:tulip1\",\"2:tulip2\",\"3:tulip3\",\"4:tulip4\",\"5:tulip5\",\"6:tulip6\",\"7:tulip7\",\"8:tulip8\",\"10:tulip10\"],\"hands\":[],\"rows\":[{\"ids\":\"tulip1,tulip2,tulip3,tulip4,tulip5,tulip6,tulip7,tulip8,tulip9,tulip10\",\"n\":10,\"foot\":566.7,\"top\":504.9,\"dMin\":57.4,\"dMax\":60.5},{\"ids\":\"tulip11,tulip12,tulip13,tulip14,tulip15,tulip16,tulip17,tulip18,tulip19,tulip20\",\"n\":10,\"foot\":626.8,\"top\":558.1,\"dMin\":61.5,\"dMax\":65.1}],\"rowGap\":-8.6,\"footLimit\":696,\"frontFoot\":626.8,\"ui\":\"lesson-ui compact down\",\"parts\":{\".float-say\":[[454,749,726,804],\"block\",\"1\"],\".bar\":[[948,12,1166,76],\"flex\",\"1\"],\".bar .say\":[[0,0,0,0],\"none\",\"1\"],\".task\":[[0,0,0,0],\"none\",\"1\"],\".hud\":[[14,12,319,56],\"flex\",\"1\"]},\"underUi\":[],\"fades\":[]}"
+    ]
+  },
+  {
+    "name": "find-2d-sim",
+    "ms": 12031,
+    "url": "http://127.0.0.1:5190/#/sample?count=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:wait ok 0.8s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:wait ok 0.1s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:task {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[],\"helping\":false,\"helpReady\":false,\"say\":\"花坛里的郁金香，我们一朵一朵点着数！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:find2d set",
+      "warn: T:geo-find-2d {\"k\":\"find-2d\",\"vw\":1180,\"vh\":820,\"words\":[{\"id\":\"tulip3\",\"t\":\"郁金香\",\"num\":false,\"r\":[764,371,885,415],\"dx\":null,\"gap\":4,\"hits\":[],\"g\":{\"fs\":\"34px\",\"fw\":\"900\",\"gh\":30.7,\"sx\":0.902,\"sy\":0.904,\"w\":134,\"h\":49,\"bg\":\"rgb(255, 250, 240)\",\"hi\":false}},{\"id\":\"apple1\",\"t\":\"苹果\",\"num\":false,\"r\":[1024,449,1116,494],\"dx\":null,\"gap\":4,\"hits\":[],\"g\":{\"fs\":\"34px\",\"fw\":\"900\",\"gh\":31.4,\"sx\":0.922,\"sy\":0.924,\"w\":100,\"h\":49,\"bg\":\"rgb(255, 250, 240)\",\"hi\":false}}],\"numGapMin\":null,\"headGap\":[],\"hands\":[],\"ui\":{\"cls\":\"lesson-ui compact down\",\"r\":[948,12,1166,76]},\"parts\":{\".bar\":{\"r\":[948,12,1166,76],\"cls\":\"bar\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"},\".bar .say\":{\"r\":[0,0,0,0],\"cls\":\"say\",\"disp\":\"none\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"},\".cap.say\":{\"r\":[57,597,549,693],\"cls\":\"cap say\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"},\".cap.todo\":{\"r\":[636,621,1123,693],\"cls\":\"cap todo\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"},\".task\":{\"r\":[0,0,0,0],\"cls\":\"task bare\",\"disp\":\"none\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"18px\",\"fw\":\"400\"},\".hud\":{\"r\":[14,12,319,56],\"cls\":\"hud\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"},\".ctrl\":{\"r\":[956,18,1158,70],\"cls\":\"ctrl\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"}},\"hudHit\":false}"
+    ]
+  },
+  {
+    "name": "find-3d",
+    "ms": 95685,
+    "url": "http://127.0.0.1:5190/#/sample?stage=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:find-skip {\"k\":1,\"phase\":\"say\"}",
+      "warn: T:wait ok 5.6s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'find'",
+      "warn: T:find-task {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"find\",\"counted\":[],\"helping\":false,\"helpReady\":true,\"say\":\"国旗在哪里？点一点它。\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[],\"helpBtn\":true}",
+      "warn: T:geo-find-wrong {\"k\":\"find-wrong\",\"vw\":1180,\"vh\":820,\"words\":[],\"numGapMin\":null,\"headGap\":[],\"hands\":[],\"rows\":[{\"ids\":[\"place.tree\"],\"foot\":323.6,\"top\":323.6,\"x\":[80.5,80.5],\"hw\":146.2,\"dMin\":null,\"dMax\":null},{\"ids\":[\"place.flag\"],\"foot\":349.2,\"top\":349.2,\"x\":[699.6,699.6],\"hw\":125.6,\"dMin\":null,\"dMax\":null},{\"ids\":[\"place.flowers\"],\"foot\":450.5,\"top\":450.5,\"x\":[1030.5,1030.5],\"hw\":80.4,\"dMin\":null,\"dMax\":null},{\"ids\":[\"xiaoming\"],\"foot\":527.3,\"top\":375.9,\"x\":[561.4,561.4],\"hw\":45.6,\"dMin\":null,\"dMax\":null},{\"ids\":[\"place.lamp\"],\"foot\":582,\"top\":582,\"x\":[119.7,119.7],\"hw\":38.2,\"dMin\":null,\"dMax\":null},{\"ids\":[\"place.bench\"],\"foot\":711.4,\"top\":711.4,\"x\":[-34.6,-34.6],\"hw\":87.1,\"dMin\":null,\"dMax\":null},{\"ids\":[\"xiaohong\",\"xiaoxing\"],\"foot\":754.7,\"top\":609.6,\"x\":[564.5,729.3],\"hw\":51.6,\"dMin\":164.8,\"dMax\":164.8}],\"footLimit\":696,\"belowLimit\":[\"place.bench\",\"xiaohong\",\"xiaoxing\"],\"ui\":{\"cls\":\"lesson-ui down\",\"r\":[0,660,1180,808]},\"parts\":{\".bar\":{\"r\":[130,736,1050,808],\"cls\":\"bar\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"},\".bar .say\":{\"r\":[146,754,824,790],\"cls\":\"say\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"},\".task\":{\"r\":[456,681,724,743],\"cls\":\"task pop-enter-from pop-enter-active\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"0\",\"fs\":\"18px\",\"fw\":\"400\"},\".task .help\":{\"r\":[629,691,709,733],\"cls\":\"paper-btn ghost help\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"17px\",\"fw\":\"800\"},\".hud\":{\"r\":[14,12,370,56],\"cls\":\"hud\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"},\".ctrl\":{\"r\":[836,746,1038,798],\"cls\":\"ctrl\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"}},\"underSub\":[\"xiaohong\"],\"hudHit\":false}",
+      "warn: T:geo-find-flag {\"k\":\"find-flag\",\"vw\":1180,\"vh\":820,\"words\":[],\"numGapMin\":null,\"headGap\":[],\"hands\":[],\"rows\":[{\"ids\":[\"place.tree\"],\"foot\":323.5,\"top\":323.5,\"x\":[80.6,80.6],\"hw\":146.2,\"dMin\":null,\"dMax\":null},{\"ids\":[\"place.flag\"],\"foot\":349.1,\"top\":349.1,\"x\":[699.7,699.7],\"hw\":125.6,\"dMin\":null,\"dMax\":null},{\"ids\":[\"place.flowers\"],\"foot\":450.5,\"top\":450.5,\"x\":[1030.5,1030.5],\"hw\":80.4,\"dMin\":null,\"dMax\":null},{\"ids\":[\"xiaoming\"],\"foot\":527.3,\"top\":375.9,\"x\":[561.4,561.4],\"hw\":45.6,\"dMin\":null,\"dMax\":null},{\"ids\":[\"place.lamp\"],\"foot\":582,\"top\":582,\"x\":[119.7,119.7],\"hw\":38.2,\"dMin\":null,\"dMax\":null},{\"ids\":[\"place.bench\"],\"foot\":711.4,\"top\":711.4,\"x\":[-34.6,-34.6],\"hw\":87.1,\"dMin\":null,\"dMax\":null},{\"ids\":[\"xiaohong\",\"xiaoxing\"],\"foot\":754.7,\"top\":609.6,\"x\":[564.4,729.3],\"hw\":51.6,\"dMin\":164.9,\"dMax\":164.9}],\"footLimit\":696,\"belowLimit\":[\"place.bench\",\"xiaohong\",\"xiaoxing\"],\"ui\":{\"cls\":\"lesson-ui down\",\"r\":[0,660,1180,808]},\"parts\":{\".bar\":{\"r\":[130,736,1050,808],\"cls\":\"bar\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"},\".bar .say\":{\"r\":[146,754,824,790],\"cls\":\"say\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"},\".task\":{\"r\":[456,681,724,743],\"cls\":\"task pop-enter-from pop-enter-active\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"0\",\"fs\":\"18px\",\"fw\":\"400\"},\".task .help\":{\"r\":[629,691,709,733],\"cls\":\"paper-btn ghost help\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"17px\",\"fw\":\"800\"},\".hud\":{\"r\":[14,12,370,56],\"cls\":\"hud\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"},\".ctrl\":{\"r\":[836,746,1038,798],\"cls\":\"ctrl\",\"disp\":\"flex\",\"vis\":\"visible\",\"op\":\"1\",\"fs\":\"16px\",\"fw\":\"400\"}},\"underSub\":[\"xiaohong\"],\"hudHit\":false}",
+      "warn: T:find-flag {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"find\",\"counted\":[],\"helping\":false,\"helpReady\":true,\"say\":\"国旗在哪里？点一点它。\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"place.flag\",\"words\":[],\"marks\":[],\"helpBtn\":true}"
+    ]
+  },
+  {
+    "name": "count-3d-20-1024",
+    "ms": 169632,
+    "url": "http://127.0.0.1:5190/#/sample?count=1&stage=1&n=20",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:wait ok 6.2s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:wait ok 0.1s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'count",
+      "warn: T:task {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[],\"helping\":false,\"helpReady\":false,\"say\":\"花坛里的郁金香，我们一朵一朵点着数！\",\"note\":\"\",\"remind\":\"\",\"tapped\":\"\",\"words\":[],\"marks\":[],\"helpBtn\":false}",
+      "warn: T:half {\"phase\":\"task\",\"si\":0,\"k\":1,\"task\":\"count\",\"counted\":[\"tulip1\",\"tulip2\",\"tulip3\",\"tulip4\",\"tulip5\",\"tulip6\",\"tulip7\",\"tulip8\",\"tulip9\",\"tulip10\"],\"helping\":false,\"helpReady\":true,\"say\":\"还有没数到的，找一找。\",\"note\":\"\",\"remind\":\"还有没数到的，找一找。\",\"tapped\":\"\",\"words\":[],\"marks\":[\"tulip1=1@\",\"tulip2=2@\",\"tulip3=3@\",\"tulip4=4@\",\"tulip5=5@\",\"tulip6=6@\",\"tulip7=7@\",\"tulip8=8@\",\"tulip9=9@\",\"tulip10=10@\"],\"helpBtn\":true}",
+      "warn: T:still {\"secs\":0.2,\"d\":0,\"cam\":[30,47,0,1.4,2.2,-4.2]}",
+      "warn: T:fg-count-3d-20-1024 {\"k\":\"count-3d-20-1024\",\"vw\":1024,\"vh\":768,\"cam\":[30,47,0,1.4,2.2,-4.2],\"words\":[{\"id\":\"tulip1\",\"t\":\"1\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[]},{\"id\":\"tulip2\",\"t\":\"2\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[]},{\"id\":\"tulip3\",\"t\":\"3\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[]},{\"id\":\"tulip4\",\"t\":\"4\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[]},{\"id\":\"tulip5\",\"t\":\"5\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[]},{\"id\":\"tulip6\",\"t\":\"6\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[]},{\"id\":\"tulip7\",\"t\":\"7\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":34,\"h\":34,\"hits\":[]},{\"id\":\"tulip8\",\"t\":\"8\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":14,\"h\":14,\"hits\":[]},{\"id\":\"tulip9\",\"t\":\"9\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":14,\"h\":14,\"hits\":[]},{\"id\":\"tulip10\",\"t\":\"10\",\"num\":true,\"hi\":false,\"gap\":8,\"dx\":0,\"anchorVsBox\":[0,0],\"bottomVsAnchor\":[0,0],\"w\":20,\"h\":14,\"hits\":[]}],\"gapRange\":[8,8],\"dxMax\":0,\"wordHits\":[],\"hands\":[{\"id\":\"tulip11\",\"dir\":\"up\",\"hand\":\"👇\",\"vis\":\"visible\",\"r\":[204,522,254,566],\"box\":{\"x\":227.3,\"top\":565.6,\"foot\":604,\"hw\":22.9},\"tip\":-0.4,\"hits\":[]}],\"rows\":[{\"ids\":\"tulip1,tulip2,tulip3,tulip4,tulip5,tulip6,tulip7,tulip8,tulip9,tulip10\",\"n\":10,\"foot\":513.2,\"top\":453.9,\"dMin\":55.9,\"dMax\":57.4},{\"ids\":\"tulip11,tulip12,tulip13,tulip14,tulip15,tulip16,tulip17,tulip18,tulip19,tulip20\",\"n\":10,\"foot\":622.9,\"top\":565.6,\"dMin\":57.2,\"dMax\":61.3}],\"rowGap\":52.4,\"footLimit\":644,\"frontFoot\":622.9,\"ui\":\"lesson-ui compact down\",\"parts\":{\".float-say\":[[368,661,656,752],\"block\",\"1\"],\".bar\":[[792,12,1010,76],\"flex\",\"1\"],\".bar .say\":[[0,0,0,0],\"none\",\"1\"],\".task\":[[895,88,1010,152],\"flex\",\"1\"],\".hud\":[[14,12,319,56],\"flex\",\"1\"]},\"underUi\":[],\"fades\":[],\"occ\":{\"id\":\"tulip11\",\"box\":[204.4,565.6,250.20000000000002,604],\"by\":[]}}",
+      "warn: T:hand-frames [[\"tulip11\",\"down\",537,577,577,621],[\"tulip11\",\"down\",525,566,573,617],[\"tulip11\",\"down\",520,561,568,612],[\"tulip11\",\"down\",521,562,564,608],[\"tulip11\",\"down\",528,569,575,619],[\"tulip11\",\"down\",542,582,588,632],[\"tulip11\",\"down\",559,598,605,649],[\"tulip11\",\"down\",579,616,617,661]]"
+    ]
+  },
+  {
+    "name": "pet-shelf",
+    "ms": 40700,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:pet-shelf {\"at\":[3.6,-3.2],\"inRoom\":true,\"art\":false,\"route\":0,\"end\":null,\"ok\":false,\"okEnd\":null,\"body\":[927,440,1021,554],\"margin\":[927,440,159,266],\"face\":[932,423,1015,496],\"ord\":{\"ro\":[0],\"sortZ\":[-0.7561,-0.756101,-0.756098]},\"act\":\"\",\"settleOff\":true,\"bubble\":\"欢迎来到小书屋！点房子进屋学习，在院子里可以和我玩。\"}"
+    ]
+  },
+  {
+    "name": "pet-desk-side",
+    "ms": 40653,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:pet-desk-side {\"at\":[-0.8,-3.6],\"inRoom\":true,\"art\":false,\"route\":0,\"end\":null,\"ok\":false,\"okEnd\":null,\"body\":[740,315,834,429],\"margin\":[740,315,346,391],\"face\":[746,297,828,370],\"ord\":{\"ro\":[0],\"sortZ\":[-0.75608,-0.756081,-0.756078]},\"act\":\"\",\"settleOff\":true,\"bubble\":\"欢迎来到小书屋！点房子进屋学习，在院子里可以和我玩。\"}"
+    ]
+  },
+  {
+    "name": "pet3d-bubble-short",
+    "ms": 57437,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:long {\"text\":\"今天我们一起去故事馆听一个新故事吧，听完还能拿徽章哦！\",\"docked\":false,\"op\":\"0\",\"bubble\":[646.3,433.9,903.7,504.1],\"tailBox\":[646.3,433.9,647.2,434.8],\"tailDisp\":\"block\",\"rawPts\":\"284.0,31.0 284.0,47.0 294.0,39.0\",\"tailPts\":[[901.9,464.5],[901.9,478.9],[910.9,471.7]],\"face\":{\"l\":932.5,\"t\":422.4,\"r\":1014.9,\"b\":495.8,\"top\":422.4}}",
+      "warn: T:short-0.3s {\"text\":\"你好呀！\",\"docked\":false,\"op\":\"0\",\"bubble\":[817.3,446.5,912.7,492.5],\"tailBox\":[817.3,446.5,818.2,447.5],\"tailDisp\":\"block\",\"rawPts\":\"104.0,17.5 104.0,33.5 114.0,25.5\",\"tailPts\":[[910.9,465],[910.9,479.4],[919.9,472.2]],\"face\":{\"l\":932.5,\"t\":422.4,\"r\":1014.9,\"b\":495.8,\"top\":422.4}}",
+      "warn: T:short {\"text\":\"你好呀！\",\"docked\":false,\"op\":\"1\",\"bubble\":[812,434,918,485],\"tailBox\":[812,434,813,435],\"tailDisp\":\"block\",\"rawPts\":\"104.0,17.5 104.0,33.5 114.0,25.5\",\"tailPts\":[[916,454.5],[916,470.5],[926,462.5]],\"face\":{\"l\":932.5,\"t\":422.2,\"r\":1014.9,\"b\":495.8,\"top\":422.2}}",
+      "warn: T:pet3d-bubble-short {\"at\":[3.6,-3.2],\"inRoom\":true,\"art\":false,\"route\":0,\"end\":null,\"ok\":false,\"okEnd\":null,\"body\":[927,440,1021,554],\"margin\":[927,440,159,266],\"face\":[932,422,1015,496],\"ord\":{\"ro\":[0],\"sortZ\":[-0.754089,-0.75409,-0.754087]},\"act\":\"\",\"settleOff\":true,\"bubble\":\"你好呀！\"}",
+      "warn: T:final {\"text\":\"你好呀！\",\"docked\":false,\"op\":\"1\",\"bubble\":[812,434,918,485],\"tailBox\":[812,434,813,435],\"tailDisp\":\"block\",\"rawPts\":\"104.0,17.5 104.0,33.5 114.0,25.5\",\"tailPts\":[[916,454.5],[916,470.5],[926,462.5]],\"face\":{\"l\":932.5,\"t\":422.2,\"r\":1014.9,\"b\":495.8,\"top\":422.2}}"
+    ]
+  },
+  {
+    "name": "settle-menu",
+    "ms": 44964,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:menu-rect [14,356,394,806]",
+      "warn: T:menu-spot {\"x\":-4.4,\"z\":3,\"cover\":1}",
+      "warn: T:before-tap {\"at\":[-4.4,3],\"inRoom\":true,\"art\":false,\"route\":0,\"end\":null,\"ok\":false,\"okEnd\":null,\"body\":[263,393,357,507],\"margin\":[263,393,823,313],\"face\":[534,566,567,576],\"ord\":{\"ro\":[0],\"sortZ\":[-0.758758,-0.758759,-0.758756]},\"act\":\"\",\"settleOff\":true,\"bubble\":null}",
+      "warn: T:fresh {\"secs\":2,\"good\":true,\"isPet\":true,\"h\":[310,423],\"f\":[255,372,335,449]}",
+      "warn: T:head-hit {\"p\":[310,423],\"pick\":{\"kind\":\"pet\"},\"lamp\":[361.65821727546387,436.7637128658191]}",
+      "warn: T:ptr {\"ty\":\"pointerdown\",\"x\":310,\"y\":423,\"ms\":22308,\"held\":false,\"menu\":false}",
+      "warn: T:ptr {\"ty\":\"pointerup\",\"x\":310,\"y\":423,\"ms\":22314,\"held\":false,\"menu\":false}",
+      "warn: T:ptr {\"ty\":\"click\",\"x\":310,\"y\":422,\"ms\":22315,\"held\":false,\"menu\":false}",
+      "warn: T:onPet {\"e\":{\"type\":\"tap\",\"part\":\"head\"},\"held\":false,\"ms\":22635}",
+      "warn: T:route-start {\"secs\":0.1,\"last\":\"moved\"}",
+      "warn: T:menu-rect [14,356,394,806]",
+      "warn: T:menu-1s {\"at\":[-4.4,3],\"inRoom\":true,\"art\":false,\"route\":1,\"end\":[-0.4,3],\"ok\":false,\"okEnd\":true,\"body\":[263,393,357,507],\"margin\":[263,393,823,313],\"face\":[255,372,335,449],\"ord\":{\"ro\":[0],\"sortZ\":[-0.729522,-0.729523,-0.72952]},\"act\":\"\",\"settleOff\":true,\"bubble\":null}",
+      "warn: T:menu-diag {\"busy\":true,\"held\":false,\"inside\":false,\"roomBound\":true,\"open\":1,\"menu\":true,\"settle\":false,\"route\":1,\"end\":{\"x\":-0.40000000000000036,\"z\":3}}",
+      "warn: T:settle-menu {\"at\":[-0.4,3],\"inRoom\":true,\"art\":false,\"route\":0,\"end\":null,\"ok\":true,\"okEnd\":null,\"body\":[450,497,544,612],\"margin\":[450,497,636,208],\"face\":[264,372,346,553],\"ord\":{\"ro\":[0],\"sortZ\":[-0.729522,-0.729523,-0.72952]},\"act\":\"\",\"settleOff\":true,\"bubble\":null}"
+    ]
+  },
+  {
+    "name": "settle-menu-near",
+    "ms": 61933,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:menu-rect [14,356,394,806]",
+      "warn: T:menu-spot {\"x\":-4.4,\"z\":3,\"cover\":1}",
+      "warn: T:before-tap {\"at\":[-4.4,3],\"inRoom\":true,\"art\":false,\"route\":0,\"end\":null,\"ok\":false,\"okEnd\":null,\"body\":[263,393,357,507],\"margin\":[263,393,823,313],\"face\":[526,564,580,574],\"ord\":{\"ro\":[0],\"sortZ\":[-0.758758,-0.758759,-0.758756]},\"act\":\"\",\"settleOff\":true,\"bubble\":null}",
+      "warn: T:fresh {\"secs\":6.5,\"good\":true,\"isPet\":true,\"h\":[310,423],\"f\":[269,375,352,449]}",
+      "warn: T:head-hit {\"p\":[310,423],\"pick\":{\"kind\":\"pet\"},\"lamp\":[361.65821727546387,436.7637128658191]}",
+      "warn: T:ptr {\"ty\":\"pointerdown\",\"x\":310,\"y\":423,\"ms\":26453,\"held\":false,\"menu\":false}",
+      "warn: T:ptr {\"ty\":\"pointerup\",\"x\":310,\"y\":423,\"ms\":26464,\"held\":false,\"menu\":false}",
+      "warn: T:ptr {\"ty\":\"click\",\"x\":310,\"y\":422,\"ms\":26465,\"held\":false,\"menu\":false}",
+      "warn: T:onPet {\"e\":{\"type\":\"tap\",\"part\":\"head\"},\"held\":false,\"ms\":26786}",
+      "warn: T:route-start {\"secs\":0.1,\"last\":\"near\"}",
+      "warn: T:menu-rect [14,356,394,806]",
+      "warn: T:menu-1s {\"at\":[-4.4,3],\"inRoom\":true,\"art\":false,\"route\":1,\"end\":[-0.4,3],\"ok\":false,\"okEnd\":false,\"body\":[263,393,357,507],\"margin\":[263,393,823,313],\"face\":[269,375,352,449],\"ord\":{\"ro\":[0],\"sortZ\":[-0.729522,-0.729523,-0.72952]},\"act\":\"\",\"settleOff\":true,\"bubble\":null}",
+      "warn: T:menu-diag {\"busy\":true,\"held\":false,\"inside\":false,\"roomBound\":true,\"open\":1,\"menu\":true,\"settle\":false,\"route\":1,\"end\":{\"x\":-0.40000000000000036,\"z\":3}}",
+      "warn: T:near-last busy",
+      "warn: T:near-walked {\"at\":[-0.4,3],\"inRoom\":true,\"art\":false,\"route\":0,\"end\":null,\"ok\":true,\"okEnd\":null,\"body\":[450,497,544,612],\"margin\":[450,497,636,208],\"face\":[264,375,357,553],\"ord\":{\"ro\":[0],\"sortZ\":[-0.729522,-0.729523,-0.72952]},\"act\":\"\",\"settleOff\":true,\"bubble\":null}",
+      "warn: T:near-real-rules {\"at\":[-0.4,3],\"inRoom\":true,\"art\":false,\"route\":0,\"end\":null,\"ok\":true,\"okEnd\":null,\"body\":[450,497,544,612],\"margin\":[450,497,636,208],\"face\":[264,375,357,553],\"ord\":{\"ro\":[0],\"sortZ\":[-0.729522,-0.729523,-0.72952]},\"act\":\"\",\"settleOff\":true,\"bubble\":null}",
+      "warn: T:close-route {\"secs\":6,\"last\":\"ok\"}",
+      "warn: T:close-walking {\"at\":[-0.4,3],\"inRoom\":true,\"art\":false,\"route\":0,\"end\":null,\"ok\":true,\"okEnd\":null,\"body\":[450,497,544,612],\"margin\":[450,497,636,208],\"face\":[456,480,538,553],\"ord\":{\"ro\":[0],\"sortZ\":[-0.732564,-0.732565,-0.732562]},\"act\":\"\",\"settleOff\":true,\"bubble\":null}",
+      "warn: T:settle-menu-near {\"at\":[-0.4,3],\"inRoom\":true,\"art\":false,\"route\":0,\"end\":null,\"ok\":true,\"okEnd\":null,\"body\":[450,497,544,612],\"margin\":[450,497,636,208],\"face\":[456,480,538,553],\"ord\":{\"ro\":[0],\"sortZ\":[-0.732564,-0.732565,-0.732562]},\"act\":\"\",\"settleOff\":true,\"bubble\":null}"
+    ]
+  },
+  {
+    "name": "settle-menu-close-bad",
+    "ms": 61323,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:menu-rect [14,356,394,806]",
+      "warn: T:menu-spot {\"x\":-4.4,\"z\":3,\"cover\":1}",
+      "warn: T:before-tap {\"at\":[-4.4,3],\"inRoom\":true,\"art\":false,\"route\":0,\"end\":null,\"ok\":false,\"okEnd\":null,\"body\":[263,393,357,507],\"margin\":[263,393,823,313],\"face\":[526,563,580,573],\"ord\":{\"ro\":[0],\"sortZ\":[-0.758758,-0.758759,-0.758756]},\"act\":\"\",\"settleOff\":true,\"bubble\":null}",
+      "warn: T:fresh {\"secs\":6.1,\"good\":true,\"isPet\":true,\"h\":[310,423],\"f\":[269,375,352,449]}",
+      "warn: T:head-hit {\"p\":[310,423],\"pick\":{\"kind\":\"pet\"},\"lamp\":[361.65821727546387,436.7637128658191]}",
+      "warn: T:ptr {\"ty\":\"pointerdown\",\"x\":310,\"y\":423,\"ms\":30443,\"held\":false,\"menu\":false}",
+      "warn: T:ptr {\"ty\":\"pointerup\",\"x\":310,\"y\":423,\"ms\":30453,\"held\":false,\"menu\":false}",
+      "warn: T:ptr {\"ty\":\"click\",\"x\":310,\"y\":422,\"ms\":30457,\"held\":false,\"menu\":false}",
+      "warn: T:onPet {\"e\":{\"type\":\"tap\",\"part\":\"head\"},\"held\":false,\"ms\":30777}",
+      "warn: T:route-start {\"secs\":0.1,\"last\":\"moved\"}",
+      "warn: T:menu-rect [14,356,394,806]",
+      "warn: T:menu-1s {\"at\":[-4.4,3],\"inRoom\":true,\"art\":false,\"route\":1,\"end\":[-0.4,3],\"ok\":false,\"okEnd\":true,\"body\":[263,393,357,507],\"margin\":[263,393,823,313],\"face\":[269,375,352,449],\"ord\":{\"ro\":[0],\"sortZ\":[-0.729522,-0.729523,-0.72952]},\"act\":\"\",\"settleOff\":true,\"bubble\":null}",
+      "warn: T:menu-diag {\"busy\":true,\"held\":false,\"inside\":false,\"roomBound\":true,\"open\":1,\"menu\":true,\"settle\":false,\"route\":1,\"end\":{\"x\":-0.40000000000000036,\"z\":3}}",
+      "warn: T:bad-under-open-menu {\"at\":[1.6,2.4],\"inRoom\":true,\"art\":false,\"route\":0,\"end\":null,\"ok\":false,\"okEnd\":null,\"body\":[572,534,666,648],\"margin\":[572,534,514,172],\"face\":[577,516,660,590],\"ord\":{\"ro\":[0],\"sortZ\":[-0.729522,-0.729523,-0.72952]},\"act\":\"\",\"settleOff\":true,\"bubble\":null}",
+      "warn: T:close-route {\"secs\":0.4,\"last\":\"moved\"}",
+      "warn: T:close-walking {\"at\":[1.6,2.4],\"inRoom\":true,\"art\":false,\"route\":1,\"end\":[1,3.44],\"ok\":false,\"okEnd\":true,\"body\":[572,534,666,648],\"margin\":[572,534,514,172],\"face\":[577,516,660,590],\"ord\":{\"ro\":[0],\"sortZ\":[-0.729522,-0.729523,-0.72952]},\"act\":\"\",\"settleOff\":true,\"bubble\":null}",
+      "warn: T:settle-menu-close-bad {\"at\":[1,3.44],\"inRoom\":true,\"art\":false,\"route\":0,\"end\":null,\"ok\":true,\"okEnd\":null,\"body\":[495,545,589,660],\"margin\":[495,545,591,160],\"face\":[577,516,660,601],\"ord\":{\"ro\":[0],\"sortZ\":[-0.729522,-0.729523,-0.72952]},\"act\":\"\",\"settleOff\":true,\"bubble\":null}"
+    ]
+  },
+  {
+    "name": "tap-desk",
+    "ms": 35361,
+    "url": "http://127.0.0.1:5190/#/course/book",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    ]
+  },
+  {
+    "name": "finish-badge",
+    "ms": 37213,
+    "url": "http://127.0.0.1:5190/#/sample?learned=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:gain-step 7/8",
+      "warn: T:wait ok 6.3s __lesson.st.phase === 'finish'",
+      "warn: T:tl 0.1s lit -1 read | 今天我学会了！",
+      "warn: T:tl 1.4s lit 0 read | 从前面、侧面、上面看，同一个东西样子不一样。",
+      "warn: T:tl 6.3s lit 1 read | 站的地方不一样，看到的面也不一样。",
+      "warn: T:tl 10.3s lit 2 read | 一个盒子，最多一下子看到三个面。",
+      "warn: T:tl 14.0s lit 2 badge | 点一下徽章，把它挂到书屋的荣誉墙上！",
+      "warn: T:badge {\"phase\":\"finish\",\"si\":2,\"k\":8,\"say\":\"点一下徽章，把它挂到书屋的荣誉墙上！\",\"nudge\":false,\"muted\":false,\"f\":{\"lit\":2,\"step\":\"badge\",\"hung\":false,\"badge\":{\"emoji\":\"🏅\",\"name\":\"小小观察家\"},\"n\":3},\"title\":\"今天我学会了\",\"lines\":[\"done lit\",\"done lit\",\"done lit\"],\"tight\":false,\"hit\":true,\"hand\":true,\"ring\":false,\"tag\":false,\"go\":null,\"sign\":false,\"ghost\":false,\"buddy\":false,\"endBar\":false,\"store\":[{\"key\":\"sample:observe\",\"emoji\":\"🏅\",\"name\":\"小小观察家\",\"title\":\"观察物体\",\"child\":0,\"at\":1798047363866}]}",
+      "warn: T:hit {\"inside\":true,\"el\":\"text.null\",\"box\":[433,535,112,120]}",
+      "warn: T:geo-badge {\"vp\":[1180,820],\"slip\":[300,199,580,478],\"bar\":[948,12,218,64],\"lines\":[82,56,56],\"hit\":[433,535,112,120],\"go\":null,\"sign\":null,\"scroll\":[480,478],\"font\":\"22px\"}"
+    ]
+  },
+  {
+    "name": "finish-fly",
+    "ms": 38111,
+    "url": "http://127.0.0.1:5190/#/sample?learned=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:gain-step 7/8",
+      "warn: T:wait ok 6.3s __lesson.st.phase === 'finish'",
+      "warn: T:wait ok 14.1s __lesson.st.finish.step === 'badge'",
+      "warn: T:hit {\"inside\":true,\"el\":\"text.null\",\"box\":[432,534,112,121]}",
+      "warn: T:ghost {\"ghost\":[414,521,121,129],\"op\":\"1\",\"spark\":1}",
+      "warn: T:fly {\"phase\":\"finish\",\"si\":2,\"k\":8,\"say\":\"挂好啦！回到书屋就能看到它。\",\"nudge\":false,\"muted\":false,\"f\":{\"lit\":2,\"step\":\"badge\",\"hung\":true,\"badge\":{\"emoji\":\"🏅\",\"name\":\"小小观察家\"},\"n\":3},\"title\":\"今天我学会了\",\"lines\":[\"done lit\",\"done lit\",\"done lit\"],\"tight\":false,\"hit\":false,\"hand\":false,\"ring\":true,\"tag\":true,\"go\":null,\"sign\":true,\"ghost\":true,\"buddy\":false,\"endBar\":false,\"store\":[{\"key\":\"sample:observe\",\"emoji\":\"🏅\",\"name\":\"小小观察家\",\"title\":\"观察物体\",\"child\":0,\"at\":1798047401332}]}",
+      "warn: T:geo-fly {\"vp\":[1180,820],\"slip\":[300,199,580,478],\"bar\":[948,12,218,64],\"lines\":[82,56,56],\"hit\":null,\"go\":null,\"sign\":[14,68,146,44],\"scroll\":[478,478],\"font\":\"22px\"}",
+      "warn: T:sign {\"sign\":true,\"cls\":\"wall-sign bump\",\"ghost\":false,\"spark\":0}"
+    ]
+  },
+  {
+    "name": "finish-reduced",
+    "ms": 37600,
+    "url": "http://127.0.0.1:5190/#/sample?learned=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:reduced true",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:gain-step 7/8",
+      "warn: T:wait ok 6.3s __lesson.st.phase === 'finish'",
+      "warn: T:wait ok 14.1s __lesson.st.finish.step === 'badge'",
+      "warn: T:reduced-badge {\"phase\":\"finish\",\"si\":2,\"k\":8,\"say\":\"点一下徽章，把它挂到书屋的荣誉墙上！\",\"nudge\":false,\"muted\":false,\"f\":{\"lit\":2,\"step\":\"badge\",\"hung\":false,\"badge\":{\"emoji\":\"🏅\",\"name\":\"小小观察家\"},\"n\":3},\"title\":\"今天我学会了\",\"lines\":[\"done lit\",\"done lit\",\"done lit\"],\"tight\":false,\"hit\":true,\"hand\":true,\"ring\":false,\"tag\":false,\"go\":null,\"sign\":false,\"ghost\":false,\"buddy\":false,\"endBar\":false,\"store\":[{\"key\":\"sample:observe\",\"emoji\":\"🏅\",\"name\":\"小小观察家\",\"title\":\"观察物体\",\"child\":0,\"at\":1798047439767}]}",
+      "warn: T:anim {\"hit\":[\"none\",\"1e-05s\",\"none\"],\"hand\":[\"none\",\"1e-05s\",\"none\"],\"face\":[\"none\",\"1e-05s\",\"rgb(255, 250, 240) 0px 0px 0px 2px inset\"],\"star\":[\"none\",\"1e-05s\",\"none\"],\"tag\":null,\"go\":null,\"sign\":null,\"ghost\":false,\"spark\":0}",
+      "warn: T:replay {\"lines\":[\"now lit\",\"done lit\",\"done lit\"],\"step\":\"badge\",\"say\":\"点一下徽章，把它挂到书屋的荣誉墙上！\"}"
+    ]
+  },
+  {
+    "name": "owl-shelf",
+    "ms": 44366,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:owl-shelf {\"at\":[3.6,-3.2],\"inRoom\":true,\"art\":true,\"route\":0,\"end\":null,\"ok\":false,\"okEnd\":null,\"body\":[927,440,1021,554],\"margin\":[927,440,159,266],\"face\":[937,425,1010,472],\"ord\":null,\"act\":\"\",\"settleOff\":true,\"bubble\":\"💗欢迎来到小书屋！点房子进屋学习，在院子里可以和我玩。\"}"
+    ]
+  },
+  {
+    "name": "owl-menu-pat",
+    "ms": 44314,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:btn false",
+      "warn: T:pat-1.0 {\"art\":true,\"pose\":\"A\",\"tint\":\"ffffff\",\"shadow\":[1.26,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"\"}",
+      "warn: T:pat-1.5 {\"art\":true,\"pose\":\"A\",\"tint\":\"ffffff\",\"shadow\":[1.26,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"\"}",
+      "warn: T:pat-3.5 {\"art\":true,\"pose\":\"A\",\"tint\":\"ffffff\",\"shadow\":[1.26,0.38],\"food\":false,\"scale\":1,\"pos\":[1.8,4],\"left\":false,\"act\":\"\"}",
+      "warn: T:bubble ",
+      "warn: T:owl-menu-pat {\"at\":[1.8,4],\"inRoom\":true,\"art\":true,\"route\":0,\"end\":null,\"ok\":true,\"okEnd\":null,\"body\":[506,581,600,695],\"margin\":[506,581,580,125],\"face\":[516,564,591,612],\"ord\":null,\"act\":\"\",\"settleOff\":false,\"bubble\":null}"
+    ]
+  },
+  {
+    "name": "owl-bubble-dock",
+    "ms": 40528,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:bubble {\"docked\":false,\"box\":[494,-45,306,46],\"op\":\"0\",\"tail\":[\"block\",\"162.0,49.0 178.0,49.0 170.0,61.0\"],\"face\":[610,20,683,61]}"
+    ]
+  }
+]
