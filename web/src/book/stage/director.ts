@@ -262,6 +262,8 @@ export class StageDirector {
   // ---------------------------------------------------------------- 纸片收进镜头
   /** 这一页的“收进镜头”换算（null：本来就在镜头里，不用挪） */
   private fit: ((p: [number, number]) => [number, number]) | null = null;
+  /** 开发服务器：这一页每张纸片估的左右边（fitFor 用的，屏幕横向 −1～1）；不用挪的页是空的 */
+  fitEst: Record<string, [number, number]> = {};
   /** 跨页坐标 → 地面坐标，再按这一页的镜头收进画面 */
   private toW(p: [number, number]): [number, number] {
     const w = toWorld(this.scene, p);
@@ -285,16 +287,22 @@ export class StageDirector {
     let lo = Infinity;
     let hi = -Infinity;
     let low = false;
+    // 每张：中心 n、往左占 L、往右占 R（都是屏幕横向）
+    const spans: [number, number, number][] = [];
+    const ids: string[] = [];
     for (const it of items) {
       if (typeof it.x !== 'number' || typeof it.y !== 'number') continue;
       const [x, z] = toWorld(this.scene, [it.x, it.y]);
       const n = view.ndcX(x, z);
       const [l, r] = this.reach(it);
       const k = per(x, z);
+      spans.push([n, k * l, k * r]);
+      ids.push(it.id ?? '');
       lo = Math.min(lo, n - k * l);
       hi = Math.max(hi, n + k * r);
       if (view.ndcY(x, z) < -FIT_Y) low = true;
     }
+    if (import.meta.env.DEV) this.fitEst = {};
     if (!Number.isFinite(lo) || (lo >= -FIT_X && hi <= FIT_X && !low)) return null;
     let map: (n: number) => number;
     if (lo >= -FIT_X && hi <= FIT_X) map = (n) => n;
@@ -302,9 +310,36 @@ export class StageDirector {
       const s = lo < -FIT_X ? -FIT_X - lo : FIT_X - hi;
       map = (n) => n + s;
     } else {
-      const c = (lo + hi) / 2;
-      const f = (2 * FIT_X) / (hi - lo);
-      map = (n) => (n - c) * f;
+      // 整体放不下：中心之间的距离按 f 收、每张自己的宽度不变（测试 12-25 第 2 轮核对：以前连宽度一起算进比例，两头那张还出半张），
+      // 找最大的 f，使有一个平移 s 让每张 f·n + s − L ≥ −FIT_X、f·n + s + R ≤ FIT_X
+      const room = (f: number) => {
+        let a = -Infinity;
+        let b = Infinity;
+        for (const [n, L, R] of spans) {
+          a = Math.max(a, -FIT_X + L - f * n);
+          b = Math.min(b, FIT_X - R - f * n);
+        }
+        return [a, b] as const;
+      };
+      let f0 = 0;
+      let f1 = 1;
+      for (let i = 0; i < 20; i++) {
+        const f = (f0 + f1) / 2;
+        const [a, b] = room(f);
+        if (a <= b) f0 = f;
+        else f1 = f;
+      }
+      const [a, b] = room(f0);
+      const s = a <= b ? (a + b) / 2 : 0;
+      map = (n) => f0 * n + s;
+    }
+    // 开发服务器：每张估的左右边（屏幕横向 −1～1，收进镜头后），测试员拿去和真实的屏幕框比，核 reach 的 1.3 和 0.42
+    if (import.meta.env.DEV) {
+      this.fitEst = {};
+      spans.forEach(([n, L, R], i) => {
+        const m = map(n);
+        if (ids[i]) this.fitEst[ids[i]] = [m - L, m + R];
+      });
     }
     // 往远处（屏幕上方）对应的地面方向
     const [fx, fz] = [rz, -rx];

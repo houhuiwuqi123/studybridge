@@ -5,7 +5,10 @@ import type { PopLesson } from '../types';
  * “纸片出画”回归样课（2026-12-25，开发服务器上才有：#/sample?offview=1）：
  * 照一上语文《我是中国人》的摆法——数据场景，镜头对着地点，脚本却按 2D 图画书的跨页坐标摆纸片：
  *   第 1 页镜头在“野餐垫”（x −9），红色翻盖写在右页 x 1010（地面 x ≈ 11，改前在镜头外 20 个单位）；
- *   第 2 页镜头在“大树下”（x −3.5），五个翻盖一排 x 106～514（改前最左那张只露一半）。
+ *   第 2 页镜头在“大树下”（x −3.5），五个翻盖一排 x 106～514（改前最左那张只露一半）；
+ *   第 3 页照抄一上语文《文具的家》第 2 页（镜头“餐桌旁”，蜡笔盒立在第二张翻盖前面，收进镜头要按比例收到约 0.73）；
+ *   第 4 页照抄二下数学《池塘边的余数》第 2 页（镜头“池塘草地”，四张 130×160 的大翻盖写在右页，收得最狠，约 0.64）。
+ * 第 3、4 页给测试员核：收完后翻盖合上 / 翻开都整张在画里、要点的会不会被挡住点错、reach 估的宽和真实屏幕框差多少（director.fitEst）
  * 改后 director.fitFor 把这一页的纸片收进镜头
  */
 export function offviewSampleLesson(): PopLesson | null {
@@ -17,7 +20,7 @@ export function offviewSampleLesson(): PopLesson | null {
       name: '春天的公园',
       home: '野餐垫',
       ground: { tint: '#cfe0a8' },
-      spots: { 大树下: [-3.5, -1.5], 小码头: [11, -2], 草地中间: [6.5, -1], 野餐垫: [-9, -1] },
+      spots: { 大树下: [-3.5, -1.5], 小码头: [11, -2], 草地中间: [6.5, -1], 野餐垫: [-9, -1], 餐桌旁: [-3.5, -1.5], 池塘草地: [6, -1] },
       pieces: [],
       fill: [],
     },
@@ -40,6 +43,35 @@ export function offviewSampleLesson(): PopLesson | null {
         place: '大树下',
         items: chars.map((c, i) => ({ id: `w${i + 1}`, kind: 'flap', x: 106 + i * 102, y: 530, w: 92, h: 124, cover: c, color: colors[i], under: { t: 'text', text: c } })),
         steps: [{ say: '五个字，一个一个认。' }],
+      },
+      {
+        title: '文具的家',
+        place: '餐桌旁',
+        items: [
+          { id: 'xiaoming', kind: 'stand', asset: 'kid.xiaoming', label: '小明', w: 60, at: '餐桌旁', dx: -2.8, dz: -3.4 },
+          { id: 'xiaohong', kind: 'stand', asset: 'kid.xiaohong', label: '小红', w: 60, at: '餐桌旁', dx: 0, dz: -3.4 },
+          { id: 'xiaoxing', kind: 'stand', asset: 'kid.xiaoxing', label: '小星', w: 60, at: '餐桌旁', dx: 2.8, dz: -3.4 },
+          { id: 'box', kind: 'stand', asset: 'emoji:🖍️', label: '文具盒', w: 50, x: 310, y: 560 },
+          { id: 'k1', kind: 'flap', x: 148, y: 530, w: 150, h: 110, cover: '用完', color: '#e0775a', under: { t: 'text', text: '放回家' } },
+          { id: 'k2', kind: 'flap', x: 310, y: 530, w: 150, h: 110, cover: '睡前', color: '#6aa36f', under: { t: 'text', text: '收拾好' } },
+          { id: 'k3', kind: 'flap', x: 472, y: 530, w: 150, h: 110, cover: '掉了', color: '#5b8fc9', under: { t: 'text', text: '捡起来' } },
+        ],
+        steps: [
+          { say: '掀开第一张。', task: { type: 'open', id: 'k1', hint: '掀开第一张' } },
+          { say: '掀开第二张。', task: { type: 'open', id: 'k2', hint: '掀开第二张' } },
+          { say: '点一点文具盒。', task: { type: 'tap', id: 'box', hint: '点一点文具盒' } },
+        ],
+      },
+      {
+        title: '池塘边的余数',
+        place: '池塘草地',
+        items: [
+          { id: 'xiaoming', kind: 'stand', asset: 'kid.xiaoming', label: '小明', w: 60, at: '池塘草地', dx: -7.5, dz: -1 },
+          { id: 'xiaohong', kind: 'stand', asset: 'kid.xiaohong', label: '小红', w: 60, at: '池塘草地', dx: -9, dz: 0.5 },
+          { id: 'xiaoxing', kind: 'stand', asset: 'kid.xiaoxing', label: '小星', w: 60, at: '池塘草地', dx: -6, dz: 0.8 },
+          ...['#e0775a', '#e8a33c', '#6aa66e', '#5b8fc4'].map((color, i) => ({ id: `f${9 + i}`, kind: 'flap', x: 660 + i * 130, y: 520, w: 130, h: 160, cover: `${9 + i}根小棒`, color, under: { t: 'text', text: `余 ${(9 + i) % 4}` } })),
+        ],
+        steps: ['红', '黄', '绿', '蓝'].map((c, i) => ({ say: `掀开${c}色的翻盖。`, task: { type: 'open', id: `f${9 + i}`, hint: `掀开${c}色的翻盖` } })),
       },
     ],
   };
