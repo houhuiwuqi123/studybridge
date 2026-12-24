@@ -336,6 +336,40 @@ function handAt(id: string, b: Box, others: Rect[], W: number, H: number, lift =
     handDir.set(id, pick.dir);
     return pick;
 }
+/**
+ * 名字牌摆哪：默认脚底下；脚底下那块压到站在它前面（离镜头近、脚更低）的纸片上，就放到自己头顶上
+ * （测试 12-25《我是中国人》第 1 页：后排“汉族小朋友”的名字牌压在前排要点的藏族小朋友嘴上）。
+ * 按没跳时的框判断、选定了一次提醒里不来回换（跳起来时不闪），位置跟着纸片一起跳
+ */
+// 选到头顶就不换；还在脚底的 0.3 秒再看一次（前面的纸片可能后来才出来）
+const tagUp = new Map<string, { up: boolean; at: number }>();
+watch(cur, () => tagUp.clear());
+function tagAt(id: string, el: HTMLElement): { x: number; y: number } | null {
+    const d = director;
+    if (!d) return null;
+    const rest = d.box(id, false);
+    const now = d.box(id);
+    if (!rest || !now) return d.project(id, -0.04);
+    const { w, h } = sizeOf(el);
+    const M = 4; // .tag 的 margin-top
+    const t = performance.now();
+    const was = tagUp.get(id);
+    let up = was?.up ?? false;
+    if (!was || (!was.up && t - was.at > 300)) {
+        const r: Rect = { l: rest.x - w / 2, r: rest.x + w / 2, t: rest.foot + M, b: rest.foot + M + h };
+        up = false;
+        for (const it of cur.value?.items ?? []) {
+            if (!it.id || it.id === id) continue;
+            const o = d.box(it.id, false);
+            if (o && o.foot > rest.foot + 4 && meet(r, boxRect(o))) {
+                up = true;
+                break;
+            }
+        }
+        tagUp.set(id, { up, at: t });
+    }
+    return up ? { x: now.x, y: now.top - 6 - h - M } : d.project(id, -0.04);
+}
 function placeMarks() {
     const host = hostRef.value;
     const d = director;
@@ -359,6 +393,7 @@ function placeMarks() {
             const b = boxOf(id);
             return b && fitWord(id, b, sizeOf(el), W);
         }
+        if (cls === 'tag') return tagAt(id, el);
         return d.project(id, Number(el.dataset.k) || 1);
     });
     if (els.some((el) => el.dataset.cls === 'point')) {

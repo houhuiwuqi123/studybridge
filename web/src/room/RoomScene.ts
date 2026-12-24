@@ -348,12 +348,31 @@ export class RoomScene {
   private warmTimer = 0;
   private progBefore: Set<string> | null = null;
   private progNames() {
-    return (this.renderer.info.programs ?? []).map((p) => `${p.name} ${String((p as unknown as { cacheKey?: string }).cacheKey ?? '').slice(0, 120)}`);
+    // 整条 cacheKey 比（测试 12-25：截到前 120 个字比，新程序只在后面不一样，全被当成旧的，列出来是空的）
+    return (this.renderer.info.programs ?? []).map((p) => `${p.name}|${String((p as unknown as { cacheKey?: string }).cacheKey ?? '')}`);
   }
   private progWatch() {
     if (!this.progBefore || this.open !== this.openTarget) return;
-    const now = this.progNames().filter((n) => !this.progBefore!.has(n));
-    console.warn('T:prog-diff', JSON.stringify({ inside: this.openTarget === 1, added: now }));
+    const old = [...this.progBefore];
+    const added = this.progNames()
+      .filter((n) => !this.progBefore!.has(n))
+      .map((n) => {
+        // 和同名的旧程序里最像的那个比：列出 key 里（逗号分段）不一样的段
+        const [name, key] = [n.slice(0, n.indexOf('|')), n.slice(n.indexOf('|') + 1)];
+        const parts = key.split(',');
+        let best: string[] | null = null;
+        let bestDiff = Infinity;
+        for (const o of old) {
+          if (!o.startsWith(name + '|')) continue;
+          const op = o.slice(name.length + 1).split(',');
+          let d = Math.abs(op.length - parts.length);
+          for (let i = 0; i < Math.min(op.length, parts.length); i++) if (op[i] !== parts[i]) d++;
+          if (d < bestDiff) [best, bestDiff] = [op, d];
+        }
+        const diff = best ? parts.map((v, i) => (best![i] === v ? null : `${i}:${best![i] ?? '∅'}→${v}`)).filter(Boolean) : ['(没有同名旧程序)'];
+        return { name, len: key.length, diff: diff.slice(0, 12) };
+      });
+    console.warn('T:prog-diff', JSON.stringify({ inside: this.openTarget === 1, added }));
     this.progBefore = null;
   }
   private warmed = false;
