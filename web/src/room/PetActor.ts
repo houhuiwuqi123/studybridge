@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { PlushPet, type PetPose } from '@/components/tutor/pet3d/plush';
 import { GROUND, PET_DOOR, PET_HOUSE, PET_INSIDE, YARD } from './yard';
 import { PetArt, hasArt, helperArtOn, type ArtPose } from './PetArt';
+import { prof } from '@/utils/frameProf';
 
 /** 大房子的门（右墙，朝着院子）：门外站的地方、进门后在屋里站的地方（门边，不挡家具） */
 const ROOM_DOOR_OUT = { x: 6.7, z: 2.6 };
@@ -160,7 +161,11 @@ export class PetActor {
    */
   modelTop(screen: (v: THREE.Vector3, out: THREE.Vector2) => void, ppu: number) {
     const now = performance.now();
-    if (this.topMemo && now - this.topMemo.at < 150) return this.topMemo.top;
+    if (this.topMemo && now - this.topMemo.at < 150) {
+      if (import.meta.env.DEV && prof.on) prof.count('top.hit');
+      return this.topMemo.top;
+    }
+    if (import.meta.env.DEV && prof.on) prof.count('top.miss');
     const c = new THREE.Vector3();
     const o2 = new THREE.Vector2();
     const list: { m: THREE.Mesh; top: number }[] = [];
@@ -193,6 +198,11 @@ export class PetActor {
     return best;
   }
   private topMemo: { at: number; top: number } | null = null;
+  /** 计量用（ARCH 5.1）：清掉 modelTop / modelSides 的 150 ms 缓存，量“不命中一次”多贵 */
+  clearMemo() {
+    this.topMemo = null;
+    this.sidesMemo = null;
+  }
   /**
    * 看得见的模型（含毛、耳羽）在屏幕 y0～y1 这一条里的左右外沿（像素）：侧放气泡的尖按它离头 6～8（设计总监 第 9 条第 3 轮：
    * 不按包围盒的竖边量，侧身时包围盒比脸宽一截）。先用包围球筛掉够不着这一条的网格，再投顶点。
@@ -202,7 +212,11 @@ export class PetActor {
   modelSides(screen: (v: THREE.Vector3, out: THREE.Vector2) => void, y0: number, y1: number, ppu: number) {
     const now = performance.now();
     const m0 = this.sidesMemo;
-    if (m0 && now - m0.at < 150 && Math.abs(m0.y0 - y0) < 2 && Math.abs(m0.y1 - y1) < 2) return m0;
+    if (m0 && now - m0.at < 150 && Math.abs(m0.y0 - y0) < 2 && Math.abs(m0.y1 - y1) < 2) {
+      if (import.meta.env.DEV && prof.on) prof.count('sides.hit');
+      return m0;
+    }
+    if (import.meta.env.DEV && prof.on) prof.count('sides.miss');
     const c = new THREE.Vector3();
     const o2 = new THREE.Vector2();
     let l = Infinity;

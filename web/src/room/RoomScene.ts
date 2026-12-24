@@ -5,6 +5,7 @@ import { canvasTex, label, rbox } from './kit';
 import { artHit, artSolidPoint, buildArtCard, maskBox, tintArtCard, updateArtCard } from './artCard';
 import { FLOORS, HALF, HOUSES, WALLS, YARDS, type Layout, type Pos, type Theme } from './layout';
 import { Ambience } from './ambience';
+import { prof } from '@/utils/frameProf';
 import { PetActor, ROOM_SPOT } from './PetActor';
 import { buildFacade, buildHouse, buildPetHouse, buildYard, GROUND } from './yard';
 import { brace, vine, woodTex } from './cozy';
@@ -772,6 +773,18 @@ export class RoomScene {
   /** 最近一次 petSettle 的结果（测试员记日志用）：busy 正忙 / ok 站得好 / moved 挪了 / near 菜单盖住时退一步挪到离开菜单的地方 / none 找不到 */
   lastSettle = '';
   petSettle(avoid?: { l: number; t: number; r: number; b: number } | null) {
+    if (import.meta.env.DEV && prof.on) {
+      const m = performance.now();
+      prof.count('settle');
+      try {
+        return this.petSettleRun(avoid);
+      } finally {
+        prof.lap('petSettle', m);
+      }
+    }
+    return this.petSettleRun(avoid);
+  }
+  private petSettleRun(avoid?: { l: number; t: number; r: number; b: number } | null) {
     const pet = this.pet;
     if (!pet || pet.busy || pet.inside || (pet.roomBound && !pet.inRoom) || this.moving) return (this.lastSettle = 'busy'), false;
     if (pet.inRoom && this.open < 0.95) return (this.lastSettle = 'busy'), false;
@@ -1172,6 +1185,16 @@ export class RoomScene {
     const t = this.clock.getElapsedTime();
     const dt = Math.min(0.1, t - this.last);
     this.last = t;
+    this.frame(t, dt);
+  };
+
+  /**
+   * 一帧：真实循环和计量连跑（devRun，ARCH 5.1）都走这里。draw=false 只跑 JS 不画图。
+   * 打点只在开发服务器上、prof.on 时（生产构建整段折掉）
+   */
+  frame(t: number, dt: number, draw = true) {
+    const D = import.meta.env.DEV && prof.on;
+    let m = D ? performance.now() : 0;
     if (this.open !== this.openTarget) {
       this.open += Math.sign(this.openTarget - this.open) * Math.min(Math.abs(this.openTarget - this.open), dt * 0.9);
       this.applyOpen();
@@ -1200,9 +1223,12 @@ export class RoomScene {
         n.tag.center.set(0.5, 0.5 + Math.sin(t * 2 + n.obj.position.x) * 0.06);
       }
     });
+    if (D) m = prof.lap('camNodes', m);
     if (this.pet) this.pet.update(dt, this.camera);
+    if (D) m = prof.lap('pet', m);
     if (this.wobbles.length) this.stepWobbles(dt);
     if (this.roll) this.stepRoll(dt);
+    if (D) m = prof.lap('move', m);
     // 雪别落在助手脸上：告诉飘落层助手在哪（y 从院子地面算）
     if (this.pet) {
       const h = this.pet.headWorld();
@@ -1210,13 +1236,30 @@ export class RoomScene {
     } else this.amb.setPet(null);
     // 萤火虫在助手那块淡掉：只在有萤火虫时量助手在屏幕上的包围盒
     if (this.amb.hasFlies) this.amb.setShield(this.petShield(), this.toCanvas);
+    if (D) m = prof.lap('petShield', m);
     this.amb.update(dt, t);
     if (this.ring.visible) (this.ring.material as THREE.MeshBasicMaterial).opacity = 0.6 + Math.sin(t * 5) * 0.3;
+    if (D) m = prof.lap('amb', m);
     this.sortPet();
+    if (D) m = prof.lap(this.pet?.artParts ? 'sortPet' : 'sortPlush', m);
     this.checkSettle(t);
-    this.renderer.render(this.scene, this.camera);
+    if (D) m = prof.lap('checkSettle', m);
+    if (draw) {
+      this.renderer.render(this.scene, this.camera);
+      if (D) {
+        m = prof.lap('render', m);
+        const info = this.renderer.info;
+        prof.val('calls', info.render.calls);
+        prof.val('tris', info.render.triangles);
+        prof.val('programs', info.programs?.length ?? 0);
+      }
+    }
     this.ev.onFrame?.();
-  };
+    if (D) {
+      prof.lap('onFrame', m);
+      prof.endFrame();
+    }
+  }
 
   // ---------------------------------------------------------------- 手势
   private ndc(e: { clientX: number; clientY: number }) {
@@ -1866,12 +1909,16 @@ export class RoomScene {
       pv.copy(v).project(cam);
       out.set(r.left + ((pv.x + 1) / 2) * r.width, r.top + ((1 - pv.y) / 2) * r.height);
     };
+    const D = import.meta.env.DEV && prof.on;
+    let m = D ? performance.now() : 0;
     let t = pet.modelTop(toPage, ppu);
+    if (D) m = prof.lap('modelTop', m);
     if (!Number.isFinite(t)) t = y;
     const b = Math.max(y2, t + 10);
     // 左右按这一帧投到屏幕上、含毛的脸外沿在尖那一行（头中间 ±8 px）的位置（设计总监 第 9 条第 3 轮）；量不到用估的
     const cy = (t + b) / 2;
     const side = pet.modelSides(toPage, cy - 8, cy + 8, ppu);
+    if (D) prof.lap('modelSides', m);
     const ok = Number.isFinite(side.l) && Number.isFinite(side.r) && side.r - side.l > 8;
     return { l: ok ? side.l : x - half, t, r: ok ? side.r : x + half, b, top: t };
   }

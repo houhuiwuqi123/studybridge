@@ -1,0 +1,96 @@
+/**
+ * 每帧计量（架构师 ARCH 5.1，基线 9）：只在开发服务器上用，测试员在云端按 dt=1/60 连跑时开 prof.on。
+ * 调用处统一写 `const D = import.meta.env.DEV && prof.on;`，打点 `if (D) m = prof.lap('x', m);`：生产构建整段折掉。
+ * 数据放在预先分配的 Float64Array 里，量的时候不 new 东西
+ */
+const FRAMES = 2048;
+const SLOTS = 24;
+
+class FrameProf {
+  on = false;
+  private names: string[] = [];
+  private data = new Float64Array(FRAMES * SLOTS);
+  private hit = new Uint8Array(FRAMES * SLOTS);
+  private frame = 0;
+  private counts = new Map<string, number>();
+  private vals = new Map<string, number[]>();
+
+  private slot(name: string) {
+    let i = this.names.indexOf(name);
+    if (i < 0) {
+      if (this.names.length >= SLOTS) return -1;
+      i = this.names.push(name) - 1;
+    }
+    return i;
+  }
+
+  /** 从 since 到现在算进 name（同一帧里同名的累加），返回现在（下一段的起点） */
+  lap(name: string, since: number) {
+    const now = performance.now();
+    const i = this.slot(name);
+    if (i >= 0 && this.frame < FRAMES) {
+      const k = this.frame * SLOTS + i;
+      this.data[k] += now - since;
+      this.hit[k] = 1;
+    }
+    return now;
+  }
+
+  count(name: string) {
+    this.counts.set(name, (this.counts.get(name) ?? 0) + 1);
+  }
+
+  /** 每帧一个数（draw call、三角形、programs）：只留最后一帧和最大值 */
+  val(name: string, v: number) {
+    const a = this.vals.get(name);
+    if (a) {
+      a[0] = v;
+      a[1] = Math.max(a[1], v);
+      a[2] = Math.min(a[2], v);
+    } else this.vals.set(name, [v, v, v]);
+  }
+
+  endFrame() {
+    if (this.frame < FRAMES) this.frame++;
+  }
+
+  reset() {
+    this.data.fill(0);
+    this.hit.fill(0);
+    this.frame = 0;
+    this.counts.clear();
+    this.vals.clear();
+  }
+
+  dump() {
+    const n = this.frame;
+    const stat = (xs: number[]) => {
+      if (!xs.length) return { n: 0, sum: 0, mean: 0, p50: 0, p95: 0, max: 0 };
+      const s = [...xs].sort((a, b) => a - b);
+      const sum = s.reduce((a, b) => a + b, 0);
+      const q = (p: number) => s[Math.min(s.length - 1, Math.floor(p * s.length))];
+      return { n: s.length, sum: +sum.toFixed(3), mean: +(sum / s.length).toFixed(4), p50: +q(0.5).toFixed(4), p95: +q(0.95).toFixed(4), max: +s[s.length - 1].toFixed(4) };
+    };
+    const items: Record<string, ReturnType<typeof stat>> = {};
+    const total: number[] = new Array(n).fill(0);
+    this.names.forEach((name, i) => {
+      const xs: number[] = [];
+      for (let f = 0; f < n; f++) {
+        const k = f * SLOTS + i;
+        if (!this.hit[k]) continue;
+        xs.push(this.data[k]);
+        // 一帧 JS 合计不含 render（画图）和 gpuSync（等 GPU）
+        if (name !== 'render' && name !== 'gpuSync') total[f] += this.data[k];
+      }
+      items[name] = stat(xs);
+    });
+    const vals: Record<string, { last: number; max: number; min: number }> = {};
+    this.vals.forEach((a, k) => (vals[k] = { last: a[0], max: a[1], min: a[2] }));
+    return { frames: n, js: stat(total), items, counts: Object.fromEntries(this.counts), vals };
+  }
+}
+
+// PURE：生产包里没人用它时整个模块摇掉
+export const prof = /* @__PURE__ */ new FrameProf();
+
+if (import.meta.env.DEV) (window as unknown as { __prof: FrameProf }).__prof = prof;

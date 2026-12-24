@@ -690,6 +690,15 @@ onMounted(async () => {
         if (import.meta.env.DEV) (window as unknown as { __room: RoomScene }).__room = scene.value;
         // 测试用：让助手说一句话（看气泡放哪），__helper.say('……', 毫秒)
         if (import.meta.env.DEV) (window as unknown as { __helper: typeof h }).__helper = h;
+        // 计量连跑（ARCH 5.1）：__roomRun(n, {dt, draw, sync, walkTo, pr, shadow})、__roomFace(k)
+        if (import.meta.env.DEV) {
+            const sc = scene.value;
+            void import('@/room/devRun').then(({ roomRun, faceCost }) => {
+                const w = window as unknown as Record<string, unknown>;
+                w.__roomRun = (n: number, o?: Parameters<typeof roomRun>[2]) => roomRun(sc, n, o);
+                w.__roomFace = (k?: number) => faceCost(sc, k);
+            });
+        }
     } catch {
         no3d.value = true;
     }

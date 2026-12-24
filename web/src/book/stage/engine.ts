@@ -1,6 +1,7 @@
 import * as THREE from 'three-stage';
 import { PAPER_LIGHT, PaperPost, enableSoftShadows, fitShadow, hinge, paperLights, paperMaterial, paperTextures, setPrintScale, windSway, type Hinge, type PaperTextures } from '../vendor/papercraft/paperkit-3d.js';
 import * as P2 from '../vendor/papercraft/paperkit-2d.js';
+import { prof } from '@/utils/frameProf';
 
 /**
  * 3D 纸艺舞台（2026-12-09）：故事课的场景画成一片铺满画面的纸地，上面立着一张张有厚度的纸卡和纸偶，
@@ -829,8 +830,9 @@ export class StageEngine {
     this.post.magnify = L.mag;
     this.sinceRender = 1;
   }
-  private setTier(t: number) {
+  private setTier(t: number, avg = 0) {
     if (t === this.tier || t >= TIERS.length || !this.post || !this.lights) return;
+    if (import.meta.env.DEV) this.tierLog.push({ time: +performance.now().toFixed(0), from: this.tier, to: t, avg });
     this.tier = t;
     const T = TIERS[t];
     this.post.o.taps = T.taps;
@@ -871,7 +873,7 @@ export class StageEngine {
     this.samples = [];
     if (avg > 1 / 34 && this.time - this.tierAt > 3) {
       this.tierAt = this.time;
-      this.setTier(this.tier + 1);
+      this.setTier(this.tier + 1, +avg.toFixed(4));
     }
   }
   private step(dt: number) {
@@ -975,9 +977,15 @@ export class StageEngine {
   }
   private render() {
     if (!this.post) return;
+    const D = import.meta.env.DEV && prof.on;
+    let m = D ? performance.now() : 0;
     this.post.render(this.time);
+    if (D) m = prof.lap('post', m);
     for (const fn of this.frameHooks) fn();
+    if (D) prof.lap('hooks', m);
   }
+  /** 计量用（ARCH 5.1）：降档记录 { 时间, 从, 到, 当时的平均帧时间 } */
+  tierLog: { time: number; from: number; to: number; avg: number }[] = [];
   /** 快进 sec 秒并画一帧（测试截图用：不等真实时间） */
   advance(sec: number, fps = 30) {
     const n = Math.max(1, Math.round(sec * fps));

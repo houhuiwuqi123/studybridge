@@ -22,6 +22,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # 计量对比要拉出候选 2、3 的代码（ARCH 5.1）
 
       - uses: actions/setup-node@v4
         with:
@@ -51,6 +53,24 @@ jobs:
           for i in $(seq 1 60); do curl -fs http://127.0.0.1:5190/ > /dev/null && break; sleep 2; done
           curl -fs http://127.0.0.1:5190/ > /dev/null
 
+      - name: 候选 2、3 的开发服务器（计量对比，ARCH 5.1；计划里没用到就不起）
+        if: hashFiles('web/test/plan.json') != ''
+        run: |
+          grep -q '127.0.0.1:519[12]' web/test/plan.json || exit 0
+          for pair in 632c371:5191 40bfcbb:5192; do
+            sha=${pair%%:*}; port=${pair##*:}
+            git worktree add -q "../c-$sha" "$sha"
+            # 依赖照抄（硬链接，快；各自的 .vite 缓存分开）。web 的 package-lock 从 632c371 到现在没变
+            cp -al web/node_modules "../c-$sha/web/node_modules"
+            cp -al frontadmin/node_modules "../c-$sha/frontadmin/node_modules"
+            rm -rf "../c-$sha/web/node_modules/.vite"
+            (cd "../c-$sha/web" && nohup npx vite --port $port --strictPort > "$GITHUB_WORKSPACE/vite-$sha.log" 2>&1 &)
+          done
+          for port in 5191 5192; do
+            for i in $(seq 1 60); do curl -fs http://127.0.0.1:$port/ > /dev/null && break; sleep 2; done
+            curl -fs http://127.0.0.1:$port/ > /dev/null
+          done
+
       - name: 截图
         # 留 10 分钟给提交：超时被掐也要把已截好的图交上去（report.json 每张写一次）
         timeout-minutes: 50
@@ -62,7 +82,7 @@ jobs:
           REPO: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
         run: |
           [ -d shots-out ] || exit 0
-          cp vite.log shots-out/ 2>/dev/null || true
+          cp vite.log vite-*.log shots-out/ 2>/dev/null || true
           DIR="$(TZ=Asia/Shanghai date +%m%d-%H%M)-${GITHUB_SHA::7}"
           mkdir pub && cd pub
           git init -q
