@@ -562,15 +562,6 @@ export class StageEngine {
       p.fadeGoal = goal;
       if (instant) this.stepFade(p, 1);
     }
-    this.ringsOnTop();
-  }
-  /**
-   * 有布景淡掉时提醒光圈画在最上面（不做深度测试）：淡掉的树照样写深度、照样虚化（测试 12-24：不写深度时景深按后面的草地算，
-   * 树一淡就从虚变清楚），光圈也不会被它挡住一半
-   */
-  private ringsOnTop() {
-    const top = this.pieces.some((p) => p.fadeGoal < 1);
-    for (const m of this.rings.values()) (m.material as THREE.Material).depthTest = !top;
   }
   private stepFade(p: Piece, dt: number) {
     const s = Math.sign(p.fadeGoal - p.fade);
@@ -625,13 +616,14 @@ export class StageEngine {
     for (const id of ids) {
       const p = this.byId.get(id);
       if (!p || this.rings.has(id)) continue;
-      const m = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.8, depthWrite: false }));
+      // 照样做深度测试（花挡在光圈前面），排在布景（都是 transparent，见 fadeReady）之前画、写深度：
+      // 淡掉的树后画、按 0.3 盖在光圈上，光圈透得出来；后面的布景也盖不到它（测试 12-24：画在最上面时压到要提醒的那朵花）
+      const m = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.8 }));
       m.rotation.x = -Math.PI / 2;
-      m.renderOrder = 2;
+      m.renderOrder = -1;
       this.scene.add(m);
       this.rings.set(id, m);
     }
-    this.ringsOnTop();
   }
   /** 点在屏幕 (clientX, clientY)：点中了哪张能点的纸片（没点正就找附近 60 像素以内最近的，小手指点不准） */
   pickAt(clientX: number, clientY: number): string | null {
