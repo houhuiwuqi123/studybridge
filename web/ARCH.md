@@ -48,7 +48,7 @@
 | 书屋插画图（进屋时一起下） | 合计 ≤ 1 MB webp；单张 ≤ 120 KB；边长 ≤ 1024 | 17 张家具 + 墙地板约 754 KB（12-23 量） |
 | 书屋纹理显存（解码后含 mipmap） | 合计 ≤ 64 MB | 家具 + 墙地板约 34 MB（12-23 按尺寸算）；插画助手 7 姿势再加约 27 MB（开关后面） |
 | 单段声音 | ≤ 60 KB mp3；按需加载，不预载 | 助手台词 428 段共约 5 MB，按需 |
-| 3D 每帧 | iPad 上 ≥ 50 fps；每帧不 new 大对象、不 traverse 全场景做重活；JS 每帧 ≤ 4 ms；draw call（含阴影那遍）初定 ≤ 300 | 没量到：本机不跑浏览器，交测试员在 Actions 记 `renderer.info` 和 120 帧帧时间（脚本见基线报告“没量到的”第 2 条）。读代码看到：书屋每帧全量渲染、阴影图 2048 每帧重画、没有按设备分档（舞台有）——基线第 9 条，先量再定 |
+| 3D 每帧 | iPad 上 ≥ 50 fps；每帧不 new 大对象、不 traverse 全场景做重活；JS 每帧 ≤ 4 ms；draw call（含阴影那遍）初定 ≤ 300 | 没量到：本机不跑浏览器，交测试员在 Actions 记 `renderer.info` 和 120 帧帧时间（脚本见基线报告“没量到的”第 2 条）。读代码看到：书屋每帧全量渲染、阴影图 2048 每帧重画、没有按设备分档（舞台有）——基线第 9 条，先量再定；怎么量、多少算卡见 5.1（12-25） |
 | 阴影 | 阴影图不每帧重画（有东西动时才画，平时隔几帧）；iPad 上 ≤ 2048 | 书屋 2048 每帧画；舞台第 0 档 4096（下一轮看） |
 | 像素比 | ≤ 2（已是） | — |
 | DOM 动画 | 只动 transform / opacity；有“减少动态”分支 | 12-23 第 9 条新加的都合规 |
@@ -65,6 +65,67 @@
 - 图片尺寸 / 显存：读 webp 头（脚本），显存 ≈ 宽 × 高 × 4 × 4/3。
 - 帧率、加载时间：测试员在 GitHub Actions 截图时记日志（软件渲染，只比相对值）；绝对值以用户 iPad 为准。
 - 注意：Actions 截图走的是**开发服务器**，不做生产构建，**“截图过了”不代表 `vite build` 过了**。
+
+### 5.1 书屋每帧计量（基线第 9 条，2026-12-25 定；代码 1285308 读的）
+
+目的：定三件事——书屋要不要按设备降档（降什么）、sortPlush 闲时跳过（基线 5 / 可以等 c）做不做、哪些省算进下一批；顺带做可以等 d（数一数候选 2 / 候选 3 对比）。
+
+**云端的数怎么用（先看这条）**
+- Actions 是 SwiftShader 软件渲染，书屋一帧约 2.2 s，真实 rAF 帧率和帧时间**全是画图在拖，不能用**。所以一律**在页面里自己按 dt = 1/60 连跑 N 帧**（和 `__fs` 同一个思路），分两种跑法：
+  - **JS 跑**（`draw: false`）：每帧照常做完所有 JS，只是不调 `renderer.render` / `post.render`，GPU 进程闲着，量到的是纯 JS 毫秒。云端一个 vCPU 和 iPad 单核算同一量级（猜测，没对过），**JS 的毫秒按 iPad 预算直接比**。
+  - **画图跑**（`draw: true, sync: true`）：每帧画完再 `gl.readPixels(0, 0, 1, 1)` 读一个像素，逼 GPU 进程画完再回来，记 `gpuSync`（画 + 等）。SwiftShader 在 CPU 上画，耗时大致跟“像素数 × 叠画层数 × 着色器 + 阴影那遍”成正比，**只当相对数用**：同一次 Actions、同一页面、同一尺寸下 A 比 B。绝对帧率以 iPad 为准。
+- `performance.now()` 在没开跨源隔离的 Chrome 里精度约 0.1 ms，带抖动。**小于 0.1 ms 的分项只看“N 帧总和 / N”**，不看单帧；p50 / p95 只对均值 ≥ 0.2 ms 的项有意义。
+- 同一次 Actions 里前后跑的机器也会漂：**对比两个东西要交替跑（A B A B），各取两次平均；同一个东西两次差 > 10% 就记“噪声大，没结论”，重跑**，不硬下结论。
+- 舞台降档次数在云端**永远是 0**：`engine.measure` 丢掉 dt > 0.25 s 的样本，云端每帧 2 s，一个样本都进不去。所以云端只记“结束时 tier 还是 0”，舞台会不会在 iPad 上更早降档，用 `gpuSync` 的比值推（见下面判据）。
+
+**场景和每个场景跑什么**（时间、`sb-helper-art` 照现有 room-day / room-night / firefly-3d / firefly-art 的写法）
+
+| 编号 | 场景 | 3D / 插画 | 状态 | JS 跑 | 画图跑 |
+|---|---|---|---|---|---|
+| R1 | 屋里白天（12-21 12:00，进屋 open = 1） | 各一 | 站定（不说话、镜头不动）；走路（route 设到 3 单位外）；说话（`__helper.say` 出气泡） | 站定 600 帧、走路 180 帧、说话 120 帧 | 站定 20 帧 |
+| R2 | 屋里夜里（12-21 21:30） | 各一 | 同 R1 | 同 R1 | 站定 20 帧 |
+| R3 | 夏夜院子（07-10 21:30，有萤火虫） | 各一 | 同 R1（站定 / 走路两种都在院子里） | 同 R1 | 站定 20 帧 |
+| R3v | R3 的 3D 站定，降档候选摆一遍 | 3D | 原样 / 阴影冻住 / 阴影 1024 / 像素比 1.5 / 像素比 1 | — | 每样 10 帧，交替跑两遍 |
+| S | 数一数 `#/sample?count=1&stage=1&n=20`，数到第 10 朵、提醒光圈和小手都在 | 舞台 | 等点（光圈在，busy）；点第 11 朵后跳的那一下 | 等点 300 帧、跳 60 帧 | 等点 20 帧 |
+| S 对照 | 同 S，**候选 2（632c371）/ 候选 3（40bfcbb）/ main 三份同一次 Actions 里交替跑** | 舞台 | 同 S | 同 S | 同 S |
+
+- 每个场景：先等加载完、再按真实 rAF 让它画 2 帧（第一次出现的着色器 / 纹理在这里编译上传，不算进去），然后**停掉真实循环**、`prof.reset()`、连跑、恢复循环。
+- 说话那段：`modelTop` / `modelSides` 有 150 ms 的缓存（按真实时间），连跑时几乎全命中，量不到真实开销。所以另外单量“不命中”：把 `pet.topMemo`、`pet.sidesMemo` 设成 null 后调 `petFace()`，重复 50 次取平均 = 一次不命中的价钱；iPad 上大约每 9 帧不命中一次，**摊到每帧 = 不命中价钱 / 9**。
+- 每帧另外记（画图跑）：`renderer.info.render.calls`、`triangles`（先 `info.autoReset = false`、每帧开头 `info.reset()`，阴影那遍和后期都算进去）、`info.programs.length`、`info.memory.textures / geometries`。
+- 进出场景的一次性卡顿：在跑之外，用 `PerformanceObserver('longtask')` 记“开门进屋”“出院子”“进数一数那页”三个切换，记 longtask 的个数和最长的一个，并记切换前后 `info.programs.length` 差几个（新编了几个着色器）。云端每帧都是长任务，**只比候选之间的相对值和 programs 差**。
+
+**要的数（每个场景、每种状态一行）**：一帧 JS（所有分项加起来，不含 render）的 p50 / p95 / 最大；分项每帧均值（N 帧总和 / N）和最大；`render`（只是调 `renderer.render` 的 CPU 时间）p50；`gpuSync` p50；draw call / 三角形 / programs / 纹理数；JS 跑里 > 16 ms 的帧数和它们落在哪一项；结束时舞台 tier。
+
+**多少算卡（阈值）**
+
+| 量 | 合格 | 要省（进下一批） | 高（挡候选） |
+|---|---|---|---|
+| 一帧 JS（JS 跑，云端毫秒按 iPad 算） | p50 ≤ 2 ms 且 p95 ≤ 4 ms | p95 > 4 ms | p95 > 8 ms，或有帧 > 16 ms（除 petSettle 那帧） |
+| 单个分项 | 均值 < 0.3 ms，或 < 一帧 JS 的 25% | 均值 ≥ 0.3 ms **且** ≥ 一帧 JS 的 25% | 均值 ≥ 2 ms |
+| petSettle（每秒最多一次） | 一次 ≤ 8 ms | 8～16 ms：拆到几帧做 / 缓存家具框 | > 16 ms（iPad 上掉一帧） |
+| modelTop + modelSides 不命中 | 一次 ≤ 2 ms（摊到每帧 ≤ 0.25） | 2～5 ms | > 5 ms |
+| placeMarks（S 等点） | 均值 ≤ 1 ms | > 1 ms：做可以等 (1)（没动就跳过） | > 3 ms |
+| draw call（含阴影那遍和后期） | ≤ 300 | 300～500 | > 500 |
+| programs | 跑的过程中不变 | — | 连跑时变了 = 运行中编译着色器（iPad 上卡 0.1 s 以上，见学到的 12-23） |
+| 候选 3 比候选 2（S 对照，两次平均） | gpuSync 比值 ≤ 1.05；一帧 JS 多 < 20% 或 < 0.3 ms；draw call 不多 | gpuSync 1.05～1.15，记一笔不挡 | gpuSync > 1.15（且大于两倍噪声），或 draw call 多 > 10%，或连跑中出现新 program |
+
+**三件事的判据**（数回来后架构师按这个定，写进评审报告）
+1. **阴影按需画**（基线 9a，不改画面，不算降档）：R3v 里“阴影冻住”比“原样”的 `gpuSync` 省 ≥ 20% → 做，进下一批：`shadowMap.autoUpdate = false`，助手在走 / 被拖、开门、wobble / roll、摆家具、换天色时每帧 `needsUpdate = true`，助手站着只有待机动作时每 3 帧一次，其余不画。省 < 20% → 不做，记数。
+2. **按设备降档**（基线 9b）：拿同一次 Actions 里 S（main，舞台第 0 档）的 `gpuSync` 作尺子——舞台是孩子端最重的画面，自己有三档。书屋 R3 3D 站定（做了第 1 件就用“阴影冻住”那个数）：
+   - ≤ 舞台的 0.8 倍 → **不做降档**，记数结案；
+   - 舞台的 0.8～1.2 倍 → 只备好“像素比 1.5”这一档，不自动降；请用户在 iPad 上夏夜院子看一眼走路顺不顺（不花钱，看一眼），卡了再打开；
+   - > 舞台的 1.2 倍 → **做降档**：照抄舞台的写法（连续画的帧里每 60 帧算一次平均，平均慢于每秒 34 帧降一档，3 秒内不连降，丢掉 > 0.25 s 的样本，一次进屋内不回升）；档位按 R3v 的省法从大到小排，候选是 第 1 档像素比 1.5、第 2 档像素比 1 + 阴影 1024（抗锯齿是建 renderer 时定的，运行中改不了，不进档位）。降档后的样子请设计总监看截图（用 DEV 开关强制到第 1 / 2 档截）。
+   - 空闲 30 帧（基线 9c）这次不做：书屋一直有钟、名字牌、粒子在动，降帧会被看出来，要做先过设计总监。
+3. **sortPlush 闲时跳过**（基线 5 / 可以等 c）：R1～R3 的 3D 站定里 sortPlush 均值 ≥ 0.2 ms，或 ≥ 一帧 JS 的 10% → 做（按基线 5 的签名：助手位置 / 朝向 + 相机 position / quaternion / zoom + 家具版本，没变就沿用上一帧）；都低于这个 → 不做，结案。站定是书屋里最常见的状态，所以这条门槛比“要省”那一栏低。
+- 其他分项落进“要省”一栏的，按“均值 × 出现的场景多不多”排进下一批；落进“高”的挡候选 4。
+
+**开发要加的钩子（全部只在 DEV 下，生产包不带）**
+1. 新文件 `web/src/utils/frameProf.ts`：`export const prof`，字段 `on`；`lap(name, since): number`（把 now − since 加进 name 这一项、返回 now）；`count(name)`；`val(name, v)`（draw call 这类每帧一个数）；`endFrame()`（这一帧各项落进预先分配的 Float64Array，最多 2048 帧 × 24 项，量的时候不 new 东西）；`reset()`；`dump()` 返回每项 `{n, sum, mean, p50, p95, max}`、每帧 JS 合计的 p50 / p95 / max、count 和 val。DEV 下挂 `window.__prof`。调用处一律写成 `const D = import.meta.env.DEV && prof.on;` 开头、`if (D) m = prof.lap('x', m);`，生产构建里整段折掉；构建后 `grep -c frameProf dist/assets/*.js` 应为 0。
+2. `RoomScene.ts`：把 `loop` 拆成“取时间 + 排下一帧”和 `private frame(t, dt, draw = true)`（行为不变，生产也是这样调）；frame 里按顺序打点：`camNodes`（placeCamera + nodes 那一圈）、`pet`（pet.update）、`move`（wobble / roll / setPet）、`petShield`（含 setShield，只有萤火虫时）、`amb`（amb.update）、`sortPlush` 或 `sortPet`（按 `pet.artParts` 分名字）、`checkSettle`、`render`、`onFrame`（Room.vue 的 follow / placeBubble，含 petFace）；`petSettle` 里另记一项 `petSettle` 和 `count('settle')`；`petFace` 里给 modelTop、modelSides 各打一个点；`PetActor.modelTop / modelSides` 命中缓存 `count('top.hit')`、不命中 `count('top.miss')`。render 后 `val('calls')`、`val('tris')`、`val('programs')`。
+3. 新文件 `web/src/room/devRun.ts`，Room.vue 的 DEV 块里 `import('../room/devRun').then((m) => m.attach(scene))`，挂 `window.__roomRun(n, o)`：`o = { dt = 1/60, draw, sync, walkTo?, pr?, shadow?: 'live' | 'frozen' | 1024 }`；停掉真实 rAF → 设好开关 → `prof.reset(); prof.on = true` → t 从当前时钟起每帧加 dt 调 `frame(t, dt, draw)`，`sync` 时画完 `gl.readPixels` 一个像素并 `lap('gpuSync')` → 关 prof、**开关全部还原**、重启 rAF → 返回 `prof.dump()` 加上 `renderer.info.memory`。`pr` 用 `setPixelRatio + setSize`，`shadow: 'frozen'` 用 `shadowMap.autoUpdate = false`（先 `needsUpdate` 一次），`1024` 时 mapSize 改了要 dispose 旧阴影图；**不用关 `shadowMap.enabled`**（会让所有材质重编）。另挂 `__roomTier(n)` 给降档截图用（做降档以后才加）。
+4. `book/stage/engine.ts`（只 main 有，旧候选靠第 5 条）：`render()` 里 `post` 和 `frameHooks` 各打一个点（`post`、`hooks`，hooks 基本就是 placeMarks）；`setTier` 里 DEV 下往 `tierLog` 推 `{time, from, to, avg}`。
+5. 候选 2 / 3 的舞台没有上面的钩子，**测试员在步骤里从外面包**（三份代码里 `engine.step` / `post.render` / `frameHooks` / `loop` / `tier` 名字都一样，12-25 查过）：`e = __eng()`；`e.renderer.setAnimationLoop(null)`；每帧 `e.step(1/60)`、`draw` 时 `e.post.render(e.time)`、`e.frameHooks.forEach(f => f())`、`sync` 时读一个像素，各段 performance.now 相减；完了 `e.last = performance.now(); e.renderer.setAnimationLoop(e.loop)`。
+6. 截图工具：`shots.mjs` 每张图认自己的 `base`（`new URL(s.path, s.base || base)`）；`shots.yml` 加对照用的两份旧代码：`git worktree add` 632c371 和 40bfcbb（checkout 要 `fetch-depth: 0` 或单独 fetch 这两个提交），`web/package-lock.json` 三份一样（12-25 查过 632c371..HEAD 没变），`node_modules` 直接软链过去不再装，各起一个开发服务器（5191 / 5192）。计量这些图估 15～20 分钟，整套截图仍在 60 分钟上限内；超了就把画图跑的帧数减半。
 
 ## 6. 已知风险
 
@@ -102,3 +163,5 @@
   - **iPad**：舞台每帧新加的工作量读代码估 < 1 ms（猜测，没量到）：数一数 20 个签，每个签 box 两次 + hopPx，约 25 次投影；小手每个对全页纸片各 box 一次，约 30 × 11 次投影；hopCap 只在跳的那一下算。布景全进透明那一轮：不重编着色器（一做出来就 transparent，alphaTest 按比例缩、一直 > 0，不换程序）；布景多是 alphaTest 抠边卡片，iPad 上本来就吃不到隐藏面剔除，多出来的主要是混合，估计小（猜测）；双面的 forceSinglePass 反而少画一遍；排序 O(n log n)、几十个，可以不计。提醒光圈 renderOrder −1 写深度对性能没有影响。2D 书 compact 只在换页 / 缩放时算；FitText 只在字变 / 外框变时断行，共用一块画布。书屋 checkSettle 每秒最多一次，找不到停点记 settleMiss 不重复算；modelTop / modelSides 150 ms 缓存。
   - **学到的**：(1) 布景全部改透明前，先看它们原来是不是 alphaTest 抠边——是的话 iPad（TBDR）上的隐藏面剔除本来就失效，改透明多的只是混合；不是抠边的大块不透明背景才要小心。(2) 运行中改 `alphaTest` 只在“> 0 ↔ = 0”之间切换时才换着色器程序，按比例缩小、保持 > 0 是安全的。(3) 请求体上限用“路径白名单”时，白名单和路由要用测试钉住（bodylimit_test 已钉故事课导入，课本导入没钉）。
   - **可以等**（进书屋打磨小批，不挡上线）：(a) `StageView.placeMarks` 同一帧里 `d.box(x, false)` 没缓存，小手对每个提醒的纸片都把全页纸片重投一遍，改成和 `boxOf` 一样按 id 缓存；(b) `RoomScene.stopOk` 每个候选点都重读 `getBoundingClientRect`、重投所有家具框，家具框和候选点无关，在 `petSettle` 开头算一次传进去（96 个候选点 × 20 件家具 → 20 件）；(c) `sortPlush` 每帧遍历两遍毛绒，助手和镜头都没动时可以跳过；(d) 测试员拿候选 2 / 候选 3 同一页数一数（`count-3d-20`）比一次帧时间和舞台降档次数，确认布景走透明没让舞台掉档；(e) bodylimit_test 补一条课本导入 `/admin/course/book/import` 5 MB 照收。
+- 2026-12-25（基线第 9 条计量方案，代码 1285308）：(1) 舞台 `engine.measure` 丢掉 dt > 0.25 s 的样本，云端 SwiftShader 一帧约 2 s，**云端舞台永远不降档**，“降档次数”在云端没有意义；要比 GPU 负担用“画完读一个像素”的 `gpuSync` 相对值。(2) 有按真实时间缓存的函数（modelTop / modelSides 的 150 ms），按 dt 连跑时几乎全命中，**要单独量“不命中一次多少钱”再按 iPad 帧率摊**。(3) Chrome 没跨源隔离时 `performance.now()` 约 0.1 ms 精度，小分项只看 N 帧总和 / N。(4) 比两个版本要在同一次 Actions 里交替跑，旧版本没有新钩子就从外面包它的方法，不要给旧提交补代码。
+- 2026-12-25（数一数第 1 轮可以等 (2)，runner guard / until 摘 aborts，看的是 1285308 的 `web/src/book/lessons/runner.ts` 232～290 行）：**认可，结案**。guard 等完（成功或失败）就按引用从 aborts 摘掉自己；interrupt 先把整张表换成新数组再逐个调，被打断后底下那个 promise 晚到时在新表里找不到自己，不会误删别人；until 里 watch 带 immediate 当场成立时，stop 还没赋值，靠 queueMicrotask 在 push 之后再停 watch、再摘，顺序对。现在 aborts 里只剩正在等的那几个，帮着数 20 个不再堆 260 个。
