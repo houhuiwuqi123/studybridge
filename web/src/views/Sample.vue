@@ -59,6 +59,11 @@ watch(
             lesson.value = (await import('@/book/lessons/count-sample')).countSampleLesson(st, route.query.n === '20');
             return;
         }
+        // 纸片出画回归样课（2026-12-25，《我是中国人》翻盖看不见）：只在开发服务器上
+        if (!id && import.meta.env.DEV && route.query.offview) {
+            lesson.value = (await import('@/book/lessons/offview-sample')).offviewSampleLesson();
+            return;
+        }
         if (!id && st) {
             // 3D 舞台的样课和场景一起按需加载
             lesson.value = (await import('@/book/lessons/stage-sample')).stageSampleLesson;

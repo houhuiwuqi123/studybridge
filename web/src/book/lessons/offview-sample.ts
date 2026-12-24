@@ -1,0 +1,47 @@
+import { storyLesson } from './story';
+import type { PopLesson } from '../types';
+
+/**
+ * “纸片出画”回归样课（2026-12-25，开发服务器上才有：#/sample?offview=1）：
+ * 照一上语文《我是中国人》的摆法——数据场景，镜头对着地点，脚本却按 2D 图画书的跨页坐标摆纸片：
+ *   第 1 页镜头在“野餐垫”（x −9），红色翻盖写在右页 x 1010（地面 x ≈ 11，改前在镜头外 20 个单位）；
+ *   第 2 页镜头在“大树下”（x −3.5），五个翻盖一排 x 106～514（改前最左那张只露一半）。
+ * 改后 director.fitFor 把这一页的纸片收进镜头
+ */
+export function offviewSampleLesson(): PopLesson | null {
+  const colors = ['#e0775a', '#6aa36f', '#5b8fc9', '#e3a23b', '#a46bb5'];
+  const chars = ['我', '是', '中', '国', '人'];
+  const script = {
+    title: '纸片收进镜头',
+    stage: {
+      name: '春天的公园',
+      home: '野餐垫',
+      ground: { tint: '#cfe0a8' },
+      spots: { 大树下: [-3.5, -1.5], 小码头: [11, -2], 草地中间: [6.5, -1], 野餐垫: [-9, -1] },
+      pieces: [],
+      fill: [],
+    },
+    spreads: [
+      {
+        title: '五十六个民族',
+        place: '野餐垫',
+        items: [
+          { id: 'xiaohong', kind: 'stand', asset: 'kid.xiaohong', label: '小红', w: 60, at: '野餐垫', dx: 16, dz: -3.4 },
+          { id: 'f1', kind: 'flap', x: 1010, y: 546, w: 120, h: 100, cover: '我们都是', color: '#e0775a', under: { t: 'text', text: '中国人', size: 'big' } },
+        ],
+        steps: [
+          { say: '我们是一家人。', who: 'xiaohong' },
+          { say: '掀开红色的翻盖，看看是什么名字。', task: { type: 'open', id: 'f1', hint: '掀开红色的翻盖' } },
+          { say: '我们都是中国人！' },
+        ],
+      },
+      {
+        title: '认一认',
+        place: '大树下',
+        items: chars.map((c, i) => ({ id: `w${i + 1}`, kind: 'flap', x: 106 + i * 102, y: 530, w: 92, h: 124, cover: c, color: colors[i], under: { t: 'text', text: c } })),
+        steps: [{ say: '五个字，一个一个认。' }],
+      },
+    ],
+  };
+  return storyLesson(script, 'offview-sample', 'chinese');
+}

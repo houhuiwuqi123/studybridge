@@ -1,5 +1,5 @@
 import type * as THREE from 'three-stage';
-import { StageEngine } from './engine';
+import { StageEngine, type Shot } from './engine';
 import { KIDS, KID_PARTS, kidKey, kidModel, type KidPart } from './kid';
 import { emojiCard, flapCard, printLines, textCard } from './cards';
 import { FIGURES, figureCard, figureKey } from './figures';
@@ -126,6 +126,8 @@ export class StageDirector {
     }
     const shotName = sp.place && this.scene.shots[sp.place] ? sp.place : this.scene.home;
     E.setShot(this.scene.shots[shotName], instant);
+    // 这一页的纸片先收进这一页的镜头（2026-12-25 用户发现：一上语文《我是中国人》“掀开红色的翻盖”，翻盖摆在镜头外看不见）
+    this.fit = this.fitFor(sp.items ?? [], this.scene.shots[shotName]);
     if (drop.length && !instant) await E.fall(drop.map((id) => E.byId.get(id)!).filter(Boolean));
     for (const id of drop) {
       E.remove(id);
@@ -136,7 +138,7 @@ export class StageDirector {
     let n = 0;
     for (const it of sp.items ?? []) {
       const id = it.id || `${sp.key}#${n++}`;
-      const home = toWorld(this.scene, [it.x, it.y]);
+      const home = this.toW([it.x, it.y]);
       const old = this.placed.get(id);
       if (old) {
         old.item = it;
@@ -221,12 +223,12 @@ export class StageDirector {
     const p = E.byId.get(id);
     const pl = this.placed.get(id);
     if (!p) return;
-    if (from) E.placeNow(id, ...toWorld(this.scene, from));
-    const [x, z] = to ? toWorld(this.scene, to) : (pl?.home ?? [p.x, p.z]);
+    if (from) E.placeNow(id, ...this.toW(from));
+    const [x, z] = to ? this.toW(to) : (pl?.home ?? [p.x, p.z]);
     await E.walkTo(id, x, z, ms, walk || !!p.stride);
   }
   placeNow(id: string, to: [number, number]) {
-    this.engine.placeNow(id, ...toWorld(this.scene, to));
+    this.engine.placeNow(id, ...this.toW(to));
   }
   /** 立着的纸片的画面位置（名字牌、气泡、找一找的字） */
   project(id: string, k?: number) {
@@ -256,6 +258,79 @@ export class StageDirector {
   // ---------------------------------------------------------------- 做纸片
   private keyOf(it: PopItem) {
     return it.kind === 'stand' ? `stand:${it.asset}` : it.kind;
+  }
+  // ---------------------------------------------------------------- 纸片收进镜头
+  /** 这一页的“收进镜头”换算（null：本来就在镜头里，不用挪） */
+  private fit: ((p: [number, number]) => [number, number]) | null = null;
+  /** 跨页坐标 → 地面坐标，再按这一页的镜头收进画面 */
+  private toW(p: [number, number]): [number, number] {
+    const w = toWorld(this.scene, p);
+    return this.fit ? this.fit(w) : w;
+  }
+  /**
+   * 纸片收进镜头（2026-12-25）：故事脚本按 2D 图画书写跨页坐标（左页一排 x 100～530、右页一排 x 700～1100），
+   * 3D 舞台的镜头却对着这一页的地点，离地点远的纸片出画或只露半张（本机 637 课扫出 431 张，115 张是要孩子点的）。
+   * 按这一页的镜头把这一页所有纸片（含先藏着、后面才出来的）投到屏幕，连同半宽算左右边：
+   *   整体超出 ±FIT_X 时先整体左右平移；平移也放不下，再以中心按比例往里收（排法、先后不变）。
+   * 脚底落到屏幕下边 −FIT_Y 以下的（离镜头太近，只 37 课几张），往远处推到 −FIT_Y。
+   * 后面“走到哪”的跨页坐标也按同一换算（move / placeNow）
+   */
+  private fitFor(items: PopItem[], shot: Shot): ((p: [number, number]) => [number, number]) | null {
+    const FIT_X = 0.88;
+    const FIT_Y = 0.88;
+    const view = this.engine.shotView(shot);
+    const [rx, rz] = view.right;
+    // 往屏幕右边挪 1 个地面单位，屏幕上动多少（同一远近是线性的）
+    const per = (x: number, z: number) => view.ndcX(x + rx, z + rz) - view.ndcX(x, z);
+    let lo = Infinity;
+    let hi = -Infinity;
+    let low = false;
+    for (const it of items) {
+      if (typeof it.x !== 'number' || typeof it.y !== 'number') continue;
+      const [x, z] = toWorld(this.scene, [it.x, it.y]);
+      const n = view.ndcX(x, z);
+      const half = (per(x, z) * this.worldW('w' in it && typeof it.w === 'number' ? it.w : 60)) / 2;
+      lo = Math.min(lo, n - half);
+      hi = Math.max(hi, n + half);
+      if (view.ndcY(x, z) < -FIT_Y) low = true;
+    }
+    if (!Number.isFinite(lo) || (lo >= -FIT_X && hi <= FIT_X && !low)) return null;
+    let map: (n: number) => number;
+    if (lo >= -FIT_X && hi <= FIT_X) map = (n) => n;
+    else if (hi - lo <= 2 * FIT_X) {
+      const s = lo < -FIT_X ? -FIT_X - lo : FIT_X - hi;
+      map = (n) => n + s;
+    } else {
+      const c = (lo + hi) / 2;
+      const f = (2 * FIT_X) / (hi - lo);
+      map = (n) => (n - c) * f;
+    }
+    // 往远处（屏幕上方）对应的地面方向
+    const [fx, fz] = [rz, -rx];
+    return ([x0, z0]) => {
+      let x = x0;
+      let z = z0;
+      const n = view.ndcX(x, z);
+      const k = per(x, z);
+      if (k) {
+        const d = (map(n) - n) / k;
+        x += rx * d;
+        z += rz * d;
+      }
+      // 脚底在屏幕下边外：往远处推，二分找刚好到 −FIT_Y 的地方（最多推 8 个单位）
+      if (view.ndcY(x, z) < -FIT_Y) {
+        let a = 0;
+        let b = 8;
+        for (let i = 0; i < 12; i++) {
+          const m = (a + b) / 2;
+          if (view.ndcY(x + fx * m, z + fz * m) < -FIT_Y) a = m;
+          else b = m;
+        }
+        x += fx * b;
+        z += fz * b;
+      }
+      return [x, z];
+    };
   }
   /** 跨页宽度 → 地面宽度 */
   private worldW(w: number) {

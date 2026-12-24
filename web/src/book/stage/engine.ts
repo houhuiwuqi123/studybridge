@@ -740,6 +740,29 @@ export class StageEngine {
       this.cur.yaw = this.goal.yaw;
     }
   }
+  /**
+   * 镜头 s 停好时（按现在的画面比例），地面上一点在屏幕上的横向位置（−1 左边 ～ 1 右边）；right 是屏幕往右对应的地面方向。
+   * director 摆一页的纸片前用它把纸片收进镜头（fitFor）
+   */
+  shotView(s: Shot) {
+    const cam = (this.fitCam ??= new THREE.PerspectiveCamera());
+    cam.fov = this.camera.fov;
+    cam.aspect = this.camera.aspect;
+    cam.near = this.camera.near;
+    cam.far = this.camera.far;
+    cam.updateProjectionMatrix();
+    this.place(cam, new THREE.Vector3(...s.target), s.dist, s.pitch, s.yaw ?? 0);
+    const r = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0);
+    r.y = 0;
+    r.normalize();
+    const v = new THREE.Vector3();
+    return {
+      ndcX: (x: number, z: number) => v.set(x, 0, z).project(cam).x,
+      ndcY: (x: number, z: number) => v.set(x, 0, z).project(cam).y,
+      right: [r.x, r.z] as [number, number],
+    };
+  }
+  private fitCam: THREE.PerspectiveCamera | null = null;
   private goalPos() {
     const { target: t, dist, pitch, yaw } = this.goal;
     const y = yaw * DEG;
