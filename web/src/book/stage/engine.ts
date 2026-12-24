@@ -852,6 +852,10 @@ export class StageEngine {
   /** 画布的 CSS 大小（resize 时记下，project 用） */
   private cw = 2;
   private ch = 2;
+  /** 画布 CSS 高（还没量过就现量） */
+  get viewH() {
+    return this.ch > 2 ? this.ch : Math.max(2, this.host.clientHeight);
+  }
   private resize() {
     if (this.disposed || !this.post) return;
     const w = Math.max(2, this.host.clientWidth);

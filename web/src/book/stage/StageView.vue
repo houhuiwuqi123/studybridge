@@ -318,13 +318,13 @@ const handDir = new Map<string, Dir>();
 watch(focus, (ids) => {
     for (const k of [...handDir.keys()]) if (!ids.includes(k)) handDir.delete(k);
 });
-function handAt(id: string, b: Box, others: Rect[], W: number, H: number, lift = 0): { dir: Dir; x: number; y: number } {
+function handAt(id: string, b: Box, others: Rect[], W: number, H: number, lift = 0, below = 0): { dir: Dir; x: number; y: number } {
     const mid = (b.top + b.foot) / 2;
     const S = 44;
     const tries: { dir: Dir; x: number; y: number; r: Rect }[] = [
         // 小手字形上下各有约 5 px 空白：框贴着纸片摆，看得见的指尖正好离 4～6（测试 12-24：脚下量到 10.8）
         { dir: 'up', x: b.x, y: b.top, r: { l: b.x - S / 2, r: b.x + S / 2, t: b.top - S - 8, b: b.top } },
-        { dir: 'down', x: b.x, y: b.foot, r: { l: b.x - S / 2, r: b.x + S / 2, t: b.foot, b: b.foot + S + 8 } },
+        { dir: 'down', x: b.x, y: b.foot + below, r: { l: b.x - S / 2, r: b.x + S / 2, t: b.foot + below, b: b.foot + below + S + 8 } },
         { dir: 'left', x: b.x - b.hw - 5, y: mid, r: { l: b.x - b.hw - 5 - S - 8, r: b.x - b.hw - 5, t: mid - S / 2, b: mid + S / 2 } },
         { dir: 'right', x: b.x + b.hw + 5, y: mid, r: { l: b.x + b.hw + 5, r: b.x + b.hw + 5 + S + 8, t: mid - S / 2, b: mid + S / 2 } },
     ];
@@ -337,38 +337,122 @@ function handAt(id: string, b: Box, others: Rect[], W: number, H: number, lift =
     return pick;
 }
 /**
- * 名字牌摆哪：默认脚底下；脚底下那块压到站在它前面（离镜头近、脚更低）的纸片上，就放到自己头顶上
+ * 名字牌摆哪（设计总监 STYLE 13.10，12-25）：默认脚底下；脚底下那块压到站在它前面（离镜头近、脚更低）的纸片上，放到自己头顶上
  * （测试 12-25《我是中国人》第 1 页：后排“汉族小朋友”的名字牌压在前排要点的藏族小朋友嘴上）。
- * 按没跳时的框判断、选定了一次提醒里不来回换（跳起来时不闪），位置跟着纸片一起跳
+ * - 同一排（没跳时脚底差 < 12）一起换：一排里有一个要换，这一排都放头顶；
+ * - 摆定时选一次（换页、有纸片出来 / 走位停下 0.3 秒后才重选），换的时候 150 ms 淡出、到新位置淡入；
+ * - 头顶放不下（进 hud / 任务框、压到别人的脸或名字牌、高过 topMin）就留在脚下，开发服务器打 T:tag-stuck 报出来改脚本。
+ * 按没跳时的框判断，位置跟着纸片一起跳
  */
-// 选到头顶就不换；还在脚底的 0.3 秒再看一次（前面的纸片可能后来才出来）
-const tagUp = new Map<string, { up: boolean; at: number }>();
-watch(cur, () => tagUp.clear());
-function tagAt(id: string, el: HTMLElement): { x: number; y: number } | null {
+type TagPlan = { up: boolean; from?: boolean; at: number };
+const tagPlan = new Map<string, TagPlan>();
+let tagSig = '';
+let tagPend = '';
+let tagSigAt = 0;
+let tagCheckAt = 0;
+watch(cur, () => {
+    tagPlan.clear();
+    tagSig = tagPend = '';
+});
+const TAG_M = 4; // .tag 的 margin-top
+const TAG_FADE = 150;
+/** 这一帧所有名字牌：重选（要的话），els 是名字牌元素 */
+function planTags(tags: HTMLElement[]) {
+    const d = director;
+    if (!d || !tags.length) return;
+    const t = performance.now();
+    if (t - tagCheckAt < 100) return;
+    tagCheckAt = t;
+    const rest = new Map<string, Box>();
+    for (const it of cur.value?.items ?? []) {
+        if (!it.id) continue;
+        const b = d.box(it.id, false);
+        if (b) rest.set(it.id, b);
+    }
+    // 看得见的纸片和它们没跳时的脚底（8 px 一档）：变了、稳住 0.3 秒再重选
+    const sig = [...rest].map(([id, b]) => `${id}:${Math.round(b.x / 8)},${Math.round(b.foot / 8)}`).join('|');
+    if (sig === tagSig) return;
+    if (tagPlan.size) {
+        if (sig !== tagPend) {
+            tagPend = sig;
+            tagSigAt = t;
+            return;
+        }
+        if (t - tagSigAt < 300) return;
+    }
+    tagSig = sig;
+    const H = hostRef.value?.clientHeight ?? 0;
+    const W = hostRef.value?.clientWidth ?? 0;
+    const info = tags
+        .map((el) => ({ id: el.dataset.at || '', size: sizeOf(el) }))
+        .filter((x) => rest.has(x.id));
+    const footRect = (id: string, w: number, h: number): Rect => {
+        const b = rest.get(id)!;
+        return { l: b.x - w / 2, r: b.x + w / 2, t: b.foot + TAG_M, b: b.foot + TAG_M + h };
+    };
+    const headRect = (id: string, w: number, h: number): Rect => {
+        const b = rest.get(id)!;
+        return { l: b.x - w / 2, r: b.x + w / 2, t: b.top - 6 - h, b: b.top - 6 };
+    };
+    // ① 脚底下那块压到前面的纸片
+    const want = new Set<string>();
+    for (const { id, size } of info) {
+        const me = rest.get(id)!;
+        const r = footRect(id, size.w, size.h);
+        for (const [o, ob] of rest) if (o !== id && ob.foot > me.foot + 4 && meet(r, boxRect(ob))) want.add(id);
+    }
+    // ② 同一排一起换
+    for (const { id } of info) {
+        if (want.has(id)) continue;
+        const f = rest.get(id)!.foot;
+        if (info.some((x) => want.has(x.id) && Math.abs(rest.get(x.id)!.foot - f) < 12)) want.add(id);
+    }
+    // ③ 头顶放得下吗：不进 hud / 任务框（留 12）、不高过 topMin、不出左右、不压别人的脸（框上 35%）和别的名字牌
+    const placed: Rect[] = info.filter((x) => !want.has(x.id)).map((x) => footRect(x.id, x.size.w, x.size.h));
+    for (const { id, size } of info) {
+        if (!want.has(id)) continue;
+        const r = headRect(id, size.w, size.h);
+        const face = (o: string) => {
+            const b = rest.get(o)!;
+            return { l: b.l, r: b.r, t: b.top, b: b.top + (b.foot - b.top) * 0.35 };
+        };
+        const bad =
+            r.t < topMin ||
+            r.l < 8 ||
+            r.r > W - 8 ||
+            (H > 0 && r.b > H) ||
+            ui.some((u) => meet(grow(u, 12), r)) ||
+            [...rest.keys()].some((o) => o !== id && meet(face(o), r)) ||
+            placed.some((p) => meet(p, r));
+        if (bad) {
+            want.delete(id);
+            placed.push(footRect(id, size.w, size.h));
+            if (import.meta.env.DEV) console.warn('T:tag-stuck', JSON.stringify({ id }));
+        } else placed.push(r);
+    }
+    for (const { id } of info) {
+        const up = want.has(id);
+        const was = tagPlan.get(id);
+        if (!was) tagPlan.set(id, { up, at: 0 });
+        else if (was.up !== up) tagPlan.set(id, { up, from: was.up, at: t });
+    }
+}
+/** 一张名字牌这一帧的位置和透明度（换位置时 150 ms 淡出、150 ms 淡入） */
+function tagAt(id: string, el: HTMLElement): { x: number; y: number; o?: number } | null {
     const d = director;
     if (!d) return null;
-    const rest = d.box(id, false);
     const now = d.box(id);
-    if (!rest || !now) return d.project(id, -0.04);
-    const { w, h } = sizeOf(el);
-    const M = 4; // .tag 的 margin-top
-    const t = performance.now();
-    const was = tagUp.get(id);
-    let up = was?.up ?? false;
-    if (!was || (!was.up && t - was.at > 300)) {
-        const r: Rect = { l: rest.x - w / 2, r: rest.x + w / 2, t: rest.foot + M, b: rest.foot + M + h };
-        up = false;
-        for (const it of cur.value?.items ?? []) {
-            if (!it.id || it.id === id) continue;
-            const o = d.box(it.id, false);
-            if (o && o.foot > rest.foot + 4 && meet(r, boxRect(o))) {
-                up = true;
-                break;
-            }
-        }
-        tagUp.set(id, { up, at: t });
+    const plan = tagPlan.get(id);
+    if (!now || !plan) return d.project(id, -0.04);
+    const { h } = sizeOf(el);
+    const pos = (up: boolean) => (up ? { x: now.x, y: now.top - 6 - h - TAG_M } : d.project(id, -0.04));
+    const dt = performance.now() - plan.at;
+    if (plan.from !== undefined && dt < TAG_FADE) {
+        const p = pos(plan.from);
+        return p && { ...p, o: 1 - dt / TAG_FADE };
     }
-    return up ? { x: now.x, y: now.top - 6 - h - M } : d.project(id, -0.04);
+    const p = pos(plan.up);
+    return p && (plan.from !== undefined && dt < 2 * TAG_FADE ? { ...p, o: (dt - TAG_FADE) / TAG_FADE } : p);
 }
 function placeMarks() {
     const host = hostRef.value;
@@ -383,8 +467,9 @@ function placeMarks() {
         if (!boxes.has(id)) boxes.set(id, d.box(id));
         return boxes.get(id) ?? null;
     };
+    planTags(els.filter((el) => el.dataset.cls === 'tag'));
     // 先全部算完再统一写样式（读写不交替）
-    const at: ({ x: number; y: number; dir?: Dir } | null)[] = els.map((el) => {
+    const at: ({ x: number; y: number; dir?: Dir; o?: number } | null)[] = els.map((el) => {
         const id = el.dataset.at || '';
         const cls = el.dataset.cls;
         if (cls === 'point') return null;
@@ -399,11 +484,19 @@ function placeMarks() {
     if (els.some((el) => el.dataset.cls === 'point')) {
         // 小手离 hud / 控制条也 ≥ 12
         const others: Rect[] = ui.map((u) => grow(u, 12));
+        // 名字牌在脚下的纸片：小手“脚下”那一档放到牌下面
+        const footTag = new Map<string, number>();
         els.forEach((el, i) => {
             const p = at[i];
             if (el.dataset.cls === 'word' && p) {
                 const s = sizeOf(el);
                 others.push({ l: p.x - s.w / 2, r: p.x + s.w / 2, t: p.y - s.h, b: p.y });
+            }
+            // 小手不盖任何名字牌的字（设计总监 13.9，12-25：小手盖住了目标自己的名字牌）
+            if (el.dataset.cls === 'tag' && p) {
+                const s = sizeOf(el);
+                if (!tagPlan.get(el.dataset.at || '')?.up) footTag.set(el.dataset.at || '', TAG_M + s.h + 2);
+                others.push({ l: p.x - s.w / 2, r: p.x + s.w / 2, t: p.y + TAG_M, b: p.y + TAG_M + s.h });
             }
         });
         const ids = (cur.value?.items ?? []).map((it) => it.id).filter((x): x is string => !!x);
@@ -425,7 +518,7 @@ function placeMarks() {
                 const o = restOf(x);
                 if (o) near.push(boxRect(o));
             }
-            const h = handAt(id, b, [...others, ...near], W, host.clientHeight, d.hopPx(id));
+            const h = handAt(id, b, [...others, ...near], W, host.clientHeight, d.hopPx(id), footTag.get(id) ?? 0);
             // 边按没跳时选，位置跟着纸片一起跳
             const now = boxOf(id);
             at[i] = now ? { ...h, y: h.y + (h.dir === 'down' ? now.foot - b.foot : now.top - b.top) } : h;
@@ -438,6 +531,7 @@ function placeMarks() {
             return;
         }
         el.style.visibility = 'visible';
+        if (el.dataset.cls === 'tag') el.style.opacity = p.o === undefined ? '' : p.o.toFixed(2);
         // 位置写在 translate 属性上：CSS 的 scale 在 transform 之后、translate 之前算，写在 transform 里会把位置也放大（测试 12-24：强调的“5”跑到右下）
         el.style.translate = `${p.x.toFixed(1)}px ${p.y.toFixed(1)}px`;
         // 测试员用：这一帧摆在哪（和同一帧的纸片框比，镜头在动时别拿下一刻的 box 去比）

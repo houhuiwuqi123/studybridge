@@ -39,11 +39,17 @@ export interface StageSceneData {
 
 export const DATA_AREA = { x0: -14, x1: 16, z0: -14, z1: 6 };
 const PANORAMA: Shot = { target: [1.4, 2.2, -4.2], dist: 30, pitch: 47 };
+/**
+ * 地点镜头看地点后面多远（设计总监 STYLE 13.9，12-25）：原来 1.5，标准摆法的前排脚底落在屏幕 715 px（820 高），
+ * 要点的纸片过半压进字幕区（本机 637 课 3374 个目标 1743 个过线）；0.5 整体上提约 67 px，前排脚底 648，
+ * 过线 1 个、头顶进 110 线不新增。art-work/lessons/_fit.py 同一个数
+ */
+const LOOK_BEHIND = 0.5;
 
 /** 数据场景 → 场景（图的 key 就是 art 表的 key，director 按 art 表取图） */
 export function dataScene(d: StageSceneData, art: Record<string, StageArt>): StageScene {
   const shots: Record<string, Shot> = { 全景: PANORAMA };
-  for (const [name, [x, z]] of Object.entries(d.spots)) shots[name] = { target: [x, 2.2, z - 1.5], dist: 22, pitch: 45 };
+  for (const [name, [x, z]] of Object.entries(d.spots)) shots[name] = { target: [x, 2.2, z - LOOK_BEHIND], dist: 22, pitch: 45 };
   const props: Record<string, string> = {};
   for (const p of d.pieces) if (p.id && p.name) props[p.id] = p.name;
   const used = new Set<string>([...d.pieces.map((p) => p.art), ...(d.fill ?? []).map((f) => f.art)]);

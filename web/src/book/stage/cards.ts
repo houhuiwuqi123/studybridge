@@ -132,9 +132,11 @@ interface FlapCardOpts {
   under: string[];
   color?: string;
   ratio?: number;
+  /** 转轴在哪：right 右边缘（默认，单张翻盖）；top 上沿（一排 ≥ 2 张的翻盖，设计总监 STYLE 13.10，翻开不压右边那张） */
+  hinge?: 'right' | 'top';
 }
 /**
- * 翻盖：立着的贺卡。后面一层印着底下的内容，前面一层是封面，右边缘是转轴（往右打开，不挡左边站着的角色）；
+ * 翻盖：立着的贺卡。后面一层印着底下的内容，前面一层是封面，右边缘是转轴（往右打开，不挡左边站着的角色；一排的用上沿转轴，见 hinge）；
  * open(k)：0 合着，1 打开（封面朝镜头这边转开约 115°，像打开的贺卡立着，露出里面）。
  */
 export function flapCard(paper: PaperTextures, height: number, o: FlapCardOpts) {
@@ -147,11 +149,22 @@ export function flapCard(paper: PaperTextures, height: number, o: FlapCardOpts) 
   const back = imageCard(textCanvas({ lines: lines.slice(0, 3), color: '#fffaf0', ratio, even: true }), { height, paper, rim: 0.04, contact: 0.2 });
   g.add(back);
   const hinge = new THREE.Group();
-  hinge.position.set(w / 2, 0, 0.09);
-  const cover = imageCard(textCanvas({ lines: [o.cover, '点我打开'], color: o.color ?? '#f6c453', ratio }), { height: height * 0.995, paper, rim: 0.04, contact: 0, back: 'kraft' });
-  cover.position.x = -w / 2;
+  const ch = height * 0.995;
+  const cover = imageCard(textCanvas({ lines: [o.cover, '点我打开'], color: o.color ?? '#f6c453', ratio }), { height: ch, paper, rim: 0.04, contact: 0, back: 'kraft' });
   hinge.add(cover);
   g.add(hinge);
+  if (o.hinge === 'top') {
+    // 上沿转轴：封面底边朝镜头这边掀起来，翻过视线（镜头俯 45°）立到卡片上面、往前斜，转 2.7 弧度（约 155°）：
+    // 从镜头看是卡片上沿上方一条窄窄的牛皮纸背面，露出底下的字，左右不伸出去（不压同一排旁边那张）
+    hinge.position.set(0, ch, 0.09);
+    cover.position.y = -ch;
+    const open = (k: number) => {
+      hinge.rotation.x = -k * 2.7;
+    };
+    return { node: g, open };
+  }
+  hinge.position.set(w / 2, 0, 0.09);
+  cover.position.x = -w / 2;
   const open = (k: number) => {
     hinge.rotation.y = k * 2.0;
     // 打开的时候封面稍微离开地面一点，免得转的时候擦进地里

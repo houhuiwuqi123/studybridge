@@ -131,6 +131,9 @@ export class StageDirector {
     const tapStands = (sp.items ?? []).filter((it) => it.kind === 'stand' && it.id && this.targets.has(it.id));
     this.plane = new Set((sp.items ?? []).filter((it) => it.id && (it.kind === 'flap' || (tapStands.length >= 3 && tapStands.includes(it)))).map((it) => it.id!));
     // 这一页的纸片先收进这一页的镜头（2026-12-25 用户发现：一上语文《我是中国人》“掀开红色的翻盖”，翻盖摆在镜头外看不见）
+    // 一排 ≥ 2 张的翻盖（脚底前后差 ≤ 30）用上沿转轴：右转轴翻开往右伸出约 0.6 个宽，会压住同一排右边那张（设计总监 STYLE 13.10，12-25）
+    const flaps = (sp.items ?? []).filter((it): it is PopItem & { kind: 'flap'; id: string } => it.kind === 'flap' && !!it.id && typeof it.y === 'number');
+    this.topHinge = new Set(flaps.filter((a) => flaps.some((b) => b !== a && Math.abs((b.y as number) - (a.y as number)) <= 30)).map((a) => a.id));
     this.fit = this.fitFor(sp.items ?? [], this.scene.shots[shotName]);
     if (drop.length && !instant) await E.fall(drop.map((id) => E.byId.get(id)!).filter(Boolean));
     for (const id of drop) {
@@ -274,6 +277,8 @@ export class StageDirector {
   fitCrowded = false;
   private targets = new Set<string>();
   private plane = new Set<string>();
+  /** 这一页用上沿转轴的翻盖（一排 ≥ 2 张） */
+  private topHinge = new Set<string>();
   /** 跨页坐标 → 地面坐标，再按这一页的镜头收进画面 */
   private toW(p: [number, number]): [number, number] {
     const w = toWorld(this.scene, p);
@@ -284,7 +289,8 @@ export class StageDirector {
    * 3D 舞台的镜头却对着这一页的地点，离地点远的纸片出画或只露半张（本机 637 课扫出 431 张，115 张是要孩子点的）。
    * 按这一页的镜头把这一页所有纸片（含先藏着、后面才出来的）投到屏幕，连同半宽算左右边：
    *   整体超出 ±FIT_X 时先整体左右平移；平移也放不下，再以中心按比例往里收（排法、先后不变）。
-   * 脚底落到屏幕下边 −FIT_Y 以下的（离镜头太近，只 37 课几张），往远处推到 −FIT_Y。
+   * 要点的纸片连名字牌落进字幕区的（设计总监 STYLE 13.9，12-25：目标块和字幕框缝 ≥ 8），整页一起往远处推（关系不变，最多推到原来大小的 0.9）；
+   * 再有脚底落到屏幕下边 −FIT_Y 以下的（离镜头太近，只 37 课几张），单张往远处推到 −FIT_Y。
    * 后面“走到哪”的跨页坐标也按同一换算（move / placeNow）
    */
   private fitFor(items: PopItem[], shot: Shot): ((p: [number, number]) => [number, number]) | null {
@@ -294,16 +300,45 @@ export class StageDirector {
     const [rx, rz] = view.right;
     // 往屏幕右边挪 1 个地面单位，屏幕上动多少（同一远近是线性的）
     const per = (x: number, z: number) => view.ndcX(x + rx, z + rz) - view.ndcX(x, z);
+    // 往远处（屏幕上方）对应的地面方向
+    const [fx, fz] = [rz, -rx];
+    // ① 要点的纸片连名字牌不进字幕区：目标块的线 = 字幕框上沿（视口高 − 108）再留 8，名字牌约 4 + 26 → 脚底 ≤ 视口高 − 146。
+    //    最低那个目标过线，整页一起往远处推 push（关系不变）；最多 2.4（镜头 22 远，推 2.4 约是原来大小的 0.9）
+    const H = this.engine.viewH;
+    const T_LINE = 1 - (2 * (H - 146)) / H;
+    let tLow: [number, number, number] | null = null;
+    for (const it of items) {
+      if (!it.id || !this.targets.has(it.id) || typeof it.x !== 'number' || typeof it.y !== 'number') continue;
+      const [x, z] = toWorld(this.scene, [it.x, it.y]);
+      const y = view.ndcY(x, z);
+      if (!tLow || y < tLow[0]) tLow = [y, x, z];
+    }
+    let push = 0;
+    if (tLow && tLow[0] < T_LINE) {
+      const [, tx, tz] = tLow;
+      let a = 0;
+      let b = 2.4;
+      if (view.ndcY(tx + fx * b, tz + fz * b) >= T_LINE) {
+        for (let i = 0; i < 12; i++) {
+          const m = (a + b) / 2;
+          if (view.ndcY(tx + fx * m, tz + fz * m) < T_LINE) a = m;
+          else b = m;
+        }
+      }
+      push = b;
+      if (import.meta.env.DEV) console.info('T:fit-push', JSON.stringify({ push: Math.round(push * 100) / 100 }));
+    }
     let lo = Infinity;
     let hi = -Infinity;
     let low = false;
-    // 每张：中心 n、往左占 L、往右占 R（都是屏幕横向）
+    // ② 每张（推过以后）：中心 n、往左占 L、往右占 R（都是屏幕横向）
     const spans: [number, number, number][] = [];
     const ids: string[] = [];
     const feet: number[] = [];
     for (const it of items) {
       if (typeof it.x !== 'number' || typeof it.y !== 'number') continue;
-      const [x, z] = toWorld(this.scene, [it.x, it.y]);
+      const [x0, z0] = toWorld(this.scene, [it.x, it.y]);
+      const [x, z] = [x0 + fx * push, z0 + fz * push];
       const n = view.ndcX(x, z);
       const [l, r] = this.reach(it);
       const k = per(x, z);
@@ -317,7 +352,7 @@ export class StageDirector {
     if (import.meta.env.DEV) this.fitEst = {};
     this.fitScale = 1;
     this.fitCrowded = false;
-    if (!Number.isFinite(lo) || (lo >= -FIT_X && hi <= FIT_X && !low)) return null;
+    if (!Number.isFinite(lo) || (lo >= -FIT_X && hi <= FIT_X && !low && !push)) return null;
     let map: ((n: number) => number) | undefined;
     if (lo >= -FIT_X && hi <= FIT_X) map = (n) => n;
     else if (hi - lo <= 2 * FIT_X) {
@@ -437,11 +472,9 @@ export class StageDirector {
         if (ids[i]) this.fitEst[ids[i]] = [m - L * this.fitScale, m + R * this.fitScale];
       });
     }
-    // 往远处（屏幕上方）对应的地面方向
-    const [fx, fz] = [rz, -rx];
     return ([x0, z0]) => {
-      let x = x0;
-      let z = z0;
+      let x = x0 + fx * push;
+      let z = z0 + fz * push;
       const n = view.ndcX(x, z);
       const k = per(x, z);
       if (k) {
@@ -474,7 +507,8 @@ export class StageDirector {
     if (it.kind === 'flap') {
       const h = Math.max(1.2, Math.min(3, this.worldW(it.h)));
       const w = h * Math.max(0.7, Math.min(1.6, it.w / it.h));
-      return [(w / 2) * M, (w / 2 + w * 0.42) * M];
+      // 上沿转轴的（一排的）翻开不往右伸
+      return [(w / 2) * M, (w / 2 + (it.id && this.topHinge.has(it.id) ? 0 : w * 0.42)) * M];
     }
     const half = (this.worldW('w' in it && typeof it.w === 'number' ? it.w : 60) / 2) * M;
     return [half, half];
@@ -524,7 +558,7 @@ export class StageDirector {
       node = textCard(paper, height, { lines: it.lines ?? [], emoji: it.emoji, color: it.color, ratio: Math.max(0.6, Math.min(2.2, it.w / it.h)) });
     } else if (it.kind === 'flap') {
       height = Math.max(1.2, Math.min(3, this.worldW(it.h)));
-      const f = flapCard(paper, height, { cover: it.cover, under: printLines(it.under), color: it.color, ratio: Math.max(0.7, Math.min(1.6, it.w / it.h)) });
+      const f = flapCard(paper, height, { cover: it.cover, under: printLines(it.under), color: it.color, ratio: Math.max(0.7, Math.min(1.6, it.w / it.h)), hinge: this.topHinge.has(id) ? 'top' : 'right' });
       node = f.node;
       open = f.open;
     }
