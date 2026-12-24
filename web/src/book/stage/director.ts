@@ -246,6 +246,10 @@ export class StageDirector {
     this.engine.fadeCover(ids, instant);
   }
   /** 纸片在画面上的框（头顶、脚底、半宽，CSS px） */
+  /** 翻开着的翻盖连盖子在画面上的框（没翻开 null） */
+  openRect(id: string) {
+    return this.engine.openRect(id);
+  }
   box(id: string, hop = true) {
     return this.engine.box(id, hop);
   }
@@ -340,7 +344,14 @@ export class StageDirector {
       const [x0, z0] = toWorld(this.scene, [it.x, it.y]);
       const [x, z] = [x0 + fx * push, z0 + fz * push];
       const n = view.ndcX(x, z);
-      const [l, r] = this.reach(it);
+      let [l, r] = this.reach(it);
+      // 上沿转轴的翻盖翻开后，盖子透视下往画面外侧（离中线远的那边）多伸，越靠边越多：
+      // 离中线 0.7 以上约 0.3 个宽（测试 12-25：最左 / 最右那张各约 70 px）
+      if (it.kind === 'flap' && it.id && this.topHinge.has(it.id)) {
+        const out = l * (0.6 / 1.3) * Math.min(1, Math.abs(n) / 0.7);
+        if (n < 0) l += out;
+        else r += out;
+      }
       const k = per(x, z);
       spans.push([n, k * l, k * r]);
       ids.push(it.id ?? '');
@@ -507,8 +518,9 @@ export class StageDirector {
     if (it.kind === 'flap') {
       const h = Math.max(1.2, Math.min(3, this.worldW(it.h)));
       const w = h * Math.max(0.7, Math.min(1.6, it.w / it.h));
-      // 上沿转轴的（一排的）翻开不往右伸
-      return [(w / 2) * M, (w / 2 + (it.id && this.topHinge.has(it.id) ? 0 : w * 0.55)) * M];
+      // 上沿转轴的（一排的）翻开不往右伸；盖子朝镜头斜着立在上面、透视下往画面外侧多出的那点在 fitFor 里按位置加（lidOut）
+      if (it.id && this.topHinge.has(it.id)) return [(w / 2) * M, (w / 2) * M];
+      return [(w / 2) * M, (w / 2 + w * 0.55) * M];
     }
     const half = (this.worldW('w' in it && typeof it.w === 'number' ? it.w : 60) / 2) * M;
     return [half, half];

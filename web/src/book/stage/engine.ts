@@ -707,6 +707,31 @@ export class StageEngine {
     }
     return { x, top, foot, hw, l, r };
   }
+  /**
+   * 翻开着的翻盖现在整个在画面上占的框（CSS px，连翻起来的盖子）；没翻开 / 看不见返回 null。
+   * 名字牌躲翻开的盖子用（测试 12-25：上沿转轴的盖子翻起来垫在后排“小明”名字牌底下）
+   */
+  openRect(id: string): { l: number; t: number; r: number; b: number } | null {
+    const p = this.byId.get(id);
+    if (!p || !p.open || p.openGoal < 0.5 || !p.h.group.visible) return null;
+    this._bb.setFromObject(p.node);
+    if (this._bb.isEmpty()) return null;
+    let l = Infinity;
+    let t = Infinity;
+    let r = -Infinity;
+    let b = -Infinity;
+    for (let i = 0; i < 8; i++) {
+      this.v.set(i & 1 ? this._bb.max.x : this._bb.min.x, i & 2 ? this._bb.max.y : this._bb.min.y, i & 4 ? this._bb.max.z : this._bb.min.z).project(this.camera);
+      const sx = ((this.v.x + 1) / 2) * this.cw;
+      const sy = ((1 - this.v.y) / 2) * this.ch;
+      l = Math.min(l, sx);
+      r = Math.max(r, sx);
+      t = Math.min(t, sy);
+      b = Math.max(b, sy);
+    }
+    return { l, t, r, b };
+  }
+  private _bb = new THREE.Box3();
   private _r = new THREE.Vector3();
   private _f = new THREE.Vector3();
   /** (x, z) 在不在某个镜头的画面里（margin 留边，y 按多高的东西算）：只在看得到的地方摆东西 */

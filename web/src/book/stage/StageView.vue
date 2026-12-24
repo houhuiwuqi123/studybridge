@@ -364,13 +364,19 @@ function planTags(tags: HTMLElement[]) {
     if (t - tagCheckAt < 100) return;
     tagCheckAt = t;
     const rest = new Map<string, Box>();
+    // 翻开着的翻盖：整个框（连翻起来的盖子）当障碍
+    const lids = new Map<string, Rect>();
     for (const it of cur.value?.items ?? []) {
         if (!it.id) continue;
         const b = d.box(it.id, false);
         if (b) rest.set(it.id, b);
+        if (it.kind === 'flap') {
+            const o = d.openRect(it.id);
+            if (o) lids.set(it.id, o);
+        }
     }
-    // 看得见的纸片和它们没跳时的脚底（8 px 一档）：变了、稳住 0.3 秒再重选
-    const sig = [...rest].map(([id, b]) => `${id}:${Math.round(b.x / 8)},${Math.round(b.foot / 8)}`).join('|');
+    // 看得见的纸片和它们没跳时的脚底（8 px 一档）、翻开了哪几张：变了、稳住 0.3 秒再重选
+    const sig = [...rest].map(([id, b]) => `${id}:${Math.round(b.x / 8)},${Math.round(b.foot / 8)}${lids.has(id) ? 'o' : ''}`).join('|');
     if (sig === tagSig) return;
     if (tagPlan.size) {
         if (sig !== tagPend) {
@@ -399,7 +405,7 @@ function planTags(tags: HTMLElement[]) {
     for (const { id, size } of info) {
         const me = rest.get(id)!;
         const r = footRect(id, size.w, size.h);
-        for (const [o, ob] of rest) if (o !== id && ob.foot > me.foot + 4 && meet(r, boxRect(ob))) want.add(id);
+        for (const [o, ob] of rest) if (o !== id && ob.foot > me.foot + 4 && meet(r, lids.get(o) ?? boxRect(ob))) want.add(id);
     }
     // ② 同一排一起换
     for (const { id } of info) {
@@ -423,6 +429,7 @@ function planTags(tags: HTMLElement[]) {
             (H > 0 && r.b > H) ||
             ui.some((u) => meet(grow(u, 12), r)) ||
             [...rest.keys()].some((o) => o !== id && meet(face(o), r)) ||
+            [...lids].some(([o, lr]) => o !== id && meet(lr, r)) ||
             placed.some((p) => meet(p, r));
         if (bad) {
             want.delete(id);

@@ -74,6 +74,8 @@ const BUILTIN: Record<string, Record<string, [number, number]>> = {
 };
 /** 正在读的这一课的地点表（纸片写 at: 地点名 时换成坐标） */
 let SPOTS: Record<string, [number, number]> = {};
+/** 正在读的这一课在 3D 舞台上演（写了 stage）：纸片不按 2D 书页收（中缝、页边、底边），只收进整个场地 */
+let ON_STAGE = false;
 const ART_URL = /^\/media\/stage-art\/[0-9a-f]{2}\/[0-9a-f]{40}\.(webp|png|jpg)$/;
 const ART_KEY = /^[a-z0-9-]{1,40}$/;
 
@@ -147,8 +149,9 @@ function item(v: unknown, used: Set<string>): PopItem | null {
   const m0 = obj(v);
   if (!m0) return null;
   const m = atSpot(m0);
-  // 写了 at 的是 3D 舞台上的站位：舞台上没有中缝、也没有书页底边，只收进整个场地（测试 12-23：中间的纸片被推挤在一起、第二排被挪）
-  const onStage = m !== m0;
+  // 3D 舞台上没有中缝、也没有书页底边，只收进整个场地（测试 12-23：中间的纸片被推挤在一起、第二排被挪）。
+  // 写 x / y 的也一样（测试 12-25：《池塘边的余数》第 2 页翻盖 x 628 被当成右页、推到 665，盖住左边那张；本机舞台课 56 张纸片被这样挪过）
+  const onStage = m !== m0 || ON_STAGE;
   let id = str(m.id, 40) || undefined;
   if (id && used.has(id)) id = undefined;
   const rawX = num(m.x, 900, 0, 1200);
@@ -191,6 +194,8 @@ function item(v: unknown, used: Set<string>): PopItem | null {
 function point(v: unknown): [number, number] | undefined {
   const a = arr(v);
   if (a.length !== 2) return undefined;
+  // 舞台课：走到哪也不按书页收
+  if (ON_STAGE) return [num(a[0], 600, 0, 1200), num(a[1], 420, 0, 800)];
   const x = num(a[0], 900, 40, 1160);
   return [x, num(a[1], 420, 140, x < 600 ? LEFT_FLOOR : RIGHT_FLOOR)];
 }
@@ -385,6 +390,7 @@ export function storyLesson(raw: unknown, key: string, subject: string, voice?: 
   const stageScene = obj(m.stage) ? sceneData(m.stage, stageArt ?? {}) : undefined;
   const stageKey = typeof m.stage === 'string' && BUILTIN[m.stage] ? m.stage : undefined;
   SPOTS = stageScene?.spots ?? (stageKey ? BUILTIN[stageKey] : {});
+  ON_STAGE = !!(stageScene || stageKey);
   const spreads: LessonSpread[] = [];
   for (const s of arr(m.spreads).slice(0, 5)) {
     const sp = spread(s, spreads.length + 1);
