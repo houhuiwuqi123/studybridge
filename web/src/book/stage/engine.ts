@@ -827,6 +827,14 @@ export class StageEngine {
       ...this.o.lens,
     });
     this.post.focus.copy(this.focusGoal);
+    // 暖身光圈（架构师 ARCH 5.2，计量第 1 轮：数一数“等点”第一次出提醒光圈时当场编着色器，正卡在提醒孩子那一刻）：
+    // 和 focus() 的光圈同一种材质，不写颜色、不写深度，跟第一帧一起画进 PaperPost 自己的画布（renderer.compile 编的不是那一份），画完就摘
+    const warm = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.8, colorWrite: false, depthWrite: false }));
+    warm.rotation.x = -Math.PI / 2;
+    warm.renderOrder = -1;
+    warm.frustumCulled = false;
+    this.scene.add(warm);
+    this.warmRing = warm;
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(this.host);
     this.resize();
@@ -1006,7 +1014,21 @@ export class StageEngine {
     if (D) m = prof.lap('post', m);
     for (const fn of this.frameHooks) fn();
     if (D) prof.lap('hooks', m);
+    if (this.warmRing) {
+      this.scene.remove(this.warmRing);
+      (this.warmRing.material as THREE.Material).dispose();
+      this.warmRing = null;
+    }
+    // 开发服务器：画过 3 帧以后着色器程序变多，说明有东西在动画中途现编（测试员全程查 T:program+）
+    if (import.meta.env.DEV) {
+      const n = this.renderer.info.programs?.length ?? 0;
+      if (++this.drawn > 3 && n > this.programs) console.warn('T:program+', JSON.stringify({ from: this.programs, to: n, t: Math.round(this.time * 1000) / 1000 }));
+      this.programs = n;
+    }
   }
+  private warmRing: THREE.Mesh | null = null;
+  private drawn = 0;
+  private programs = 0;
   /** 计量用（ARCH 5.1）：降档记录 { 时间, 从, 到, 当时的平均帧时间 } */
   tierLog: { time: number; from: number; to: number; avg: number }[] = [];
   /** 快进 sec 秒并画一帧（测试截图用：不等真实时间） */

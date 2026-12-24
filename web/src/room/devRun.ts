@@ -17,7 +17,10 @@ export type RunOpts = {
   walkTo?: { x: number; z: number };
   /** 临时换像素比（降档候选） */
   pr?: number;
-  /** 阴影：live 照常；frozen 不重画阴影图；1024 阴影图 1024 */
+  /**
+   * 阴影：不写 = 照常（12-25 起按需画，ARCH 5.2）；live = 每帧画（改前的样子，对照用）；frozen 不重画阴影图；1024 阴影图 1024。
+   * 每帧真画了几次阴影图看 counts.shadowDraw
+   */
   shadow?: 'live' | 'frozen' | 1024;
 };
 
@@ -44,12 +47,11 @@ export function roomRun(scene: RoomScene, n: number, o: RunOpts = {}) {
     r.setPixelRatio(o.pr);
     inner.amb.setPixelRatio(o.pr);
   }
-  const auto0 = r.shadowMap.autoUpdate;
+  const mode0 = scene.shadowMode;
   const size0 = inner.sun.shadow.mapSize.clone();
-  if (o.shadow === 'frozen') {
-    r.shadowMap.autoUpdate = false;
-    r.shadowMap.needsUpdate = false;
-  } else if (o.shadow === 1024) setShadowSize(inner.sun, 1024);
+  if (o.shadow === 'frozen') scene.shadowMode = 'frozen';
+  else if (o.shadow === 'live') scene.shadowMode = 'every';
+  else if (o.shadow === 1024) setShadowSize(inner.sun, 1024);
   if (o.walkTo && scene.pet) {
     const p = scene.pet;
     if (p.inRoom) p.roomWalk([o.walkTo]);
@@ -78,13 +80,14 @@ export function roomRun(scene: RoomScene, n: number, o: RunOpts = {}) {
       r.setPixelRatio(pr0);
       inner.amb.setPixelRatio(pr0);
     }
-    r.shadowMap.autoUpdate = auto0;
+    scene.shadowMode = mode0;
+    scene.markShadow();
     if (o.shadow === 1024) setShadowSize(inner.sun, size0.x);
     inner.last = inner.clock.getElapsedTime();
     inner.raf = requestAnimationFrame(inner.loop);
   }
   const info = r.info;
-  return { ...prof.dump(), memory: { ...info.memory }, programs: info.programs?.length ?? 0, pr: o.pr ?? pr0, shadow: o.shadow ?? 'live' };
+  return { ...prof.dump(), memory: { ...info.memory }, programs: info.programs?.length ?? 0, pr: o.pr ?? pr0, shadow: o.shadow ?? 'auto' };
 }
 
 function setShadowSize(sun: THREE.DirectionalLight, s: number) {

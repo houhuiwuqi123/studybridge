@@ -178,6 +178,9 @@ export class RoomScene {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // 阴影按需画（架构师 ARCH 5.2）：在动的那几帧每帧画，其余 3 帧画 1 次；改了布置、灯光、形象时 markShadow()
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     // 透明物体的先后：和 three 默认一样，只是插画助手用 sortPet 算好的 userData.sortZ（别的东西没有这个值，顺序不变）
     this.renderer.setTransparentSort((a, b) => {
@@ -327,7 +330,31 @@ export class RoomScene {
     });
   }
 
+  /** 下一帧一定重画阴影图（布置、灯光、形象、门面投影变了） */
+  markShadow() {
+    this.shadowDirty = true;
+  }
+  /**
+   * 预编着色器（架构师 ARCH 5.2，计量第 1 轮：进屋时开门动画中途现编 12 个、最长 6.6 s）：
+   * compileAsync 连看不见的（屋里的家具）也编。第一帧画完后编一次；换家具、房子、灯光、形象后等 300 ms 再编
+   */
+  private warmSoon(ms = 300) {
+    clearTimeout(this.warmTimer);
+    this.warmTimer = window.setTimeout(() => {
+      if (this.gone) return;
+      this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+    }, ms);
+  }
+  private warmTimer = 0;
+  private warmed = false;
+  private gone = false;
+  private shadowDirty = true;
+  private shadowTick = 0;
+  /** 计量用（devRun）：auto 按需（默认）；every 每帧画（改前的样子）；frozen 一直不画 */
+  shadowMode: 'auto' | 'every' | 'frozen' = 'auto';
   setLayout(l: Layout) {
+    this.markShadow();
+    if (this.warmed) this.warmSoon();
     const prev = this.layout;
     this.layout = { ...l, styles: { ...l.styles }, pos: { ...l.pos } };
     if (!prev || prev.wall !== l.wall || prev.wallColor !== l.wallColor) {
@@ -389,6 +416,8 @@ export class RoomScene {
 
   /** 勋章 / 作品变了：重搭荣誉墙和作品架 */
   setDyn(d: Partial<Dyn>) {
+    this.markShadow();
+    if (this.warmed) this.warmSoon();
     Object.assign(this.dyn, d);
     for (const id of ['honor', 'works']) {
       const n = this.nodes.get(id);
@@ -537,6 +566,8 @@ export class RoomScene {
   /** 放助手进院子（形象、名字） */
   /** 换助手：kind 是毛绒形象，image 是家长上传的自定义形象（有就做成纸片立牌） */
   setPet(kind: string, name: string, image = '') {
+    this.markShadow();
+    if (this.warmed) this.warmSoon();
     if (name !== this.petName) {
       this.petName = name;
       if (this.layout) this.rebuildHouse();
@@ -600,6 +631,14 @@ export class RoomScene {
         l = Math.min(l, o.x); r = Math.max(r, o.x); t = Math.min(t, o.y); b = Math.max(b, o.y);
       }
       return { l, t, r, b, up: 8, down: 4 }; // 插画猫头鹰：耳朵尖在上、脚尖在下露出椭圆，上沿多放 8、下沿多放 4（设计总监 12-25 第 2 轮兜底，7 个姿势剪影都在椭圆里 ≥ 0.6R）
+    }
+    // 上传的立牌：纸板是实心长方形，椭圆要把四个角也包进去——外接椭圆（半轴 ×√2，四角正好在椭圆上）。
+    // 先按外接做，大小交设计总监看截图定（测试 12-25 计量第 1 轮）
+    const up = pet.uploadRect(this.toCanvas);
+    if (up) {
+      const ex = ((up.r - up.l) * (Math.SQRT2 - 1)) / 2;
+      const ey = ((up.b - up.t) * (Math.SQRT2 - 1)) / 2;
+      return { l: up.l - ex, t: up.t - ey, r: up.r + ex, b: up.b + ey };
     }
     return pet.plushRoot ? pet.modelRect(this.toCanvas) : null;
   }
@@ -992,6 +1031,8 @@ export class RoomScene {
 
   // ---------------------------------------------------------------- 灯光
   private applyLight() {
+    this.markShadow();
+    if (this.warmed) this.warmSoon();
     const mode = this.layout?.light ?? 'day';
     const T = TARGET;
     if (mode === 'day') {
@@ -1103,6 +1144,7 @@ export class RoomScene {
     // 影子不会跟着变淡：开始打开就不再投影（不然墙和屋顶飘走时地上还有一大块黑影）
     const shadow = e < 0.3;
     if (shadow !== this.facadeShadow) {
+      this.markShadow();
       this.facadeShadow = shadow;
       f.traverse((o) => {
         if ((o as THREE.Mesh).isMesh) o.castShadow = shadow;
@@ -1195,6 +1237,15 @@ export class RoomScene {
   frame(t: number, dt: number, draw = true, after?: () => void) {
     const D = import.meta.env.DEV && prof.on;
     let m = D ? performance.now() : 0;
+    // 这一帧有东西在动（开门、晃、滚、挪家具、助手在走 / 被拖 / 飞）：阴影每帧画；不然 3 帧画 1 次（站着的小动作、钟、转的东西）
+    const live = this.open !== this.openTarget || this.wobbles.length > 0 || !!this.roll || !!this.moving || !!this.pet?.busy;
+    if (this.shadowMode === 'frozen') this.renderer.shadowMap.needsUpdate = false;
+    else if (this.shadowMode === 'every' || live || this.shadowDirty || ++this.shadowTick >= 3) {
+      this.renderer.shadowMap.needsUpdate = true;
+      this.shadowDirty = false;
+      this.shadowTick = 0;
+    }
+    if (D && this.renderer.shadowMap.needsUpdate) prof.count('shadowDraw');
     if (this.open !== this.openTarget) {
       this.open += Math.sign(this.openTarget - this.open) * Math.min(Math.abs(this.openTarget - this.open), dt * 0.9);
       this.applyOpen();
@@ -1246,6 +1297,10 @@ export class RoomScene {
     if (D) m = prof.lap('checkSettle', m);
     if (draw) {
       this.renderer.render(this.scene, this.camera);
+      if (!this.warmed) {
+        this.warmed = true;
+        this.warmSoon(0);
+      }
       if (D) {
         m = prof.lap('render', m);
         const info = this.renderer.info;
@@ -1994,6 +2049,8 @@ export class RoomScene {
   }
 
   dispose() {
+    this.gone = true;
+    clearTimeout(this.warmTimer);
     cancelAnimationFrame(this.raf);
     clearTimeout(this.petTapTimer);
     if (this.down) clearTimeout(this.down.holdTimer);

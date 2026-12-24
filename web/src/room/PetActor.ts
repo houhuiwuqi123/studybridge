@@ -246,6 +246,30 @@ export class PetActor {
    * 看得见的 3D 模型（含毛、耳羽、翅膀、脚、装扮）在屏幕上的包围盒（像素）：萤火虫在助手那块淡掉用（设计总监 pet3d 第 3 轮）。
    * 每帧都要，所以不投顶点：每个网格的包围盒 8 个角投上去（毛按看得见的毛边往外放），几十个网格、几百次投影
    */
+  /**
+   * 家长上传的立牌（纸板，不透明的长方形）在画面上的框；没换立牌、还没载入返回 null。
+   * 萤火虫靠近助手淡掉用（测试 12-25：换立牌后 petShield 返回 null，萤火虫叠在立牌上不淡）
+   */
+  uploadRect(screen: (v: THREE.Vector3, out: THREE.Vector2) => void) {
+    const board = this.card?.children[0] as THREE.Mesh | undefined;
+    if (!board?.isMesh || !this.card?.visible) return null;
+    board.updateWorldMatrix(true, false); // 连父级一起更新（同 modelRect）
+    if (!board.geometry.boundingBox) board.geometry.computeBoundingBox();
+    const bb = board.geometry.boundingBox!;
+    let l = Infinity;
+    let t = Infinity;
+    let r = -Infinity;
+    let b = -Infinity;
+    for (let i = 0; i < 8; i++) {
+      _rc.set(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).applyMatrix4(board.matrixWorld);
+      screen(_rc, _ro);
+      if (_ro.x < l) l = _ro.x;
+      if (_ro.x > r) r = _ro.x;
+      if (_ro.y < t) t = _ro.y;
+      if (_ro.y > b) b = _ro.y;
+    }
+    return { l, t, r, b };
+  }
   modelRect(screen: (v: THREE.Vector3, out: THREE.Vector2) => void) {
     const c = _rc;
     const o2 = _ro;

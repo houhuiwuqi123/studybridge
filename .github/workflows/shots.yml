@@ -53,20 +53,22 @@ jobs:
           for i in $(seq 1 60); do curl -fs http://127.0.0.1:5190/ > /dev/null && break; sleep 2; done
           curl -fs http://127.0.0.1:5190/ > /dev/null
 
-      - name: 候选 2、3 的开发服务器（计量对比，ARCH 5.1；计划里没用到就不起）
+      - name: 候选 / 改前对照的开发服务器（计量对比，ARCH 5.1 / 5.2；计划里用到哪个端口才起哪个）
         if: hashFiles('web/test/plan.json') != ''
         run: |
-          grep -q '127.0.0.1:519[12]' web/test/plan.json || exit 0
-          for pair in 632c371:5191 40bfcbb:5192; do
+          ports=""
+          for pair in 632c371:5191 40bfcbb:5192 cb3c8a4:5193; do
             sha=${pair%%:*}; port=${pair##*:}
+            grep -q "127.0.0.1:$port" web/test/plan.json || continue
             git worktree add -q "../c-$sha" "$sha"
-            # 依赖照抄（硬链接，快；各自的 .vite 缓存分开）。web 的 package-lock 从 632c371 到现在没变
+            # 依赖照抄（硬链接，快；各自的 .vite 缓存分开）。web 的 package-lock 从 632c371 到 cb3c8a4 没变
             cp -al web/node_modules "../c-$sha/web/node_modules"
             cp -al frontadmin/node_modules "../c-$sha/frontadmin/node_modules"
             rm -rf "../c-$sha/web/node_modules/.vite"
             (cd "../c-$sha/web" && nohup npx vite --port $port --strictPort > "$GITHUB_WORKSPACE/vite-$sha.log" 2>&1 &)
+            ports="$ports $port"
           done
-          for port in 5191 5192; do
+          for port in $ports; do
             for i in $(seq 1 60); do curl -fs http://127.0.0.1:$port/ > /dev/null && break; sleep 2; done
             curl -fs http://127.0.0.1:$port/ > /dev/null
           done

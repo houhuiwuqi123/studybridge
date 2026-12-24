@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ball, block, canvasTex, cone, cyl, group, mat, rbox, torus } from './kit';
 import { plaster, shingleTex, vine, woodTex } from './cozy';
 import type { HouseStyle, YardStyle } from './layout';
@@ -348,7 +349,62 @@ export function buildYard(y: YardStyle) {
   });
   ground.userData.part = 'yard';
   lawn.userData.part = 'yard';
+  mergeStatic(g);
   return g;
+}
+
+/**
+ * 院子静态合批（架构师 ARCH 5.2，计量第 1 轮：院子约 300 个网格各自一个材质、全投影，R3 3D 一帧 926 次 draw call）：
+ * 不带贴图的 MeshStandardMaterial 按样子（颜色、粗糙、自发光、透明……）分组，同组的几何体换算到院子坐标合成一个网格。
+ * 地面、草坪（userData.ground）不并；合完的照样 userData.part = 'yard'（屋里点院子出门照常）
+ */
+function mergeStatic(g: THREE.Group) {
+  g.updateMatrixWorld(true);
+  const inv = g.matrixWorld.clone().invert();
+  const groups = new Map<string, THREE.Mesh[]>();
+  g.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || m.userData.ground || Array.isArray(m.material)) return;
+    const s = m.material as THREE.MeshStandardMaterial;
+    if (s.type !== 'MeshStandardMaterial' || s.map || s.alphaMap || s.normalMap) return;
+    const geo = m.geometry;
+    const attrs = Object.keys(geo.attributes).sort().join(',');
+    const key = [s.color.getHexString(), s.roughness, s.metalness, s.emissive.getHexString(), s.emissiveIntensity, s.transparent, s.opacity, s.side, s.flatShading, s.vertexColors, geo.index ? 'i' : 'n', attrs, Object.keys(geo.morphAttributes).length].join('|');
+    let list = groups.get(key);
+    if (!list) groups.set(key, (list = []));
+    list.push(m);
+  });
+  const rel = new THREE.Matrix4();
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    const geos = list.map((m) => m.geometry.clone().applyMatrix4(rel.multiplyMatrices(inv, m.matrixWorld)));
+    const merged = mergeGeometries(geos, false);
+    for (const x of geos) x.dispose();
+    if (!merged) continue;
+    const keep = list[0].material as THREE.Material;
+    for (const m of list) {
+      m.removeFromParent();
+      m.geometry.dispose();
+      if (m.material !== keep) (m.material as THREE.Material).dispose();
+    }
+    const one = new THREE.Mesh(merged, keep);
+    one.receiveShadow = list.some((m) => m.receiveShadow);
+    one.userData.part = 'yard';
+    g.add(one);
+  }
+  // 摘掉合完变空的小组（树、花、篱笆的 Group）
+  const empty: THREE.Object3D[] = [];
+  g.traverse((o) => {
+    if (o !== g && !o.children.length && !(o as THREE.Mesh).isMesh) empty.push(o);
+  });
+  for (const o of empty) {
+    let x: THREE.Object3D | null = o;
+    while (x && x !== g && !x.children.length) {
+      const up: THREE.Object3D | null = x.parent;
+      x.removeFromParent();
+      x = up;
+    }
+  }
 }
 
 /** 助手的小屋：门朝院子，屋顶跟房子同色 */

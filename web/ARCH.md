@@ -48,8 +48,8 @@
 | 书屋插画图（进屋时一起下） | 合计 ≤ 1 MB webp；单张 ≤ 120 KB；边长 ≤ 1024 | 17 张家具 + 墙地板约 754 KB（12-23 量） |
 | 书屋纹理显存（解码后含 mipmap） | 合计 ≤ 64 MB | 家具 + 墙地板约 34 MB（12-23 按尺寸算）；插画助手 7 姿势再加约 27 MB（开关后面） |
 | 单段声音 | ≤ 60 KB mp3；按需加载，不预载 | 助手台词 428 段共约 5 MB，按需 |
-| 3D 每帧 | iPad 上 ≥ 50 fps；每帧不 new 大对象、不 traverse 全场景做重活；JS 每帧 ≤ 4 ms；draw call（含阴影那遍）初定 ≤ 300 | 没量到：本机不跑浏览器，交测试员在 Actions 记 `renderer.info` 和 120 帧帧时间（脚本见基线报告“没量到的”第 2 条）。读代码看到：书屋每帧全量渲染、阴影图 2048 每帧重画、没有按设备分档（舞台有）——基线第 9 条，先量再定；怎么量、多少算卡见 5.1（12-25） |
-| 阴影 | 阴影图不每帧重画（有东西动时才画，平时隔几帧）；iPad 上 ≤ 2048 | 书屋 2048 每帧画；舞台第 0 档 4096（下一轮看） |
+| 3D 每帧 | iPad 上 ≥ 50 fps；每帧不 new 大对象、不 traverse 全场景做重活；JS 每帧 ≤ 4 ms；draw call（含阴影那遍）初定 ≤ 300 | 没量到：本机不跑浏览器，交测试员在 Actions 记 `renderer.info` 和 120 帧帧时间（脚本见基线报告“没量到的”第 2 条）。读代码看到：书屋每帧全量渲染、阴影图 2048 每帧重画、没有按设备分档（舞台有）——基线第 9 条，先量再定；怎么量、多少算卡见 5.1（12-25）。**12-25 第 1 轮量到**（5.2）：一帧 JS p50 ≤ 0.3、p95 ≤ 3.4 ms，合格；render CPU R1-3d 2.9、R3-3d 5.6 ms；draw call 含阴影 R1-3d 460、R3-3d 926（高）→ 院子合批 + 阴影按需；不按设备降档（R3 / 舞台 = 0.41） |
+| 阴影 | 阴影图不每帧重画（有东西动时才画，平时隔几帧）；iPad 上 ≤ 2048 | 书屋 2048 每帧画（12-25 定：改按需，5.2 (2) 第 2 件）；舞台第 0 档 4096（下一轮看） |
 | 像素比 | ≤ 2（已是） | — |
 | DOM 动画 | 只动 transform / opacity；有“减少动态”分支 | 12-23 第 9 条新加的都合规 |
 | 每帧 DOM 读写 | 先读后写；`getBoundingClientRect` / `getComputedStyle` / `measureText` 不在每帧里反复调，能缓存就缓存（resize、换字时算一次） | 见待办 D1 |
@@ -127,6 +127,95 @@
 5. 候选 2 / 3 的舞台没有上面的钩子，**测试员在步骤里从外面包**（三份代码里 `engine.step` / `post.render` / `frameHooks` / `loop` / `tier` 名字都一样，12-25 查过）：`e = __eng()`；`e.renderer.setAnimationLoop(null)`；每帧 `e.step(1/60)`、`draw` 时 `e.post.render(e.time)`、`e.frameHooks.forEach(f => f())`、`sync` 时读一个像素，各段 performance.now 相减；完了 `e.last = performance.now(); e.renderer.setAnimationLoop(e.loop)`。
 6. 截图工具：`shots.mjs` 每张图认自己的 `base`（`new URL(s.path, s.base || base)`）；`shots.yml` 加对照用的两份旧代码：`git worktree add` 632c371 和 40bfcbb（checkout 要 `fetch-depth: 0` 或单独 fetch 这两个提交），`web/package-lock.json` 三份一样（12-25 查过 632c371..HEAD 没变），`node_modules` 直接软链过去不再装，各起一个开发服务器（5191 / 5192）。计量这些图估 15～20 分钟，整套截图仍在 60 分钟上限内；超了就把画图跑的帧数减半。
 
+### 5.2 第 1 轮结论（2026-12-25，计量 8bad820，截图 `art-work/review/shots/1225-0304-8bad820/`；读代码 cb3c8a4 + 工作区）
+
+依据：测试员报告 `art-work/review/test-metering-1225.md` 和 `report.json` 里 R3v 的原始数（render 分项是我从 report.json 里读的，报告正文没列）。
+
+**总的看法**
+- 书屋**一帧 JS 合格**：p50 ≤ 0.3、p95 ≤ 3.4 ms，没有一帧 > 16 ms；petSettle 最多 3.5 ms、不命中 0.35～0.62 ms、placeMarks 0.39～0.57 ms，全在合格栏。JS 这一侧这轮不用动。
+- 每帧 CPU 的大头是 **render**（`renderer.render` 自己的 CPU 时间，就是 three 发画图命令）：R1-3d 2.9 ms、R3-3d 5.6 ms，是一帧 JS 的 10～20 倍，而且跟着 draw call 走（R1 含阴影 460 次 / R3 926 次 ≈ 每次 6 µs，云端 Chrome）。iPad Safari 每次 draw 的 CPU 开销只会更多（猜测：要过 WebKit → ANGLE → Metal）。**这轮要省的是 draw call**，不是 JS 分项。
+- 判据 2：不降档，结案。判据 3：候选 3 / 候选 2 = 1.035，合格，可以等 d 结案。
+
+**(1) sortPlush 闲时跳过、petShield**
+- **sortPlush：不做，结案。** 按判据 3 的字面（占一帧 JS ≥ 10%）是“做”，但这条判据是我写错了：一帧 JS 只有 0.1～0.35 ms 时，占比没意义。绝对值 0.05～0.08 ms，不到 iPad 一帧（16.7 ms）的 0.5%。而“闲时跳过”要把家具版本、换装扮都算进签名（sortPlush 每帧顺带把新加的装扮网格放进透明那一轮），漏一个就是“助手被家具盖住”的错。省得太少，风险是真的。以后哪次量到 sortPlush 均值 ≥ 0.2 ms 再开。
+- **petShield：可以等，排最后，不进这批。** 只有夏夜院子加 3D 助手时才跑；站着 0.17、走或说 0.30 ms（R3v 十样 0.21～0.26）。0.303 刚压在“要省”的线上，在 0.1 ms 精度的误差里；出现的场景少。真要做时这样改（不改画面）：
+  - a. `RoomScene.toCanvas`：画布宽高在 `resize()` 里记成字段，不每次读 `clientWidth / clientHeight`（modelRect 一帧要投几百次）。
+  - b. `RoomScene.petShield`：助手 `!pet.busy` 而且镜头没动时，3 帧调 1 次 `modelRect`，另外 2 帧用上次的框（萤火虫淡出是慢慢变的，晚 2 帧看不出来）；`busy`（走、被拖、跟着、飞）时每帧算，保住 12-25 修的“瞬移后包围盒偏 54 px”。
+- 上传立牌挡萤火虫（工作区 `PetActor.uploadRect` + petShield 外接椭圆）：投 8 个角，开销可以不计，架构这边过；椭圆多大归设计总监。
+
+**(2) draw call：要动，先动院子**
+
+现在（含阴影那遍）：R3-3d 926（主画 509 + 阴影 417），高；R1-3d 460（218 + 242）；R3-art 主画 432；舞台 395 / 450。
+原因（读代码）：R3 主画比 R1 多约 290 次，基本就是院子。`yard.ts buildYard` 里每根篱笆桩、每朵花、每个蘑菇、每块草地斑都是单独的网格，材质也各 new 一个（`kit.mat` 每次 new），约 300 个静态网格（按代码数：篱笆约 110、花 78、树约 40、蘑菇 30、草地斑最多 26、石板 7、灯笼 4）。除了地面全都投影，阴影那遍再画一次；阴影相机 ±15 把院子也罩在里面，所以在屋里（R1）阴影那 242 次里多半也有院子（猜测，第 2 轮量）。
+四件 vals 和真实数的差：three 0.170 的 `render()` 是**先画阴影图、再 `info.reset()`**（`WebGLRenderer.js` 1218 / 1224 行），所以 autoReset 下 `info.render.calls` 不含阴影那遍。测试员猜的对，已核实。
+
+按这个顺序做：
+1. **[中] 院子静态合批（先做，不改画面）**。`web/src/room/yard.ts`：`buildYard` 末尾（设 `part = 'yard'` 那个 traverse 之前）调新函数 `mergeStatic(g)`：
+   - 只并 `isMesh`、材质不是数组、不是 `userData.ground` 的（地面、草坪单独留着，它们只收影）；
+   - 按“材质长什么样”分组：key = 材质类型 + color hex + roughness + metalness + emissive hex + emissiveIntensity + `map?.uuid` + flatShading + transparent + opacity + side + `!!geometry.index` + castShadow + receiveShadow；
+   - 先 `g.updateMatrixWorld(true)`，每个网格 `geometry.clone().applyMatrix4(g.matrixWorld 的逆 × m.matrixWorld)`（蘑菇帽、雪堆有不等比缩放，applyMatrix4 会按法线矩阵改法线，不用另管）；只留 position / normal / uv；
+   - 每组 `mergeGeometries(geos)`（`three/examples/jsm/utils/BufferGeometryUtils.js`，three 自带，**不算新依赖**，进 Room 块几 KB）→ 一个 Mesh，用组里第一个材质，`userData.part = 'yard'`；其余材质和原几何体 dispose，原网格从父级摘掉；
+   - **按“有没有 index”分组，不要统一 toNonIndexed**（全转会让院子顶点约 ×3，显存多几 MB）；
+   - `RoomScene.setLayout` 里给院子设 cast / receive 的那句 traverse 不动，合并后结果一样；
+   - 点击：`hit()` 里院子只认 `part === 'yard'` 和 `ground`，合并后照样能“点院子出门”；`yardWalk` 用 YARD 边界不用网格。合批后点一下院子要对几万个三角形做射线测试，一次多 1～3 ms（猜测），只在点下去 / 鼠标悬停（50 ms 一次、只有鼠标）时，可以接受；**以后不要在每帧里对院子做射线**。
+   - 预计（猜测）：院子约 300 个网格 → 20～25 个；R3-3d 主画约 509 → 230、阴影约 417 → 150，合计约 380；R3 render 5.6 → 约 2.5～3 ms；R1 阴影那遍也少一截。
+2. **[中] 阴影按需画**（判据 1 改判，理由见 (5)）。`web/src/room/RoomScene.ts`：
+   - 构造里 `this.renderer.shadowMap.autoUpdate = false`；加字段 `private shadowDirty = true`、`private shadowTick = 0` 和方法 `markShadow() { this.shadowDirty = true; }`；
+   - `frame()` 里 `if (draw)` 里面、`renderer.render` 之前：
+     `const live = this.shadowDirty || this.open !== this.openTarget || this.wobbles.length > 0 || !!this.roll || !!this.moving || !!this.pet?.busy;`
+     `this.renderer.shadowMap.needsUpdate = live || ++this.shadowTick % 3 === 0; this.shadowDirty = false;`
+     DEV 下 `if (D && this.renderer.shadowMap.needsUpdate) prof.count('shadow')`；
+   - `markShadow()` 放在：`setLayout` 末尾、`rebuildHouse`、换院子、`applyLight`、`applyOpen` 里 `facadeShadow` 变的那一下、换助手形象 / 装扮 / 插画开关处。漏掉哪处最多晚 2 帧（33 ms），不会一直错；
+   - 太阳的位置跟着固定的 `TARGET`（`applyLight`），不跟镜头走：转镜头、缩放不用重画阴影；
+   - 不关 `shadowMap.enabled`，不改 mapSize（仍 2048）；
+   - `devRun` 不用改：`'frozen'` 是自己设 autoUpdate 再还原成原值（现在原值是 false，正确）；`'live'` 那样就是新逻辑。
+   - 预计：助手站着时阴影那遍画 1/3；合批之后每帧再少约 100 次 draw（猜测）。
+3. **这轮不做**：屋里家具合批（每件是一组积木，要能点、能晃、能挪；R1 主画 218 先不动）；房子 / 门面（有开门动画）；舞台 395 / 450（有自己的三档；它比书屋重是填像素多，不是 draw call，放到看板第 6 条统一 three 时一起看）。
+- **第 2 轮的目标**：R3-3d 单帧含阴影 ≤ 400；站 60 帧平均（含阴影，按节拍）≤ 300；R1-3d 平均 ≤ 300；R3-3d render p50 ≤ 3 ms。到不了再开家具合批。
+
+**(3) 数一数“等点”时现编着色器：要预热**
+- 原因（读代码确认）：`engine.focus()` 第一次出提醒光圈时 new 了一个 `MeshBasicMaterial({ transparent: true })`，舞台上别的东西都不用这种材质，所以那一帧当场编 1 个程序。iPad 上估一次 0.1～0.3 s 的顿（猜测），正好在“提醒孩子看这朵”那一刻，小手和跳着的花一起顿住。
+- **做，[中]**。`web/src/book/stage/engine.ts`：在 `this.post = new PaperPost(...)` 之后加一个“暖身光圈”：
+  `new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.8, colorWrite: false, depthWrite: false }))`，`frustumCulled = false`，`renderOrder = -1`，加进 scene；`render()` 里画完第 1 帧就从 scene 摘掉、dispose 它的材质（ringGeo 共用，不 dispose）。
+  - 不用 `renderer.compile`：舞台经 PaperPost 画进自己的 RenderTarget，程序 key 里的色调映射、输出色彩空间跟着当前 RenderTarget 走，compile() 在默认画布下编出来的是另一份（12-23 记的“摆页预编在云端没编中”多半就是这个，猜测）。跟着真实的第一帧一起画最稳。
+  - colorWrite、depthWrite、opacity 不进程序 key：和真光圈是同一个程序，又一个像素都不画。**transparent、side、fog、有没有 map 必须和 `focus()` 里的一样**，改一处另一处跟着改（两处各写一句注释）。
+  - 顺带（DEV）：`engine.render()` 记 `renderer.info.programs.length`，画过 3 帧以后变多就 `console.warn('T:program+', 旧, 新)`；测试员全程查这句，换页那一刻以外出现就是运行中现编。
+- 第 2 轮核：数一数等点画图跑 programs 不变（进页时就是 12），等点第 1 帧 post 和后面几帧同一量级。
+
+**(4) 长任务**
+- **进屋（开门）programs +12、最长 6.6 s：做，[中]**。原因（推断）：屋里家具、墙纸、地板的材质关着门时不画（插画家具 artShut 时 visible = false、屋里被门面挡住），开门动画中间第一次画，当场编 12 个。iPad 估 0.2～0.6 s 卡在开门动画里（猜测），孩子看得见。
+  改法：`RoomScene` 加 `private warm()`，里面 `this.renderer.compileAsync(this.scene, this.camera)`（three 0.170 有）。书屋直接画到画布，key 对得上；compile 会遍历全场景、**连看不见的也编**，透明双面材质两面都编（`WebGLRenderer.js` prepareMaterial）。灯数不变（台灯 PointLight 白天 intensity 0 也算一盏），按当时的灯编的程序开门后能用（读代码）。
+  调用时机：第一帧画完后 `setTimeout(() => this.warm(), 0)`，不拖首屏；之后 setLayout 新建了家具、换房子、换院子、换助手形象 / 装扮 / 插画开关后，防抖 300 ms 再调一次（编过的命中缓存，只是遍历一遍，约 1～2 ms，猜测）。用 compileAsync：有 KHR_parallel_shader_compile 的浏览器在后台编；没有的退回同步编，也只是挪到进页时，不会更差。
+  第 2 轮核：开门 programs 差 0（≤ 1 可以接受）；开门最长长任务明显下降（云端相对值）；进页长任务会变长，记下数。
+- **书屋 → 数一数页最长 14.8 s、舞台首次载入 1.3～4.2 s：不处理。** 是换页时一次性的（拆书屋、搭舞台、第一帧编 11～12 个程序），这时屏幕上没有动画在跑。第 2 轮只记不判。如果觉得换页太久，先看换页时有没有加载的样子（归设计总监），不在这里省。
+- 出门：没有长任务，好。
+
+**(5) 阴影冻住、像素比**
+- **冻住是生效的**（间接证据）：两遍的 render p50，冻住 3.7 / 3.7 ms，其他四样 4.0～5.4；均值冻住 4.44 / 4.33，原样 6.15 / 5.91，少约 1.6 ms、约 27%，和“少发了阴影那遍约 417 次 draw”对得上。gpuSync 省 0%、阴影 1024 也只 0.99：SwiftShader 上阴影那遍画图几乎不占时间（它主要在填主画面的像素），**云端看不出阴影那遍在 GPU 上的价钱**。
+- **判据 1 改判：做**（就是 (2) 第 2 件）。原判据只看 gpuSync，漏了 CPU 那一侧；render 省 ≥ 20% 也算数。
+- 阴影 1024：不做（gpuSync 0.99，render 没少，影子还会变糊）。
+- 像素比：pr 1.5 → 0.62、pr 1 → 0.33（云端 GPU 时间约等于“0.43 × 像素数 + 0.2 固定”，基本按像素数走）。判据 2：R3 3D / S main = 0.41 ≤ 0.8 → **不做降档，结案**。pr 1.5 留作备用：只有用户在 iPad 上看到夏夜院子走路卡，才照 5.1 判据 2 第 3 档的写法加。
+- 舞台：tier 全 0，main / 候选 3 = 0.96，候选 3 / 候选 2 = 1.035，都合格。
+
+**阈值改动（从这轮起）**
+- 加一行：**render**（`renderer.render` 的 CPU 时间，云端 Chrome，站定 p50）≤ 3 ms 合格、3～6 ms 要省、> 6 ms 高。R3-3d 现在 5.6，要省。
+- 单个分项的“占一帧 JS 多少”只在一帧 JS 均值 ≥ 1 ms 时用；不到 1 ms 只看绝对值（≥ 0.3 要省，≥ 0.2 算“闲时跳过”的门槛）。
+- 判据 1（阴影按需）：gpuSync 或 render 任一省 ≥ 20% 就做。
+
+**第 2 轮要补量的（交测试员，在已改好的 27 张计划上加）**
+1. R1-3d、R2-3d、R3-3d、R3-art 站定 60 帧画图跑：每帧全量 calls（`info.autoReset = false`，每帧开头 `info.reset()`）的 sum / N 和 max、render p50。改之前（cb3c8a4）和改之后同一次 Actions 交替跑（worktree 办法同候选 2 / 3）。
+2. 院子网格数：`scene.getObjectByName('yard')` 里 isMesh 的个数，改前改后。
+3. 阴影节拍：R3-3d 站 600 帧 `count('shadow')` 约 200（加上 markShadow 的几次）；走路 180 帧应为 180。走路那张截一帧，看影子跟着脚、不落后。
+4. 画面不变：room-out-day、room-day、room-night、firefly-3d 和上一轮比，只有会动的东西（钟、萤火虫、名字牌）有差；院子篱笆、花、蘑菇的颜色和影子一样。
+5. 开门的 programs 差和最长长任务；进页最长长任务（加 warm 以后）。
+6. 数一数等点 programs 不变、第 1 帧 post 正常；`T:program+` 全程不出现（换页那一刻除外）。
+7. 原来计划里的：院子走路、R2-3d 说话、冻住时的全量 calls。
+
+**请项目经理排**
+- 这批（主线 ②，都是 [中]，不会崩、不拖垮服务器，不挡上线候选）：(3) 舞台暖身光圈（只动 engine.ts，最小）→ (4) 书屋 warm → (2) 第 1 件院子合批 → (2) 第 2 件阴影按需。可以一个提交，第 2 轮一起量。
+- 可以等：petShield 的 a / b；`frame()` 里 camNodes 每帧对每件家具 `traverse` 找 spin（搭家具时把 spin / bob / clockHand 的子物体存进一个数组，每帧只走数组，也少些垃圾回收；R3 站定那一帧 12.1 ms 猜测是垃圾回收）。
+- three 多份警告：同意并进看板第 6 条。点 3D 助手头：测试连续 5 轮通过，关不关看板第 3 条由项目经理定。
+
 ## 6. 已知风险
 
 | 编号 | 风险 | 影响 | 处理 |
@@ -164,4 +253,5 @@
   - **学到的**：(1) 布景全部改透明前，先看它们原来是不是 alphaTest 抠边——是的话 iPad（TBDR）上的隐藏面剔除本来就失效，改透明多的只是混合；不是抠边的大块不透明背景才要小心。(2) 运行中改 `alphaTest` 只在“> 0 ↔ = 0”之间切换时才换着色器程序，按比例缩小、保持 > 0 是安全的。(3) 请求体上限用“路径白名单”时，白名单和路由要用测试钉住（bodylimit_test 已钉故事课导入，课本导入没钉）。
   - **可以等**（进书屋打磨小批，不挡上线）：(a) `StageView.placeMarks` 同一帧里 `d.box(x, false)` 没缓存，小手对每个提醒的纸片都把全页纸片重投一遍，改成和 `boxOf` 一样按 id 缓存；(b) `RoomScene.stopOk` 每个候选点都重读 `getBoundingClientRect`、重投所有家具框，家具框和候选点无关，在 `petSettle` 开头算一次传进去（96 个候选点 × 20 件家具 → 20 件）；(c) `sortPlush` 每帧遍历两遍毛绒，助手和镜头都没动时可以跳过；(d) 测试员拿候选 2 / 候选 3 同一页数一数（`count-3d-20`）比一次帧时间和舞台降档次数，确认布景走透明没让舞台掉档；(e) bodylimit_test 补一条课本导入 `/admin/course/book/import` 5 MB 照收。
 - 2026-12-25（基线第 9 条计量方案，代码 1285308）：(1) 舞台 `engine.measure` 丢掉 dt > 0.25 s 的样本，云端 SwiftShader 一帧约 2 s，**云端舞台永远不降档**，“降档次数”在云端没有意义；要比 GPU 负担用“画完读一个像素”的 `gpuSync` 相对值。(2) 有按真实时间缓存的函数（modelTop / modelSides 的 150 ms），按 dt 连跑时几乎全命中，**要单独量“不命中一次多少钱”再按 iPad 帧率摊**。(3) Chrome 没跨源隔离时 `performance.now()` 约 0.1 ms 精度，小分项只看 N 帧总和 / N。(4) 比两个版本要在同一次 Actions 里交替跑，旧版本没有新钩子就从外面包它的方法，不要给旧提交补代码。
+- 2026-12-25（书屋 / 舞台计量第 1 轮结论，5.2）：(1) **云端 SwiftShader 只看得见“填像素”**：阴影冻住、阴影 1024 的 gpuSync 都不变，pr 按像素数几乎线性。draw call 和阴影那遍的价钱在云端要看 **render 的 CPU 时间**（three 发命令），它跟 draw call 数走（云端约 6 µs / 次）；判据只写 gpuSync 会漏掉这一侧。(2) **three 0.170 先画阴影图、再 `info.reset()`**，autoReset 下 `info.render.calls` 不含阴影那遍，要量全数得关 autoReset、每帧开头自己 reset。(3) **“占一帧 JS 的百分比”在总数很小时没意义**，判据要带绝对值下限。(4) 用 `kit.mat` 这类“每次 new 材质”的小积木搭的静态场景（院子），网格数就是 draw call 数，而且全投影的话阴影那遍再翻一倍；静态的按材质样子合批，交互只认 `userData.part` 的就不受影响。(5) 运行中第一次出现的材质（提醒光圈）要预热；画进自己 RenderTarget 的（舞台 PaperPost）**不要用 `renderer.compile`**（色调映射 / 色彩空间跟着当前 RenderTarget 进程序 key，编出来的不是那一份），改成第一帧带一个 `colorWrite: false, depthWrite: false` 的同款材质一起画；直接画到画布的（书屋）用 `compileAsync`，它连看不见的东西也编。
 - 2026-12-25（数一数第 1 轮可以等 (2)，runner guard / until 摘 aborts，看的是 1285308 的 `web/src/book/lessons/runner.ts` 232～290 行）：**认可，结案**。guard 等完（成功或失败）就按引用从 aborts 摘掉自己；interrupt 先把整张表换成新数组再逐个调，被打断后底下那个 promise 晚到时在新表里找不到自己，不会误删别人；until 里 watch 带 immediate 当场成立时，stop 还没赋值，靠 queueMicrotask 在 push 之后再停 watch、再摘，顺序对。现在 aborts 里只剩正在等的那几个，帮着数 20 个不再堆 260 个。
