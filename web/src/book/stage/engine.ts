@@ -574,15 +574,19 @@ export class StageEngine {
         const k = this.fadeKeep(mat);
         // 布景一做出来就是 transparent（见 fadeReady），这里只改数值、不重建程序；
         // 卡片抠边用 alphaTest 0.42：透明度乘上去低于门槛整块被丢掉（测试 12-24：淡到 0.3 整棵树不见了），门槛跟着一起降
-        mat.opacity = k.opacity * p.fade;
-        if (k.alphaTest > 0) mat.alphaTest = k.alphaTest * p.fade;
+        // 卡片正反两层叠起来：每层 a，看到的 1 − (1 − a)² = fade（测试 12-24：每层 0.3 叠出来看着约 0.5）
+        const a = p.fade >= 1 ? 1 : 1 - Math.sqrt(1 - p.fade);
+        mat.opacity = k.opacity * a;
+        if (k.alphaTest > 0) mat.alphaTest = k.alphaTest * a;
+        // 淡掉时不写深度：后画的提醒光圈（透明）要透过来（测试 12-24：第 11 朵的光圈被淡掉的树盖住一半）
+        mat.depthWrite = p.fade >= 1 ? k.depthWrite : false;
       }
     });
   }
   /** 记下材质原来的透明度、抠边门槛 */
   private fadeKeep(mat: THREE.Material) {
-    if (!mat.userData.fadeKeep) mat.userData.fadeKeep = { transparent: mat.transparent, opacity: mat.opacity, alphaTest: mat.alphaTest };
-    return mat.userData.fadeKeep as { transparent: boolean; opacity: number; alphaTest: number };
+    if (!mat.userData.fadeKeep) mat.userData.fadeKeep = { transparent: mat.transparent, opacity: mat.opacity, alphaTest: mat.alphaTest, depthWrite: mat.depthWrite };
+    return mat.userData.fadeKeep as { transparent: boolean; opacity: number; alphaTest: number; depthWrite: boolean };
   }
   /**
    * 布景（不能点的）一做出来就画成 transparent（不透明度还是 1，看起来一样）：淡掉时只改 opacity，不用当场重建着色器
