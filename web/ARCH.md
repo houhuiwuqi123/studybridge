@@ -27,8 +27,8 @@
 
 - **外部调用必须有超时**：大模型默认 170 秒（`llm.go`），图片 170 秒；新加的外部调用照这个写，重试有上限（≤ 2 次）。
 - **后台任务**：一本书同一种一键任务只开一个（`story_batch`）；新 goroutine 要有退出条件和并发上限，写清最多几个。
-- **内存**：单个请求读进内存的东西要有上限（导入声音一句 ≤ 2 MB 已有）。JSON 请求体：普通接口 ≤ 4 MB，只有故事课 / 课本导入放大（基线第 5 条，待做）；multipart 上传超过 1 MB 由 GoFrame 写临时文件，不进内存。故事课导入按代码约占“文件大小 × 2～2.5”（原文 + 解析后的结构），靠 `SetParam("book_id")` 避开了 GoFrame 再把整个 body 解析成 map——**改导入接口时别用 `r.Get` 取 body 里的参数**。
-- **服务内存上限**：语音 `MemoryMax=2500M`；后端要加 `GOMEMLIMIT=900MiB` + `MemoryMax=1500M`（基线第 4 条，待做）：后端超了只重启自己，不让内核去杀 MySQL。
+- **内存**：单个请求读进内存的东西要有上限（导入声音一句 ≤ 2 MB 已有）。JSON 请求体：普通接口 ≤ 4 MB，只有故事课 / 课本导入放大（基线第 5 条，40bfcbb 已做：`middleware/bodylimit.go` 挂在 /admin 组最外层，白名单按路径精确匹配——**改这两个导入接口的路径时白名单跟着改**，否则大导入回 413）；multipart 上传超过 1 MB 由 GoFrame 写临时文件，不进内存。故事课导入按代码约占“文件大小 × 2～2.5”（原文 + 解析后的结构），靠 `SetParam("book_id")` 避开了 GoFrame 再把整个 body 解析成 map——**改导入接口时别用 `r.Get` 取 body 里的参数**。
+- **服务内存上限**：语音 `MemoryMax=2500M`；后端 `GOMEMLIMIT=900MiB` + `MemoryMax=1500M`（基线第 4 条，40bfcbb 已做，`deploy.sh` write_unit）：后端超了只重启自己，不让内核去杀 MySQL。部署后用 `systemctl show <服务名> -p MemoryMax -p Environment` 看一次生效没有（老 systemd / cgroup v1 上 MemoryMax 可能不生效，GOMEMLIMIT 照样管用）。
 - **数据库**：新查询走索引；列表接口有 limit；不在循环里一条条查（N+1）——基线没逐个过，下一轮看书屋 / 故事课 / 助手相关接口。连接池：`maxOpen 20`、`maxIdle 5`、`maxLifetime 10m`（示例现在是 100 / 10 / 30s，基线第 6 条）。
 - **日志**：不在每个请求里打大对象；文件日志要有过期清理（现在没有，基线第 7 条）；systemd 下 stdout 已进 journald，文件和 stdout 不必两份都开。
 - **systemd**：后端 `GOMAXPROCS=2`，语音 `MemoryMax=2500M`、`Nice=10`。不要加回 MemoryHigh / ionice -c3 / CPUWeight=1（会让编译“卡住不动”）。
@@ -54,6 +54,7 @@
 | DOM 动画 | 只动 transform / opacity；有“减少动态”分支 | 12-23 第 9 条新加的都合规 |
 | 每帧 DOM 读写 | 先读后写；`getBoundingClientRect` / `getComputedStyle` / `measureText` 不在每帧里反复调，能缓存就缓存（resize、换字时算一次） | 见待办 D1 |
 | 测试钩子 | `window.__room / __lesson / __helper` 只在 `import.meta.env.DEV` 下挂 | 12-23 查过三处都有 |
+| 分块（12-24 候选 3 40bfcbb 实测，gzip） | 入口不静态引 three；three 两份各成一块 | 入口 index 16 KB（three-room 只在书屋懒加载的预载表里）；Room 79 KB；three-room 133 KB；three-stage 185 KB（只在打开 3D 课时取） |
 
 ## 5. 怎么量
 
@@ -73,10 +74,10 @@
 | R2 | 生产构建没人在部署前跑过（Actions 只跑开发服务器） | 服务器上 vite 构建失败 = 新后端 + 旧网页（失败时不替换产物，线上不停） | 定上线候选前主 Claude 低优先级 `vite build` 一次（web + frontadmin） |
 | R3 | 故事课导入是一整份 JSON（图和声音 base64 在里面），整份读进内存 | 大书导入时后端内存短时上去（读代码：文件 × 2～2.5） | 最大一本的导出文件大小没量到（请主 Claude 本机导出一次）；后端加 MemoryMax（基线第 4 条），请求体上限白名单按量到的定（第 5 条） |
 | R4 | 书屋公共图（`/room/*.webp`、`/helper-voice/*.mp3`）文件名不带哈希，Nginx 示例里走 `location /` 的 `no-cache` | 每次进书屋 20 多个 304 来回；网络一般时进屋慢一点 | 待办：给这两个目录 `expires 7d` 或文件名加版本 |
-| R6 | 所有接口都能收 600 MB 的 JSON 请求体并整个读进内存（含不用登录的登录 / 领体验账号） | 一个坏请求就能让后端要 600 MB+，几个同时来挤爆 4G | 基线第 5 条：中间件按 Content-Length 拦，普通接口 4 MB |
-| R7 | Nginx 示例没写 gzip、`/kid/assets/` 没长缓存 | 线上要是没压缩 JS，书屋首屏约 900 KB 而不是约 285 KB；每次进书屋一串 304 | 基线第 2、3 条：改示例，请用户 curl 查一次线上 |
+| R6 | 所有接口都能收 600 MB 的 JSON 请求体并整个读进内存（含不用登录的登录 / 领体验账号） | 一个坏请求就能让后端要 600 MB+，几个同时来挤爆 4G | 40bfcbb 已改（BodyLimit），候选 3 部署后生效 |
+| R7 | Nginx 示例没写 gzip、`/kid/assets/` 没长缓存 | 线上要是没压缩 JS，书屋首屏约 900 KB 而不是约 285 KB；每次进书屋一串 304 | 40bfcbb 改了示例；线上要用户照示例改宝塔 Nginx 并 curl 查一次（`curl -sI -H 'Accept-Encoding: gzip' <站点>/kid/assets/<某个 js>`，看 Content-Encoding 和 Cache-Control） |
 | R8 | 3D 舞台 `StageView.placeMarks` 每帧对每个标记“写样式再读画布宽度”，并且每帧 `querySelectorAll` | 数一数把标记从最多约 10 个变成约 25 个，iPad 上点着数时可能掉帧（没量到） | 第 10 条评审第 3 条：随数一数一起改（1ba9341 已改：元素缓存、先算后写、画布尺寸在 resize 记）；12-23 打磨第 1 轮加了小手避让（每帧 ≤ 20 次 box、UI 矩形 0.5 s 读一次），读代码判不卡，帧时间仍没量到，测试员量 `count-3d-20` |
-| R5 | `voice/` 下任何 .go 变了（包括 `voice/cosyvoice/`，它不在线上用）都会让 install 重编语音服务 | 部署多几分钟、多占一次编译内存（有 cgroup 上限，不会挤垮） | 12-23 已改（D4，`-not -path '*/cosyvoice/*'`），随可以等第 1 条一起提交 |
+| R5 | `voice/` 下任何 .go 变了（包括 `voice/cosyvoice/`，它不在线上用）都会让 install 重编语音服务 | 部署多几分钟、多占一次编译内存（有 cgroup 上限，不会挤垮） | 已改并进候选 3（40bfcbb） |
 
 ## 7. 评审里学到的
 
@@ -95,3 +96,9 @@
 - 2026-12-23（同上）：3D 舞台的头顶标记是 DOM，每画一帧摆一次。`engine.project()` 每次读画布 `clientWidth`，和写 `style.transform` 交替进行，标记越多越贵。**画布尺寸在 resize 时记下来；每帧先算完所有位置再统一写；元素列表缓存，不每帧 `querySelectorAll`。** 同一张图摆多份时，缓存画布可以，**共享纹理 / 材质不行**，因为 `engine.remove()` 会 dispose 纹理。
 - 2026-12-23（打磨第 10 条数一数第 1 轮，1ba9341..2e2fab1，结论：通过）：读代码判断，没有会卡住或拖垮服务器的地方。3D 舞台每帧最多 20 来次 `engine.box`（每次投影 3 次），同一帧内按 id 缓存；读界面矩形限 0.5 秒一次；FitText 只在文字变了或外框尺寸变了时断行；字幕要不要上移只在任务开始、换页和窗口变化时各算 2 次；帮着数的 50 ms 轮询最多 0.6 秒；后端 countRoom 处理的 n 不超过 20，只在导入检查时跑。**可以等**：(1) placeMarks 每帧新建 Map、矩形和数组（几十到上百个小对象），以后可以改成镜头和纸片都没动就跳过；(2) runner `guard` 每次 sleep 都往 `aborts` 里推一个回调，要到 interrupt 才清，帮着数 20 个约堆 260 个，以后可以在 resolve 时摘掉；(3) FitText 每个实例各建一个 canvas，`lines` 每次都换新数组，可以改成模块共用一个 canvas、内容一样就不赋值。**学到的**：用 ResizeObserver 观察“按内容定宽”的外框（`width: fit-content`）时，断行结果不能反过来影响可用宽，否则会互相触发；这里 float-say 传固定的 `max`，所以不会循环。
 - 2026-12-23（数一数讲解 4→5 停 12～16 s，代码 3ca459f）：three.js 里**运行中改 `material.transparent` 是暗坑**：不设 needsUpdate 时着色器不换（还带着 `#define OPAQUE`，alpha 被写成 1，看起来根本没变透明）；但双面材质（DoubleSide）一透明，three 每帧拆成正反两遍画，每遍都 `needsUpdate = true`，第一次会**当场编译两个新着色器**，软件渲染卡 10 秒以上，iPad 估 0.1～0.3 s（猜测，没量到）。**规则：会在运行中淡入淡出的材质，透明版的着色器要在场景搭好时预编译（`renderer.compile` / `compileAsync`，编完把标记改回来，材质自己会缓存程序）；切 transparent 时设一次 needsUpdate（不要每帧设）；夹在中间看不见背面的双面材质设 `forceSinglePass = true`。** 看测试日志时，长停顿要和“这一刻第一次出现的画法”（淡掉、新纸片、新灯光 / 影子）对一对。
+- 2026-12-24（上线候选 3 技术关，632c371..40bfcbb，结论：三件都过，没有必须改的代码）：
+  - **编译**：go.mod / go.sum、web 和 frontadmin 的 package.json / lock 都没变，没有新依赖；本机低优先级 `go build ./...` 过、`go test ./internal/middleware/ ./internal/service/course/` 过。Go 只多引了标准库 math / sort / unicode/utf8，编译峰值不变。vite 只加了 `build.rolldownOptions.output.codeSplitting.groups`（Vite 8.4.1 / rolldown 认这个写法），构建内存不变（猜测，按改动量判）。frontadmin 这次一行没改。生产构建还没跑（看板第 ③ 件），跑完要看：`three-room-*.js`、`three-stage-*.js` 两块都出来了、`index-*.js` 不引 three-room、Room 块 gz 约 70 KB，数记进第 4 节。
+  - **2 核 4G**：BodyLimit 只看 Content-Length、不读 body，开销可以不计；所有路由都在 /admin 组下，WebSocket 是 GET 不受影响；家长端 / 孩子端没有别的 JSON 接口会超 4 MB（上传都是 multipart）。countRoom 是 O(n²)、n 二十来个，只在生成 / 保存 / 导入核对时跑。提示词多约 700 字（约 400 token），生成接口照旧 170 秒超时，可以不计。数一数课 StoryLines 多 22 句短句（数字全站共用、只合成一次）。大故事课导入超过 1500M 时后端被重启、这次导入失败，但不会挤垮 MySQL（R3 最大导出文件仍没量到）。
+  - **iPad**：舞台每帧新加的工作量读代码估 < 1 ms（猜测，没量到）：数一数 20 个签，每个签 box 两次 + hopPx，约 25 次投影；小手每个对全页纸片各 box 一次，约 30 × 11 次投影；hopCap 只在跳的那一下算。布景全进透明那一轮：不重编着色器（一做出来就 transparent，alphaTest 按比例缩、一直 > 0，不换程序）；布景多是 alphaTest 抠边卡片，iPad 上本来就吃不到隐藏面剔除，多出来的主要是混合，估计小（猜测）；双面的 forceSinglePass 反而少画一遍；排序 O(n log n)、几十个，可以不计。提醒光圈 renderOrder −1 写深度对性能没有影响。2D 书 compact 只在换页 / 缩放时算；FitText 只在字变 / 外框变时断行，共用一块画布。书屋 checkSettle 每秒最多一次，找不到停点记 settleMiss 不重复算；modelTop / modelSides 150 ms 缓存。
+  - **学到的**：(1) 布景全部改透明前，先看它们原来是不是 alphaTest 抠边——是的话 iPad（TBDR）上的隐藏面剔除本来就失效，改透明多的只是混合；不是抠边的大块不透明背景才要小心。(2) 运行中改 `alphaTest` 只在“> 0 ↔ = 0”之间切换时才换着色器程序，按比例缩小、保持 > 0 是安全的。(3) 请求体上限用“路径白名单”时，白名单和路由要用测试钉住（bodylimit_test 已钉故事课导入，课本导入没钉）。
+  - **可以等**（进书屋打磨小批，不挡上线）：(a) `StageView.placeMarks` 同一帧里 `d.box(x, false)` 没缓存，小手对每个提醒的纸片都把全页纸片重投一遍，改成和 `boxOf` 一样按 id 缓存；(b) `RoomScene.stopOk` 每个候选点都重读 `getBoundingClientRect`、重投所有家具框，家具框和候选点无关，在 `petSettle` 开头算一次传进去（96 个候选点 × 20 件家具 → 20 件）；(c) `sortPlush` 每帧遍历两遍毛绒，助手和镜头都没动时可以跳过；(d) 测试员拿候选 2 / 候选 3 同一页数一数（`count-3d-20`）比一次帧时间和舞台降档次数，确认布景走透明没让舞台掉档；(e) bodylimit_test 补一条课本导入 `/admin/course/book/import` 5 MB 照收。
