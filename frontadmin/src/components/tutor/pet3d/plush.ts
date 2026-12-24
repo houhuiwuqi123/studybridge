@@ -216,7 +216,7 @@ function makeOutfit(key: string): THREE.Object3D | null {
       return g;
     }
     case 'tophat': {
-      const m = M(0x2b2b33, 0.5);
+      const m = M(0x3b2f2a, 0.5); // 帽身深棕，不用近乎纯黑（设计总监 pet3d 第 1～3 轮：暖色书屋里不要最重的一块黑）
       g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.4, 0.6, 24), m), at(new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.06, 28), m), 0, -0.3, 0), at(new THREE.Mesh(new THREE.CylinderGeometry(0.405, 0.41, 0.12, 24), M(0xe03131, 0.6)), 0, -0.2, 0));
       g.position.set(0.12, 1.18, 0);
       g.rotation.z = -0.14;

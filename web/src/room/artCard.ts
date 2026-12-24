@@ -105,6 +105,33 @@ export function artHit(card: THREE.Object3D, uv: THREE.Vector2 | undefined) {
   return m.a[y * m.w + x] / 255 >= HIT_ALPHA;
 }
 
+const boxes = new Map<string, { u0: number; v0: number; u1: number; v1: number } | null>();
+/** 图上不透明部分（不透明度 ≥ 0.5）的包围盒，0～1、左上为原点；读不了图时 null（萤火虫在助手那块淡掉用） */
+export function maskBox(src: string | undefined) {
+  if (!src) return null;
+  if (boxes.has(src)) return boxes.get(src)!;
+  const m = masks.get(src);
+  if (m === undefined) return null; // 还没读完，下次再算
+  let out: { u0: number; v0: number; u1: number; v1: number } | null = null;
+  if (m) {
+    let x0 = m.w;
+    let y0 = m.h;
+    let x1 = -1;
+    let y1 = -1;
+    for (let y = 0; y < m.h; y++)
+      for (let x = 0; x < m.w; x++)
+        if (m.a[y * m.w + x] >= 128) {
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
+        }
+    if (x1 >= 0) out = { u0: x0 / m.w, v0: y0 / m.h, u1: (x1 + 1) / m.w, v1: (y1 + 1) / m.h };
+  }
+  boxes.set(src, out);
+  return out;
+}
+
 /**
  * 卡片上一个不透明的点（世界坐标）：从图上 (0.5, cv) 往外一圈圈找，找到图上实心的地方（测试点家具用，web/test/plan.json）
  */

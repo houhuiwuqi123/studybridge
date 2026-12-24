@@ -228,6 +228,45 @@ export class PetActor {
     this.sidesMemo = { at: now, y0, y1, l, r };
     return this.sidesMemo;
   }
+  /**
+   * 看得见的 3D 模型（含毛、耳羽、翅膀、脚、装扮）在屏幕上的包围盒（像素）：萤火虫在助手那块淡掉用（设计总监 pet3d 第 3 轮）。
+   * 每帧都要，所以不投顶点：每个网格的包围盒 8 个角投上去（毛按看得见的毛边往外放），几十个网格、几百次投影
+   */
+  modelRect(screen: (v: THREE.Vector3, out: THREE.Vector2) => void) {
+    const c = _rc;
+    const o2 = _ro;
+    let l = Infinity;
+    let t = Infinity;
+    let r = -Infinity;
+    let b = -Infinity;
+    this.pet.holder.updateMatrixWorld();
+    this.pet.holder.traverseVisible((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || m.geometry instanceof THREE.PlaneGeometry) return;
+      const fur = furOf(m);
+      if (fur === 'skip') return;
+      const im = m as THREE.InstancedMesh;
+      let bb: THREE.Box3 | null;
+      if (im.isInstancedMesh) {
+        if (!im.boundingBox) im.computeBoundingBox();
+        bb = im.boundingBox;
+      } else {
+        if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+        bb = m.geometry.boundingBox;
+      }
+      if (!bb || bb.isEmpty()) return;
+      const e = fur ? fur.len * FUR_EDGE : 0;
+      for (let i = 0; i < 8; i++) {
+        c.set(i & 1 ? bb.max.x + e : bb.min.x - e, i & 2 ? bb.max.y + e : bb.min.y - e, i & 4 ? bb.max.z + e : bb.min.z - e).applyMatrix4(m.matrixWorld);
+        screen(c, o2);
+        if (o2.x < l) l = o2.x;
+        if (o2.x > r) r = o2.x;
+        if (o2.y < t) t = o2.y;
+        if (o2.y > b) b = o2.y;
+      }
+    });
+    return Number.isFinite(l) ? { l, t, r, b } : null;
+  }
   /** 3D 毛绒模型（看得见时；插画助手、自定义图片立牌时为 null）：RoomScene 排前后用 */
   get plushRoot(): THREE.Object3D | null {
     return this.pet.holder.visible && !this.artOn ? this.pet.holder : null;
@@ -923,6 +962,8 @@ function furOf(m: THREE.Mesh): { len: number; sway: THREE.Vector3 } | null | 'sk
  */
 const FUR_EDGE = 0.7;
 const _n = new THREE.Vector3();
+const _rc = new THREE.Vector3();
+const _ro = new THREE.Vector2();
 /** 网格的每个顶点（世界坐标，含毛的偏移）写进 out 再调 fn */
 function forEachFurVertex(m: THREE.Mesh, out: THREE.Vector3, fn: () => void) {
   const pos = m.geometry.getAttribute('position');

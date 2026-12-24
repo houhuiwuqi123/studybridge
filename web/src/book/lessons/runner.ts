@@ -234,8 +234,24 @@ export function useRunner(
   const guard = <T>(p: Promise<T>) => {
     const e = epoch;
     return new Promise<T>((res, rej) => {
-      aborts.push(() => rej(CANCEL));
-      p.then((v) => (e === epoch ? res(v) : rej(CANCEL)), rej);
+      const ab = () => rej(CANCEL);
+      aborts.push(ab);
+      // 等完了就把自己从 aborts 里摘掉（架构师 数一数第 1 轮可以等 2：原来要到 interrupt 才清，帮着数 20 个约堆 260 个）
+      const off = () => {
+        const i = aborts.indexOf(ab);
+        if (i >= 0) aborts.splice(i, 1);
+      };
+      p.then(
+        (v) => {
+          off();
+          if (e === epoch) res(v);
+          else rej(CANCEL);
+        },
+        (err) => {
+          off();
+          rej(err);
+        },
+      );
     });
   };
   const sleep = (ms: number) => guard(new Promise<void>((r) => setTimeout(r, ms)));
@@ -252,18 +268,23 @@ export function useRunner(
       new Promise<void>((res) => {
         let done = false;
         let stop: (() => void) | null = null;
+        const ab = () => stop?.();
         stop = watch(
           cond,
           (v) => {
             if (v && !done) {
               done = true;
               res();
-              queueMicrotask(() => stop?.());
+              queueMicrotask(() => {
+                stop?.();
+                const i = aborts.indexOf(ab);
+                if (i >= 0) aborts.splice(i, 1);
+              });
             }
           },
           { immediate: true },
         );
-        aborts.push(() => stop?.());
+        aborts.push(ab);
         if (done) stop();
       }),
     );

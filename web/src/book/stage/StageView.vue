@@ -372,17 +372,24 @@ function placeMarks() {
             }
         });
         const ids = (cur.value?.items ?? []).map((it) => it.id).filter((x): x is string => !!x);
+        // 没跳时的框同一帧按 id 只算一次（架构师 候选 3 可以等 a：原来每只小手都把全页纸片重投一遍）
+        const rest = new Map<string, Box | null>();
+        const restOf = (id: string) => {
+            if (!rest.has(id)) rest.set(id, d.box(id, false));
+            return rest.get(id) ?? null;
+        };
         els.forEach((el, i) => {
             if (el.dataset.cls !== 'point') return;
             const id = el.dataset.at || '';
             // 小手按纸片没跳时的位置摆（跳起来时不跟着换边、不压到花上）
-            const b = d.box(id, false);
+            const b = restOf(id);
             if (!b) return;
-            const near = ids
-                .filter((x) => x !== id)
-                .map((x) => d.box(x, false))
-                .filter((x): x is Box => !!x)
-                .map(boxRect);
+            const near: Rect[] = [];
+            for (const x of ids) {
+                if (x === id) continue;
+                const o = restOf(x);
+                if (o) near.push(boxRect(o));
+            }
             const h = handAt(id, b, [...others, ...near], W, host.clientHeight, d.hopPx(id));
             // 边按没跳时选，位置跟着纸片一起跳
             const now = boxOf(id);

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { SLOTS, styleOf, type Dyn, type Slot } from './catalog';
 import { canvasTex, label, rbox } from './kit';
-import { artHit, artSolidPoint, buildArtCard, tintArtCard, updateArtCard } from './artCard';
+import { artHit, artSolidPoint, buildArtCard, maskBox, tintArtCard, updateArtCard } from './artCard';
 import { FLOORS, HALF, HOUSES, WALLS, YARDS, type Layout, type Pos, type Theme } from './layout';
 import { Ambience } from './ambience';
 import { PetActor, ROOM_SPOT } from './PetActor';
@@ -570,6 +570,39 @@ export class RoomScene {
     return { x: ((v.x + 1) / 2) * r.clientWidth, y: ((1 - v.y) / 2) * r.clientHeight, inside: this.pet.inside };
   }
 
+  /** 世界坐标 → 画布上的 CSS 像素（相对画布左上角） */
+  private _cv = new THREE.Vector3();
+  private toCanvas = (v: THREE.Vector3, out: THREE.Vector2) => {
+    const p = this._cv.copy(v).project(this.camera);
+    const r = this.renderer.domElement;
+    out.set(((p.x + 1) / 2) * r.clientWidth, ((1 - p.y) / 2) * r.clientHeight);
+  };
+  /**
+   * 助手这一帧在画布上的包围盒（CSS 像素）：插画按卡片上不透明部分，3D 按含毛、耳羽、翅膀、脚的网格；
+   * 在小屋里、家长上传的形象立牌、还没读完图时 null（萤火虫照常）
+   */
+  private petShield() {
+    const pet = this.pet;
+    if (!pet || pet.inside) return null;
+    const card = pet.artCard;
+    if (card) {
+      const box = maskBox(card.userData.artSrc as string | undefined);
+      if (!box) return null;
+      card.updateMatrixWorld();
+      const geo = card.geometry as THREE.PlaneGeometry;
+      const W = geo.parameters.width;
+      const H = geo.parameters.height;
+      const o = new THREE.Vector2();
+      let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+      for (const [u, v] of [[box.u0, box.v0], [box.u1, box.v0], [box.u0, box.v1], [box.u1, box.v1]]) {
+        this.toCanvas(card.localToWorld(this._sv.set((u - 0.5) * W, (0.5 - v) * H, 0)), o);
+        l = Math.min(l, o.x); r = Math.max(r, o.x); t = Math.min(t, o.y); b = Math.max(b, o.y);
+      }
+      return { l, t, r, b };
+    }
+    return pet.plushRoot ? pet.modelRect(this.toCanvas) : null;
+  }
+
   // ---------------------------------------------------------------- 助手在屋里自己玩
   /** 正在晃的家具（被助手碰了一下） */
   private wobbles: { n: Node; t: number }[] = [];
@@ -641,6 +674,7 @@ export class RoomScene {
     // 玩：地毯上最好，没有就找块空地
     const rug = kind === 'play' ? [...this.nodes.values()].find((n) => n.slot.place === 'flat' && n.obj.visible) : undefined;
     const away = this.blockers(0.6);
+    let scene: ReturnType<RoomScene['stopScene']> | null = null;
     for (let i = 0; i < 30; i++) {
       const c = rug && i < 10 ? this.posOf(rug.slot) : { x: 0, z: 0 };
       const r = rug && i < 10 ? 0.6 : HALF - 0.8;
@@ -648,7 +682,7 @@ export class RoomScene {
       if (Math.hypot(to.x - from.x, to.z - from.z) < 1.2) continue;
       if (!this.roomFree(to.x, to.z, rects) || !this.roomPath(from, to, rects)) continue;
       // 停下的地方别挡家具、名字牌、便签（设计总监 / 产品 12-23；走路经过不算）
-      if (!this.roomFree(to.x, to.z, away) || !this.stopOk(to)) continue;
+      if (!this.roomFree(to.x, to.z, away) || !this.stopOk(to, null, (scene ??= this.stopScene()))) continue;
       return pet.roomWalk([to], () => then?.());
     }
     return false;
@@ -658,10 +692,11 @@ export class RoomScene {
    *   和任何有名字牌的家具的插画框重叠 ≤ 那件家具框的 10%；离名字牌 ≥ 12 px；盖住书桌便签 ≤ 1/3
    * （脚离家具 ≥ 0.6 单位由调用的地方用 blockers(0.6) 管）
    */
-  stopOk(to: { x: number; z: number }, avoid?: { l: number; t: number; r: number; b: number } | null) {
-    const pet = this.pet;
-    if (!pet) return true;
-    const room = pet.inRoom;
+  /**
+   * stopOk 要用、和候选点无关的东西：画布框、家具 / 名字牌 / 便签在屏幕上的框。petSettle 开头算一次传给每个候选点
+   * （架构师 候选 3 可以等 b：原来 96 个候选点 × 20 件家具都重投一遍、每次都重读 getBoundingClientRect）
+   */
+  private stopScene() {
     const cam = this.camera;
     const r = this.renderer.domElement.getBoundingClientRect();
     const ppu = r.height / ((cam.top - cam.bottom) / cam.zoom);
@@ -669,6 +704,46 @@ export class RoomScene {
       const p = v.project(cam);
       return [r.left + ((p.x + 1) / 2) * r.width, r.top + ((1 - p.y) / 2) * r.height];
     };
+    const furn: { l: number; t: number; r: number; b: number }[] = [];
+    let tags: { l: number; t: number; r: number; b: number }[] = [];
+    let note: { l: number; t: number; r: number; b: number } | null = null;
+    if (this.pet?.inRoom) {
+      tags = this.tagRects();
+      note = this.noteRect();
+      const box = new THREE.Box3();
+      const v = new THREE.Vector3();
+      for (const n of this.nodes.values()) {
+        if (!n.tag?.visible || !n.obj.visible) continue;
+        const q = { l: Infinity, r: -Infinity, t: Infinity, b: -Infinity };
+        const add = (w: THREE.Vector3) => {
+          const [x, y] = page(w);
+          q.l = Math.min(q.l, x);
+          q.r = Math.max(q.r, x);
+          q.t = Math.min(q.t, y);
+          q.b = Math.max(q.b, y);
+        };
+        // 插画卡片：按卡片四个角（正对镜头的平面，用轴对齐包围盒会大一圈）；不是插画的按包围盒
+        const card = n.obj.children.find((c) => c.userData.artCard) as THREE.Mesh | undefined;
+        const geo = card?.geometry as THREE.PlaneGeometry | undefined;
+        if (card && geo?.parameters?.width) {
+          card.updateMatrixWorld();
+          const { width: w, height: h } = geo.parameters;
+          for (const [u, vv] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) add(card.localToWorld(v.set(u * w, vv * h, 0)));
+        } else {
+          box.setFromObject(n.obj);
+          if (box.isEmpty()) continue;
+          for (let i = 0; i < 8; i++) add(v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z));
+        }
+        furn.push(q);
+      }
+    }
+    return { r, ppu, page, furn, tags, note };
+  }
+  stopOk(to: { x: number; z: number }, avoid?: { l: number; t: number; r: number; b: number } | null, scene = this.stopScene()) {
+    const pet = this.pet;
+    if (!pet) return true;
+    const room = pet.inRoom;
+    const { r, ppu, page } = scene;
     const y0 = pet.group.position.y;
     const [fx, fy] = page(new THREE.Vector3(to.x, y0, to.z));
     const [, hy] = page(new THREE.Vector3(to.x, y0 + pet.height, to.z));
@@ -683,30 +758,9 @@ export class RoomScene {
     if (avoid && cut(body, avoid) > 0) return false;
     if (!room) return true;
     const grown = { l: body.l - 12, r: body.r + 12, t: body.t - 12, b: body.b + 12 };
-    if (this.tagRects().some((q) => cut(grown, q) > 0)) return false;
-    const box = new THREE.Box3();
-    for (const n of this.nodes.values()) {
-      if (!n.tag?.visible || !n.obj.visible) continue;
-      let q = { l: Infinity, r: -Infinity, t: Infinity, b: -Infinity };
-      const add = (v: THREE.Vector3) => {
-        const [x, y] = page(v);
-        q = { l: Math.min(q.l, x), r: Math.max(q.r, x), t: Math.min(q.t, y), b: Math.max(q.b, y) };
-      };
-      // 插画卡片：按卡片四个角（正对镜头的平面，用轴对齐包围盒会大一圈）；不是插画的按包围盒
-      const card = n.obj.children.find((c) => c.userData.artCard) as THREE.Mesh | undefined;
-      const geo = card?.geometry as THREE.PlaneGeometry | undefined;
-      if (card && geo?.parameters?.width) {
-        card.updateMatrixWorld();
-        const { width: w, height: h } = geo.parameters;
-        for (const [u, v] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) add(card.localToWorld(new THREE.Vector3(u * w, v * h, 0)));
-      } else {
-        box.setFromObject(n.obj);
-        if (box.isEmpty()) continue;
-        for (let i = 0; i < 8; i++) add(new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z));
-      }
-      if (cut(body, q) > 0.1 * area(q)) return false;
-    }
-    const note = this.noteRect();
+    if (scene.tags.some((q) => cut(grown, q) > 0)) return false;
+    for (const q of scene.furn) if (cut(body, q) > 0.1 * area(q)) return false;
+    const note = scene.note;
     if (note && cut(body, note) > area(note) / 3) return false;
     return true;
   }
@@ -722,7 +776,8 @@ export class RoomScene {
     if (!pet || pet.busy || pet.inside || (pet.roomBound && !pet.inRoom) || this.moving) return (this.lastSettle = 'busy'), false;
     if (pet.inRoom && this.open < 0.95) return (this.lastSettle = 'busy'), false;
     const from = pet.where();
-    if (this.stopOk(from, avoid)) return (this.lastSettle = 'ok'), false;
+    const scene = this.stopScene();
+    if (this.stopOk(from, avoid, scene)) return (this.lastSettle = 'ok'), false;
     if (!avoid && this.settleMiss && Math.hypot(this.settleMiss.x - from.x, this.settleMiss.z - from.z) < 0.05) return (this.lastSettle = 'none'), false;
     const rects = pet.inRoom ? this.blockers() : [];
     const away = pet.inRoom ? this.blockers(0.6) : [];
@@ -733,7 +788,7 @@ export class RoomScene {
         const a = (i / 12) * Math.PI * 2;
         const to = { x: from.x + Math.cos(a) * d, z: from.z + Math.sin(a) * d };
         if (pet.inRoom && (!this.roomFree(to.x, to.z, away) || !this.roomPath(from, to, rects))) continue;
-        if (!this.stopOk(to, avoid)) {
+        if (!this.stopOk(to, avoid, scene)) {
           if (avoid && !near && this.clearOf(to, avoid)) near = to;
           continue;
         }
@@ -1153,6 +1208,8 @@ export class RoomScene {
       const h = this.pet.headWorld();
       this.amb.setPet({ x: h.x, z: h.z, y: h.y - 2.4 - GROUND });
     } else this.amb.setPet(null);
+    // 萤火虫在助手那块淡掉：只在有萤火虫时量助手在屏幕上的包围盒
+    if (this.amb.hasFlies) this.amb.setShield(this.petShield(), this.toCanvas);
     this.amb.update(dt, t);
     if (this.ring.visible) (this.ring.material as THREE.MeshBasicMaterial).opacity = 0.6 + Math.sin(t * 5) * 0.3;
     this.sortPet();
@@ -1607,7 +1664,7 @@ export class RoomScene {
     if (!key) {
       for (const o of [shadow, card, food, wing]) {
         o.renderOrder = 0;
-        delete o.userData.sortZ;
+        o.userData.sortZ = undefined; // 不用 delete：每帧删属性会让对象变慢（架构师基线 4）
       }
       // 零食在身体前面，翅膀尖前层再在零食前面
       food.userData.sortZ = zOf(card) - 2e-6;
@@ -1624,6 +1681,7 @@ export class RoomScene {
    * 助手（插画或 3D）该在哪些插画家具之后画、哪些之前画：x0～y1 是助手在屏幕上的范围（-1～1），foot 是脚底在地上的位置。
    * 没有和助手重叠的家具时返回 null
    */
+  private _kb = new THREE.Box3();
   private petKey(x0: number, x1: number, y0: number, y1: number, foot: { x: number; z: number }): [number, number] | null {
     const cam = this.camera;
     const zOf = (o: THREE.Object3D) => this._sv.setFromMatrixPosition(o.matrixWorld).project(cam).z;
@@ -1636,7 +1694,7 @@ export class RoomScene {
     let front: Key | null = null; // 助手要在这些之后画（取最晚的）
     let behind: Key | null = null; // 助手要在这些之前画（取最早的）
     let frontFloor: Key | null = null; // 只算地上家具的“之后”（和“之前”冲突时丢掉墙上的）
-    const box = new THREE.Box3();
+    const box = this._kb; // 每帧都算，复用一个（架构师基线 4）
     for (const n of this.nodes.values()) {
       if (!n.art || !n.obj.visible) continue;
       box.setFromObject(n.obj);
@@ -1722,7 +1780,7 @@ export class RoomScene {
       const decal = !shadow && (m.material as THREE.Material).depthWrite === false;
       if (!key) {
         m.renderOrder = 0;
-        delete m.userData.sortZ;
+        m.userData.sortZ = undefined; // 不用 delete：每帧删属性会让对象变慢（架构师基线 4）
         return;
       }
       m.renderOrder = key[0];
@@ -1756,7 +1814,7 @@ export class RoomScene {
           o.userData.sortZ = z - (o.userData.artNote ? 2e-6 : 1e-6);
         } else {
           o.renderOrder = 1;
-          delete o.userData.sortZ;
+          o.userData.sortZ = undefined; // 不用 delete：每帧删属性会让对象变慢（架构师基线 4）
         }
       }
     }

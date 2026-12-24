@@ -69,6 +69,10 @@ export class Ambience {
   private fallVel: Float32Array = new Float32Array(0);
   private fallKind: Fall['kind'] | null = null;
   private flies: THREE.Points | null = null;
+  /** 每只萤火虫现在的亮度倍数（在助手那块淡掉，往目标值慢慢靠） */
+  private flyK = new Float32Array(0);
+  /** 助手在屏幕上的椭圆（像素，已外放 6 px）和把世界坐标换成屏幕像素的函数；没有助手时 null */
+  private shield: { cx: number; cy: number; rx: number; ry: number; toScreen: (v: THREE.Vector3, out: THREE.Vector2) => void } | null = null;
   private butterflies: THREE.Sprite[] = [];
   private mode: Mode = 'day';
   private yard: YardStyle | null = null;
@@ -319,6 +323,7 @@ export class Ambience {
     this.flies = new THREE.Points(geo, mat);
     this.flies.userData.px = 10;
     this.flies.userData.base = base;
+    this.flyK = new Float32Array(n).fill(1);
     this.flies.frustumCulled = false;
     this.group.add(this.flies);
   }
@@ -348,6 +353,24 @@ export class Ambience {
   setPet(p: { x: number; z: number; y: number } | null) {
     pet.on = !!p;
     if (p) Object.assign(pet, p);
+  }
+
+  /** 有没有萤火虫（有才要每帧量助手在屏幕上的包围盒） */
+  get hasFlies() {
+    return !!this.flies;
+  }
+
+  /**
+   * 助手这一帧在屏幕上的包围盒（像素）和换算函数：萤火虫在它的内切椭圆（外放 6 px）那块淡掉，不按射线排先后
+   * （设计总监 pet3d 第 3 轮：像雪一样躲开助手；只改亮度，不挪位置、不改大小颜色）。null：没有助手 / 助手在小屋里
+   */
+  setShield(rect: { l: number; t: number; r: number; b: number } | null, toScreen?: (v: THREE.Vector3, out: THREE.Vector2) => void) {
+    if (!rect || !toScreen) {
+      this.shield = null;
+      return;
+    }
+    const PAD = 6;
+    this.shield = { cx: (rect.l + rect.r) / 2, cy: (rect.t + rect.b) / 2, rx: (rect.r - rect.l) / 2 + PAD, ry: (rect.b - rect.t) / 2 + PAD, toScreen };
   }
 
   /** 镜头的水平角、俯角（弧度）：判断雪是不是挡在房子前面 */
@@ -383,12 +406,30 @@ export class Ambience {
       const ca = this.flies.geometry.getAttribute('color') as THREE.BufferAttribute;
       const p = pa.array as Float32Array;
       const c = ca.array as Float32Array;
+      const sh = this.shield;
+      // 光团看得见的半径 R（屏幕像素）：正交镜头下点的大小不随远近变，贴图的光晕在 0.89 半径处降到约 5%
+      const R = ((this.flies.userData.px as number) / 2) * 0.89;
+      const ease = 1 - Math.exp(-dt / 0.25); // 时间常数 250 ms：一只只柔柔地暗下去、再亮起来
       for (let i = 0; i < base.length / 4; i++) {
-        const [x, y, z, ph] = base.slice(i * 4, i * 4 + 4);
+        const x = base[i * 4];
+        const y = base[i * 4 + 1];
+        const z = base[i * 4 + 2];
+        const ph = base[i * 4 + 3];
         p[i * 3] = x + Math.sin(t * 0.4 + ph) * 0.8;
         p[i * 3 + 1] = y + Math.sin(t * 0.9 + ph * 2) * 0.3;
         p[i * 3 + 2] = z + Math.cos(t * 0.35 + ph) * 0.8;
-        const k = Math.max(0, Math.sin(t * 1.7 + ph * 3)) ** 2;
+        let goal = 1;
+        if (sh) {
+          sh.toScreen(_fv.set(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]), _fs);
+          const dx = _fs.x - sh.cx;
+          const dy = _fs.y - sh.cy;
+          const q = Math.hypot(dx / sh.rx, dy / sh.ry); // 1 = 在椭圆边上
+          const dist = Math.hypot(dx, dy);
+          const d = q > 1e-6 ? dist * (1 - 1 / q) : -Math.min(sh.rx, sh.ry); // 到椭圆边的距离（里面为负）
+          goal = smooth(0.2 * R, R, d);
+        }
+        const kf = (this.flyK[i] += (goal - this.flyK[i]) * ease);
+        const k = Math.max(0, Math.sin(t * 1.7 + ph * 3)) ** 2 * kf;
         c[i * 3] = 1 * k;
         c[i * 3 + 1] = 0.95 * k;
         c[i * 3 + 2] = 0.45 * k;
@@ -417,6 +458,13 @@ export class Ambience {
     }
     this.group.removeFromParent();
   }
+}
+
+const _fv = new THREE.Vector3();
+const _fs = new THREE.Vector2();
+function smooth(a: number, b: number, x: number) {
+  const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return k * k * (3 - 2 * k);
 }
 
 /** 在房子外面随便找个地方放第 i 个飘落的点 */

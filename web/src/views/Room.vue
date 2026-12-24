@@ -278,8 +278,10 @@ function onBubbleResize() {
 function sizeBubble() {
     const el = bubbleEl.value;
     if (!el) return;
-    dockWidth = bubbleWidth(true);
-    const got = bubbleDocked.value ? { width: dockWidth, lines: bubbleLayout(true).lines } : bubbleLayout(false);
+    // 停靠那版只断一次行（架构师基线 8：原来 bubbleWidth 和 bubbleLayout 各断一遍）
+    const dl = bubbleLayout(true);
+    dockWidth = dl.width;
+    const got = bubbleDocked.value ? dl : bubbleLayout(false);
     bubbleLines.value = got.lines;
     el.style.width = `${got.width}px`;
 }

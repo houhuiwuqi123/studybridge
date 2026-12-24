@@ -79,12 +79,15 @@ const replaying = ref(-1);
 let replayTimer = 0;
 /** 纸条关掉（离开故事课）时还没到点的定时器、飞着的小星星都清掉（架构师 D3） */
 const sparkTimers = new Set<number>();
+/** 已经卸掉了：飞到一半离开故事课，飞完别再在卸掉的组件上起定时器（架构师基线 9） */
+let gone = false;
 onBeforeUnmount(() => {
+    gone = true;
     clearTimeout(replayTimer);
     clearTimeout(signTimer);
     sparkTimers.forEach((t) => clearTimeout(t));
     sparkTimers.clear();
-    document.querySelectorAll('.fly-spark').forEach((e) => e.remove());
+    document.querySelectorAll('.fly-spark, .fly-ghost').forEach((e) => e.remove());
 });
 function replay(i: number) {
     // 顺着读的时候不能点（和重听叠在一起、互相切断，产品 12-23）；读完才出 🔊、能点
@@ -136,6 +139,7 @@ watch(
         await nextTick();
         const to = signEl.value?.querySelector('i')?.getBoundingClientRect();
         const done = () => {
+            if (gone) return;
             signBump.value = true;
             signTimer = window.setTimeout(() => (sign.value = false), reduced ? 1500 : 1200);
         };
