@@ -239,7 +239,7 @@ export class PetActor {
     let t = Infinity;
     let r = -Infinity;
     let b = -Infinity;
-    this.pet.holder.updateMatrixWorld();
+    this.pet.holder.updateWorldMatrix(true, true); // 连父级一起更新：父级 group 这一帧刚挪过（测试 12-25：瞬移后一帧包围盒偏 54 px）
     this.pet.holder.traverseVisible((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh || m.geometry instanceof THREE.PlaneGeometry) return;

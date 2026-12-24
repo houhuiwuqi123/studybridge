@@ -588,7 +588,7 @@ export class RoomScene {
     if (card) {
       const box = maskBox(card.userData.artSrc as string | undefined);
       if (!box) return null;
-      card.updateMatrixWorld();
+      card.updateWorldMatrix(true, false); // 连父级一起更新（测试 12-25：包围盒晚一帧）
       const geo = card.geometry as THREE.PlaneGeometry;
       const W = geo.parameters.width;
       const H = geo.parameters.height;
