@@ -598,7 +598,7 @@ export class RoomScene {
         this.toCanvas(card.localToWorld(this._sv.set((u - 0.5) * W, (0.5 - v) * H, 0)), o);
         l = Math.min(l, o.x); r = Math.max(r, o.x); t = Math.min(t, o.y); b = Math.max(b, o.y);
       }
-      return { l, t, r, b, down: 4 }; // 插画脚尖在下面露出椭圆：下沿多放 4（设计总监 12-25，剪影要在椭圆里 ≥ 0.6R）
+      return { l, t, r, b, up: 8, down: 4 }; // 插画猫头鹰：耳朵尖在上、脚尖在下露出椭圆，上沿多放 8、下沿多放 4（设计总监 12-25 第 2 轮兜底，7 个姿势剪影都在椭圆里 ≥ 0.6R）
     }
     return pet.plushRoot ? pet.modelRect(this.toCanvas) : null;
   }

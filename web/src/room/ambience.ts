@@ -364,15 +364,22 @@ export class Ambience {
    * 助手这一帧在屏幕上的包围盒（像素）和换算函数：萤火虫在它的内切椭圆（外放 6 px）那块淡掉，不按射线排先后
    * （设计总监 pet3d 第 3 轮：像雪一样躲开助手；只改亮度，不挪位置、不改大小颜色）。null：没有助手 / 助手在小屋里
    */
-  setShield(rect: { l: number; t: number; r: number; b: number; down?: number } | null, toScreen?: (v: THREE.Vector3, out: THREE.Vector2) => void) {
+  setShield(rect: { l: number; t: number; r: number; b: number; up?: number; down?: number } | null, toScreen?: (v: THREE.Vector3, out: THREE.Vector2) => void) {
     if (!rect || !toScreen) {
       this.shield = null;
       return;
     }
     const PAD = 6;
-    // down：下沿再多放几 px（插画猫头鹰脚尖露出椭圆，设计总监 12-25：cy、ry 各 +4，上沿不动）
+    // up / down：剪影在上面 / 下面露出椭圆时只放那一边（设计总监 12-25 第 2 轮：up 是 cy −= up、ry += up；down 是 cy += down、ry += down；不加左右）
+    const up = rect.up ?? 0;
     const down = rect.down ?? 0;
-    this.shield = { cx: (rect.l + rect.r) / 2, cy: (rect.t + rect.b) / 2 + down, rx: (rect.r - rect.l) / 2 + PAD, ry: (rect.b - rect.t) / 2 + PAD + down, toScreen };
+    this.shield = {
+      cx: (rect.l + rect.r) / 2,
+      cy: (rect.t + rect.b) / 2 - up + down,
+      rx: (rect.r - rect.l) / 2 + PAD,
+      ry: (rect.b - rect.t) / 2 + PAD + up + down,
+      toScreen,
+    };
   }
 
   /** 镜头的水平角、俯角（弧度）：判断雪是不是挡在房子前面 */
