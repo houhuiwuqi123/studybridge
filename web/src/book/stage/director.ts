@@ -289,9 +289,10 @@ export class StageDirector {
       if (typeof it.x !== 'number' || typeof it.y !== 'number') continue;
       const [x, z] = toWorld(this.scene, [it.x, it.y]);
       const n = view.ndcX(x, z);
-      const half = (per(x, z) * this.worldW('w' in it && typeof it.w === 'number' ? it.w : 60)) / 2;
-      lo = Math.min(lo, n - half);
-      hi = Math.max(hi, n + half);
+      const [l, r] = this.reach(it);
+      const k = per(x, z);
+      lo = Math.min(lo, n - k * l);
+      hi = Math.max(hi, n + k * r);
       if (view.ndcY(x, z) < -FIT_Y) low = true;
     }
     if (!Number.isFinite(lo) || (lo >= -FIT_X && hi <= FIT_X && !low)) return null;
@@ -331,6 +332,21 @@ export class StageDirector {
       }
       return [x, z];
     };
+  }
+  /**
+   * 纸片往左、往右各占多宽（地面单位），fitFor 用。按画出来的真实大小（和 make 同一算法）再乘 1.3：
+   * 纸片斜着朝镜头、带厚度，屏幕上比正面宽（测试 12-25：翻盖 w 120 算 3 单位，画出来的框 318 px，右边出画 11 px）。
+   * 翻盖的盖子装在右边、翻开转 2.0 弧度，往右多伸出约 0.42 个宽：右边按翻开后算（翻开了也要整张在画里）
+   */
+  private reach(it: PopItem): [number, number] {
+    const M = 1.3;
+    if (it.kind === 'flap') {
+      const h = Math.max(1.2, Math.min(3, this.worldW(it.h)));
+      const w = h * Math.max(0.7, Math.min(1.6, it.w / it.h));
+      return [(w / 2) * M, (w / 2 + w * 0.42) * M];
+    }
+    const half = (this.worldW('w' in it && typeof it.w === 'number' ? it.w : 60) / 2) * M;
+    return [half, half];
   }
   /** 跨页宽度 → 地面宽度 */
   private worldW(w: number) {
