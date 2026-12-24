@@ -4,7 +4,7 @@ import type { PopLesson } from '../types';
 /**
  * “纸片出画”回归样课（2026-12-25，开发服务器上才有：#/sample?offview=1）：
  * 照一上语文《我是中国人》的摆法——数据场景，镜头对着地点，脚本却按 2D 图画书的跨页坐标摆纸片：
- *   第 1 页镜头在“野餐垫”（x −9），红色翻盖写在右页 x 1010（地面 x ≈ 11，改前在镜头外 20 个单位）；
+ *   第 1 页镜头在“野餐垫”（x −9）：原来红色翻盖写在右页 x 1010（地面 x ≈ 11，在镜头外 20 个单位）；12-25 真课已改摆法，这里跟着改；
  *   第 2 页镜头在“大树下”（x −3.5），五个翻盖一排 x 106～514（改前最左那张只露一半）；
  *   第 3 页照抄一上语文《文具的家》第 2 页（镜头“餐桌旁”，蜡笔盒立在第二张翻盖前面，收进镜头要按比例收到约 0.73）；
  *   第 4 页照抄二下数学《池塘边的余数》第 2 页（镜头“池塘草地”，四张 130×160 的大翻盖写在右页，收得最狠，约 0.64）。
@@ -28,13 +28,22 @@ export function offviewSampleLesson(): PopLesson | null {
       {
         title: '五十六个民族',
         place: '野餐垫',
+        // 12-25 改过的真课摆法（art-work/lessons/c1a_a.py）：六个小朋友前后两排错开，要点的藏族、维吾尔族在前排，翻盖紧挨右边
         items: [
-          { id: 'xiaohong', kind: 'stand', asset: 'kid.xiaohong', label: '小红', w: 60, at: '野餐垫', dx: 16, dz: -3.4 },
-          { id: 'f1', kind: 'flap', x: 1010, y: 546, w: 120, h: 100, cover: '我们都是', color: '#e0775a', under: { t: 'text', text: '中国人', size: 'big' } },
+          { id: 'xiaohong', kind: 'stand', asset: 'kid.xiaohong', label: '小红', w: 60, at: '野餐垫', dx: 3.4, dz: -3.4 },
+          { id: 'hanzu', kind: 'stand', asset: 'person.han', label: '汉族小朋友', w: 62, x: 63, y: 490 },
+          { id: 'mengzu', kind: 'stand', asset: 'person.mongol', label: '蒙古族小朋友', w: 62, x: 150, y: 490 },
+          { id: 'zangzu', kind: 'stand', asset: 'person.zang', label: '藏族小朋友', w: 62, x: 100, y: 580 },
+          { id: 'weizu', kind: 'stand', asset: 'person.uyghur', label: '维吾尔族小朋友', w: 62, x: 195, y: 580 },
+          { id: 'miaozu', kind: 'stand', asset: 'person.miao', label: '苗族小朋友', w: 62, x: 290, y: 580 },
+          { id: 'zhuangzu', kind: 'stand', asset: 'person.zhuang', label: '壮族小朋友', w: 62, x: 245, y: 490 },
+          { id: 'f1', kind: 'flap', x: 410, y: 546, w: 120, h: 100, cover: '我们都是', color: '#e0775a', under: { t: 'text', text: '中国人', size: 'big' } },
         ],
         steps: [
           { say: '我们是一家人。', who: 'xiaohong' },
           { say: '掀开红色的翻盖，看看是什么名字。', task: { type: 'open', id: 'f1', hint: '掀开红色的翻盖' } },
+          { say: '点一点藏族小朋友。', task: { type: 'tap', id: 'zangzu', hint: '点一点藏族小朋友' } },
+          { say: '点一点维吾尔族小朋友。', task: { type: 'tap', id: 'weizu', hint: '点一点维吾尔族小朋友' } },
           { say: '我们都是中国人！' },
         ],
       },
@@ -66,10 +75,11 @@ export function offviewSampleLesson(): PopLesson | null {
         title: '池塘边的余数',
         place: '池塘草地',
         items: [
-          { id: 'xiaoming', kind: 'stand', asset: 'kid.xiaoming', label: '小明', w: 60, at: '池塘草地', dx: -7.5, dz: -1 },
-          { id: 'xiaohong', kind: 'stand', asset: 'kid.xiaohong', label: '小红', w: 60, at: '池塘草地', dx: -9, dz: 0.5 },
-          { id: 'xiaoxing', kind: 'stand', asset: 'kid.xiaoxing', label: '小星', w: 60, at: '池塘草地', dx: -6, dz: 0.8 },
-          ...['#e0775a', '#e8a33c', '#6aa66e', '#5b8fc4'].map((color, i) => ({ id: `f${9 + i}`, kind: 'flap', x: 660 + i * 130, y: 520, w: 130, h: 160, cover: `${9 + i}根小棒`, color, under: { t: 'text', text: `余 ${(9 + i) % 4}` } })),
+          // 12-25 改过的真课摆法：三个小朋友站到后面，四张翻盖 110×140 一排对着地点（原来写在右页 660～1050、小朋友在左边远处，0.8 也放不下）
+          { id: 'xiaoming', kind: 'stand', asset: 'kid.xiaoming', label: '小明', w: 60, at: '池塘草地', dx: -2.8, dz: -3.4 },
+          { id: 'xiaohong', kind: 'stand', asset: 'kid.xiaohong', label: '小红', w: 60, at: '池塘草地', dx: 0, dz: -3.4 },
+          { id: 'xiaoxing', kind: 'stand', asset: 'kid.xiaoxing', label: '小星', w: 60, at: '池塘草地', dx: 2.8, dz: -3.4 },
+          ...['#e0775a', '#e8a33c', '#6aa66e', '#5b8fc4'].map((color, i) => ({ id: `f${9 + i}`, kind: 'flap', x: 628 + i * 115, y: 520, w: 110, h: 140, cover: `${9 + i}根小棒`, color, under: { t: 'text', text: `余 ${(9 + i) % 4}` } })),
         ],
         steps: ['红', '黄', '绿', '蓝'].map((c, i) => ({ say: `掀开${c}色的翻盖。`, task: { type: 'open', id: `f${9 + i}`, hint: `掀开${c}色的翻盖` } })),
       },

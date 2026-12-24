@@ -7,7 +7,7 @@ import { SCENES } from './scenes';
 import { toWorld, type StageScene } from './scenes/types';
 import type { StageArt } from './scenes/data';
 import { imageCard } from '../vendor/papercraft/paperkit-3d.js';
-import type { PopItem, Spread } from '../types';
+import type { PopItem, PopStep, Spread } from '../types';
 
 /**
  * 导演：把故事脚本的一页（Spread）摆到 3D 舞台上，替讲课控制器指挥纸片（StageView.vue 把它包成 BookApi）。
@@ -126,6 +126,10 @@ export class StageDirector {
     }
     const shotName = sp.place && this.scene.shots[sp.place] ? sp.place : this.scene.home;
     E.setShot(this.scene.shots[shotName], instant);
+    // 要孩子点 / 翻 / 数 / 找的纸片；翻盖和“一页 3 个以上要点的立牌”朝向对齐镜头（STYLE 13.10）
+    this.targets = targetsOf(sp);
+    const tapStands = (sp.items ?? []).filter((it) => it.kind === 'stand' && it.id && this.targets.has(it.id));
+    this.plane = new Set((sp.items ?? []).filter((it) => it.id && (it.kind === 'flap' || (tapStands.length >= 3 && tapStands.includes(it)))).map((it) => it.id!));
     // 这一页的纸片先收进这一页的镜头（2026-12-25 用户发现：一上语文《我是中国人》“掀开红色的翻盖”，翻盖摆在镜头外看不见）
     this.fit = this.fitFor(sp.items ?? [], this.scene.shots[shotName]);
     if (drop.length && !instant) await E.fall(drop.map((id) => E.byId.get(id)!).filter(Boolean));
@@ -264,6 +268,12 @@ export class StageDirector {
   private fit: ((p: [number, number]) => [number, number]) | null = null;
   /** 开发服务器：这一页每张纸片估的左右边（fitFor 用的，屏幕横向 −1～1）；不用挪的页是空的 */
   fitEst: Record<string, [number, number]> = {};
+  /** 这一页新做的纸片整体缩多少（放不下时先整排一起缩，≥ 0.8，STYLE 13.10） */
+  fitScale = 1;
+  /** 这一页还是放不下（缩到 0.8、中心距也挤到头）：开发服务器打 T:fit-crowded，后端检查报出来改脚本 */
+  fitCrowded = false;
+  private targets = new Set<string>();
+  private plane = new Set<string>();
   /** 跨页坐标 → 地面坐标，再按这一页的镜头收进画面 */
   private toW(p: [number, number]): [number, number] {
     const w = toWorld(this.scene, p);
@@ -290,6 +300,7 @@ export class StageDirector {
     // 每张：中心 n、往左占 L、往右占 R（都是屏幕横向）
     const spans: [number, number, number][] = [];
     const ids: string[] = [];
+    const feet: number[] = [];
     for (const it of items) {
       if (typeof it.x !== 'number' || typeof it.y !== 'number') continue;
       const [x, z] = toWorld(this.scene, [it.x, it.y]);
@@ -298,47 +309,132 @@ export class StageDirector {
       const k = per(x, z);
       spans.push([n, k * l, k * r]);
       ids.push(it.id ?? '');
+      feet.push(view.ndcY(x, z));
       lo = Math.min(lo, n - k * l);
       hi = Math.max(hi, n + k * r);
       if (view.ndcY(x, z) < -FIT_Y) low = true;
     }
     if (import.meta.env.DEV) this.fitEst = {};
+    this.fitScale = 1;
+    this.fitCrowded = false;
     if (!Number.isFinite(lo) || (lo >= -FIT_X && hi <= FIT_X && !low)) return null;
-    let map: (n: number) => number;
+    let map: ((n: number) => number) | undefined;
     if (lo >= -FIT_X && hi <= FIT_X) map = (n) => n;
     else if (hi - lo <= 2 * FIT_X) {
       const s = lo < -FIT_X ? -FIT_X - lo : FIT_X - hi;
       map = (n) => n + s;
     } else {
-      // 整体放不下：中心之间的距离按 f 收、每张自己的宽度不变（测试 12-25 第 2 轮核对：以前连宽度一起算进比例，两头那张还出半张），
-      // 找最大的 f，使有一个平移 s 让每张 f·n + s − L ≥ −FIT_X、f·n + s + R ≤ FIT_X
-      const room = (f: number) => {
+      // 整体放不下（设计总监 STYLE 13.10 的顺序）：
+      //   ① 整排一起缩：纸片大小和中心距同一个比例 s（≥ 0.8），纸片之间的关系不变；
+      //   ② 缩到 0.8 还放不下：大小停在 0.8，再挤中心距 f；含要点纸片的同一排相邻两张不许因此叠上（留 ≥ GAP）；
+      //   ③ 还放不下：照 ② 能挤多少挤多少，记 fitCrowded（开发服务器打 T:fit-crowded），由后端检查报出来改脚本。
+      // room(f, w)：中心距按 f、宽度按 w 时，能让每张都在 ±FIT_X 里的平移区间 [a, b]（a > b 就是放不下）
+      const room = (f: number, w: number) => {
         let a = -Infinity;
         let b = Infinity;
         for (const [n, L, R] of spans) {
-          a = Math.max(a, -FIT_X + L - f * n);
-          b = Math.min(b, FIT_X - R - f * n);
+          a = Math.max(a, -FIT_X + w * L - f * n);
+          b = Math.min(b, FIT_X - w * R - f * n);
         }
         return [a, b] as const;
       };
-      let f0 = 0;
-      let f1 = 1;
-      for (let i = 0; i < 20; i++) {
-        const f = (f0 + f1) / 2;
-        const [a, b] = room(f);
-        if (a <= b) f0 = f;
-        else f1 = f;
+      const ok = (f: number, w: number) => {
+        const [a, b] = room(f, w);
+        return a <= b;
+      };
+      const S_MIN = 0.8;
+      const GAP = 0.02; // 约 12 CSS px（1180 宽）
+      let f = 1;
+      let w = 1;
+      if (ok(S_MIN, S_MIN)) {
+        let s0 = S_MIN;
+        let s1 = 1;
+        for (let i = 0; i < 16; i++) {
+          const s = (s0 + s1) / 2;
+          if (ok(s, s)) s0 = s;
+          else s1 = s;
+        }
+        f = w = s0;
+      } else {
+        // ② 大小停在 0.8，先收空当：从左到右相邻两张之间的空当（边到边）超过“水位”的压到水位，
+        //    已经挨着 / 叠着的不动（一排挨着的人物不会被挤到一起，只收中间大片的空地；12-25《我是中国人》第 1 页：
+        //    左页一排六个小朋友、右页远处一张翻盖，整页按比例挤会把小朋友挤叠）。水位最低 GAP（约 12 px）
+        w = S_MIN;
+        const order = spans.map((_, i) => i).sort((i, j) => spans[i][0] - spans[j][0]);
+        const gaps = order.slice(1).map((j, k) => {
+          const i = order[k];
+          return spans[j][0] - w * spans[j][1] - (spans[i][0] + w * spans[i][2]);
+        });
+        const layout = (level: number) => {
+          const pos = new Array<number>(spans.length);
+          pos[order[0]] = spans[order[0]][0];
+          order.slice(1).forEach((j, k) => {
+            const i = order[k];
+            const g = gaps[k] > level ? level : gaps[k];
+            pos[j] = pos[i] + w * spans[i][2] + g + w * spans[j][1];
+          });
+          let l = Infinity;
+          let r = -Infinity;
+          spans.forEach(([, L, R], i) => {
+            l = Math.min(l, pos[i] - w * L);
+            r = Math.max(r, pos[i] + w * R);
+          });
+          return { pos, l, r };
+        };
+        const top = Math.max(GAP, ...gaps);
+        let lay = layout(GAP);
+        if (lay.r - lay.l <= 2 * FIT_X) {
+          let l0 = GAP;
+          let l1 = top;
+          for (let i = 0; i < 20; i++) {
+            const m = (l0 + l1) / 2;
+            if (layout(m).r - layout(m).l <= 2 * FIT_X) l0 = m;
+            else l1 = m;
+          }
+          lay = layout(l0);
+          const shift = -(lay.l + lay.r) / 2;
+          // 分段线性：每张的中心 n → 新位置；两张之间按比例插，两头外面平移（后面“走到哪”的跨页坐标也按这个换）
+          const knots = order.map((i) => [spans[i][0], lay.pos[i] + shift] as const);
+          this.fitScale = w;
+          map = (n) => {
+            if (n <= knots[0][0]) return n - knots[0][0] + knots[0][1];
+            for (let k = 1; k < knots.length; k++) {
+              const [n1, p1] = knots[k];
+              if (n <= n1) {
+                const [n0, p0] = knots[k - 1];
+                return n1 - n0 < 1e-6 ? p1 : p0 + ((n - n0) / (n1 - n0)) * (p1 - p0);
+              }
+            }
+            const [nl, pl] = knots[knots.length - 1];
+            return n - nl + pl;
+          };
+        } else {
+          // ③ 空当都收到 GAP 还放不下：按比例挤中心距（会叠），记 fitCrowded，后端检查报出来改脚本
+          let f0 = 0;
+          let f1 = S_MIN;
+          for (let i = 0; i < 20; i++) {
+            const m = (f0 + f1) / 2;
+            if (ok(m, w)) f0 = m;
+            else f1 = m;
+          }
+          f = f0;
+          this.fitCrowded = true;
+          if (import.meta.env.DEV) console.warn('T:fit-crowded', JSON.stringify({ f: Math.round(f * 100) / 100, ids }));
+        }
       }
-      const [a, b] = room(f0);
-      const s = a <= b ? (a + b) / 2 : 0;
-      map = (n) => f0 * n + s;
+      if (!map!) {
+        const [a, b] = room(f, w);
+        const s = a <= b ? (a + b) / 2 : 0;
+        this.fitScale = w;
+        map = (n) => f * n + s;
+      }
     }
     // 开发服务器：每张估的左右边（屏幕横向 −1～1，收进镜头后），测试员拿去和真实的屏幕框比，核 reach 的 1.3 和 0.42
     if (import.meta.env.DEV) {
       this.fitEst = {};
       spans.forEach(([n, L, R], i) => {
         const m = map(n);
-        if (ids[i]) this.fitEst[ids[i]] = [m - L, m + R];
+        if (ids[i]) this.fitEst[ids[i]] = [m - L * this.fitScale, m + R * this.fitScale];
       });
     }
     // 往远处（屏幕上方）对应的地面方向
@@ -433,7 +529,14 @@ export class StageDirector {
       open = f.open;
     }
     if (!node) return null;
-    E.piece(node, { id, x, z, height, pick: true, stride, sway, hidden: !!it.hidden, open });
+    // 这一页放不下、整排一起缩（fitFor）
+    if (this.fitScale < 1) {
+      node.scale.setScalar(this.fitScale);
+      height *= this.fitScale;
+    }
+    // 翻盖、一排要点的立牌：和镜头正面平行，随机扭不超过 ±3°（STYLE 13.10）；人物、布景照旧朝镜头那个点 ±10°
+    const yaw = this.plane.has(id) ? E.planeYaw(3) : undefined;
+    E.piece(node, { id, x, z, height, pick: true, stride, sway, hidden: !!it.hidden, open, yaw });
     return id;
   }
 
@@ -454,4 +557,19 @@ export class StageDirector {
   focus(ids: string[]) {
     this.engine.focus(ids);
   }
+}
+
+/** 这一页要孩子点 / 翻 / 数 / 找的纸片 id（设计总监 13.10：朝向、交叠判据按“目标”算） */
+function targetsOf(sp: Spread) {
+  const out = new Set<string>();
+  // 播放器传进来的是课的那一页展开（lessonSpreads 的 ...s），带着 steps；类型 Spread 上没写
+  const steps = (sp as Spread & { steps?: PopStep[] }).steps ?? [];
+  for (const st of steps) {
+    const t = st.task;
+    if (!t) continue;
+    if ('id' in t && t.id) out.add(t.id);
+    if (t.type === 'find') for (const x of t.things) out.add(x.id);
+    if (t.type === 'count') for (const x of t.things) out.add(x);
+  }
+  return out;
 }

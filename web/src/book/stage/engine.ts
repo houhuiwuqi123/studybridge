@@ -339,6 +339,13 @@ export class StageEngine {
     const c = this.goalPos();
     return Math.atan2(c.x - x, c.z - z);
   }
+  /**
+   * 和镜头正面平行的朝向（卡片横边和镜头右方向平行），加 ±jitter 度随机扭。
+   * 一排翻盖、一排 3 个以上要点的纸片用（设计总监 STYLE 13.10：朝镜头那个点转身 + ±10° 随机扭，两头斜到 16～21°，字也斜）
+   */
+  planeYaw(jitterDeg: number) {
+    return this.goal.yaw * DEG + (this.turn() - 0.5) * 2 * jitterDeg * DEG;
+  }
   /** 立一张纸卡（或一个纸偶、一座纸房子）：先平躺在地上，rise / show 时立起来 */
   piece(node: THREE.Object3D, o: PieceOpts): Piece {
     const id = o.id || `p${++this.seq}`;
@@ -835,6 +842,7 @@ export class StageEngine {
     warm.frustumCulled = false;
     this.scene.add(warm);
     this.warmRing = warm;
+    this.warmMat = warm.material as THREE.Material;
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(this.host);
     this.resize();
@@ -1015,8 +1023,8 @@ export class StageEngine {
     for (const fn of this.frameHooks) fn();
     if (D) prof.lap('hooks', m);
     if (this.warmRing) {
+      // 只摘网格、材质留着到 dispose（测试 12-25 计量第 2 轮：画完就 dispose，three 跟着把刚编好的程序删了，等点时还是现编）
       this.scene.remove(this.warmRing);
-      (this.warmRing.material as THREE.Material).dispose();
       this.warmRing = null;
     }
     // 开发服务器：画过 3 帧以后着色器程序变多，说明有东西在动画中途现编（测试员全程查 T:program+）
@@ -1027,6 +1035,7 @@ export class StageEngine {
     }
   }
   private warmRing: THREE.Mesh | null = null;
+  private warmMat: THREE.Material | null = null;
   private drawn = 0;
   private programs = 0;
   /** 计量用（ARCH 5.1）：降档记录 { 时间, 从, 到, 当时的平均帧时间 } */
@@ -1045,6 +1054,7 @@ export class StageEngine {
     this.ro?.disconnect();
     for (const id of Array.from(this.byId.keys())) this.remove(id);
     this.focus([]);
+    this.warmMat?.dispose();
     this.scene.traverse((obj) => {
       const m = obj as THREE.Mesh;
       if (!m.isMesh) return;

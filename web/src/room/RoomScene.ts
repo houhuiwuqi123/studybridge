@@ -346,6 +346,16 @@ export class RoomScene {
     }, ms);
   }
   private warmTimer = 0;
+  private progBefore: Set<string> | null = null;
+  private progNames() {
+    return (this.renderer.info.programs ?? []).map((p) => `${p.name} ${String((p as unknown as { cacheKey?: string }).cacheKey ?? '').slice(0, 120)}`);
+  }
+  private progWatch() {
+    if (!this.progBefore || this.open !== this.openTarget) return;
+    const now = this.progNames().filter((n) => !this.progBefore!.has(n));
+    console.warn('T:prog-diff', JSON.stringify({ inside: this.openTarget === 1, added: now }));
+    this.progBefore = null;
+  }
   private warmed = false;
   private gone = false;
   private shadowDirty = true;
@@ -1109,6 +1119,8 @@ export class RoomScene {
   setInside(on: boolean, instant = false) {
     const t = on ? 1 : 0;
     if (t === this.openTarget) return;
+    // 开发服务器：记下开门前有哪些着色器程序，开完门打 T:prog-diff 列出新编的（测试 12-25：warm 后开门还多 12 个，要找出是哪些）
+    if (import.meta.env.DEV) this.progBefore = new Set(this.progNames());
     this.openTarget = t;
     // 助手跟着进出（可以在助手菜单里关掉）
     if (this.petFollows && this.pet) {
@@ -1245,7 +1257,6 @@ export class RoomScene {
       this.shadowDirty = false;
       this.shadowTick = 0;
     }
-    if (D && this.renderer.shadowMap.needsUpdate) prof.count('shadowDraw');
     if (this.open !== this.openTarget) {
       this.open += Math.sign(this.openTarget - this.open) * Math.min(Math.abs(this.openTarget - this.open), dt * 0.9);
       this.applyOpen();
@@ -1296,7 +1307,10 @@ export class RoomScene {
     this.checkSettle(t);
     if (D) m = prof.lap('checkSettle', m);
     if (draw) {
+      // 只在真画图的帧数阴影（测试 12-25：draw:false 时 three 不清 needsUpdate，按“这帧为 true”数会每帧都算）
+      if (D && this.renderer.shadowMap.needsUpdate) prof.count('shadowDraw');
       this.renderer.render(this.scene, this.camera);
+      if (import.meta.env.DEV) this.progWatch();
       if (!this.warmed) {
         this.warmed = true;
         this.warmSoon(0);
