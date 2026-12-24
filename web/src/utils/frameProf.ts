@@ -4,6 +4,10 @@
  * 数据放在预先分配的 Float64Array 里，量的时候不 new 东西
  */
 const FRAMES = 2048;
+/** 套在别的分项里面量的（petSettle 在 checkSettle 里，modelTop / modelSides 在 onFrame 或 petSettle 里）：一帧合计不再加一遍 */
+const NESTED = new Set(['petSettle', 'modelTop', 'modelSides']);
+/** 不算 JS 的：画图、等 GPU */
+const NOT_JS = new Set(['render', 'gpuSync']);
 const SLOTS = 24;
 
 class FrameProf {
@@ -65,11 +69,12 @@ class FrameProf {
   dump() {
     const n = this.frame;
     const stat = (xs: number[]) => {
-      if (!xs.length) return { n: 0, sum: 0, mean: 0, p50: 0, p95: 0, max: 0 };
+      if (!xs.length) return { n: 0, sum: 0, mean: 0, perFrame: 0, p50: 0, p95: 0, max: 0 };
       const s = [...xs].sort((a, b) => a - b);
       const sum = s.reduce((a, b) => a + b, 0);
       const q = (p: number) => s[Math.min(s.length - 1, Math.floor(p * s.length))];
-      return { n: s.length, sum: +sum.toFixed(3), mean: +(sum / s.length).toFixed(4), p50: +q(0.5).toFixed(4), p95: +q(0.95).toFixed(4), max: +s[s.length - 1].toFixed(4) };
+      // mean：按记到的帧平均；perFrame：按总帧数摊（偶尔才跑的分项看这个）
+      return { n: s.length, sum: +sum.toFixed(3), mean: +(sum / s.length).toFixed(4), perFrame: +(sum / Math.max(1, n)).toFixed(4), p50: +q(0.5).toFixed(4), p95: +q(0.95).toFixed(4), max: +s[s.length - 1].toFixed(4) };
     };
     const items: Record<string, ReturnType<typeof stat>> = {};
     const total: number[] = new Array(n).fill(0);
@@ -79,8 +84,8 @@ class FrameProf {
         const k = f * SLOTS + i;
         if (!this.hit[k]) continue;
         xs.push(this.data[k]);
-        // 一帧 JS 合计不含 render（画图）和 gpuSync（等 GPU）
-        if (name !== 'render' && name !== 'gpuSync') total[f] += this.data[k];
+        // 一帧 JS 合计不含画图、等 GPU，也不重复加套在里面量的分项
+        if (!NOT_JS.has(name) && !NESTED.has(name)) total[f] += this.data[k];
       }
       items[name] = stat(xs);
     });

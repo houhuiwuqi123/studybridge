@@ -57,18 +57,19 @@ export function roomRun(scene: RoomScene, n: number, o: RunOpts = {}) {
   }
   const gl = r.getContext();
   const px = new Uint8Array(4);
+  // 画完读 1 个像素、等 GPU 画完：记在同一帧里（frame 结束前调）
+  const sync = () => {
+    const m = performance.now();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    prof.lap('gpuSync', m);
+  };
   let t = inner.clock.getElapsedTime();
   prof.on = true;
   prof.reset();
   try {
     for (let i = 0; i < n; i++) {
       t += dt;
-      scene.frame(t, dt, draw);
-      if (draw && o.sync) {
-        const m = performance.now();
-        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-        prof.lap('gpuSync', m);
-      }
+      scene.frame(t, dt, draw, draw && o.sync ? sync : undefined);
     }
   } finally {
     prof.on = false;

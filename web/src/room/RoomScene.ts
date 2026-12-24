@@ -1192,7 +1192,7 @@ export class RoomScene {
    * 一帧：真实循环和计量连跑（devRun，ARCH 5.1）都走这里。draw=false 只跑 JS 不画图。
    * 打点只在开发服务器上、prof.on 时（生产构建整段折掉）
    */
-  frame(t: number, dt: number, draw = true) {
+  frame(t: number, dt: number, draw = true, after?: () => void) {
     const D = import.meta.env.DEV && prof.on;
     let m = D ? performance.now() : 0;
     if (this.open !== this.openTarget) {
@@ -1255,10 +1255,9 @@ export class RoomScene {
       }
     }
     this.ev.onFrame?.();
-    if (D) {
-      prof.lap('onFrame', m);
-      prof.endFrame();
-    }
+    if (D) prof.lap('onFrame', m);
+    after?.(); // 计量：等 GPU 画完（gpuSync）记在这一帧里
+    if (D) prof.endFrame();
   }
 
   // ---------------------------------------------------------------- 手势
