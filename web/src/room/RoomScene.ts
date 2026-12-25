@@ -503,7 +503,6 @@ export class RoomScene {
       }
     });
     if (art) tintArtCard(obj, this.layout?.light ?? 'day', !!slot.glow);
-    if (art && slot.place === 'floor') obj.visible = !this.artShut;
     const n: Node = { slot, style, night: this.dyn.night, obj, art };
     if (slot.label) {
       n.tag = label(slot.label);
@@ -518,7 +517,8 @@ export class RoomScene {
     this.scene.add(obj);
     this.nodes.set(slot.id, n);
     this.place(n);
-    this.applyGlow(n);
+    if (art && slot.place === 'floor') this.showArt(n, !this.artShut);
+    else this.applyGlow(n);
   }
 
   private removeNode(id: string) {
@@ -731,7 +731,7 @@ export class RoomScene {
     if (kind === 'mischief') {
       // 地上的家具，和挂得不高、够得着的墙上摆设（时钟、窗户太高，碰不到）
       const list = [...this.nodes.values()]
-        .filter((n) => n.obj.visible && (n.slot.place === 'floor' || (n.slot.place === 'wall' && (this.posOf(n.slot).y ?? n.slot.y ?? 3) <= 2.2)))
+        .filter((n) => this.shownNode(n) && (n.slot.place === 'floor' || (n.slot.place === 'wall' && (this.posOf(n.slot).y ?? n.slot.y ?? 3) <= 2.2)))
         .sort(() => Math.random() - 0.5);
       for (const n of list) {
         const s = n.slot;
@@ -759,7 +759,7 @@ export class RoomScene {
       return false;
     }
     // 玩：地毯上最好，没有就找块空地
-    const rug = kind === 'play' ? [...this.nodes.values()].find((n) => n.slot.place === 'flat' && n.obj.visible) : undefined;
+    const rug = kind === 'play' ? [...this.nodes.values()].find((n) => n.slot.place === 'flat' && this.shownNode(n)) : undefined;
     const away = this.blockers(0.6);
     let scene: ReturnType<RoomScene['stopScene']> | null = null;
     for (let i = 0; i < 30; i++) {
@@ -800,7 +800,7 @@ export class RoomScene {
       const box = new THREE.Box3();
       const v = new THREE.Vector3();
       for (const n of this.nodes.values()) {
-        if (!n.tag?.visible || !n.obj.visible) continue;
+        if (!n.tag?.visible || !this.shownNode(n)) continue;
         const q = { l: Infinity, r: -Infinity, t: Infinity, b: -Infinity };
         const add = (w: THREE.Vector3) => {
           const [x, y] = page(w);
@@ -1122,6 +1122,19 @@ export class RoomScene {
     });
   }
 
+  /**
+   * 地上的插画家具关着门时藏起来：只藏卡片，灯一直留在场景里、亮度给 0（架构师 ARCH 7，12-25 c5-r18）——
+   * 灯数会进所有材质的程序 key（连 three 画阴影图用的内部深度材质也是，compileAsync 编不到），藏灯会让开门那一下按 2 盏灯现编 3 个
+   */
+  private showArt(n: Node, on: boolean) {
+    n.obj.visible = true;
+    for (const c of n.obj.children) if (c !== n.light) c.visible = on;
+    this.applyGlow(n);
+  }
+  /** 这件家具现在看得见吗（地上的插画家具关着门时藏着卡片，obj 本身一直 visible） */
+  private shownNode(n: Node) {
+    return n.obj.visible && !(n.art && n.slot.place === 'floor' && this.artShut);
+  }
   private applyGlow(n: Node) {
     if (!n.light || !n.slot.glow) return;
     const mode = this.layout?.light ?? 'day';
@@ -1132,7 +1145,8 @@ export class RoomScene {
       m.emissive.set('#ffd98a');
       m.emissiveIntensity = mode === 'night' ? 0.6 : mode === 'dusk' ? 0.3 : 0;
     });
-    n.light.intensity = mode === 'night' ? n.slot.glow.intensity * 2.2 : mode === 'dusk' ? n.slot.glow.intensity * 0.8 : 0;
+    const off = n.art && n.slot.place === 'floor' && this.artShut;
+    n.light.intensity = off ? 0 : mode === 'night' ? n.slot.glow.intensity * 2.2 : mode === 'dusk' ? n.slot.glow.intensity * 0.8 : 0;
   }
 
 
@@ -1188,7 +1202,7 @@ export class RoomScene {
     const shut = k < 0.02;
     if (shut !== this.artShut) {
       this.artShut = shut;
-      for (const n of this.nodes.values()) if (n.art && n.slot.place === 'floor') n.obj.visible = !shut;
+      for (const n of this.nodes.values()) if (n.art && n.slot.place === 'floor') this.showArt(n, !shut);
     }
     // 影子不会跟着变淡：开始打开就不再投影（不然墙和屋顶飘走时地上还有一大块黑影）
     const shadow = e < 0.3;
@@ -1853,7 +1867,7 @@ export class RoomScene {
     let frontFloor: Key | null = null; // 只算地上家具的“之后”（和“之前”冲突时丢掉墙上的）
     const box = this._kb; // 每帧都算，复用一个（架构师基线 4）
     for (const n of this.nodes.values()) {
-      if (!n.art || !n.obj.visible) continue;
+      if (!n.art || !this.shownNode(n)) continue;
       box.setFromObject(n.obj);
       if (box.isEmpty()) continue;
       // 家具在屏幕上的范围（包围盒 8 个角）
