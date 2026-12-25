@@ -359,9 +359,43 @@ export class RoomScene {
         this.open = saved;
         this.applyOpen();
       }
+      // 画阴影图用的 three 内部深度材质 compileAsync 编不到，下一帧真画一次（warmShadow）
+      this.shadowWarm = true;
     }, ms);
   }
   private warmTimer = 0;
+  private shadowWarm = false;
+  private _vp = new THREE.Vector4();
+  /**
+   * 预编阴影那一遍（架构师 ARCH 7，c5-r20 定 (c)）：同一帧正常画之前，把门摆到半开（门开着就摆到关上）让落地灯露出来，
+   * 1×1 的 scissor / viewport 带着阴影图画一次——阴影那一遍按开门时的灯数拿到深度程序，主画面只画 1 个像素（下面正常画会整块清掉重画，不闪）。
+   * 不把灯一直留在场景里：那样院子里每个像素多算 2 盏灯，GPU 多约 8%（测试 c5-r20 gpuSync 1.078）
+   */
+  private warmShadow() {
+    this.shadowWarm = false;
+    const r = this.renderer;
+    const saved = this.open;
+    r.getViewport(this._vp);
+    try {
+      this.open = saved < 0.5 ? 0.5 : 0;
+      this.applyOpen();
+      this.scene.updateMatrixWorld();
+      r.setScissorTest(true);
+      r.setScissor(0, 0, 1, 1);
+      r.setViewport(0, 0, 1, 1);
+      r.shadowMap.needsUpdate = true;
+      r.render(this.scene, this.camera);
+    } finally {
+      r.setScissorTest(false);
+      r.setViewport(this._vp);
+      this.open = saved;
+      this.applyOpen();
+      this.scene.updateMatrixWorld();
+      // 这一帧的阴影图刚按半开画过：正常画要按现在的样子重画
+      r.shadowMap.needsUpdate = true;
+      this.markShadow();
+    }
+  }
   /** 上次暖完以后看到的程序数 */
   private progN = 0;
   private progBefore: Set<string> | null = null;
@@ -503,6 +537,7 @@ export class RoomScene {
       }
     });
     if (art) tintArtCard(obj, this.layout?.light ?? 'day', !!slot.glow);
+    if (art && slot.place === 'floor') obj.visible = !this.artShut;
     const n: Node = { slot, style, night: this.dyn.night, obj, art };
     if (slot.label) {
       n.tag = label(slot.label);
@@ -517,8 +552,7 @@ export class RoomScene {
     this.scene.add(obj);
     this.nodes.set(slot.id, n);
     this.place(n);
-    if (art && slot.place === 'floor') this.showArt(n, !this.artShut);
-    else this.applyGlow(n);
+    this.applyGlow(n);
   }
 
   private removeNode(id: string) {
@@ -731,7 +765,7 @@ export class RoomScene {
     if (kind === 'mischief') {
       // 地上的家具，和挂得不高、够得着的墙上摆设（时钟、窗户太高，碰不到）
       const list = [...this.nodes.values()]
-        .filter((n) => this.shownNode(n) && (n.slot.place === 'floor' || (n.slot.place === 'wall' && (this.posOf(n.slot).y ?? n.slot.y ?? 3) <= 2.2)))
+        .filter((n) => n.obj.visible && (n.slot.place === 'floor' || (n.slot.place === 'wall' && (this.posOf(n.slot).y ?? n.slot.y ?? 3) <= 2.2)))
         .sort(() => Math.random() - 0.5);
       for (const n of list) {
         const s = n.slot;
@@ -759,7 +793,7 @@ export class RoomScene {
       return false;
     }
     // 玩：地毯上最好，没有就找块空地
-    const rug = kind === 'play' ? [...this.nodes.values()].find((n) => n.slot.place === 'flat' && this.shownNode(n)) : undefined;
+    const rug = kind === 'play' ? [...this.nodes.values()].find((n) => n.slot.place === 'flat' && n.obj.visible) : undefined;
     const away = this.blockers(0.6);
     let scene: ReturnType<RoomScene['stopScene']> | null = null;
     for (let i = 0; i < 30; i++) {
@@ -800,7 +834,7 @@ export class RoomScene {
       const box = new THREE.Box3();
       const v = new THREE.Vector3();
       for (const n of this.nodes.values()) {
-        if (!n.tag?.visible || !this.shownNode(n)) continue;
+        if (!n.tag?.visible || !n.obj.visible) continue;
         const q = { l: Infinity, r: -Infinity, t: Infinity, b: -Infinity };
         const add = (w: THREE.Vector3) => {
           const [x, y] = page(w);
@@ -1122,19 +1156,6 @@ export class RoomScene {
     });
   }
 
-  /**
-   * 地上的插画家具关着门时藏起来：只藏卡片，灯一直留在场景里、亮度给 0（架构师 ARCH 7，12-25 c5-r18）——
-   * 灯数会进所有材质的程序 key（连 three 画阴影图用的内部深度材质也是，compileAsync 编不到），藏灯会让开门那一下按 2 盏灯现编 3 个
-   */
-  private showArt(n: Node, on: boolean) {
-    n.obj.visible = true;
-    for (const c of n.obj.children) if (c !== n.light) c.visible = on;
-    this.applyGlow(n);
-  }
-  /** 这件家具现在看得见吗（地上的插画家具关着门时藏着卡片，obj 本身一直 visible） */
-  private shownNode(n: Node) {
-    return n.obj.visible && !(n.art && n.slot.place === 'floor' && this.artShut);
-  }
   private applyGlow(n: Node) {
     if (!n.light || !n.slot.glow) return;
     const mode = this.layout?.light ?? 'day';
@@ -1145,8 +1166,7 @@ export class RoomScene {
       m.emissive.set('#ffd98a');
       m.emissiveIntensity = mode === 'night' ? 0.6 : mode === 'dusk' ? 0.3 : 0;
     });
-    const off = n.art && n.slot.place === 'floor' && this.artShut;
-    n.light.intensity = off ? 0 : mode === 'night' ? n.slot.glow.intensity * 2.2 : mode === 'dusk' ? n.slot.glow.intensity * 0.8 : 0;
+    n.light.intensity = mode === 'night' ? n.slot.glow.intensity * 2.2 : mode === 'dusk' ? n.slot.glow.intensity * 0.8 : 0;
   }
 
 
@@ -1202,7 +1222,7 @@ export class RoomScene {
     const shut = k < 0.02;
     if (shut !== this.artShut) {
       this.artShut = shut;
-      for (const n of this.nodes.values()) if (n.art && n.slot.place === 'floor') this.showArt(n, !shut);
+      for (const n of this.nodes.values()) if (n.art && n.slot.place === 'floor') n.obj.visible = !shut;
     }
     // 影子不会跟着变淡：开始打开就不再投影（不然墙和屋顶飘走时地上还有一大块黑影）
     const shadow = e < 0.3;
@@ -1371,6 +1391,7 @@ export class RoomScene {
     if (D) m = prof.lap('checkSettle', m);
     if (draw) {
       // 只在真画图的帧数阴影（测试 12-25：draw:false 时 three 不清 needsUpdate，按“这帧为 true”数会每帧都算）
+      if (this.shadowWarm) this.warmShadow();
       if (D && this.renderer.shadowMap.needsUpdate) prof.count('shadowDraw');
       this.renderer.render(this.scene, this.camera);
       if (import.meta.env.DEV) this.progWatch();
@@ -1879,7 +1900,7 @@ export class RoomScene {
     let frontFloor: Key | null = null; // 只算地上家具的“之后”（和“之前”冲突时丢掉墙上的）
     const box = this._kb; // 每帧都算，复用一个（架构师基线 4）
     for (const n of this.nodes.values()) {
-      if (!n.art || !this.shownNode(n)) continue;
+      if (!n.art || !n.obj.visible) continue;
       box.setFromObject(n.obj);
       if (box.isEmpty()) continue;
       // 家具在屏幕上的范围（包围盒 8 个角）
