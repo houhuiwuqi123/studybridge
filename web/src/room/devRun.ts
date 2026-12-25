@@ -90,6 +90,34 @@ export function roomRun(scene: RoomScene, n: number, o: RunOpts = {}) {
   return { ...prof.dump(), memory: { ...info.memory }, programs: info.programs?.length ?? 0, pr: o.pr ?? pr0, shadow: o.shadow ?? 'auto' };
 }
 
+/**
+ * 逐帧拍小片（测试员 12-26 方案第 1 节）：__roomPause() 停掉真实循环；__roomStep(n, dt) 按固定 dt 往前推 n 帧、每帧都画，
+ * 推完仍停着（__roomRun 跑完会自己恢复真实时间，拍不了片）；__roomResume() 回到真实时间
+ */
+let pausedT: number | null = null;
+export function roomPause(scene: RoomScene) {
+  const inner = scene as unknown as Inner;
+  cancelAnimationFrame(inner.raf);
+  inner.raf = 0;
+  if (pausedT === null) pausedT = inner.clock.getElapsedTime();
+  return pausedT;
+}
+export function roomStep(scene: RoomScene, n = 1, dt = 1 / 60) {
+  if (pausedT === null) roomPause(scene);
+  for (let i = 0; i < n; i++) {
+    pausedT! += dt;
+    scene.frame(pausedT!, dt, true);
+  }
+  return pausedT;
+}
+export function roomResume(scene: RoomScene) {
+  const inner = scene as unknown as Inner;
+  pausedT = null;
+  if (inner.raf) return;
+  inner.last = inner.clock.getElapsedTime();
+  inner.raf = requestAnimationFrame(inner.loop);
+}
+
 function setShadowSize(sun: THREE.DirectionalLight, s: number) {
   if (sun.shadow.mapSize.x === s) return;
   sun.shadow.mapSize.set(s, s);

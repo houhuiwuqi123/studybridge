@@ -3,6 +3,7 @@ import { PlushPet, type PetPose } from '@/components/tutor/pet3d/plush';
 import { GROUND, PET_DOOR, PET_HOUSE, PET_INSIDE, YARD } from './yard';
 import { PetArt, hasArt, helperArtOn, type ArtPose } from './PetArt';
 import { prof } from '@/utils/frameProf';
+import { playOn } from './trial';
 
 /** 大房子的门（右墙，朝着院子）：门外站的地方、进门后在屋里站的地方（门边，不挡家具） */
 const ROOM_DOOR_OUT = { x: 6.7, z: 2.6 };
@@ -25,6 +26,14 @@ const LEAN = 0.42;
 const FACE_MAX = 0.75;
 const CAM = Math.PI / 4;
 const SPEED = 1.5;
+/** 新走法（试玩开关后面，设计总监 STYLE 15）：起步 0.4 s 到全速、停步 0.45 s 收住（每帧变化不到全速的 10%） */
+const ACC = SPEED / 0.4;
+const DEC = SPEED / 0.45;
+/** 原地转身多快（180° 约 0.75 s）、边走边拐最快多少（不超过 360°/s） */
+const TURN = 4.2;
+const TURN_WALK = 5;
+/** 方向差超过这么多先原地转身 */
+const TURN_IN_PLACE = Math.PI / 3;
 /** 身体半径：离篱笆、小屋墙至少这么远，免得身体嵌进去 */
 const BODY = 0.55;
 const GRAVITY = 22;
@@ -72,6 +81,11 @@ export class PetActor {
   /** 插画助手（试用开关后面，PetArt.ts）：读好了就代替毛绒模型 */
   private art: PetArt | null = null;
   private readonly artFlag = helperArtOn();
+  /** 新走法：按走过的距离迈步、缓起缓停、先转身（试玩开关后面） */
+  private readonly newWalk = playOn();
+  private v = 0;
+  private wasWalking = false;
+  private gait = { phase: 0.5, dx: 0, dz: 0, len: 0.5, k: 0 };
   private kind: string;
   private outfitOn = false;
   /** 手里的小道具（吃东西时抱在怀里） */
@@ -741,13 +755,13 @@ export class PetActor {
       else if (this.followPt) {
         // 站在手指旁边一点
         const t = clampYard(this.followPt.x - 0.7, this.followPt.z + 0.3);
-        walking = this.stepTo(t, dt, 0.25);
+        walking = this.newWalk ? this.stride(t, dt, 0.25, Math.hypot(t.x - this.pos.x, t.z - this.pos.y)) : this.stepTo(t, dt, 0.25);
         // 绕着小屋走，不穿墙
         const c = clampYard(this.pos.x, this.pos.y, this.where());
         this.pos.set(c.x, c.z);
       }
     } else if (this.route.length && !this.held) {
-      const moving = this.stepTo(this.route[0], dt, 0.06);
+      const moving = this.newWalk ? this.stride(this.route[0], dt, 0.06, this.stopDist()) : this.stepTo(this.route[0], dt, 0.06);
       walking = moving;
       if (!moving) {
         this.route.shift();
@@ -758,6 +772,8 @@ export class PetActor {
         }
       }
     }
+    if (!walking) this.v = 0;
+    this.wasWalking = walking;
     if (!walking && !this.held && !this.fly) {
       // 停下来就慢慢转向镜头
       this.heading = turn(this.heading, Math.PI / 4, dt * 3);
@@ -771,6 +787,7 @@ export class PetActor {
       held: this.held,
       flying: !!this.fly,
       noTurn: true,
+      gait: this.newWalk && walking ? this.gait : undefined,
       look: this.look,
       x: this.screen.x,
       y: this.screen.y,
@@ -819,6 +836,73 @@ export class PetActor {
     c.position.y = hop;
     const sway = this.held || this.fly ? Math.sin(t * 7) * 0.25 : b.petted || b.action === 'wiggle' ? Math.sin(t * 12) * 0.12 : walking ? Math.sin(t * 9) * 0.06 : Math.sin(t * 1.6) * 0.02;
     c.rotation.z = sway;
+  }
+
+  /** 沿路线还能走多远就要停（到终点，或下一个拐弯超过 60°、要原地转身的地方）：按它提前减速 */
+  private stopDist() {
+    let d = 0;
+    let px = this.pos.x;
+    let pz = this.pos.y;
+    let hx = 0;
+    let hz = 0;
+    for (let i = 0; i < this.route.length; i++) {
+      const q = this.route[i];
+      const sx = q.x - px;
+      const sz = q.z - pz;
+      const L = Math.hypot(sx, sz);
+      if (i > 0 && L > 1e-4 && hx * sx + hz * sz < Math.cos(TURN_IN_PLACE) * L) break;
+      d += L;
+      if (L > 1e-4) [hx, hz] = [sx / L, sz / L];
+      px = q.x;
+      pz = q.z;
+    }
+    return d;
+  }
+  /**
+   * 新走法的一帧（设计总监 STYLE 15 / 架构师 ARCH 8）：方向差大先原地迈小步转过去；走的时候缓起缓停，
+   * 步子相位按走过的距离推（一步 0.22～0.30 个身高，越快越大），毛绒那边着地的脚就钉在地上不滑
+   */
+  private stride(t: Point, dt: number, near: number, stopAt: number) {
+    const dx = t.x - this.pos.x;
+    const dz = t.z - this.pos.y;
+    const d = Math.hypot(dx, dz);
+    if (d < near) return false;
+    const g = this.gait;
+    // 从站着起步：从两脚并拢的那一刻开始迈
+    if (!this.wasWalking) g.phase = 0.5;
+    const want = Math.atan2(dx, dz);
+    let diff = want - this.heading;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    if (Math.abs(diff) > TURN_IN_PLACE) {
+      // 原地转身：不往前走，脚一抬一放跟着转（180° 约 3～4 步）
+      this.v = 0;
+      const da = Math.min(Math.abs(diff), TURN * dt);
+      this.heading += Math.sign(diff) * da;
+      g.phase += da / (Math.PI / 3.5);
+      g.dx = g.dz = 0;
+      g.k = 0.45;
+      return true;
+    }
+    const vMax = Math.min(SPEED, Math.sqrt(2 * DEC * Math.max(0, stopAt - near * 0.5)));
+    // 快到了也留一点速度走完最后一点（0.12 不到全速的 10%，停下那一帧不算急停）
+    const goal = Math.max(0.12, vMax);
+    this.v = this.v < goal ? Math.min(goal, this.v + ACC * dt) : Math.max(goal, this.v - DEC * dt);
+    const step = Math.min(d, this.v * dt);
+    this.pos.x += (dx / d) * step;
+    this.pos.y += (dz / d) * step;
+    this.heading = this.heading + Math.sign(diff) * Math.min(Math.abs(diff), TURN_WALK * dt);
+    const k = this.v / SPEED;
+    const H = this.height * this.group.scale.x;
+    g.len = H * (0.22 + 0.08 * k);
+    g.phase += step / g.len;
+    g.dx = dx / d;
+    g.dz = dz / d;
+    g.k = k;
+    return true;
+  }
+  /** 只给测试用：两只脚在世界里的位置、着没着地、现在多快、走了几步（测试员 12-26 方案第 2 节量打滑） */
+  feet() {
+    return { feet: this.pet.feet(), v: this.v, phase: this.gait.phase, heading: this.heading, newWalk: this.newWalk };
   }
 
   private stepTo(t: Point, dt: number, near: number) {

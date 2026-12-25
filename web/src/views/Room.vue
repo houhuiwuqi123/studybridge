@@ -693,10 +693,14 @@ onMounted(async () => {
         // 计量连跑（ARCH 5.1）：__roomRun(n, {dt, draw, sync, walkTo, pr, shadow})、__roomFace(k)
         if (import.meta.env.DEV) {
             const sc = scene.value;
-            void import('@/room/devRun').then(({ roomRun, faceCost }) => {
+            void import('@/room/devRun').then(({ roomRun, faceCost, roomPause, roomStep, roomResume }) => {
                 const w = window as unknown as Record<string, unknown>;
                 w.__roomRun = (n: number, o?: Parameters<typeof roomRun>[2]) => roomRun(sc, n, o);
                 w.__roomFace = (k?: number) => faceCost(sc, k);
+                // 逐帧拍小片：__roomPause()、__roomStep(n, dt)、__roomResume()；脚的位置 __room.pet.feet()
+                w.__roomPause = () => roomPause(sc);
+                w.__roomStep = (n?: number, dt?: number) => roomStep(sc, n, dt);
+                w.__roomResume = () => roomResume(sc);
             });
         }
     } catch {

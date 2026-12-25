@@ -18,6 +18,10 @@
 // }
 // steps 里的字符串在页面里执行（开发服务器上 window.__room 是书屋场景、window.__lesson 是故事课的 runner），数字是等多少毫秒，
 //   { "tap": "表达式" }：表达式算出 [x, y]（页面 CSS 像素，比如 __room.screenOf('desk')），用鼠标真的点一下。
+//   { "frames": { "name": "walk", "n": 90, "every": 2, "dt": 0.016667, "clip": "表达式（可选）", "log": "表达式（可选）" } }：
+//     逐帧拍小片（测试员 12-26 方案第 1 节）：先 __roomPause() 停掉真实时间，每次 __roomStep(every, dt) 往前推 every 帧再截一张，共 n 张，
+//     存到 frames/<图名>-<name>/0001.png…（1 倍像素；clip 算出 {x, y, width, height} 就只截那一块）。log 每张算一次、打成 T:frame。
+//     拍完 __roomResume()。工作流拼成 mp4、gif 和帧序列大图，原始帧只留 6 张关键帧
 // 天色、季节靠把页面里的 Date 固定到 time（时间照常往前走）。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -37,6 +41,26 @@ const browser = await puppeteer.launch({
 });
 
 const report = [];
+
+/** 逐帧拍：停住真实时间，按固定步长推一点截一张（见上面 frames 的说明） */
+async function frames(page, shot, f, logs) {
+  const dir = path.join(outDir, 'frames', `${shot}-${f.name || 'clip'}`);
+  fs.mkdirSync(dir, { recursive: true });
+  const every = f.every ?? 2;
+  const dt = f.dt ?? 1 / 60;
+  await page.evaluate('__roomPause()');
+  try {
+    for (let i = 1; i <= (f.n ?? 90); i++) {
+      await page.evaluate(`__roomStep(${every}, ${dt})`);
+      if (f.log) logs.push(`warn: T:frame ${i} ${JSON.stringify(await page.evaluate(f.log))}`);
+      const c = f.clip ? await page.evaluate(f.clip) : null;
+      const clip = c ? { x: Math.max(0, c.x), y: Math.max(0, c.y), width: c.width, height: c.height, scale: 1 / (vp.dpr || 2) } : { x: 0, y: 0, width: vp.width, height: vp.height, scale: 1 / (vp.dpr || 2) };
+      await page.screenshot({ path: path.join(dir, `${String(i).padStart(4, '0')}.png`), clip });
+    }
+  } finally {
+    await page.evaluate('__roomResume()');
+  }
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 for (const s of plan.shots) {
@@ -85,7 +109,8 @@ for (const s of plan.shots) {
         const xy = await page.evaluate(st.tap);
         if (!Array.isArray(xy)) throw new Error(`tap: ${st.tap} 没算出位置`);
         await page.mouse.click(xy[0], xy[1]);
-      } else await page.evaluate(st);
+      } else if (st && typeof st === 'object' && st.frames) await frames(page, s.name, st.frames, logs);
+      else await page.evaluate(st);
     }
     await page.screenshot({ path: path.join(outDir, `${s.name}.png`) });
   } catch (e) {

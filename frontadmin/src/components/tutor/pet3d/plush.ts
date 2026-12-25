@@ -26,6 +26,12 @@ export interface PetPose {
   y: number;
   /** 不按 dir 侧身：放进别的 3D 场景时由外面转整个身体（孩子端院子里），这里固定朝前 */
   noTurn?: boolean;
+  /**
+   * 按走过的距离迈步（孩子端书屋新走法，试玩开关后面；不给就是老的按时间摆脚）：
+   * phase 走了几步（整数 = 一只脚刚着地）；dx / dz 世界里往哪走（单位向量，原地转身为 0）；len 一步多长（世界单位）；k 现在多快（0～1，摆幅跟着变）。
+   * 着地的脚按这一步走过的距离往后挪，正好抵消身体往前，在地上不滑（设计总监 STYLE 15）
+   */
+  gait?: { phase: number; dx: number; dz: number; len: number; k: number };
 }
 
 interface Spec {
@@ -759,6 +765,67 @@ export class PlushPet {
     this.renderer?.render(this.scene, this.camera);
   }
   /** 嵌进别的场景时：外面每帧调一次 */
+  // ---------------------------------------------------------------- 新走法的脚
+  /** 两只脚相对原位的偏移（inner 里的单位）和抬多高：走路时按步子算，停下来慢慢并拢 */
+  private footOff = [new THREE.Vector3(), new THREE.Vector3()];
+  private footLift = [0, 0];
+  private footHome: THREE.Vector3[] | null = null;
+  private _v1 = new THREE.Vector3();
+  private _v2 = new THREE.Vector3();
+  private _inv = new THREE.Matrix4();
+  private placeFeet(g: PetPose['gait'] | null, dt: number) {
+    const feet = [this.footL, this.footR];
+    if (!this.footHome) this.footHome = feet.map((f) => f.position.clone());
+    if (g) {
+      // 世界里一步的向量换到 inner 里（holder 往后仰、缩放过；带着竖直分量，脚才贴着真的地面挪）
+      this.inner.updateWorldMatrix(true, false);
+      this._inv.copy(this.inner.matrixWorld).invert();
+      this._v1.set(0, 0, 0).applyMatrix4(this.inner.matrixWorld);
+      this._v2.set(g.dx * g.len, 0, g.dz * g.len).add(this._v1).applyMatrix4(this._inv);
+      this._v1.applyMatrix4(this._inv);
+      const step = this._v2.sub(this._v1);
+      for (let i = 0; i < 2; i++) {
+        // 左脚 phase 0～1 着地、1～2 迈步；右脚错开一步
+        const u = (((g.phase + i) % 2) + 2) % 2;
+        let sx: number;
+        let lift = 0;
+        if (u < 1) sx = 0.5 - u; // 着地：从前半步匀速挪到后半步（和身体走过的距离一样多）
+        else {
+          const w = u - 1;
+          sx = -0.5 + w * w * (3 - 2 * w); // 迈步：从后到前，先慢后快再慢
+          lift = Math.sin(Math.PI * w) * (0.25 + 0.75 * g.k);
+        }
+        this.footOff[i].copy(step).multiplyScalar(sx);
+        this.footLift[i] = lift;
+      }
+    } else {
+      // 停下来：离得远的那只脚抬一下收回来（并脚），不在地上拖
+      for (let i = 0; i < 2; i++) {
+        const o = this.footOff[i];
+        const d = o.length();
+        o.multiplyScalar(Math.exp(-12 * dt));
+        this.footLift[i] = d > 0.02 ? Math.min(0.6, d * 1.6) : 0;
+      }
+    }
+    for (let i = 0; i < 2; i++) {
+      const f = feet[i];
+      const h = this.footHome[i];
+      if (!g && this.footOff[i].lengthSq() < 1e-6 && !this.footLift[i]) {
+        f.position.x = h.x;
+        f.position.z = h.z;
+        continue;
+      }
+      f.position.x = h.x + this.footOff[i].x;
+      f.position.z = h.z + this.footOff[i].z;
+      f.position.y += this.footOff[i].y + this.footLift[i] * 0.3;
+      f.rotation.x += this.footLift[i] * 0.5;
+    }
+  }
+  /** 只给测试用：两只脚在世界里的位置、是不是着地（量脚打滑，测试员方案第 2 节） */
+  feet() {
+    return [this.footL, this.footR].map((f, i) => ({ at: f.getWorldPosition(new THREE.Vector3()), down: this.footLift[i] < 0.01 }));
+  }
+
   tick(dt: number) {
     this.update(Math.min(0.1, dt));
   }
@@ -839,7 +906,20 @@ export class PlushPet {
       headX -= 0.1;
       squash += 0.015;
     }
-    if (p.walking) {
+    // 新走法：脚的位置下面写回关节时直接算（不平滑，平滑就会滑），这里只管身体、手、尾巴
+    const g = p.walking && p.gait ? p.gait : null;
+    if (g) {
+      const ph = g.phase;
+      const k = g.k;
+      // 每步起伏一次：最低在脚刚着地，最高在两步中间
+      rootY = 0.09 * k * (1 - Math.cos(2 * Math.PI * ph)) * 0.5;
+      // 身子朝着地的那只脚晃（±3～6°）
+      rootZ = 0.08 * (0.35 + 0.65 * k) * Math.sin(Math.PI * ph);
+      // 手和同侧脚反着摆：左脚在最前（phase 整偶数）时左手在最后
+      armLx = 0.55 * k * Math.cos(Math.PI * ph);
+      armRx = -armLx;
+      tail += Math.sin(Math.PI * ph) * 0.3 * k;
+    } else if (p.walking) {
       const w = t * 11;
       facing = p.noTurn ? 0 : p.dir === 'right' ? 0.75 : -0.75;
       footL = Math.max(0, Math.sin(w));
@@ -981,6 +1061,7 @@ export class PlushPet {
     this.footR.position.y = c.footR * 0.3 + (air ? 0.2 : 0);
     this.footL.rotation.x = c.footL * 0.6;
     this.footR.rotation.x = c.footR * 0.6;
+    this.placeFeet(g, dt);
     this.tailG.rotation.y = c.tail - vx * 0.6;
     this.ears.forEach((e, i) => {
       const base = e.userData.baseZ ?? (e.userData.baseZ = e.rotation.z);
