@@ -1,0 +1,182 @@
+[
+  {
+    "name": "m-door",
+    "ms": 133781,
+    "url": "http://127.0.0.1:5190/#/sample?count=1&stage=1&n=20",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.",
+      "warn: T:stable {\"port\":\"5190\",\"secs\":2,\"programs\":29,\"lt\":{\"n\":5,\"max\":1296,\"sum\":3044},\"ym\":{\"meshes\":13,\"cast\":11,\"tris\":21060}}",
+      "warn: T:wait TIMEOUT 45.1s __room.open >= 1",
+      "warn: T:prog-diff {\"inside\":true,\"added\":[{\"name\":\"\",\"len\":254,\"diff\":[\"34:0→2\"]},{\"name\":\"\",\"len\":254,\"diff\":[\"34:0→2\"]},{\"name\":\"\",\"len\":251,\"diff\":[\"34:0→2\"]}]}",
+      "warn: T:tr-door {\"ms\":52582,\"lt\":{\"n\":2,\"max\":6738,\"sum\":10274},\"programs\":[29,32]}",
+      "warn: T:door-mats-n 0",
+      "warn: T:door-mats []",
+      "warn: T:prog-full {\"n0\":29,\"n1\":32,\"added\":[{\"name\":\"\",\"len\":53,\"near\":1,\"diff\":[[34,\"0\",\"2\"]]},{\"name\":\"\",\"len\":53,\"near\":1,\"diff\":[[34,\"0\",\"2\"]]},{\"name\":\"\",\"len\":53,\"near\":1,\"diff\":[[34,\"0\",\"2\"]]}]}",
+      "warn: THREE.WARNING: Multiple instances of Three.js being imported.",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:wait ok 22.2s { const e = __eng(); return e && (document.querySelector('.cover') || (window.__less",
+      "warn: T:tr-count {\"ms\":24216,\"lt\":{\"n\":3,\"max\":9025,\"sum\":13790},\"programs\":12,\"memory\":{\"geometries\":190,\"textures\":173},\"tier\":0}"
+    ]
+  },
+  {
+    "name": "m-door-frozen",
+    "ms": 92026,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.",
+      "warn: T:stable {\"port\":\"5190\",\"secs\":2,\"programs\":32,\"lt\":{\"n\":3,\"max\":6533,\"sum\":8035},\"ym\":{\"meshes\":13,\"cast\":11,\"tris\":21060}}",
+      "warn: T:prog-diff {\"inside\":true,\"added\":[]}",
+      "warn: T:wait ok 48.3s __room.open >= 1",
+      "warn: T:door-frozen-1 {\"programs\":[32,32],\"added\":[],\"mode\":\"frozen\",\"open\":1}",
+      "warn: T:door-frozen-2 {\"programs\":[32,32],\"added\":[],\"mode\":\"auto\",\"open\":1}"
+    ]
+  },
+  {
+    "name": "gpu-r3-new-a",
+    "ms": 215482,
+    "url": "http://127.0.0.1:5190/#/",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.",
+      "warn: T:stable {\"port\":\"5190\",\"secs\":2,\"programs\":29,\"lt\":{\"n\":3,\"max\":1019,\"sum\":2044},\"ym\":{\"meshes\":18,\"cast\":16,\"tris\":38924}}",
+      "warn: T:pet {\"open\":0,\"port\":\"5190\",\"lights\":[2,0]}",
+      "warn: T:wait ok 0.1s window.__roomRun && window.__prof",
+      "warn: T:calls-stand20 {\"port\":\"5190\",\"n\":20,\"pr\":1,\"err\":null,\"calls\":{\"mean\":283.6,\"min\":235,\"max\":374,\"p50\":235},\"tris\":{\"mean\":160825.5,\"max\":211064},\"render\":[1.4,1.635,3],\"js\":[0.6,5.6,0.805],\"shadowDraw\":7,\"mode\":\"auto\",\"autoUpdate\":false,\"busy\":[false,false],\"at\":[9,3.6],\"programs\":[32,32],\"yard\":{\"meshes\":18,\"cast\":16,\"tris\":38924}}",
+      "warn: T:rr-draw {\"n\":20,\"opt\":{\"draw\":true,\"sync\":true},\"js\":{\"n\":20,\"sum\":13.7,\"mean\":0.685,\"p50\":0.5,\"p95\":3.2,\"max\":3.2},\"jsRaw\":{\"n\":20,\"sum\":13.7,\"mean\":0.685,\"perFrame\":0.685,\"p50\":0.5,\"p95\":3.2,\"max\":3.2},\"over16\":[],\"overN\":0,\"items\":{\"camNodes\":[20,0.145,0.145,0.1,0.3,0.3],\"pet\":[20,0.05,0.05,0.1,0.1,0.1],\"move\":[20,0,0,0,0,0],\"petShield\":[20,0.175,0.175,0.2,0.4,0.4],\"amb\":[20,0.085,0.085,0.1,0.2,0.2],\"sortPlush\":[20,0.21,0.21,0.1,2.6,2.6],\"petSettle\":[0,0,0,0,0,0],\"checkSettle\":[20,0,0,0,0,0],\"render\":[20,2.485,2.485,1.9,7.3,7.3],\"onFrame\":[20,0.02,0.02,0,0.1,0.1],\"gpuSync\":[20,4514.395,4514.395,3293.4,27702.2,27702.2]},\"counts\":{\"shadowDraw\":7},\"vals\":{\"calls\":{\"last\":235,\"max\":235,\"min\":235},\"tris\":{\"last\":133774,\"max\":133774,\"min\":133774},\"programs\":{\"last\":32,\"max\":32,\"min\":32}},\"programs\":[32,32],\"memory\":{\"geometries\":150,\"textures\":34},\"pr\":2,\"shadow\":\"auto\",\"pet\":{\"from\":[9,3.6],\"to\":[9,3.6],\"route\":0,\"inRoom\":false,\"inside\":false,\"art\":false,\"card\":false,\"talking\":false},\"settle\":\"ok\",\"slots\":24}",
+      "warn: T:rr-draw2 {\"n\":20,\"opt\":{\"draw\":true,\"sync\":true},\"js\":{\"n\":20,\"sum\":16.5,\"mean\":0.825,\"p50\":0.7,\"p95\":2.2,\"max\":2.2},\"jsRaw\":{\"n\":20,\"sum\":16.5,\"mean\":0.825,\"perFrame\":0.825,\"p50\":0.7,\"p95\":2.2,\"max\":2.2},\"over16\":[],\"overN\":0,\"items\":{\"camNodes\":[20,0.18,0.18,0.2,0.4,0.4],\"pet\":[20,0.055,0.055,0.1,0.1,0.1],\"move\":[20,0.005,0.005,0,0.1,0.1],\"petShield\":[20,0.265,0.265,0.3,0.4,0.4],\"amb\":[20,0.085,0.085,0.1,0.3,0.3],\"sortPlush\":[20,0.2,0.2,0.1,1.3,1.3],\"petSettle\":[0,0,0,0,0,0],\"checkSettle\":[20,0.01,0.01,0,0.1,0.1],\"render\":[20,2.67,2.67,2.4,3.8,3.8],\"onFrame\":[20,0.025,0.025,0,0.1,0.1],\"gpuSync\":[20,3796.185,3796.185,3302.6,13191.3,13191.3]},\"counts\":{\"shadowDraw\":20},\"vals\":{\"calls\":{\"last\":235,\"max\":235,\"min\":235},\"tris\":{\"last\":133774,\"max\":133774,\"min\":133774},\"programs\":{\"last\":32,\"max\":32,\"min\":32}},\"programs\":[32,32],\"memory\":{\"geometries\":150,\"textures\":34},\"pr\":2,\"shadow\":\"auto\",\"pet\":{\"from\":[9.01,3.57],\"to\":[9.23,3.12],\"route\":2,\"inRoom\":false,\"inside\":false,\"art\":false,\"card\":false,\"talking\":false},\"settle\":\"ok\",\"slots\":24}",
+      "warn: T:end {\"port\":\"5190\",\"programs\":32,\"memory\":{\"geometries\":150,\"textures\":34}}"
+    ]
+  },
+  {
+    "name": "gpu-r3-old-a",
+    "ms": 200997,
+    "url": "http://127.0.0.1:5194/#/",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.",
+      "warn: T:stable {\"port\":\"5194\",\"secs\":2,\"programs\":41,\"lt\":{\"n\":3,\"max\":791,\"sum\":1385},\"ym\":{\"meshes\":18,\"cast\":16,\"tris\":38924}}",
+      "warn: T:pet {\"open\":0,\"port\":\"5194\",\"lights\":[2,2]}",
+      "warn: T:wait ok 0.1s window.__roomRun && window.__prof",
+      "warn: T:calls-stand20 {\"port\":\"5194\",\"n\":20,\"pr\":1,\"err\":null,\"calls\":{\"mean\":283.6,\"min\":235,\"max\":374,\"p50\":235},\"tris\":{\"mean\":160825.5,\"max\":211064},\"render\":[1.4,1.435,2.5],\"js\":[0.5,5.8,0.74],\"shadowDraw\":7,\"mode\":\"auto\",\"autoUpdate\":false,\"busy\":[false,false],\"at\":[9,3.6],\"programs\":[44,44],\"yard\":{\"meshes\":18,\"cast\":16,\"tris\":38924}}",
+      "warn: T:rr-draw {\"n\":20,\"opt\":{\"draw\":true,\"sync\":true},\"js\":{\"n\":20,\"sum\":21.7,\"mean\":1.085,\"p50\":0.6,\"p95\":6.8,\"max\":6.8},\"jsRaw\":{\"n\":20,\"sum\":21.7,\"mean\":1.085,\"perFrame\":1.085,\"p50\":0.6,\"p95\":6.8,\"max\":6.8},\"over16\":[],\"overN\":0,\"items\":{\"camNodes\":[20,0.215,0.215,0.2,0.9,0.9],\"pet\":[20,0.04,0.04,0,0.1,0.1],\"move\":[20,0,0,0,0,0],\"petShield\":[20,0.265,0.265,0.3,0.4,0.4],\"amb\":[20,0.395,0.395,0,6.1,6.1],\"sortPlush\":[20,0.14,0.14,0.1,0.7,0.7],\"petSettle\":[0,0,0,0,0,0],\"checkSettle\":[20,0,0,0,0,0],\"render\":[20,2.66,2.66,2.4,6.2,6.2],\"onFrame\":[20,0.03,0.03,0,0.1,0.1],\"gpuSync\":[20,4195.21,4195.21,3068.7,25675.3,25675.3]},\"counts\":{\"shadowDraw\":20},\"vals\":{\"calls\":{\"last\":235,\"max\":235,\"min\":235},\"tris\":{\"last\":133774,\"max\":133774,\"min\":133774},\"programs\":{\"last\":44,\"max\":44,\"min\":44}},\"programs\":[44,44],\"memory\":{\"geometries\":150,\"textures\":34},\"pr\":2,\"shadow\":\"auto\",\"pet\":{\"from\":[9,3.6],\"to\":[9.22,3.15],\"route\":2,\"inRoom\":false,\"inside\":false,\"art\":false,\"card\":false,\"talking\":false},\"settle\":\"ok\",\"slots\":24}",
+      "warn: T:rr-draw2 {\"n\":20,\"opt\":{\"draw\":true,\"sync\":true},\"js\":{\"n\":20,\"sum\":16.3,\"mean\":0.815,\"p50\":0.7,\"p95\":2.2,\"max\":2.2},\"jsRaw\":{\"n\":20,\"sum\":16.3,\"mean\":0.815,\"perFrame\":0.815,\"p50\":0.7,\"p95\":2.2,\"max\":2.2},\"over16\":[],\"overN\":0,\"items\":{\"camNodes\":[20,0.2,0.2,0.2,0.6,0.6],\"pet\":[20,0.065,0.065,0.1,0.2,0.2],\"move\":[20,0,0,0,0,0],\"petShield\":[20,0.315,0.315,0.3,1.6,1.6],\"amb\":[20,0.06,0.06,0,0.3,0.3],\"sortPlush\":[20,0.125,0.125,0.1,0.5,0.5],\"petSettle\":[0,0,0,0,0,0],\"checkSettle\":[20,0,0,0,0,0],\"render\":[20,3.4,3.4,2.4,15,15],\"onFrame\":[20,0.05,0.05,0,0.2,0.2],\"gpuSync\":[20,3525.045,3525.045,3078.9,12190.3,12190.3]},\"counts\":{\"shadowDraw\":20},\"vals\":{\"calls\":{\"last\":235,\"max\":235,\"min\":235},\"tris\":{\"last\":133774,\"max\":133774,\"min\":133774},\"programs\":{\"last\":44,\"max\":44,\"min\":44}},\"programs\":[44,44],\"memory\":{\"geometries\":150,\"textures\":34},\"pr\":2,\"shadow\":\"auto\",\"pet\":{\"from\":[9.23,3.12],\"to\":[9.45,2.67],\"route\":2,\"inRoom\":false,\"inside\":false,\"art\":false,\"card\":false,\"talking\":false},\"settle\":\"ok\",\"slots\":24}",
+      "warn: T:end {\"port\":\"5194\",\"programs\":44,\"memory\":{\"geometries\":150,\"textures\":34}}"
+    ]
+  },
+  {
+    "name": "gpu-r3-new-b",
+    "ms": 216970,
+    "url": "http://127.0.0.1:5190/#/",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.",
+      "warn: T:stable {\"port\":\"5190\",\"secs\":2,\"programs\":29,\"lt\":{\"n\":5,\"max\":978,\"sum\":2075},\"ym\":{\"meshes\":18,\"cast\":16,\"tris\":38924}}",
+      "warn: T:pet {\"open\":0,\"port\":\"5190\",\"lights\":[2,0]}",
+      "warn: T:wait ok 0.1s window.__roomRun && window.__prof",
+      "warn: T:calls-stand20 {\"port\":\"5190\",\"n\":20,\"pr\":1,\"err\":null,\"calls\":{\"mean\":283.6,\"min\":235,\"max\":374,\"p50\":235},\"tris\":{\"mean\":160825.5,\"max\":211064},\"render\":[1.5,1.665,2.6],\"js\":[0.5,5.3,0.78],\"shadowDraw\":7,\"mode\":\"auto\",\"autoUpdate\":false,\"busy\":[false,false],\"at\":[9,3.6],\"programs\":[32,32],\"yard\":{\"meshes\":18,\"cast\":16,\"tris\":38924}}",
+      "warn: T:rr-draw {\"n\":20,\"opt\":{\"draw\":true,\"sync\":true},\"js\":{\"n\":20,\"sum\":18.9,\"mean\":0.945,\"p50\":0.6,\"p95\":6.9,\"max\":6.9},\"jsRaw\":{\"n\":20,\"sum\":18.9,\"mean\":0.945,\"perFrame\":0.945,\"p50\":0.6,\"p95\":6.9,\"max\":6.9},\"over16\":[],\"overN\":0,\"items\":{\"camNodes\":[20,0.14,0.14,0.1,0.3,0.3],\"pet\":[20,0.085,0.085,0.1,0.2,0.2],\"move\":[20,0,0,0,0,0],\"petShield\":[20,0.52,0.52,0.2,6.3,6.3],\"amb\":[20,0.05,0.05,0,0.2,0.2],\"sortPlush\":[20,0.105,0.105,0.1,0.3,0.3],\"petSettle\":[0,0,0,0,0,0],\"checkSettle\":[20,0,0,0,0,0],\"render\":[20,3.055,3.055,2.6,9.6,9.6],\"onFrame\":[20,0.045,0.045,0,0.1,0.1],\"gpuSync\":[20,4554.355,4554.355,3324.5,27901.2,27901.2]},\"counts\":{\"shadowDraw\":20},\"vals\":{\"calls\":{\"last\":235,\"max\":235,\"min\":235},\"tris\":{\"last\":133774,\"max\":133774,\"min\":133774},\"programs\":{\"last\":32,\"max\":32,\"min\":32}},\"programs\":[32,32],\"memory\":{\"geometries\":150,\"textures\":34},\"pr\":2,\"shadow\":\"auto\",\"pet\":{\"from\":[9,3.6],\"to\":[9.22,3.15],\"route\":2,\"inRoom\":false,\"inside\":false,\"art\":false,\"card\":false,\"talking\":false},\"settle\":\"ok\",\"slots\":24}",
+      "warn: T:rr-draw2 {\"n\":20,\"opt\":{\"draw\":true,\"sync\":true},\"js\":{\"n\":20,\"sum\":13.8,\"mean\":0.69,\"p50\":0.6,\"p95\":1.5,\"max\":1.5},\"jsRaw\":{\"n\":20,\"sum\":13.8,\"mean\":0.69,\"perFrame\":0.69,\"p50\":0.6,\"p95\":1.5,\"max\":1.5},\"over16\":[],\"overN\":0,\"items\":{\"camNodes\":[20,0.145,0.145,0.1,0.7,0.7],\"pet\":[20,0.075,0.075,0.1,0.2,0.2],\"move\":[20,0,0,0,0,0],\"petShield\":[20,0.27,0.27,0.2,1,1],\"amb\":[20,0.05,0.05,0.1,0.1,0.1],\"sortPlush\":[20,0.105,0.105,0.1,0.5,0.5],\"petSettle\":[0,0,0,0,0,0],\"checkSettle\":[20,0,0,0,0,0],\"render\":[20,3.215,3.215,2.8,6.2,6.2],\"onFrame\":[20,0.045,0.045,0,0.4,0.4],\"gpuSync\":[20,3815.545,3815.545,3319.4,13261.4,13261.4]},\"counts\":{\"shadowDraw\":20},\"vals\":{\"calls\":{\"last\":235,\"max\":235,\"min\":235},\"tris\":{\"last\":133774,\"max\":133774,\"min\":133774},\"programs\":{\"last\":32,\"max\":32,\"min\":32}},\"programs\":[32,32],\"memory\":{\"geometries\":150,\"textures\":34},\"pr\":2,\"shadow\":\"auto\",\"pet\":{\"from\":[9.23,3.13],\"to\":[9.44,2.68],\"route\":2,\"inRoom\":false,\"inside\":false,\"art\":false,\"card\":false,\"talking\":false},\"settle\":\"ok\",\"slots\":24}",
+      "warn: T:end {\"port\":\"5190\",\"programs\":32,\"memory\":{\"geometries\":150,\"textures\":34}}"
+    ]
+  },
+  {
+    "name": "gpu-r3-old-b",
+    "ms": 201435,
+    "url": "http://127.0.0.1:5194/#/",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.",
+      "warn: T:stable {\"port\":\"5194\",\"secs\":2,\"programs\":44,\"lt\":{\"n\":4,\"max\":3102,\"sum\":4444},\"ym\":{\"meshes\":18,\"cast\":16,\"tris\":38924}}",
+      "warn: T:pet {\"open\":0,\"port\":\"5194\",\"lights\":[2,2]}",
+      "warn: T:wait ok 0.1s window.__roomRun && window.__prof",
+      "warn: T:calls-stand20 {\"port\":\"5194\",\"n\":20,\"pr\":1,\"err\":null,\"calls\":{\"mean\":276.7,\"min\":235,\"max\":374,\"p50\":235},\"tris\":{\"mean\":156961,\"max\":211064},\"render\":[1.5,1.51,2.3],\"js\":[0.5,5.1,0.73],\"shadowDraw\":6,\"mode\":\"auto\",\"autoUpdate\":false,\"busy\":[false,false],\"at\":[9,3.6],\"programs\":[44,44],\"yard\":{\"meshes\":18,\"cast\":16,\"tris\":38924}}",
+      "warn: T:rr-draw {\"n\":20,\"opt\":{\"draw\":true,\"sync\":true},\"js\":{\"n\":20,\"sum\":22.5,\"mean\":1.125,\"p50\":0.6,\"p95\":9.6,\"max\":9.6},\"jsRaw\":{\"n\":20,\"sum\":22.5,\"mean\":1.125,\"perFrame\":1.125,\"p50\":0.6,\"p95\":9.6,\"max\":9.6},\"over16\":[],\"overN\":0,\"items\":{\"camNodes\":[20,0.7,0.7,0.2,9,9],\"pet\":[20,0.05,0.05,0.1,0.1,0.1],\"move\":[20,0,0,0,0,0],\"petShield\":[20,0.165,0.165,0.2,0.4,0.4],\"amb\":[20,0.095,0.095,0.1,0.9,0.9],\"sortPlush\":[20,0.08,0.08,0.1,0.2,0.2],\"petSettle\":[0,0,0,0,0,0],\"checkSettle\":[20,0.015,0.015,0,0.1,0.1],\"render\":[20,2.255,2.255,2.1,5.6,5.6],\"onFrame\":[20,0.02,0.02,0,0.1,0.1],\"gpuSync\":[20,4202.77,4202.77,3063.2,25933,25933]},\"counts\":{\"shadowDraw\":6},\"vals\":{\"calls\":{\"last\":235,\"max\":235,\"min\":235},\"tris\":{\"last\":133774,\"max\":133774,\"min\":133774},\"programs\":{\"last\":44,\"max\":44,\"min\":44}},\"programs\":[44,44],\"memory\":{\"geometries\":150,\"textures\":34},\"pr\":2,\"shadow\":\"auto\",\"pet\":{\"from\":[9,3.6],\"to\":[9,3.6],\"route\":0,\"inRoom\":false,\"inside\":false,\"art\":false,\"card\":false,\"talking\":false},\"settle\":\"ok\",\"slots\":24}",
+      "warn: T:rr-draw2 {\"n\":20,\"opt\":{\"draw\":true,\"sync\":true},\"js\":{\"n\":20,\"sum\":13.1,\"mean\":0.655,\"p50\":0.7,\"p95\":1.2,\"max\":1.2},\"jsRaw\":{\"n\":20,\"sum\":13.1,\"mean\":0.655,\"perFrame\":0.655,\"p50\":0.7,\"p95\":1.2,\"max\":1.2},\"over16\":[],\"overN\":0,\"items\":{\"camNodes\":[20,0.135,0.135,0.1,0.2,0.2],\"pet\":[20,0.07,0.07,0.1,0.2,0.2],\"move\":[20,0,0,0,0,0],\"petShield\":[20,0.27,0.27,0.3,0.4,0.4],\"amb\":[20,0.04,0.04,0,0.1,0.1],\"sortPlush\":[20,0.115,0.115,0.1,0.7,0.7],\"petSettle\":[0,0,0,0,0,0],\"checkSettle\":[20,0.005,0.005,0,0.1,0.1],\"render\":[20,3.245,3.245,2.8,6.9,6.9],\"onFrame\":[20,0.02,0.02,0,0.1,0.1],\"gpuSync\":[20,3533.595,3533.595,3068.4,12263.9,12263.9]},\"counts\":{\"shadowDraw\":20},\"vals\":{\"calls\":{\"last\":235,\"max\":235,\"min\":235},\"tris\":{\"last\":133774,\"max\":133774,\"min\":133774},\"programs\":{\"last\":44,\"max\":44,\"min\":44}},\"programs\":[44,44],\"memory\":{\"geometries\":150,\"textures\":34},\"pr\":2,\"shadow\":\"auto\",\"pet\":{\"from\":[9.01,3.58],\"to\":[9.22,3.13],\"route\":2,\"inRoom\":false,\"inside\":false,\"art\":false,\"card\":false,\"talking\":false},\"settle\":\"ok\",\"slots\":24}",
+      "warn: T:end {\"port\":\"5194\",\"programs\":44,\"memory\":{\"geometries\":150,\"textures\":34}}"
+    ]
+  },
+  {
+    "name": "room-dusk",
+    "ms": 32185,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.",
+      "warn: T:prog-diff {\"inside\":true,\"added\":[{\"name\":\"\",\"len\":239,\"diff\":[\"34:0→2\"]},{\"name\":\"\",\"len\":243,\"diff\":[\"50:1026→5122\"]},{\"name\":\"\",\"len\":239,\"diff\":[\"34:0→2\",\"45:0→4\"]},{\"name\":\"\",\"len\":240,\"diff\":[\"5:false→uv\"]}]}",
+      "warn: T:lamps {\"port\":\"5190\",\"open\":1,\"lights\":[{\"name\":\"\",\"vis\":true,\"i\":1.28,\"d\":7,\"cast\":false,\"at\":[-1.43,1.86,-3.4]},{\"name\":\"\",\"vis\":true,\"i\":1.76,\"d\":7,\"cast\":false,\"at\":[-3.85,1.71,2.45]}],\"programs\":29}"
+    ]
+  },
+  {
+    "name": "room-dusk-old",
+    "ms": 34798,
+    "url": "http://127.0.0.1:5194/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.",
+      "warn: T:prog-diff {\"inside\":true,\"added\":[]}",
+      "warn: T:lamps {\"port\":\"5194\",\"open\":1,\"lights\":[{\"name\":\"\",\"vis\":true,\"i\":1.28,\"d\":7,\"cast\":false,\"at\":[-1.43,1.86,-3.4]},{\"name\":\"\",\"vis\":true,\"i\":1.76,\"d\":7,\"cast\":false,\"at\":[-3.85,1.71,2.45]}],\"programs\":41}"
+    ]
+  },
+  {
+    "name": "room-night",
+    "ms": 35855,
+    "url": "http://127.0.0.1:5190/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:prog-diff {\"inside\":true,\"added\":[{\"name\":\"\",\"len\":239,\"diff\":[\"34:0→2\"]},{\"name\":\"\",\"len\":239,\"diff\":[\"34:0→2\",\"45:0→4\"]}]}",
+      "warn: T:lamps {\"port\":\"5190\",\"open\":1,\"lights\":[{\"name\":\"\",\"vis\":true,\"i\":3.52,\"d\":7,\"cast\":false,\"at\":[-1.43,1.86,-3.4]},{\"name\":\"\",\"vis\":true,\"i\":4.84,\"d\":7,\"cast\":false,\"at\":[-3.85,1.71,2.45]}],\"programs\":30}",
+      "warn: THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported."
+    ]
+  },
+  {
+    "name": "room-night-old",
+    "ms": 31824,
+    "url": "http://127.0.0.1:5194/#/?in=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.",
+      "warn: T:prog-diff {\"inside\":true,\"added\":[{\"name\":\"\",\"len\":260,\"diff\":[\"36:0→2\"]},{\"name\":\"\",\"len\":257,\"diff\":[\"36:0→2\"]},{\"name\":\"\",\"len\":260,\"diff\":[\"36:0→2\"]},{\"name\":\"\",\"len\":242,\"diff\":[\"34:0→2\"]},{\"name\":\"\",\"len\":239,\"diff\":[\"34:0→2\"]},{\"name\":\"\",\"len\":242,\"diff\":[\"34:0→2\"]},{\"name\":\"\",\"len\":243,\"diff\":[\"34:0→2\",\"50:1026→5122\"]},{\"name\":\"\",\"len\":243,\"diff\":[\"34:0→2\"]},{\"name\":\"\",\"len\":255,\"diff\":[\"36:0→2\"]},{\"name\":\"\",\"len\":258,\"diff\":[\"36:0→2\"]},{\"name\":\"\",\"len\":255,\"diff\":[\"36:0→2\"]},{\"name\":\"\",\"len\":239,\"diff\":[\"34:0→2\",\"45:0→4\"]},{\"name\":\"\",\"len\":240,\"diff\":[\"34:0→2\"]},{\"name\":\"\",\"len\":242,\"diff\":[\"34:0→2\"]},{\"name\":\"\",\"len\":240,\"diff\":[\"35:0→2\"]},{\"name\":\"\",\"len\":240,\"diff\":[\"5:false→uv\",\"34:0→2\"]},{\"name\":\"\",\"len\":243,\"diff\":[\"50:1026→5122\"]},{\"name\":\"\",\"len\":239,\"diff\":[\"45:0→4\"]},{\"name\":\"\",\"len\":240,\"diff\":[\"5:false→uv\"]}]}",
+      "warn: T:lamps {\"port\":\"5194\",\"open\":1,\"lights\":[{\"name\":\"\",\"vis\":true,\"i\":3.52,\"d\":7,\"cast\":false,\"at\":[-1.43,1.86,-3.4]},{\"name\":\"\",\"vis\":true,\"i\":4.84,\"d\":7,\"cast\":false,\"at\":[-3.85,1.71,2.45]}],\"programs\":41}"
+    ]
+  },
+  {
+    "name": "offview-p1-closed",
+    "ms": 79653,
+    "url": "http://127.0.0.1:5190/#/sample?offview=1&stage=1",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:recentre {\"l\":28,\"r\":263,\"want\":118,\"dpx\":94,\"n\":8,\"opened\":false}",
+      "warn: T:wait ok 11.0s __lesson.st.phase === 'task' && __lesson.st.task && __lesson.st.task.type === 'open'",
+      "warn: T:ov-p1-closed {\"si\":0,\"k\":1,\"phase\":\"task\",\"task\":\"open\",\"taskId\":\"f1\",\"fit\":true,\"fitEstN\":8,\"cam\":0,\"pieces\":[{\"id\":\"xiaohong\",\"kind\":\"stand\",\"openK\":null,\"nx\":[0.1159,0.3225],\"css\":[658,158,780,368],\"gapL\":658,\"gapR\":400,\"inX\":true,\"inY\":true,\"box\":[647,166,790,373],\"est\":[-0.0714,0.1474],\"wRatio\":0.944},{\"id\":\"hanzu\",\"kind\":\"stand\",\"openK\":null,\"nx\":[-0.7656,-0.5068],\"css\":[138,314,291,525],\"gapL\":138,\"gapR\":889,\"inX\":true,\"inY\":true,\"box\":[126,330,303,509],\"est\":[-0.88,-0.6361],\"wRatio\":1.061},{\"id\":\"mengzu\",\"kind\":\"stand\",\"openK\":null,\"nx\":[-0.4691,-0.25],\"css\":[313,307,443,521],\"gapL\":313,\"gapR\":737,\"inX\":true,\"inY\":true,\"box\":[301,319,454,510],\"est\":[-0.6167,-0.3728],\"wRatio\":0.898},{\"id\":\"zangzu\",\"kind\":\"stand\",\"openK\":null,\"nx\":[-0.6898,-0.4054],\"css\":[183,440,351,665],\"gapL\":183,\"gapR\":829,\"inX\":true,\"inY\":true,\"box\":[169,460,365,645],\"est\":[-0.7985,-0.5371],\"wRatio\":1.088},{\"id\":\"weizu\",\"kind\":\"stand\",\"openK\":null,\"nx\":[-0.3209,-0.1165],\"css\":[401,445,521,659],\"gapL\":401,\"gapR\":659,\"inX\":true,\"inY\":true,\"box\":[386,459,535,645],\"est\":[-0.4904,-0.2289],\"wRatio\":0.782},{\"id\":\"miaozu\",\"kind\":\"stand\",\"openK\":null,\"nx\":[0.0102,0.2303],\"css\":[596,443,726,649],\"gapL\":596,\"gapR\":454,\"inX\":true,\"inY\":true,\"box\":[587,446,737,646],\"est\":[-0.1822,0.0792],\"wRatio\":0.842},{\"id\":\"zhuangzu\",\"kind\":\"stand\",\"openK\":null,\"nx\":[-0.1608,0.0546],\"css\":[495,319,622,514],\"gapL\":495,\"gapR\":558,\"inX\":true,\"inY\":true,\"box\":[485,323,631,510],\"est\":[-0.3292,-0.0853],\"wRatio\":0.883},{\"id\":\"f1\",\"kind\":\"flap\",\"openK\":0,\"nx\":[0.2899,0.7243],\"css\":[761,460,1017,601],\"gapL\":761,\"gapR\":163,\"inX\":true,\"inY\":true,\"box\":[752,462,1031,593],\"est\":[0.0734,0.88],\"estClosed\":[0.0734,0.6414],\"wRatio\":0.765,\"cx\":0.1497,\"estExt\":0.2386}]}",
+      "warn: T:tgt-f1 {\"at\":[889,532],\"own\":497,\"pts\":594,\"pickAt\":\"f1\",\"cov\":{}}",
+      "warn: T:seen-p1-closed [[\"xiaohong\",144,198,{}],[\"hanzu\",120,234,{\"zangzu\":41}],[\"mengzu\",138,198,{\"zangzu\":11,\"weizu\":12}],[\"zangzu\",178,285,{\"hanzu\":28,\"mengzu\":14}],[\"weizu\",142,198,{\"mengzu\":12,\"zhuangzu\":7}],[\"miaozu\",160,198,{\"zhuangzu\":8}],[\"zhuangzu\",139,187,{\"weizu\":12,\"miaozu\":12}],[\"f1\",215,264,{}]]",
+      "warn: T:tags-p1-closed {\"tags\":[{\"t\":\"小红\",\"op\":1,\"r\":[683,377,733,402]},{\"t\":\"汉族小朋友\",\"op\":1,\"r\":[189,299,284,324]},{\"t\":\"蒙古族小朋友\",\"op\":1,\"r\":[337,288,447,313]},{\"t\":\"藏族小朋友\",\"op\":1,\"r\":[242,649,337,674]},{\"t\":\"维吾尔族小朋友\",\"op\":1,\"r\":[409,649,534,674]},{\"t\":\"苗族小朋友\",\"op\":1,\"r\":[606,650,701,675]},{\"t\":\"壮族小朋友\",\"op\":1,\"r\":[515,292,610,317]},{\"t\":\"✕ 合上书\",\"op\":1,\"r\":[14,12,121,56]},{\"t\":\"纸片收进镜头 · 五十六\",\"op\":1,\"r\":[129,12,387,56]},{\"t\":\"掀开红色的翻盖，看看是什\",\"op\":1,\"r\":[422,728,758,752]},{\"t\":\"👆 掀开红色的翻盖\",\"op\":1,\"r\":[422,761,758,792]},{\"t\":\"⏮\",\"op\":1,\"r\":[956,22,1000,66]},{\"t\":\"⏸\",\"op\":1,\"r\":[1006,18,1058,70]},{\"t\":\"⏭\",\"op\":1,\"r\":[1064,22,1108,66]},{\"t\":\"🔊\",\"op\":1,\"r\":[1114,22,1158,66]}],\"headHits\":[[\"hanzu\",\"汉族小朋友\",71,10,0.105],[\"mengzu\",\"蒙古族小朋友\",78,6,0.08]],\"unsafe\":[]}",
+      "warn: T:tagchk-p1-closed [{\"id\":\"xiaohong\",\"t\":\"小红\",\"anchor\":\"707.8,373.0\",\"op\":1,\"r\":[683,377,733,402],\"place\":\"foot\",\"ownBox\":[658,158,780,368],\"faces\":[],\"boxes\":[],\"tags\":[],\"hud\":[]},{\"id\":\"hanzu\",\"t\":\"汉族小朋友\",\"anchor\":\"236.9,295.2\",\"op\":1,\"r\":[189,299,284,324],\"place\":\"head\",\"ownBox\":[138,314,291,525],\"faces\":[],\"boxes\":[],\"tags\":[],\"hud\":[]},{\"id\":\"mengzu\",\"t\":\"蒙古族小朋友\",\"anchor\":\"392.3,284.1\",\"op\":1,\"r\":[337,288,447,313],\"place\":\"head\",\"ownBox\":[313,307,443,521],\"faces\":[],\"boxes\":[],\"tags\":[],\"hud\":[]},{\"id\":\"zangzu\",\"t\":\"藏族小朋友\",\"anchor\":\"289.5,644.5\",\"op\":1,\"r\":[242,649,337,674],\"place\":\"foot\",\"ownBox\":[183,440,351,665],\"faces\":[],\"boxes\":[],\"tags\":[],\"hud\":[]},{\"id\":\"weizu\",\"t\":\"维吾尔族小朋友\",\"anchor\":\"471.4,645.1\",\"op\":1,\"r\":[409,649,534,674],\"place\":\"foot\",\"ownBox\":[401,445,521,659],\"faces\":[],\"boxes\":[],\"tags\":[],\"hud\":[]},{\"id\":\"miaozu\",\"t\":\"苗族小朋友\",\"anchor\":\"653.5,645.7\",\"op\":1,\"r\":[606,650,701,675],\"place\":\"foot\",\"ownBox\":[596,443,726,649],\"faces\":[],\"boxes\":[],\"tags\":[],\"hud\":[]},{\"id\":\"zhuangzu\",\"t\":\"壮族小朋友\",\"anchor\":\"562.2,287.9\",\"op\":1,\"r\":[515,292,610,317],\"place\":\"head\",\"ownBox\":[495,319,622,514],\"faces\":[],\"boxes\":[],\"tags\":[],\"hud\":[]}]",
+      "warn: T:tagchk2-p1-closed [{\"id\":\"xiaohong\",\"t\":\"小红\",\"place\":\"foot\",\"r\":[683,377,733,402],\"own\":[658,158,780,368],\"gapOwn\":9,\"minPiece\":[\"miaozu\",41],\"minTag\":[\"zhuangzu\",95],\"minHud\":[\"float-say\",311]},{\"id\":\"hanzu\",\"t\":\"汉族小朋友\",\"place\":\"head\",\"r\":[189,299,284,324],\"own\":[138,314,291,525],\"gapOwn\":-10,\"minPiece\":[\"mengzu\",29],\"minTag\":[\"mengzu\",53],\"minHud\":[\"tab title\",243]},{\"id\":\"mengzu\",\"t\":\"蒙古族小朋友\",\"place\":\"head\",\"r\":[337,288,447,313],\"own\":[313,307,443,521],\"gapOwn\":-6,\"minPiece\":[\"hanzu\",46],\"minTag\":[\"hanzu\",53],\"minHud\":[\"tab title\",232]},{\"id\":\"zangzu\",\"t\":\"藏族小朋友\",\"place\":\"foot\",\"r\":[242,649,337,674],\"own\":[183,440,351,665],\"gapOwn\":-16,\"minPiece\":[\"weizu\",64],\"minTag\":[\"weizu\",72],\"minHud\":[\"float-say\",74]},{\"id\":\"weizu\",\"t\":\"维吾尔族小朋友\",\"place\":\"foot\",\"r\":[409,649,534,674],\"own\":[401,445,521,659],\"gapOwn\":-10,\"minPiece\":[\"zangzu\",58],\"minTag\":[\"zangzu\",72],\"minHud\":[\"float-say\",39]},{\"id\":\"miaozu\",\"t\":\"苗族小朋友\",\"place\":\"foot\",\"r\":[606,650,701,675],\"own\":[596,443,726,649],\"gapOwn\":1,\"minPiece\":[\"f1\",77],\"minTag\":[\"weizu\",72],\"minHud\":[\"float-say\",38]},{\"id\":\"zhuangzu\",\"t\":\"壮族小朋友\",\"place\":\"head\",\"r\":[515,292,610,317],\"own\":[495,319,622,514],\"gapOwn\":2,\"minPiece\":[\"xiaohong\",48],\"minTag\":[\"mengzu\",67],\"minHud\":[\"tab title\",268]}]",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "warn: T:tagvis-p1-closed [{\"id\":\"xiaohong\",\"t\":\"小红\",\"place\":\"foot\",\"r\":[683,377,733,402],\"gapVis\":13,\"overOther\":0,\"overBy\":{},\"nearOther\":null},{\"id\":\"hanzu\",\"t\":\"汉族小朋友\",\"place\":\"head\",\"r\":[189,299,284,324],\"gapVis\":7,\"overOther\":0,\"overBy\":{},\"nearOther\":null},{\"id\":\"mengzu\",\"t\":\"蒙古族小朋友\",\"place\":\"head\",\"r\":[337,288,447,313],\"gapVis\":9,\"overOther\":0,\"overBy\":{},\"nearOther\":null},{\"id\":\"zangzu\",\"t\":\"藏族小朋友\",\"place\":\"foot\",\"r\":[242,649,337,674],\"gapVis\":-5,\"overOther\":0,\"overBy\":{},\"nearOther\":null},{\"id\":\"weizu\",\"t\":\"维吾尔族小朋友\",\"place\":\"foot\",\"r\":[409,649,534,674],\"gapVis\":-1,\"overOther\":0,\"overBy\":{},\"nearOther\":null},{\"id\":\"miaozu\",\"t\":\"苗族小朋友\",\"place\":\"foot\",\"r\":[606,650,701,675],\"gapVis\":5,\"overOther\":0,\"overBy\":{},\"nearOther\":null},{\"id\":\"zhuangzu\",\"t\":\"壮族小朋友\",\"place\":\"head\",\"r\":[515,292,610,317],\"gapVis\":9,\"overOther\":0,\"overBy\":{},\"nearOther\":null}]",
+      "warn: T:tagfirst-p1 [{\"ms\":11065,\"si\":0,\"id\":\"xiaohong\",\"op\":1,\"place\":\"foot\",\"r\":[683,377,733,402],\"overBox\":null},{\"ms\":11065,\"si\":0,\"id\":\"hanzu\",\"op\":1,\"place\":\"head\",\"r\":[189,299,284,324],\"overBox\":null},{\"ms\":11065,\"si\":0,\"id\":\"mengzu\",\"op\":1,\"place\":\"head\",\"r\":[337,288,447,313],\"overBox\":null},{\"ms\":11065,\"si\":0,\"id\":\"zangzu\",\"op\":1,\"place\":\"foot\",\"r\":[242,649,337,674],\"overBox\":null},{\"ms\":11065,\"si\":0,\"id\":\"weizu\",\"op\":1,\"place\":\"foot\",\"r\":[409,649,534,674],\"overBox\":null},{\"ms\":11065,\"si\":0,\"id\":\"miaozu\",\"op\":1,\"place\":\"foot\",\"r\":[606,650,701,675],\"overBox\":null},{\"ms\":11065,\"si\":0,\"id\":\"zhuangzu\",\"op\":1,\"place\":\"head\",\"r\":[515,292,610,317],\"overBox\":null}]"
+    ]
+  }
+]
