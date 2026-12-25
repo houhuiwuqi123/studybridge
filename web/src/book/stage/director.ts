@@ -46,7 +46,7 @@ export function loadImage(url: string) {
   });
 }
 
-/** 实测回正挪不挪（候选 5 重开：按立好、合上的样子量，进页马上挪，翻开过盖子就不挪；一轮截图不过就关回 false） */
+/** 实测回正挪不挪（候选 5：进页、立起来之前按立好、合上的样子量好挪好，孩子看不到整排滑） */
 const RECENTRE_MOVE = true;
 
 export class StageDirector {
@@ -169,6 +169,8 @@ export class StageDirector {
       this.placed.set(id, { item: it, key: this.keyOf(it), home });
       fresh.push(id);
     }
+    // 回正在立起来之前做完（设计总监 c5 第 7 轮：孩子只看到“立起来”一个动作，不再立好后整排滑一下）
+    this.prefit(instant ? [] : keep);
     if (instant) {
       if (!this.opened) for (const p of E.pieces) if (p.shown) p.h.reset(1);
       this.opened = true;
@@ -206,13 +208,11 @@ export class StageDirector {
     const E = this.engine;
     if (this.cur !== sp) return;
     try {
-      // 回正按目标镜头量，不用等镜头：纸片一立好就挪（项目经理 12-25：一进页按合上的样子量、马上挪，别等孩子翻开以后整排跳）。
-      // 滑动和等镜头同时进行，不排队（测试 c5-r19：排着队时第 1 页名字牌晚出来约 5 s）
-      const slide = this.recentreNow();
+      // 回正已经在进页、立起来之前做完（prefit）；这里立好后再量一次只打日志，对一对（开发服务器）
+      if (import.meta.env.DEV) this.recentreNow();
       // 名字牌要按停好的真镜头摆：等镜头停好（云端一秒几帧、镜头移过去要好几秒，最多等 10 秒）
       const t0 = performance.now();
       while (!E.camSettled() && performance.now() - t0 < 10000 && this.cur === sp) await new Promise((r) => requestAnimationFrame(r));
-      await slide;
     } finally {
       if (this.cur === sp) this.layoutReady = true;
     }
@@ -222,47 +222,46 @@ export class StageDirector {
    * 小星头顶 5 个位置全被判出界，第一次露出来在脚下压着 f11，随后才跳到头顶）
    */
   layoutReady = false;
-  private async recentreNow() {
+  /**
+   * 进页、纸片立起来之前回正（候选 5）：按每件纸片摆到这一页的位置、立好、合上的样子，用这一页镜头停好时量左右边，
+   * 整组平移到左右留边一样（最多 8% 屏宽）。新纸片和藏着的直接挪；walkers（留下、看得见、要走过去的）改走到挪好的位置
+   */
+  private prefit(walkers: string[]) {
     if (!this.fit || !this.shot) return;
     const E = this.engine;
-    // 量看得见的；挪的时候连先藏着、后面才出来的一起挪
     const all = [...this.placed].filter(([, pl]) => typeof pl.item.x === 'number' && typeof pl.item.y === 'number').map(([id]) => id);
-    const ids = all.filter((id) => this.shownNow(id));
-    // 孩子已经翻开过盖子（立好前就点了）：不挪，免得点过的东西从手底下跑开
-    const opened = ids.some((id) => (E.byId.get(id)?.openK ?? 0) > 0.01);
-    // 按这一页镜头停好时量（不用真镜头：镜头可能还在移）
-    const ext = E.extentIn(ids, this.shot);
+    const ids = all.filter((id) => !this.placed.get(id)!.item.hidden);
+    const at = new Map(ids.map((id) => [id, this.placed.get(id)!.home] as [string, [number, number]]));
+    const ext = E.extentIn(ids, this.shot, at);
     if (!ext) return;
     const W = E.viewW;
     const want = (W - ext.r - ext.l) / 2;
     // 最多挪 8% 屏宽：估计和实测差的本来只有 0.05 屏宽左右，量到挪更多的多半是量错了，宁可不挪
     const cap = W * 0.08;
     const dpx = Math.max(-cap, Math.min(cap, want));
-    if (import.meta.env.DEV) console.warn('T:recentre', JSON.stringify({ l: Math.round(ext.l), r: Math.round(W - ext.r), want: Math.round(want), dpx: Math.round(dpx), n: ids.length, opened }));
-    if (!RECENTRE_MOVE || opened || Math.abs(dpx) < 8) return;
+    if (import.meta.env.DEV) console.warn('T:recentre', JSON.stringify({ pre: true, l: Math.round(ext.l), r: Math.round(W - ext.r), want: Math.round(want), dpx: Math.round(dpx), n: ids.length }));
+    if (!RECENTRE_MOVE || Math.abs(dpx) < 8) return;
     const view = E.shotView(this.shot);
     const dn = (2 * dpx) / W;
     this.fitShift += dn;
-    // 看得见的 300 ms 滑过去（不跳；不用 walkTo，它会把纸片转向走的方向），藏着的直接摆
-    const slide: [string, number, number, number, number][] = [];
+    const walk = new Set(walkers);
     for (const id of all) {
       const pl = this.placed.get(id)!;
-      const p = E.byId.get(id);
       pl.home = this.shiftW(pl.home, dn, view);
-      if (p && this.shownNow(id)) slide.push([id, p.x, p.z, pl.home[0], pl.home[1]]);
-      else E.placeNow(id, ...pl.home);
+      if (!walk.has(id) || pl.item.hidden || !E.byId.get(id)?.shown) E.placeNow(id, ...pl.home);
     }
-    const sp = this.cur;
-    const t0 = performance.now();
-    for (;;) {
-      // 滑到一半翻页了：新的一页自己摆
-      if (this.cur !== sp) return;
-      const k = Math.min(1, (performance.now() - t0) / 300);
-      const e = k * k * (3 - 2 * k);
-      for (const [id, fx, fz, tx, tz] of slide) E.placeNow(id, fx + (tx - fx) * e, fz + (tz - fz) * e);
-      if (k >= 1) break;
-      await new Promise((r) => requestAnimationFrame(r));
-    }
+  }
+  /** 立好以后再量一次（开发服务器只打日志 T:recentre，和进页前量的对一对；不再挪） */
+  private recentreNow() {
+    if (!this.fit || !this.shot) return;
+    const E = this.engine;
+    const ids = [...this.placed].filter(([id, pl]) => typeof pl.item.x === 'number' && typeof pl.item.y === 'number' && this.shownNow(id)).map(([id]) => id);
+    const opened = ids.some((id) => (E.byId.get(id)?.openK ?? 0) > 0.01);
+    const ext = E.extentIn(ids, this.shot);
+    if (!ext) return;
+    const W = E.viewW;
+    const want = (W - ext.r - ext.l) / 2;
+    console.warn('T:recentre', JSON.stringify({ pre: false, l: Math.round(ext.l), r: Math.round(W - ext.r), want: Math.round(want), dpx: 0, n: ids.length, opened }));
   }
   /** 地面点往屏幕右边挪 dn（屏幕横向单位，同一远近线性） */
   private shiftW([x, z]: [number, number], dn: number, view = this.engine.shotView(this.shot!)): [number, number] {

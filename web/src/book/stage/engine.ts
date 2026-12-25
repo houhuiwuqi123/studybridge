@@ -829,14 +829,19 @@ export class StageEngine {
    * 这些纸片现在的样子（立着、合着）按镜头 s 停好时在画面上的左右边（CSS px）。director 量回正用：
    * 不用真镜头——换页时镜头慢慢移过去，云端一秒才几帧，移过去要好几秒（测试 12-25 4d42382：1024 第 2 页按还没移到的镜头量，整排推出画 265 px）
    */
-  extentIn(ids: string[], s: Shot): { l: number; r: number } | null {
+  extentIn(ids: string[], s: Shot, at?: Map<string, [number, number]>): { l: number; r: number } | null {
     this.shotView(s);
     const cam = this.fitCam!;
     let l = Infinity;
     let r = -Infinity;
     for (const id of ids) {
       const p = this.byId.get(id);
-      if (!p || !p.h.group.visible) continue;
+      // 给了 at：按摆到那里量（进页前量：新纸片还没立起来、可能还藏着，留下的还没走到）
+      const to = at?.get(id);
+      if (!p || (!to && !p.h.group.visible)) continue;
+      const gp = p.h.group.position;
+      const [gx, gz] = [gp.x, gp.z];
+      if (to) [gp.x, gp.z] = to;
       // 按立好、合上的样子量（候选 5，设计总监第 6 轮：回正按合上量）：还没立起来平躺着、或盖子翻开了都会量宽
       // （42c60a8 第 1 页量出 l -6、实际 138；第 2 页量进了翻开的盖子）。量完马上摆回去，不会画出来
       const piv = p.h.pivot;
@@ -847,6 +852,7 @@ export class StageEngine {
       this.visibleBox(p.node);
       if (p.open) p.open(p.openK);
       piv.rotation.x = rx;
+      [gp.x, gp.z] = [gx, gz];
       p.h.group.updateWorldMatrix(true, true);
       if (this._bb.isEmpty()) continue;
       for (let i = 0; i < 8; i++) {
