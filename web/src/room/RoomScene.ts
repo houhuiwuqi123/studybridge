@@ -345,13 +345,16 @@ export class RoomScene {
       this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
       // 再按“灯类家具露出来”编一遍（测试 12-25：开门新编的 12 个全是点光源 0 盏 → 2 盏。
       // 灯挂在门关着时藏起来的地面家具上，three 只数看得见的灯，上面那遍是按 0 盏编的）。
-      // compileAsync 收灯、挑程序是同步做完的，调用完马上藏回去，不会画出来
+      // compileAsync 收灯、挑程序是同步做完的，调用完马上藏回去，不会画出来。
+      // 藏着的全部露出来（测试 12-25 ac48f92：只露灯的上级时开门还新编 3 个——屋里藏着的家具材质也只按 0 盏编过，
+      // three 不编看不见的东西）
       const shown: THREE.Object3D[] = [];
+      let lamp = false;
       this.scene.traverse((o) => {
-        if (!(o as THREE.PointLight).isPointLight) return;
-        for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) shown.push(p);
+        if ((o as THREE.PointLight).isPointLight) lamp = true;
+        if (!o.visible) shown.push(o);
       });
-      if (!shown.length) return;
+      if (!lamp || !shown.length) return;
       for (const o of shown) o.visible = true;
       try {
         this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);

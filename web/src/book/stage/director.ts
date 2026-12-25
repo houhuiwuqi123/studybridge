@@ -276,6 +276,8 @@ export class StageDirector {
   private fit: ((p: [number, number]) => [number, number]) | null = null;
   /** 开发服务器：这一页每张纸片估的左右边（fitFor 用的，屏幕横向 −1～1）；不用挪的页是空的 */
   fitEst: Record<string, [number, number]> = {};
+  /** 开发服务器：每张收完以后脚底中心该在的屏幕横向位置（map(n)），测试员拿去和 engine.box 的真实脚底比，找估计整体偏的原因（测试 12-25 ac48f92：第 2、3 页 est 比实测整体偏左 0.04～0.07） */
+  fitPlan: Record<string, number> = {};
   /** 这一页新做的纸片整体缩多少（放不下时先整排一起缩，≥ 0.8，STYLE 13.10） */
   fitScale = 1;
   /** 这一页还是放不下（缩到 0.8、中心距也挤到头）：开发服务器打 T:fit-crowded，后端检查报出来改脚本 */
@@ -384,7 +386,10 @@ export class StageDirector {
       hi = Math.max(hi, n + R);
       if (view.ndcY(x, z) < -FIT_Y) low = true;
     }
-    if (import.meta.env.DEV) this.fitEst = {};
+    if (import.meta.env.DEV) {
+      this.fitEst = {};
+      this.fitPlan = {};
+    }
     this.fitScale = 1;
     this.fitCrowded = false;
     if (!Number.isFinite(lo) || (lo >= -FIT_X && hi <= FIT_X && !low && !push)) return null;
@@ -502,9 +507,13 @@ export class StageDirector {
     // 开发服务器：每张估的左右边（屏幕横向 −1～1，收进镜头后），测试员拿去和真实的屏幕框比，核 reach 的 1.3 和 0.6
     if (import.meta.env.DEV) {
       this.fitEst = {};
+      this.fitPlan = {};
       spans.forEach(([n, L, R], i) => {
         const m = map(n);
-        if (ids[i]) this.fitEst[ids[i]] = [m - L * this.fitScale, m + R * this.fitScale];
+        if (ids[i]) {
+          this.fitEst[ids[i]] = [m - L * this.fitScale, m + R * this.fitScale];
+          this.fitPlan[ids[i]] = m;
+        }
       });
     }
     return ([x0, z0]) => {
