@@ -3,20 +3,25 @@
         <n-alert type="default" :show-icon="false" class="tip">
             故事讲完时学习助手一句一句读给孩子听。写 2～3 句，一个知识点一句，用孩子自己的话（像回家跟爸爸妈妈说“我今天学会了……”），最好带上故事里的例子；不写“了解、掌握、能够、本课”这类老师的话，也不写故事情节。只换这几句，故事别的地方不动。
         </n-alert>
+        <!-- 没有合成服务的服务器（线上）：只看不改。改了孩子听不到，下次从本机导入还会被盖掉（产品 12-26） -->
+        <n-alert v-if="readonly" type="warning" :show-icon="false" class="tip">
+            这台服务器没有合成声音的服务，改了孩子会听不到；请在本机改好、合成声音后导出，再到这里导入。
+        </n-alert>
         <n-spin :show="loading">
             <div class="lines">
                 <div v-for="(_, i) in lines" :key="i" class="line">
                     <span class="no">{{ i + 1 }}</span>
-                    <n-input v-model:value="lines[i]" :placeholder="i < 2 ? '必填' : '第 3 句可以不写'" :maxlength="max" show-count clearable />
+                    <n-input v-model:value="lines[i]" :placeholder="i < 2 ? '必填' : '第 3 句可以不写'" :maxlength="max" show-count :clearable="!readonly" :readonly="readonly" />
                 </div>
             </div>
         </n-spin>
         <template #footer>
             <n-space justify="space-between" align="center">
-                <n-button :disabled="!api.modelReady.value || loading" :loading="drafting" :title="api.modelReady.value ? '让大模型照拆解单和故事写一版，看过再保存' : '还没有配置大模型'" @click="draft">让大模型写一版</n-button>
+                <n-button v-if="!readonly" :disabled="!api.modelReady.value || loading" :loading="drafting" :title="api.modelReady.value ? '让大模型照拆解单和故事写一版，看过再保存' : '还没有配置大模型'" @click="draft">让大模型写一版</n-button>
+                <span v-else />
                 <n-space>
-                    <n-button @click="emit('update:show', false)">取消</n-button>
-                    <n-button type="primary" :loading="saving" :disabled="loading" @click="save">保存</n-button>
+                    <n-button @click="emit('update:show', false)">{{ readonly ? '关闭' : '取消' }}</n-button>
+                    <n-button v-if="!readonly" type="primary" :loading="saving" :disabled="loading" @click="save">保存</n-button>
                 </n-space>
             </n-space>
         </template>
@@ -24,7 +29,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useMessage } from 'naive-ui';
 import { draftStoryLearned, saveStoryLearned, storyLearned, type CourseStory } from '@/api/course';
 import type { CourseStoryApi } from './story';
@@ -39,6 +44,9 @@ const max = ref(45);
 const loading = ref(false);
 const drafting = ref(false);
 const saving = ref(false);
+
+/** 没有合成服务（线上）：只看不改 */
+const readonly = computed(() => !props.api.cosyReady.value);
 
 const fill = (v: string[]) => (lines.value = [0, 1, 2].map((i) => v[i] || ''));
 

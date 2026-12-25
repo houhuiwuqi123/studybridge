@@ -266,6 +266,9 @@ func CourseStoryLearnedSave(r *ghttp.Request) (any, error) {
 	if err := json.Unmarshal(r.GetBody(), &in); err != nil || in.Id <= 0 {
 		return nil, resp.Fail("参数不对")
 	}
+	if !tts.CosyReady(r.Context()) {
+		return nil, resp.Fail("这台服务器没有合成声音的服务，改了孩子会听不到：请在本机改好、合成声音后导出，再到这里导入")
+	}
 	if _, err := course.SaveLearned(r.Context(), in.Id, in.Lines, true); err != nil {
 		return nil, resp.Fail(err.Error())
 	}
@@ -286,6 +289,9 @@ func CourseStoryLearnedDraft(r *ghttp.Request) (any, error) {
 	}
 	if err := json.Unmarshal(r.GetBody(), &in); err != nil || in.Id <= 0 {
 		return nil, resp.Fail("参数不对")
+	}
+	if !tts.CosyReady(r.Context()) {
+		return nil, resp.Fail("这台服务器没有合成声音的服务，改了孩子会听不到：请在本机改好、合成声音后导出，再到这里导入")
 	}
 	lines, err := course.DraftLearned(r.Context(), in.Id)
 	if err != nil {
