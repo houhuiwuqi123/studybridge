@@ -114,6 +114,7 @@ export class StageDirector {
   async enter(sp: Spread, { instant = false } = {}) {
     const E = this.engine;
     this.cur = sp;
+    this.layoutReady = false;
     await this.loadFigures(sp.items ?? []);
     const want = new Map<string, PopItem>();
     for (const it of sp.items ?? []) if (it.id) want.set(it.id, it);
@@ -199,11 +200,24 @@ export class StageDirector {
    * （原因还在查，见 fitPlan / T:fitpos），留边 194 / 100。后面“走到哪”的跨页坐标也加同一平移（fitShift）
    */
   private async recentre(sp: Spread) {
-    if (!this.fit || !this.shot) return;
     const E = this.engine;
     const t0 = performance.now();
     while (!E.camSettled() && performance.now() - t0 < 2000) await new Promise((r) => requestAnimationFrame(r));
     if (this.cur !== sp) return;
+    try {
+      this.recentreNow();
+    } finally {
+      this.layoutReady = true;
+    }
+  }
+  /**
+   * 这一页摆好了没有（纸片立好、镜头停好、回正完）：名字牌等它再选位置（测试 12-25 1ce2df0：进第 4 页镜头还在移、
+   * 小星头顶 5 个位置全被判出界，第一次露出来在脚下压着 f11，随后才跳到头顶）
+   */
+  layoutReady = false;
+  private recentreNow() {
+    if (!this.fit || !this.shot) return;
+    const E = this.engine;
     // 量看得见的；挪的时候连先藏着、后面才出来的一起挪
     const all = [...this.placed].filter(([, pl]) => typeof pl.item.x === 'number' && typeof pl.item.y === 'number').map(([id]) => id);
     const ids = all.filter((id) => this.shownNow(id));
@@ -218,7 +232,7 @@ export class StageDirector {
     const W = E.viewW;
     if (!Number.isFinite(l) || !Number.isFinite(r)) return;
     const dpx = (W - r - l) / 2;
-    if (import.meta.env.DEV) console.info('T:recentre', JSON.stringify({ l: Math.round(l), r: Math.round(W - r), dpx: Math.round(dpx) }));
+    if (import.meta.env.DEV) console.warn('T:recentre', JSON.stringify({ l: Math.round(l), r: Math.round(W - r), dpx: Math.round(dpx) }));
     if (Math.abs(dpx) < 8) return;
     const view = E.shotView(this.shot);
     const dn = (2 * dpx) / W;

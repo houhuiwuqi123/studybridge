@@ -384,9 +384,10 @@ function planTags(tags: HTMLElement[]) {
     }
     // 纸片还在立起来（进页、新出来的）：等立好再选（测试 12-25 9a02c34：进页时平躺着就选了，后排名字牌留在脚下压住翻盖上沿）；
     // 最多等 1.5 秒（有纸片故意不立直也不卡住）。没选好之前名字牌不露出来（tagAt 透明），选好直接出在该在的地方
-    if ([...rest.keys()].some((id) => d.standing(id) < 0.97)) {
+    // 还要等这一页摆好（镜头停好、回正完，director.layoutReady）；一共最多等 4 秒
+    if (!d.layoutReady || [...rest.keys()].some((id) => d.standing(id) < 0.97)) {
         if (!standSince) standSince = t;
-        if (t - standSince < 1500) return;
+        if (t - standSince < 4000) return;
     } else standSince = 0;
     // 看得见的纸片和它们没跳时的脚底（8 px 一档）、翻开了哪几张：变了、稳住 0.3 秒再重选
     const sig = [...rest].map(([id, b]) => `${id}:${Math.round(b.x / 8)},${Math.round(b.foot / 8)}${lids.has(id) ? 'o' : ''}`).join('|');
@@ -448,9 +449,18 @@ function planTags(tags: HTMLElement[]) {
         };
         // 头顶那档左右挪着找空位（最多半个名字牌宽），挑压得最少的（设计总监 12-25 第 5 轮退路）
         let ch = Infinity;
+        // 开发服务器：每个位置被哪条判死（测试员要，T:tag-stuck 带上）
+        const why: string[] = [];
         for (const k of [0, -0.25, 0.25, -0.5, 0.5]) {
             const q = { ...r, l: r.l + k * size.w, r: r.r + k * size.w };
             const c = hardOf(q) ? Infinity : cost(q, id);
+            if (import.meta.env.DEV && c === Infinity)
+                why.push(
+                    `${k}:` +
+                        [q.t < topMin && `top ${Math.round(q.t)}<${Math.round(topMin)}`, q.l < 12 && 'left', q.r > W - 12 && 'right', H > 0 && q.b > H && 'bottom', ui.some((u) => meet(grow(u, 12), q)) && 'ui']
+                            .filter(Boolean)
+                            .join('+'),
+                );
             if (c < ch - 1) [ch, r] = [c, q];
             if (ch === 0) break;
         }
@@ -462,7 +472,7 @@ function planTags(tags: HTMLElement[]) {
             if (cf <= ch) {
                 want.delete(id);
                 placed.push(f);
-                if (import.meta.env.DEV) console.warn('T:tag-stuck', JSON.stringify({ id, head: Math.round(ch), foot: Math.round(cf) }));
+                if (import.meta.env.DEV) console.warn('T:tag-stuck', JSON.stringify({ id, head: Number.isFinite(ch) ? Math.round(ch) : null, foot: Math.round(cf), why, ready: d.layoutReady, waited: Math.round(t - standSince) }));
                 continue;
             }
         }
