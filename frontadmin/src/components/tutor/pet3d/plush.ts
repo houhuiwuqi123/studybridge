@@ -332,6 +332,9 @@ const damp = (cur: number, target: number, k: number, dt: number) => cur + (targ
 
 /** 新走法两脚横向收到原位的多少（样片第 1 轮量到横向约 0.12 H，要 ≤ 0.08 H） */
 const NARROW = 0.62;
+/** 一只脚在两步（phase 0～2）里哪段迈步，其余着地 */
+const SWING_FROM = 1.1;
+const SWING_TO = 1.95;
 
 export class PlushPet {
   private renderer: THREE.WebGLRenderer | null = null;
@@ -784,6 +787,9 @@ export class PlushPet {
   private swing = [false, false];
   private liftFrom = [new THREE.Vector3(), new THREE.Vector3()];
   private _v3 = new THREE.Vector3();
+  /** 上一帧 inner 的世界矩阵：落地那一帧按它钉（按这一帧钉会把这一帧身体走的那段算进去，脚往前挪 0.014 H，测试走路第 2 轮） */
+  private prevM = new THREE.Matrix4();
+  private hasPrevM = false;
   private placeFeet(g: PetPose['gait'] | null, dt: number) {
     const feet = [this.footL, this.footR];
     if (!this.footHome) this.footHome = feet.map((f) => f.position.clone());
@@ -800,13 +806,13 @@ export class PlushPet {
       for (let i = 0; i < 2; i++) {
         const h = this.footHome[i];
         const off = this.footOff[i];
-        // 左脚 phase 0～1 着地、1～2 迈步；右脚错开一步
+        // 左脚 phase 0～1.1 和 1.95～2 着地、1.1～1.95 迈步；右脚错开一步。两头各多撑一点，双脚着地约 15%（15.2：8～20%，第 2 轮只有 2～5%）
         const u = (((g.phase + i) % 2) + 2) % 2;
-        if (u < 1) {
+        if (u < SWING_FROM || u >= SWING_TO) {
           this.swing[i] = false;
           if (!this.plant[i]) {
-            // 刚落地：就钉在现在这一点（接着迈步的终点，不跳）
-            this.anchor[i].copy(h).add(off).applyMatrix4(M);
+            // 刚落地：就钉在上一帧画出来的那一点（接着迈步的终点，不跳）
+            this.anchor[i].copy(h).add(off).applyMatrix4(this.hasPrevM ? this.prevM : M);
             this.plant[i] = true;
           }
           off.copy(this.anchor[i]).applyMatrix4(this._inv).sub(h);
@@ -822,22 +828,25 @@ export class PlushPet {
             this.liftFrom[i].copy(off);
             this.swing[i] = true;
           }
-          // 落点：往前 0.45 步，并且以身体中心为准（原位在身体前面一点，顺着走的方向抵掉）；
-          // 两脚往里收到原来的 0.62（设计总监样片第 1 轮：脚在肚子底下走，横向 ≤ 0.08 H、往前 ≤ 0.15 H，合起来 ≤ 0.18 H）
+          // 落点以身体中心为准：往前 0.45 步，原位在身前的那段整个抵掉，两脚往里收到原来的 0.62
+          // （设计总监样片第 1 轮：脚在肚子底下走，横向 ≤ 0.08 H、往前 ≤ 0.15 H，合起来 ≤ 0.18 H；第 2 轮斜着走往前还到 0.22 H）
           const t = this._v3.copy(step).multiplyScalar(0.45);
-          if (sl > 1e-6) t.addScaledVector(step, (-h.z * step.z) / (sl * sl));
           t.x -= h.x * (1 - NARROW);
-          const w = u - 1;
+          t.z -= h.z;
+          const w = (u - SWING_FROM) / (SWING_TO - SWING_FROM);
           const e = w * w * (3 - 2 * w);
           off.copy(this.liftFrom[i]).lerp(t, e);
-          // 抬脚高 0.03～0.05 H（样片第 1 轮：原来 0.1 H，像踢）
-          this.footLift[i] = Math.sin(Math.PI * w) * (0.15 + 0.25 * g.k);
+          // 抬脚高 0.03～0.05 H（1 个 inner 单位约 0.24 H：第 2 轮 0.3 量到 0.07 H）
+          this.footLift[i] = Math.sin(Math.PI * w) * (0.2 + 0.35 * g.k);
         }
       }
       // 脚尖朝走的方向（设计总监 c5：横着走、往里走时不能身子朝前脚也朝镜头）；最多转 108°，原地转身慢慢回正
       const yaw = sl > 1e-3 ? THREE.MathUtils.clamp(Math.atan2(step.x, step.z), -Math.PI * 0.6, Math.PI * 0.6) : 0;
       for (let i = 0; i < 2; i++) this.footYaw[i] = damp(this.footYaw[i], yaw, 10, dt);
+      this.prevM.copy(M);
+      this.hasPrevM = true;
     } else {
+      this.hasPrevM = false;
       // 停下来：离得远的那只脚抬一下收回来（并脚），不在地上拖
       for (let i = 0; i < 2; i++) {
         this.plant[i] = this.swing[i] = false;
@@ -954,8 +963,8 @@ export class PlushPet {
       const ph = g.phase;
       const k = g.k;
       // 每步起伏一次：最低在脚刚着地，最高在两步中间
-      // 0.05（inner 单位）≈ 0.014～0.025 H（测试 c5-r24：0.09 时量到 0.04～0.057 H，超了 15.2 的 0.015～0.03）
-      rootY = 0.05 * k * (1 - Math.cos(2 * Math.PI * ph)) * 0.5;
+      // 0.085（inner 单位）≈ 0.02～0.028 H（15.2：0.015～0.03；测试第 2 轮更正：c5-r24 的“大一倍”是单位算错，0.05 量到 0.01 H 偏小）
+      rootY = 0.085 * k * (1 - Math.cos(2 * Math.PI * ph)) * 0.5;
       // 身子朝着地的那只脚晃 ±2～3.5°（样片第 1 轮：蛋形身子晃大了像站不稳；横滚 + 前倾 ≤ 7°，“活”靠脚和着地压扁）
       rootZ = 0.06 * (0.4 + 0.6 * k) * Math.sin(Math.PI * ph);
       // 着地那一下压扁一点（15.2：0.97～0.985）

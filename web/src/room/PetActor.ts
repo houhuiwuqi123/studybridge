@@ -31,12 +31,15 @@ const ACC = SPEED / 0.4;
 const DEC = SPEED / 0.45;
 /** 原地转身多快（180° 约 0.75 s）、边走边拐最快多少（不超过 360°/s） */
 const TURN = 4.2;
-const TURN_WALK = Math.PI;
+const TURN_WALK = Math.PI * 0.85;
 /** 方向差超过这么多先原地转身，转到差这么多以内才迈出去（测试 c5-r24：走着拐最快 297°/s、朝向和走的方向差 17～24°） */
 const TURN_IN_PLACE = Math.PI / 3;
-const TURN_DONE = 0.2;
+const TURN_DONE = 0.12;
 /** 原地转身前头先转多久（设计总监 15.2：头早 80～120 ms） */
 const HEAD_LEAD = 0.1;
+/** 停下后转向镜头：差 ≥ 这么多才迈步转（小于它不转，免得原地扭），转的速度 */
+const IDLE_TURN_MIN = 0.15;
+const IDLE_TURN = 2.4;
 /** 身体半径：离篱笆、小屋墙至少这么远，免得身体嵌进去 */
 const BODY = 0.55;
 const GRAVITY = 22;
@@ -766,7 +769,12 @@ export class PetActor {
         this.pos.set(c.x, c.z);
       }
     } else if (this.route.length && !this.held) {
-      const moving = this.newWalk ? this.stride(this.route[0], dt, 0.06, this.stopDist()) : this.stepTo(this.route[0], dt, 0.06);
+      let moving = this.newWalk ? this.stride(this.route[0], dt, 0.06, this.stopDist()) : this.stepTo(this.route[0], dt, 0.06);
+      // 新走法：到了中间的路点接着走下一段，不在这一帧停住（停住会把速度清零）
+      while (!moving && this.newWalk && this.route.length > 1) {
+        this.route.shift();
+        moving = this.stride(this.route[0], dt, 0.06, this.stopDist());
+      }
       walking = moving;
       if (!moving) {
         this.route.shift();
@@ -777,25 +785,30 @@ export class PetActor {
         }
       }
     }
+    // 新走法到了还有余速：顺着朝向再收几步，一帧速度变化 ≤ 平常 10%（测试走路第 2 轮：0.27～0.31 一帧到 0）
+    if (!walking && this.newWalk && this.v > 0.1 && !this.held && !this.fly) walking = this.coast(dt);
     if (!walking) {
       this.v = 0;
       this.turning = false;
     }
     this.wasWalking = walking;
+    let stepTurn = false;
     if (!walking && !this.held && !this.fly) {
-      // 停下来就慢慢转向镜头
-      this.heading = turn(this.heading, Math.PI / 4, dt * 3);
+      // 停下来就慢慢转向镜头；新走法迈小步转、头先转（测试走路第 2 轮：原来两脚贴地跟着转，滑 0.02～0.08 H）
+      if (this.newWalk) stepTurn = this.turnToward(Math.PI / 4, dt);
+      else this.heading = turn(this.heading, Math.PI / 4, dt * 3);
     }
+    if (!stepTurn) this.idleTurn = false;
     if (!this.fly) this.lift += (this.liftTarget - this.lift) * Math.min(1, dt * 12);
     if (this.testLiftH !== null) this.lift = this.testLiftH;
     this.place();
     this.pet.setPose({
       ...this.brain,
-      walking,
+      walking: walking || stepTurn,
       held: this.held,
       flying: !!this.fly,
       noTurn: true,
-      gait: this.newWalk && walking ? this.gait : undefined,
+      gait: this.newWalk && (walking || stepTurn) ? this.gait : undefined,
       look: this.look,
       x: this.screen.x,
       y: this.screen.y,
@@ -875,8 +888,8 @@ export class PetActor {
     const dx = t.x - this.pos.x;
     const dz = t.z - this.pos.y;
     const d = Math.hypot(dx, dz);
-    if (d < near) return false;
     const g = this.gait;
+    if (d < near) return false;
     // 从站着起步：从两脚并拢的那一刻开始迈
     if (!this.wasWalking) g.phase = 0.5;
     const want = Math.atan2(dx, dz);
@@ -936,6 +949,51 @@ export class PetActor {
     g.dz = dz / d;
     g.k = k;
     g.turn = 0;
+    return true;
+  }
+  /** 新走法到了以后顺着朝向收步：每帧减 DEC·dt（约平常速度 4%），多走 v²/2DEC（0.3 时约 1.4 cm） */
+  private coast(dt: number) {
+    const g = this.gait;
+    this.v = Math.max(0, this.v - DEC * dt);
+    if (this.v <= 0.1) return false;
+    const s = this.v * dt;
+    const hx = Math.sin(this.heading);
+    const hz = Math.cos(this.heading);
+    this.pos.x += hx * s;
+    this.pos.y += hz * s;
+    g.phase += s / g.len;
+    g.dx = hx;
+    g.dz = hz;
+    g.k = this.v / SPEED;
+    g.turn = 0;
+    return true;
+  }
+  /** 站着转到某个朝向：差得多才迈小步转（头先转 0.1 s），差一点点直接收掉；转着返回 true */
+  private idleTurn = false;
+  private turnToward(want: number, dt: number) {
+    let diff = want - this.heading;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    if (!this.idleTurn) {
+      if (Math.abs(diff) < IDLE_TURN_MIN) return false;
+      this.idleTurn = true;
+      this.turnWait = HEAD_LEAD;
+    }
+    if (Math.abs(diff) < 0.02) {
+      this.heading = want;
+      this.idleTurn = false;
+      return false;
+    }
+    const g = this.gait;
+    g.dx = g.dz = 0;
+    g.k = 0.45;
+    g.turn = diff;
+    if (this.turnWait > 0) {
+      this.turnWait -= dt;
+      return true;
+    }
+    const da = Math.min(Math.abs(diff), IDLE_TURN * dt);
+    this.heading += Math.sign(diff) * da;
+    g.phase += da / (Math.PI / 3.5);
     return true;
   }
   /** 只给测试用：每只脚的着地点画个小点（着地实心、抬起空心；设计总监 c5：不打滑的话实心点一步里不动） */
