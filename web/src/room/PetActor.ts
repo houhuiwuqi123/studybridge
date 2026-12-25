@@ -31,9 +31,12 @@ const ACC = SPEED / 0.4;
 const DEC = SPEED / 0.45;
 /** 原地转身多快（180° 约 0.75 s）、边走边拐最快多少（不超过 360°/s） */
 const TURN = 4.2;
-const TURN_WALK = 5;
-/** 方向差超过这么多先原地转身 */
+const TURN_WALK = Math.PI;
+/** 方向差超过这么多先原地转身，转到差这么多以内才迈出去（测试 c5-r24：走着拐最快 297°/s、朝向和走的方向差 17～24°） */
 const TURN_IN_PLACE = Math.PI / 3;
+const TURN_DONE = 0.2;
+/** 原地转身前头先转多久（设计总监 15.2：头早 80～120 ms） */
+const HEAD_LEAD = 0.1;
 /** 身体半径：离篱笆、小屋墙至少这么远，免得身体嵌进去 */
 const BODY = 0.55;
 const GRAVITY = 22;
@@ -85,6 +88,8 @@ export class PetActor {
   private readonly newWalk = playOn();
   private v = 0;
   private wasWalking = false;
+  private turning = false;
+  private turnWait = 0;
   private gait = { phase: 0.5, dx: 0, dz: 0, len: 0.5, k: 0, turn: 0 };
   private kind: string;
   private outfitOn = false;
@@ -772,7 +777,10 @@ export class PetActor {
         }
       }
     }
-    if (!walking) this.v = 0;
+    if (!walking) {
+      this.v = 0;
+      this.turning = false;
+    }
     this.wasWalking = walking;
     if (!walking && !this.held && !this.fly) {
       // 停下来就慢慢转向镜头
@@ -874,18 +882,45 @@ export class PetActor {
     const want = Math.atan2(dx, dz);
     let diff = want - this.heading;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-    if (Math.abs(diff) > TURN_IN_PLACE) {
-      // 原地转身：不往前走，脚一抬一放跟着转（180° 约 3～4 步）
-      this.v = 0;
-      const da = Math.min(Math.abs(diff), TURN * dt);
-      this.heading += Math.sign(diff) * da;
-      g.phase += da / (Math.PI / 3.5);
-      g.dx = g.dz = 0;
-      g.k = 0.45;
-      g.turn = diff;
-      return true;
+    if (!this.turning && Math.abs(diff) > TURN_IN_PLACE) {
+      if (this.v > 0.12) {
+        // 走着改了个背后的目标：先顺着原来的方向收住脚步再转（测试 c5-r24：1.06 一帧掉到 0）
+        this.v = Math.max(0, this.v - DEC * dt);
+        const s = this.v * dt;
+        const hx = Math.sin(this.heading);
+        const hz = Math.cos(this.heading);
+        this.pos.x += hx * s;
+        this.pos.y += hz * s;
+        g.phase += s / g.len;
+        g.dx = hx;
+        g.dz = hz;
+        g.k = this.v / SPEED;
+        g.turn = 0;
+        return true;
+      }
+      this.turning = true;
+      this.turnWait = HEAD_LEAD;
     }
-    const vMax = Math.min(SPEED, Math.sqrt(2 * DEC * Math.max(0, stopAt - near * 0.5)));
+    if (this.turning) {
+      if (Math.abs(diff) < TURN_DONE) this.turning = false;
+      else {
+        // 原地转身：不往前走，头先转过去，脚一抬一放跟着转（180° 约 3～4 步）
+        this.v = 0;
+        g.dx = g.dz = 0;
+        g.k = 0.45;
+        g.turn = diff;
+        if (this.turnWait > 0) {
+          this.turnWait -= dt;
+          return true;
+        }
+        const da = Math.min(Math.abs(diff), TURN * dt);
+        this.heading += Math.sign(diff) * da;
+        g.phase += da / (Math.PI / 3.5);
+        return true;
+      }
+    }
+    // 按“到停点还剩多远”减速，到点时正好收到最低速（测试 c5-r24：停下最后一帧 0.51 → 0）
+    const vMax = Math.min(SPEED, Math.sqrt(2 * DEC * Math.max(0, stopAt - near)));
     // 快到了也留一点速度走完最后一点（0.12 不到全速的 10%，停下那一帧不算急停）
     const goal = Math.max(0.12, vMax);
     this.v = this.v < goal ? Math.min(goal, this.v + ACC * dt) : Math.max(goal, this.v - DEC * dt);
@@ -895,7 +930,7 @@ export class PetActor {
     this.heading = this.heading + Math.sign(diff) * Math.min(Math.abs(diff), TURN_WALK * dt);
     const k = this.v / SPEED;
     const H = this.height * this.group.scale.x;
-    g.len = H * (0.22 + 0.08 * k);
+    g.len = H * (0.22 + 0.06 * k);
     g.phase += step / g.len;
     g.dx = dx / d;
     g.dz = dz / d;

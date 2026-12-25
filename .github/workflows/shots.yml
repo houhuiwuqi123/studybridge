@@ -33,10 +33,10 @@ jobs:
             web/package-lock.json
             frontadmin/package-lock.json
 
-      - name: 中文和表情字体（没有的话名字牌、按钮上的字全是方框）
+      - name: 中文和表情字体（没有的话名字牌、按钮上的字全是方框）；ffmpeg 拼逐帧小片（测试 c5-r24：没装，拼片被 || true 吞了）
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq fonts-noto-cjk fonts-noto-color-emoji > /dev/null
+          sudo apt-get install -y -qq fonts-noto-cjk fonts-noto-color-emoji ffmpeg > /dev/null
 
       - name: 装依赖
         run: |
