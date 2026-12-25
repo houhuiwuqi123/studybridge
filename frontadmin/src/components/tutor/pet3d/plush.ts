@@ -789,6 +789,9 @@ export class PlushPet {
   private _v3 = new THREE.Vector3();
   /** 上一帧 inner 的世界矩阵：落地那一帧按它钉（按这一帧钉会把这一帧身体走的那段算进去，脚往前挪 0.014 H，测试走路第 2 轮） */
   private prevM = new THREE.Matrix4();
+  private _w0 = new THREE.Vector3();
+  private _w1 = new THREE.Vector3();
+  private _w2 = new THREE.Vector3();
   private hasPrevM = false;
   private placeFeet(g: PetPose['gait'] | null, dt: number) {
     const feet = [this.footL, this.footR];
@@ -803,6 +806,11 @@ export class PlushPet {
       this._v1.applyMatrix4(this._inv);
       const step = this._v2.sub(this._v1);
       const sl = step.length();
+      // 落点在世界的地面上算，再换回 inner：holder 往后仰 24°，在 inner 里前后挪脚会带出 0.41 倍的上下（测试走路第 3 轮：脚悬空 2 cm 被钉住、停下陷地 0.075 H）
+      // 地面高度 = 脚原位在世界里的高度；左右轴 = inner 的 x 轴放平
+      const O = this._w0.set(0, 0, 0).applyMatrix4(M);
+      const X = this._w1.setFromMatrixColumn(M, 0).setY(0).normalize();
+      const ground = this._w2.copy(this.footHome[0]).applyMatrix4(M).y;
       for (let i = 0; i < 2; i++) {
         const h = this.footHome[i];
         const off = this.footOff[i];
@@ -813,6 +821,7 @@ export class PlushPet {
           if (!this.plant[i]) {
             // 刚落地：就钉在上一帧画出来的那一点（接着迈步的终点，不跳）
             this.anchor[i].copy(h).add(off).applyMatrix4(this.hasPrevM ? this.prevM : M);
+            this.anchor[i].y = ground;
             this.plant[i] = true;
           }
           off.copy(this.anchor[i]).applyMatrix4(this._inv).sub(h);
@@ -828,11 +837,10 @@ export class PlushPet {
             this.liftFrom[i].copy(off);
             this.swing[i] = true;
           }
-          // 落点以身体中心为准：往前 0.45 步，原位在身前的那段整个抵掉，两脚往里收到原来的 0.62
-          // （设计总监样片第 1 轮：脚在肚子底下走，横向 ≤ 0.08 H、往前 ≤ 0.15 H，合起来 ≤ 0.18 H；第 2 轮斜着走往前还到 0.22 H）
-          const t = this._v3.copy(step).multiplyScalar(0.45);
-          t.x -= h.x * (1 - NARROW);
-          t.z -= h.z;
+          // 落点以身体中心为准（世界里）：顺着走的方向往前 0.45 步，左右收到原位的 0.62，高度贴地
+          // （设计总监样片第 1 轮：脚在肚子底下走，横向 ≤ 0.08 H、往前 ≤ 0.15 H，合起来 ≤ 0.18 H；身子朝镜头、斜着走时也按走的方向算）
+          const lat = this._w2.copy(h).applyMatrix4(M).sub(O).dot(X) * NARROW;
+          const t = this._v3.set(O.x + g.dx * g.len * 0.45 + X.x * lat, ground, O.z + g.dz * g.len * 0.45 + X.z * lat).applyMatrix4(this._inv).sub(h);
           const w = (u - SWING_FROM) / (SWING_TO - SWING_FROM);
           const e = w * w * (3 - 2 * w);
           off.copy(this.liftFrom[i]).lerp(t, e);
@@ -869,7 +877,7 @@ export class PlushPet {
       f.position.x = h.x + this.footOff[i].x;
       f.position.z = h.z + this.footOff[i].z;
       f.position.y += this.footOff[i].y + this.footLift[i] * 0.3;
-      f.rotation.x += this.footLift[i] * 0.5;
+      f.rotation.x += this.footLift[i] * 0.25;
     }
   }
   /** 只给测试用：两只脚在世界里的位置、是不是着地（量脚打滑，测试员方案第 2 节） */
