@@ -353,8 +353,11 @@ let tagSigAt = 0;
 let tagCheckAt = 0;
 /** 从什么时候起有纸片还没立好（名字牌等它立好再选） */
 let standSince = 0;
+/** 头顶那档左右挪了多少 px（找空位） */
+const headDx = new Map<string, number>();
 watch(cur, () => {
     standSince = 0;
+    headDx.clear();
     tagPlan.clear();
     tagSig = tagPend = '';
 });
@@ -428,12 +431,13 @@ function planTags(tags: HTMLElement[]) {
     const placed: Rect[] = info.filter((x) => !want.has(x.id)).map((x) => footRect(x.id, x.size.w, x.size.h));
     for (const { id, size } of info) {
         if (!want.has(id)) continue;
-        const r = headRect(id, size.w, size.h);
+        let r = headRect(id, size.w, size.h);
         const face = (o: string) => {
             const b = rest.get(o)!;
             return { l: b.l, r: b.r, t: b.top, b: b.top + (b.foot - b.top) * 0.35 };
         };
-        const hard = r.t < topMin || r.l < 8 || r.r > W - 8 || (H > 0 && r.b > H) || ui.some((u) => meet(grow(u, 12), r));
+        // 离屏幕左右边 ≥ 12 就行（设计总监 12-25 第 5 轮：48 / 40 那条构图线是给纸片的，不是名字牌）
+        const hardOf = (q: Rect) => q.t < topMin || q.l < 12 || q.r > W - 12 || (H > 0 && q.b > H) || ui.some((u) => meet(grow(u, 12), q));
         // 压别人多少（px²）：脸最要紧，其次翻盖、别的名字牌；离别的 ≥ 8 不够只算轻的
         const cost = (q: Rect, me: string) => {
             let c = 0;
@@ -442,7 +446,15 @@ function planTags(tags: HTMLElement[]) {
             for (const pr of placed) c += 3 * area(pr, q) + 0.1 * area(pr, grow(q, 4));
             return c;
         };
-        const ch = hard ? Infinity : cost(r, id);
+        // 头顶那档左右挪着找空位（最多半个名字牌宽），挑压得最少的（设计总监 12-25 第 5 轮退路）
+        let ch = Infinity;
+        for (const k of [0, -0.25, 0.25, -0.5, 0.5]) {
+            const q = { ...r, l: r.l + k * size.w, r: r.r + k * size.w };
+            const c = hardOf(q) ? Infinity : cost(q, id);
+            if (c < ch - 1) [ch, r] = [c, q];
+            if (ch === 0) break;
+        }
+        headDx.set(id, r.l - headRect(id, size.w, size.h).l);
         if (ch > 0) {
             // 头顶不干净：和脚下比，压得少的那边（9a02c34 1024：头顶那档差几 px 选不了，退回脚下正好压在前排藏族小朋友的脸上）
             const f = footRect(id, size.w, size.h);
@@ -476,7 +488,7 @@ function tagAt(id: string, el: HTMLElement): { x: number; y: number; o?: number 
     }
     if (!now) return d.project(id, 0);
     const { h } = sizeOf(el);
-    const pos = (up: boolean) => (up ? { x: now.x, y: now.top - 6 - h - TAG_M } : d.project(id, 0));
+    const pos = (up: boolean) => (up ? { x: now.x + (headDx.get(id) ?? 0), y: now.top - 6 - h - TAG_M } : d.project(id, 0));
     const dt = performance.now() - plan.at;
     if (plan.from !== undefined && dt < TAG_FADE) {
         const p = pos(plan.from);

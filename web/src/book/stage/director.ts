@@ -113,6 +113,7 @@ export class StageDirector {
   /** 摆上这一页：instant 不演（往回跳到中间、replace） */
   async enter(sp: Spread, { instant = false } = {}) {
     const E = this.engine;
+    this.cur = sp;
     await this.loadFigures(sp.items ?? []);
     const want = new Map<string, PopItem>();
     for (const it of sp.items ?? []) if (it.id) want.set(it.id, it);
@@ -126,15 +127,21 @@ export class StageDirector {
     }
     const shotName = sp.place && this.scene.shots[sp.place] ? sp.place : this.scene.home;
     E.setShot(this.scene.shots[shotName], instant);
-    // 要孩子点 / 翻 / 数 / 找的纸片；翻盖和“一页 3 个以上要点的立牌”朝向对齐镜头（STYLE 13.10）
+    // 要孩子点 / 翻 / 数 / 找的纸片；带字的（翻盖、字卡、要点的字牌）和“一页 3 个以上要点的立牌”朝向对齐镜头（STYLE 13.10；
+    // 设计总监 12-25 第 5 轮：《文具的家》文具盒字卡不在一排翻盖里，没对齐，斜约 15°、字基线斜 19°，规范 ≤ 8°）
     this.targets = targetsOf(sp);
     const tapStands = (sp.items ?? []).filter((it) => it.kind === 'stand' && it.id && this.targets.has(it.id));
-    this.plane = new Set((sp.items ?? []).filter((it) => it.id && (it.kind === 'flap' || (tapStands.length >= 3 && tapStands.includes(it)))).map((it) => it.id!));
+    this.plane = new Set(
+      (sp.items ?? [])
+        .filter((it) => it.id && (it.kind === 'flap' || it.kind === 'sign' || (it.kind === 'panel' && this.targets.has(it.id)) || (tapStands.length >= 3 && tapStands.includes(it))))
+        .map((it) => it.id!),
+    );
     // 这一页的纸片先收进这一页的镜头（2026-12-25 用户发现：一上语文《我是中国人》“掀开红色的翻盖”，翻盖摆在镜头外看不见）
     // 一排 ≥ 2 张的翻盖（脚底前后差 ≤ 30）用上沿转轴：右转轴翻开往右伸出约 0.6 个宽，会压住同一排右边那张（设计总监 STYLE 13.10，12-25）
     const flaps = (sp.items ?? []).filter((it): it is PopItem & { kind: 'flap'; id: string } => it.kind === 'flap' && !!it.id && typeof it.y === 'number');
     this.topHinge = new Set(flaps.filter((a) => flaps.some((b) => b !== a && Math.abs((b.y as number) - (a.y as number)) <= 30)).map((a) => a.id));
     this.shot = this.scene.shots[shotName];
+    this.fitShift = 0;
     this.fit = this.fitFor(sp.items ?? [], this.shot);
     if (drop.length && !instant) await E.fall(drop.map((id) => E.byId.get(id)!).filter(Boolean));
     for (const id of drop) {
@@ -162,6 +169,7 @@ export class StageDirector {
       if (!this.opened) for (const p of E.pieces) if (p.shown) p.h.reset(1);
       this.opened = true;
       this.resetItems();
+      void this.recentre(sp);
       return;
     }
     // 留下的角色走到这一页的位置（藏着的直接挪过去），该藏的藏起来
@@ -182,7 +190,56 @@ export class StageDirector {
     const rising = this.opened ? fresh.map((id) => E.byId.get(id)!).filter((p) => p.shown) : E.pieces.filter((p) => p.shown);
     this.opened = true;
     await Promise.all([E.rise(rising), ...walks]);
+    await this.recentre(sp);
   }
+
+  /**
+   * 收过的页：纸片立好、镜头停好以后，用真镜头量一次这一页纸片（脚本写 x / y 的）合上时看得见的左右边，
+   * 整组平移到左右留边一样（只平移，不再缩）。设计总监 12-25 第 5 轮兜底第 1 条：第 2、3 页实测整排比 fitFor 的估计偏右约 0.05 个屏宽
+   * （原因还在查，见 fitPlan / T:fitpos），留边 194 / 100。后面“走到哪”的跨页坐标也加同一平移（fitShift）
+   */
+  private async recentre(sp: Spread) {
+    if (!this.fit || !this.shot) return;
+    const E = this.engine;
+    const t0 = performance.now();
+    while (!E.camSettled() && performance.now() - t0 < 2000) await new Promise((r) => requestAnimationFrame(r));
+    if (this.cur !== sp) return;
+    // 量看得见的；挪的时候连先藏着、后面才出来的一起挪
+    const all = [...this.placed].filter(([, pl]) => typeof pl.item.x === 'number' && typeof pl.item.y === 'number').map(([id]) => id);
+    const ids = all.filter((id) => this.shownNow(id));
+    let l = Infinity;
+    let r = -Infinity;
+    for (const id of ids) {
+      const b = E.box(id, false);
+      if (!b) continue;
+      l = Math.min(l, b.l);
+      r = Math.max(r, b.r);
+    }
+    const W = E.viewW;
+    if (!Number.isFinite(l) || !Number.isFinite(r)) return;
+    const dpx = (W - r - l) / 2;
+    if (import.meta.env.DEV) console.info('T:recentre', JSON.stringify({ l: Math.round(l), r: Math.round(W - r), dpx: Math.round(dpx) }));
+    if (Math.abs(dpx) < 8) return;
+    const view = E.shotView(this.shot);
+    const dn = (2 * dpx) / W;
+    this.fitShift += dn;
+    for (const id of all) {
+      const pl = this.placed.get(id)!;
+      pl.home = this.shiftW(pl.home, dn, view);
+      E.placeNow(id, ...pl.home);
+    }
+  }
+  /** 地面点往屏幕右边挪 dn（屏幕横向单位，同一远近线性） */
+  private shiftW([x, z]: [number, number], dn: number, view = this.engine.shotView(this.shot!)): [number, number] {
+    const [rx, rz] = view.right;
+    const k = view.ndcX(x + rx, z + rz) - view.ndcX(x, z);
+    if (!k) return [x, z];
+    const d = dn / k;
+    return [x + rx * d, z + rz * d];
+  }
+  private fitShift = 0;
+  /** 正在进的这一页（量回正时页已经换了就不动） */
+  private cur: Spread | null = null;
 
   /** 这一页用到的人物纸卡图先取来（取不到的退回成写名字的卡片） */
   private async loadFigures(items: PopItem[]) {
@@ -311,7 +368,9 @@ export class StageDirector {
   /** 跨页坐标 → 地面坐标，再按这一页的镜头收进画面 */
   private toW(p: [number, number]): [number, number] {
     const w = toWorld(this.scene, p);
-    return this.fit ? this.fit(w) : w;
+    if (!this.fit) return w;
+    const f = this.fit(w);
+    return this.fitShift && this.shot ? this.shiftW(f, this.fitShift) : f;
   }
   /**
    * 纸片收进镜头（2026-12-25）：故事脚本按 2D 图画书写跨页坐标（左页一排 x 100～530、右页一排 x 700～1100），

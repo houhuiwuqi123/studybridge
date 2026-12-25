@@ -899,6 +899,15 @@ export class StageEngine {
   get viewH() {
     return this.ch > 2 ? this.ch : Math.max(2, this.host.clientHeight);
   }
+  get viewW() {
+    return this.cw > 2 ? this.cw : Math.max(2, this.host.clientWidth);
+  }
+  /** 镜头停到这一页的镜头了吗（换页时慢慢移过去） */
+  camSettled() {
+    const c = this.cur;
+    const g = this.goal;
+    return c.target.distanceTo(g.target) < 0.02 && Math.abs(c.dist - g.dist) < 0.02 && Math.abs(c.pitch - g.pitch) < 0.05 && Math.abs(c.yaw - g.yaw) < 0.05;
+  }
   private resize() {
     if (this.disposed || !this.post) return;
     const w = Math.max(2, this.host.clientWidth);
