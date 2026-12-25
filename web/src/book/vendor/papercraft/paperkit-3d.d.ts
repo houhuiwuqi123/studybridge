@@ -19,6 +19,8 @@ export function printScale(): number;
 export interface Hinge {
   group: THREE.Group;
   pivot: THREE.Group;
+  /** 立好时的角度（studybridge） */
+  readonly rest: number;
   open: number;
   pending: boolean;
   sway: number;

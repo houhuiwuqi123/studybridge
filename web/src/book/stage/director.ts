@@ -239,6 +239,9 @@ export class StageDirector {
     this.engine.placeNow(id, ...this.toW(to));
   }
   /** 立着的纸片的画面位置（名字牌、气泡、找一找的字） */
+  standing(id: string) {
+    return this.engine.standing(id);
+  }
   project(id: string, k?: number) {
     return this.engine.project(id, k);
   }

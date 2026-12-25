@@ -318,6 +318,7 @@ export function hinge(child, { at = new THREE.Vector3(), yaw = 0, open = 1, size
   const s = spring || new FlapSpring({ p: open, size });
   const h = {
     group: yawG, pivot, spring: s, delay, wait: 0, pending: false, open, onStart: null,
+    rest, // studybridge: the standing angle, so a caller can measure a piece as if it were already up
     sway: 0, // extra angle about the SAME fold line (wind): set it every frame, e.g. windSway(t, x, z, { heroHeight })
     set(o, d = h.delay) { h.open = o; h.wait = d; h.pending = true; },
     /** Jump to p at rest, nothing pending (replays: reset(0) every hinge, then set(1, delay) again). */

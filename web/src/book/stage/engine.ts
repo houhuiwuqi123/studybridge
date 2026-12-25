@@ -716,12 +716,17 @@ export class StageEngine {
   openRect(id: string): { l: number; t: number; r: number; b: number } | null {
     const p = this.byId.get(id);
     if (!p || !p.open || !p.h.group.visible) return null;
-    // 按翻到最开的样子量（测试 12-25 35960df：刚点开时盖子才转了一点，框还小，名字牌就留在了脚下、随后被盖子压住）
+    // 按立好、翻到最开的样子量（测试 12-25 35960df：刚点开时盖子才转了一点，框还小，名字牌就留在了脚下、随后被盖子压住；
+    // 9a02c34：进页时纸片还平躺着，平躺的盖子翻开是朝天竖起来的一大块，挡住后排头顶那档）
+    const piv = p.h.pivot;
+    const rx = piv.rotation.x;
+    piv.rotation.x = p.h.rest;
     p.open(1);
-    p.node.updateWorldMatrix(true, true);
+    p.h.group.updateWorldMatrix(true, true);
     this._bb.setFromObject(p.node);
     p.open(p.openK);
-    p.node.updateWorldMatrix(true, true);
+    piv.rotation.x = rx;
+    p.h.group.updateWorldMatrix(true, true);
     if (this._bb.isEmpty()) return null;
     let l = Infinity;
     let t = Infinity;
@@ -739,6 +744,12 @@ export class StageEngine {
     return { l, t, r, b };
   }
   private _bb = new THREE.Box3();
+  /** 纸片立起来几成（0 平躺 ～ 1 立好）；看不见 / 没有返回 1。名字牌等全立好再选位置 */
+  standing(id: string) {
+    const p = this.byId.get(id);
+    if (!p || !p.h.group.visible) return 1;
+    return p.h.p;
+  }
   private _r = new THREE.Vector3();
   private _f = new THREE.Vector3();
   /** (x, z) 在不在某个镜头的画面里（margin 留边，y 按多高的东西算）：只在看得到的地方摆东西 */

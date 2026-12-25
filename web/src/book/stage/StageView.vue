@@ -230,6 +230,7 @@ let markEls: HTMLElement[] | null = null;
 watch(marks, () => (markEls = null), { flush: 'post' });
 type Rect = { l: number; t: number; r: number; b: number };
 const meet = (a: Rect, b: Rect) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+const area = (a: Rect, b: Rect) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
 type Box = { x: number; top: number; foot: number; hw: number; l: number; r: number };
 const boxRect = (b: Box): Rect => ({ l: b.x - b.hw, r: b.x + b.hw, t: b.top, b: b.foot });
 /** 字幕条、任务框、提问卡、顶上一排按钮（相对舞台）：0.5 秒读一次，不每帧读布局 */
@@ -350,7 +351,10 @@ let tagSig = '';
 let tagPend = '';
 let tagSigAt = 0;
 let tagCheckAt = 0;
+/** 从什么时候起有纸片还没立好（名字牌等它立好再选） */
+let standSince = 0;
 watch(cur, () => {
+    standSince = 0;
     tagPlan.clear();
     tagSig = tagPend = '';
 });
@@ -375,6 +379,12 @@ function planTags(tags: HTMLElement[]) {
             if (o) lids.set(it.id, o);
         }
     }
+    // 纸片还在立起来（进页、新出来的）：等立好再选（测试 12-25 9a02c34：进页时平躺着就选了，后排名字牌留在脚下压住翻盖上沿）；
+    // 最多等 1.5 秒（有纸片故意不立直也不卡住）。没选好之前名字牌不露出来（tagAt 透明），选好直接出在该在的地方
+    if ([...rest.keys()].some((id) => d.standing(id) < 0.97)) {
+        if (!standSince) standSince = t;
+        if (t - standSince < 1500) return;
+    } else standSince = 0;
     // 看得见的纸片和它们没跳时的脚底（8 px 一档）、翻开了哪几张：变了、稳住 0.3 秒再重选
     const sig = [...rest].map(([id, b]) => `${id}:${Math.round(b.x / 8)},${Math.round(b.foot / 8)}${lids.has(id) ? 'o' : ''}`).join('|');
     if (sig === tagSig) return;
@@ -423,20 +433,28 @@ function planTags(tags: HTMLElement[]) {
             const b = rest.get(o)!;
             return { l: b.l, r: b.r, t: b.top, b: b.top + (b.foot - b.top) * 0.35 };
         };
-        const bad =
-            r.t < topMin ||
-            r.l < 8 ||
-            r.r > W - 8 ||
-            (H > 0 && r.b > H) ||
-            ui.some((u) => meet(grow(u, 12), r)) ||
-            [...rest.keys()].some((o) => o !== id && meet(face(o), grow(r, 8))) ||
-            [...lids].some(([o, lr]) => o !== id && meet(lr, grow(r, 8))) ||
-            placed.some((p) => meet(p, grow(r, 4)));
-        if (bad) {
-            want.delete(id);
-            placed.push(footRect(id, size.w, size.h));
-            if (import.meta.env.DEV) console.warn('T:tag-stuck', JSON.stringify({ id }));
-        } else placed.push(r);
+        const hard = r.t < topMin || r.l < 8 || r.r > W - 8 || (H > 0 && r.b > H) || ui.some((u) => meet(grow(u, 12), r));
+        // 压别人多少（px²）：脸最要紧，其次翻盖、别的名字牌；离别的 ≥ 8 不够只算轻的
+        const cost = (q: Rect, me: string) => {
+            let c = 0;
+            for (const o of rest.keys()) if (o !== me) c += 10 * area(face(o), q) + 0.2 * area(face(o), grow(q, 8));
+            for (const [o, lr] of lids) if (o !== me) c += 3 * area(lr, q) + 0.1 * area(lr, grow(q, 8));
+            for (const pr of placed) c += 3 * area(pr, q) + 0.1 * area(pr, grow(q, 4));
+            return c;
+        };
+        const ch = hard ? Infinity : cost(r, id);
+        if (ch > 0) {
+            // 头顶不干净：和脚下比，压得少的那边（9a02c34 1024：头顶那档差几 px 选不了，退回脚下正好压在前排藏族小朋友的脸上）
+            const f = footRect(id, size.w, size.h);
+            const cf = cost(f, id);
+            if (cf <= ch) {
+                want.delete(id);
+                placed.push(f);
+                if (import.meta.env.DEV) console.warn('T:tag-stuck', JSON.stringify({ id, head: Math.round(ch), foot: Math.round(cf) }));
+                continue;
+            }
+        }
+        placed.push(r);
     }
     for (const { id } of info) {
         const up = want.has(id);
@@ -451,7 +469,12 @@ function tagAt(id: string, el: HTMLElement): { x: number; y: number; o?: number 
     if (!d) return null;
     const now = d.box(id);
     const plan = tagPlan.get(id);
-    if (!now || !plan) return d.project(id, 0);
+    if (!plan) {
+        // 还没选好位置（纸片在立起来）：先不露出来
+        const p = d.project(id, 0);
+        return p && { ...p, o: 0 };
+    }
+    if (!now) return d.project(id, 0);
     const { h } = sizeOf(el);
     const pos = (up: boolean) => (up ? { x: now.x, y: now.top - 6 - h - TAG_M } : d.project(id, 0));
     const dt = performance.now() - plan.at;
