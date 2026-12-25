@@ -416,11 +416,11 @@ export class StageDirector {
       push = b;
       if (import.meta.env.DEV) console.info('T:fit-push', JSON.stringify({ push: Math.round(push * 100) / 100 }));
     }
-    let lo = Infinity;
-    let hi = -Infinity;
     let low = false;
-    // ② 每张（推过以后）：中心 n、往左占 L、往右占 R（都是屏幕横向）
-    const spans: [number, number, number][] = [];
+    // ② 每张（推过以后）：中心 n、往左占 L、往右占 R（都是屏幕横向）；翻盖往画面外侧多出来的另记（outC + outK × |位置|）
+    const base: [number, number, number][] = [];
+    const outC: number[] = [];
+    const outK: number[] = [];
     const ids: string[] = [];
     const feet: number[] = [];
     for (const it of items) {
@@ -430,141 +430,162 @@ export class StageDirector {
       const n = view.ndcX(x, z);
       const [l, r] = this.reach(it);
       const k = per(x, z);
-      let L = k * l;
-      let R = k * r;
-      if (it.kind === 'flap') {
-        // 翻盖往画面外侧（离中线远的那边）多出来的，屏幕横向单位、按离中线远近（测试 12-25 两轮实测拟合）：
-        //   合上的牌子透视下比估的宽 ≈ 0.06 × |n|（|n| 0.72 处约 0.045）；
-        //   上沿转轴的盖子翻起来再多伸 ≈ 0.02 + 0.18 × |n|
-        let out = 0.06 * Math.abs(n);
-        if (it.id && this.topHinge.has(it.id)) out += 0.02 + 0.18 * Math.abs(n);
-        if (n < 0) L += out;
-        else R += out;
-      }
-      spans.push([n, L, R]);
+      base.push([n, k * l, k * r]);
+      // 翻盖往画面外侧（离中线远的那边）多出来的，屏幕横向单位、按离中线远近（测试 12-25 两轮实测拟合）：
+      //   合上的牌子透视下比估的宽 ≈ 0.06 × |n|；上沿转轴的盖子翻起来再多伸 ≈ 0.02 + 0.18 × |n|。
+      //   n 要用收进镜头以后的位置（测试 12-25 177b56a：按收之前的位置算，第 2 页平移 0.36、缩 0.84 后左边多留 0.12、右边少留 0.06，
+      //   估到 −0.88 判成放不下，整排白缩到 0.76），所以下面按收完的位置再算两遍
+      const top = it.kind === 'flap' && !!it.id && this.topHinge.has(it.id);
+      outC.push(top ? 0.02 : 0);
+      outK.push(it.kind === 'flap' ? 0.06 + (top ? 0.18 : 0) : 0);
       ids.push(it.id ?? '');
       feet.push(view.ndcY(x, z));
-      lo = Math.min(lo, n - L);
-      hi = Math.max(hi, n + R);
       if (view.ndcY(x, z) < -FIT_Y) low = true;
     }
+    const withOut = (pos: number[]): [number, number, number][] =>
+      base.map(([n, L, R], i) => {
+        if (!outK[i]) return [n, L, R];
+        const out = outC[i] + outK[i] * Math.abs(pos[i]);
+        return pos[i] < 0 ? [n, L + out, R] : [n, L, R + out];
+      });
     if (import.meta.env.DEV) {
       this.fitEst = {};
       this.fitPlan = {};
     }
-    this.fitScale = 1;
-    this.fitCrowded = false;
-    if (!Number.isFinite(lo) || (lo >= -FIT_X && hi <= FIT_X && !low && !push)) return null;
-    let map: ((n: number) => number) | undefined;
-    if (lo >= -FIT_X && hi <= FIT_X) map = (n) => n;
-    else if (hi - lo <= 2 * FIT_X) {
-      const s = lo < -FIT_X ? -FIT_X - lo : FIT_X - hi;
-      map = (n) => n + s;
-    } else {
-      // 整体放不下（设计总监 STYLE 13.10 的顺序）：
-      //   ① 整排一起缩：纸片大小和中心距同一个比例 s（≥ 0.8），纸片之间的关系不变；
-      //   ② 缩到 0.8 还放不下：大小停在 0.8，再挤中心距 f；含要点纸片的同一排相邻两张不许因此叠上（留 ≥ GAP）；
-      //   ③ 还放不下：照 ② 能挤多少挤多少，记 fitCrowded（开发服务器打 T:fit-crowded），由后端检查报出来改脚本。
-      // room(f, w)：中心距按 f、宽度按 w 时，能让每张都在 ±FIT_X 里的平移区间 [a, b]（a > b 就是放不下）
-      const room = (f: number, w: number) => {
-        let a = -Infinity;
-        let b = Infinity;
-        for (const [n, L, R] of spans) {
-          a = Math.max(a, -FIT_X + w * L - f * n);
-          b = Math.min(b, FIT_X - w * R - f * n);
-        }
-        return [a, b] as const;
-      };
-      const ok = (f: number, w: number) => {
-        const [a, b] = room(f, w);
-        return a <= b;
-      };
-      const S_MIN = 0.8;
-      const GAP = 0.02; // 约 12 CSS px（1180 宽）
-      let f = 1;
-      let w = 1;
-      if (ok(S_MIN, S_MIN)) {
-        let s0 = S_MIN;
-        let s1 = 1;
-        for (let i = 0; i < 16; i++) {
-          const s = (s0 + s1) / 2;
-          if (ok(s, s)) s0 = s;
-          else s1 = s;
-        }
-        f = w = s0;
+    // ③ 收：放得下就不动；放不下先整体平移、再整排缩、再收空当（spans 是含外侧留位的左右）
+    const solve = (spans: [number, number, number][], force: boolean): ((n: number) => number) | null => {
+      this.fitScale = 1;
+      this.fitCrowded = false;
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (const [n, L, R] of spans) {
+        lo = Math.min(lo, n - L);
+        hi = Math.max(hi, n + R);
+      }
+      if (!Number.isFinite(lo)) return null;
+      if (lo >= -FIT_X && hi <= FIT_X && !low && !push && !force) return null;
+      let map: ((n: number) => number) | undefined;
+      if (lo >= -FIT_X && hi <= FIT_X) map = (n) => n;
+      else if (hi - lo <= 2 * FIT_X) {
+        const s = lo < -FIT_X ? -FIT_X - lo : FIT_X - hi;
+        map = (n) => n + s;
       } else {
-        // ② 大小停在 0.8，先收空当：从左到右相邻两张之间的空当（边到边）超过“水位”的压到水位，
-        //    已经挨着 / 叠着的不动（一排挨着的人物不会被挤到一起，只收中间大片的空地；12-25《我是中国人》第 1 页：
-        //    左页一排六个小朋友、右页远处一张翻盖，整页按比例挤会把小朋友挤叠）。水位最低 GAP（约 12 px）
-        w = S_MIN;
-        const order = spans.map((_, i) => i).sort((i, j) => spans[i][0] - spans[j][0]);
-        const gaps = order.slice(1).map((j, k) => {
-          const i = order[k];
-          return spans[j][0] - w * spans[j][1] - (spans[i][0] + w * spans[i][2]);
-        });
-        const layout = (level: number) => {
-          const pos = new Array<number>(spans.length);
-          pos[order[0]] = spans[order[0]][0];
-          order.slice(1).forEach((j, k) => {
-            const i = order[k];
-            const g = gaps[k] > level ? level : gaps[k];
-            pos[j] = pos[i] + w * spans[i][2] + g + w * spans[j][1];
-          });
-          let l = Infinity;
-          let r = -Infinity;
-          spans.forEach(([, L, R], i) => {
-            l = Math.min(l, pos[i] - w * L);
-            r = Math.max(r, pos[i] + w * R);
-          });
-          return { pos, l, r };
+        // 整体放不下（设计总监 STYLE 13.10 的顺序）：
+        //   ① 整排一起缩：纸片大小和中心距同一个比例 s（≥ 0.8），纸片之间的关系不变；
+        //   ② 缩到 0.8 还放不下：大小停在 0.8，再挤中心距 f；含要点纸片的同一排相邻两张不许因此叠上（留 ≥ GAP）；
+        //   ③ 还放不下：照 ② 能挤多少挤多少，记 fitCrowded（开发服务器打 T:fit-crowded），由后端检查报出来改脚本。
+        // room(f, w)：中心距按 f、宽度按 w 时，能让每张都在 ±FIT_X 里的平移区间 [a, b]（a > b 就是放不下）
+        const room = (f: number, w: number) => {
+          let a = -Infinity;
+          let b = Infinity;
+          for (const [n, L, R] of spans) {
+            a = Math.max(a, -FIT_X + w * L - f * n);
+            b = Math.min(b, FIT_X - w * R - f * n);
+          }
+          return [a, b] as const;
         };
-        const top = Math.max(GAP, ...gaps);
-        let lay = layout(GAP);
-        if (lay.r - lay.l <= 2 * FIT_X) {
-          let l0 = GAP;
-          let l1 = top;
-          for (let i = 0; i < 20; i++) {
-            const m = (l0 + l1) / 2;
-            if (layout(m).r - layout(m).l <= 2 * FIT_X) l0 = m;
-            else l1 = m;
+        const ok = (f: number, w: number) => {
+          const [a, b] = room(f, w);
+          return a <= b;
+        };
+        const S_MIN = 0.8;
+        const GAP = 0.02; // 约 12 CSS px（1180 宽）
+        let f = 1;
+        let w = 1;
+        if (ok(S_MIN, S_MIN)) {
+          let s0 = S_MIN;
+          let s1 = 1;
+          for (let i = 0; i < 16; i++) {
+            const s = (s0 + s1) / 2;
+            if (ok(s, s)) s0 = s;
+            else s1 = s;
           }
-          lay = layout(l0);
-          const shift = -(lay.l + lay.r) / 2;
-          // 分段线性：每张的中心 n → 新位置；两张之间按比例插，两头外面平移（后面“走到哪”的跨页坐标也按这个换）
-          const knots = order.map((i) => [spans[i][0], lay.pos[i] + shift] as const);
-          this.fitScale = w;
-          map = (n) => {
-            if (n <= knots[0][0]) return n - knots[0][0] + knots[0][1];
-            for (let k = 1; k < knots.length; k++) {
-              const [n1, p1] = knots[k];
-              if (n <= n1) {
-                const [n0, p0] = knots[k - 1];
-                return n1 - n0 < 1e-6 ? p1 : p0 + ((n - n0) / (n1 - n0)) * (p1 - p0);
-              }
-            }
-            const [nl, pl] = knots[knots.length - 1];
-            return n - nl + pl;
-          };
+          f = w = s0;
         } else {
-          // ③ 空当都收到 GAP 还放不下：按比例挤中心距（会叠），记 fitCrowded，后端检查报出来改脚本
-          let f0 = 0;
-          let f1 = S_MIN;
-          for (let i = 0; i < 20; i++) {
-            const m = (f0 + f1) / 2;
-            if (ok(m, w)) f0 = m;
-            else f1 = m;
+          // ② 大小停在 0.8，先收空当：从左到右相邻两张之间的空当（边到边）超过“水位”的压到水位，
+          //    已经挨着 / 叠着的不动（一排挨着的人物不会被挤到一起，只收中间大片的空地；12-25《我是中国人》第 1 页：
+          //    左页一排六个小朋友、右页远处一张翻盖，整页按比例挤会把小朋友挤叠）。水位最低 GAP（约 12 px）
+          w = S_MIN;
+          const order = spans.map((_, i) => i).sort((i, j) => spans[i][0] - spans[j][0]);
+          const gaps = order.slice(1).map((j, k) => {
+            const i = order[k];
+            return spans[j][0] - w * spans[j][1] - (spans[i][0] + w * spans[i][2]);
+          });
+          const layout = (level: number) => {
+            const pos = new Array<number>(spans.length);
+            pos[order[0]] = spans[order[0]][0];
+            order.slice(1).forEach((j, k) => {
+              const i = order[k];
+              const g = gaps[k] > level ? level : gaps[k];
+              pos[j] = pos[i] + w * spans[i][2] + g + w * spans[j][1];
+            });
+            let l = Infinity;
+            let r = -Infinity;
+            spans.forEach(([, L, R], i) => {
+              l = Math.min(l, pos[i] - w * L);
+              r = Math.max(r, pos[i] + w * R);
+            });
+            return { pos, l, r };
+          };
+          const top = Math.max(GAP, ...gaps);
+          let lay = layout(GAP);
+          if (lay.r - lay.l <= 2 * FIT_X) {
+            let l0 = GAP;
+            let l1 = top;
+            for (let i = 0; i < 20; i++) {
+              const m = (l0 + l1) / 2;
+              if (layout(m).r - layout(m).l <= 2 * FIT_X) l0 = m;
+              else l1 = m;
+            }
+            lay = layout(l0);
+            const shift = -(lay.l + lay.r) / 2;
+            // 分段线性：每张的中心 n → 新位置；两张之间按比例插，两头外面平移（后面“走到哪”的跨页坐标也按这个换）
+            const knots = order.map((i) => [spans[i][0], lay.pos[i] + shift] as const);
+            this.fitScale = w;
+            map = (n) => {
+              if (n <= knots[0][0]) return n - knots[0][0] + knots[0][1];
+              for (let k = 1; k < knots.length; k++) {
+                const [n1, p1] = knots[k];
+                if (n <= n1) {
+                  const [n0, p0] = knots[k - 1];
+                  return n1 - n0 < 1e-6 ? p1 : p0 + ((n - n0) / (n1 - n0)) * (p1 - p0);
+                }
+              }
+              const [nl, pl] = knots[knots.length - 1];
+              return n - nl + pl;
+            };
+          } else {
+            // ③ 空当都收到 GAP 还放不下：按比例挤中心距（会叠），记 fitCrowded，后端检查报出来改脚本
+            let f0 = 0;
+            let f1 = S_MIN;
+            for (let i = 0; i < 20; i++) {
+              const m = (f0 + f1) / 2;
+              if (ok(m, w)) f0 = m;
+              else f1 = m;
+            }
+            f = f0;
+            this.fitCrowded = true;
+            if (import.meta.env.DEV) console.warn('T:fit-crowded', JSON.stringify({ f: Math.round(f * 100) / 100, ids }));
           }
-          f = f0;
-          this.fitCrowded = true;
-          if (import.meta.env.DEV) console.warn('T:fit-crowded', JSON.stringify({ f: Math.round(f * 100) / 100, ids }));
+        }
+        if (!map!) {
+          const [a, b] = room(f, w);
+          const s = a <= b ? (a + b) / 2 : 0;
+          this.fitScale = w;
+          map = (n) => f * n + s;
         }
       }
-      if (!map!) {
-        const [a, b] = room(f, w);
-        const s = a <= b ? (a + b) / 2 : 0;
-        this.fitScale = w;
-        map = (n) => f * n + s;
-      }
+      return map!;
+    };
+    // 第一遍按原位置算外侧留位；放得下就整页不动。放不下的按收完的位置重算留位再收，两遍就稳了
+    let spans = withOut(base.map(([n]) => n));
+    const first = solve(spans, false);
+    if (!first) return null;
+    let map: (n: number) => number = first;
+    for (let it = 0; it < 2; it++) {
+      const m: (n: number) => number = map;
+      spans = withOut(base.map(([n]) => m(n)));
+      map = solve(spans, true) ?? m;
     }
     // 开发服务器：每张估的左右边（屏幕横向 −1～1，收进镜头后），测试员拿去和真实的屏幕框比，核 reach 的 1.3 和 0.6
     if (import.meta.env.DEV) {
