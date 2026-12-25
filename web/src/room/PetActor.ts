@@ -903,8 +903,8 @@ export class PetActor {
     const g = this.gait;
     if (d < near) return false;
     // 从站着起步：从两脚并拢的那一刻开始迈
-    // 从站着起步：右脚正好开始迈（phase + 1 = 1.1），第一帧不会一下抬到半空（第 5 轮：一帧抬 0.027 H）
-    if (!this.wasWalking) g.phase = 0.1;
+    // 从站着起步：右脚正好开始迈（phase + 1 = SWING_FROM 1.05），第一帧不会一下抬到半空（第 5 轮：一帧抬 0.027 H）
+    if (!this.wasWalking) g.phase = 0.05;
     const want = Math.atan2(dx, dz);
     let diff = want - this.heading;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
@@ -959,7 +959,7 @@ export class PetActor {
     this.heading = this.heading + Math.sign(diff) * Math.min(Math.abs(diff), TURN_WALK * dt);
     const k = this.v / SPEED;
     const H = this.height * this.group.scale.x;
-    g.len = H * (0.22 + 0.06 * k);
+    g.len = H * (0.22 + 0.04 * k); // ≤ 0.26 H：后脚不拖（设计总监走路第 2 轮）；全速步频约 3.1
     g.phase += step / g.len;
     g.dx = dx / d;
     g.dz = dz / d;
