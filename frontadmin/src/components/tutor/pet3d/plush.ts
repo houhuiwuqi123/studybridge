@@ -330,6 +330,9 @@ export const OUTFIT_SLOT_OF: Record<string, Slot> = { bow: 'hat', cap: 'hat', fl
 // ---------------------------------------------------------------- 伙伴
 const damp = (cur: number, target: number, k: number, dt: number) => cur + (target - cur) * (1 - Math.exp(-k * dt));
 
+/** 新走法两脚横向收到原位的多少（样片第 1 轮量到横向约 0.12 H，要 ≤ 0.08 H） */
+const NARROW = 0.62;
+
 export class PlushPet {
   private renderer: THREE.WebGLRenderer | null = null;
   private scene = new THREE.Scene();
@@ -819,13 +822,16 @@ export class PlushPet {
             this.liftFrom[i].copy(off);
             this.swing[i] = true;
           }
-          // 落点：往前半步，并且以身体中心为准（原位在身体前面一点，顺着走的方向抵掉；设计总监 15.2 着地点离身体中心 ≤ 0.18 H）
-          const t = this._v3.copy(step).multiplyScalar(0.5);
+          // 落点：往前 0.45 步，并且以身体中心为准（原位在身体前面一点，顺着走的方向抵掉）；
+          // 两脚往里收到原来的 0.62（设计总监样片第 1 轮：脚在肚子底下走，横向 ≤ 0.08 H、往前 ≤ 0.15 H，合起来 ≤ 0.18 H）
+          const t = this._v3.copy(step).multiplyScalar(0.45);
           if (sl > 1e-6) t.addScaledVector(step, (-h.z * step.z) / (sl * sl));
+          t.x -= h.x * (1 - NARROW);
           const w = u - 1;
           const e = w * w * (3 - 2 * w);
           off.copy(this.liftFrom[i]).lerp(t, e);
-          this.footLift[i] = Math.sin(Math.PI * w) * (0.25 + 0.75 * g.k);
+          // 抬脚高 0.03～0.05 H（样片第 1 轮：原来 0.1 H，像踢）
+          this.footLift[i] = Math.sin(Math.PI * w) * (0.15 + 0.25 * g.k);
         }
       }
       // 脚尖朝走的方向（设计总监 c5：横着走、往里走时不能身子朝前脚也朝镜头）；最多转 108°，原地转身慢慢回正
@@ -838,7 +844,7 @@ export class PlushPet {
         const o = this.footOff[i];
         const d = o.length();
         o.multiplyScalar(Math.exp(-12 * dt));
-        this.footLift[i] = d > 0.02 ? Math.min(0.6, d * 1.6) : 0;
+        this.footLift[i] = d > 0.02 ? Math.min(0.4, d * 1.6) : 0;
         this.footYaw[i] = damp(this.footYaw[i], 0, 8, dt);
       }
     }
@@ -950,10 +956,12 @@ export class PlushPet {
       // 每步起伏一次：最低在脚刚着地，最高在两步中间
       // 0.05（inner 单位）≈ 0.014～0.025 H（测试 c5-r24：0.09 时量到 0.04～0.057 H，超了 15.2 的 0.015～0.03）
       rootY = 0.05 * k * (1 - Math.cos(2 * Math.PI * ph)) * 0.5;
-      // 身子朝着地的那只脚晃（±3～6°）
-      rootZ = 0.08 * (0.35 + 0.65 * k) * Math.sin(Math.PI * ph);
-      // 手和同侧脚反着摆：左脚在最前（phase 整偶数）时左手在最后
-      armLx = 0.55 * k * Math.cos(Math.PI * ph);
+      // 身子朝着地的那只脚晃 ±2～3.5°（样片第 1 轮：蛋形身子晃大了像站不稳；横滚 + 前倾 ≤ 7°，“活”靠脚和着地压扁）
+      rootZ = 0.06 * (0.4 + 0.6 * k) * Math.sin(Math.PI * ph);
+      // 着地那一下压扁一点（15.2：0.97～0.985）
+      squash -= 0.022 * k * Math.max(0, Math.cos(2 * Math.PI * ph)) ** 8;
+      // 手和同侧脚反着摆：左脚在最前（phase 整偶数）时左手在最后；猫头鹰翅膀短，±15°（摆大了像扑腾），别的 ±22°
+      armLx = (this.kind === 'owl' ? 0.26 : 0.38) * k * Math.cos(Math.PI * ph);
       armRx = -armLx;
       tail += Math.sin(Math.PI * ph) * 0.3 * k;
       // 原地转身头先转（设计总监 c5：领先 10～20°；头的平滑本来就慢身体约 100 ms，目标先给到前面）
