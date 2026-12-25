@@ -31,7 +31,7 @@ export interface PetPose {
    * phase 走了几步（整数 = 一只脚刚着地）；dx / dz 世界里往哪走（单位向量，原地转身为 0）；len 一步多长（世界单位）；k 现在多快（0～1，摆幅跟着变）。
    * 着地的脚按这一步走过的距离往后挪，正好抵消身体往前，在地上不滑（设计总监 STYLE 15）
    */
-  gait?: { phase: number; dx: number; dz: number; len: number; k: number };
+  gait?: { phase: number; dx: number; dz: number; len: number; k: number; turn?: number };
 }
 
 interface Spec {
@@ -769,6 +769,7 @@ export class PlushPet {
   /** 两只脚相对原位的偏移（inner 里的单位）和抬多高：走路时按步子算，停下来慢慢并拢 */
   private footOff = [new THREE.Vector3(), new THREE.Vector3()];
   private footLift = [0, 0];
+  private footYaw = [0, 0];
   private footHome: THREE.Vector3[] | null = null;
   private _v1 = new THREE.Vector3();
   private _v2 = new THREE.Vector3();
@@ -798,6 +799,9 @@ export class PlushPet {
         this.footOff[i].copy(step).multiplyScalar(sx);
         this.footLift[i] = lift;
       }
+      // 脚尖朝走的方向（设计总监 c5：横着走、往里走时不能身子朝前脚也朝镜头）；最多转 108°，原地转身慢慢回正
+      const yaw = step.lengthSq() > 1e-6 ? THREE.MathUtils.clamp(Math.atan2(step.x, step.z), -Math.PI * 0.6, Math.PI * 0.6) : 0;
+      for (let i = 0; i < 2; i++) this.footYaw[i] = damp(this.footYaw[i], yaw, 10, dt);
     } else {
       // 停下来：离得远的那只脚抬一下收回来（并脚），不在地上拖
       for (let i = 0; i < 2; i++) {
@@ -805,11 +809,13 @@ export class PlushPet {
         const d = o.length();
         o.multiplyScalar(Math.exp(-12 * dt));
         this.footLift[i] = d > 0.02 ? Math.min(0.6, d * 1.6) : 0;
+        this.footYaw[i] = damp(this.footYaw[i], 0, 8, dt);
       }
     }
     for (let i = 0; i < 2; i++) {
       const f = feet[i];
       const h = this.footHome[i];
+      f.rotation.y = this.footYaw[i];
       if (!g && this.footOff[i].lengthSq() < 1e-6 && !this.footLift[i]) {
         f.position.x = h.x;
         f.position.z = h.z;
@@ -919,6 +925,8 @@ export class PlushPet {
       armLx = 0.55 * k * Math.cos(Math.PI * ph);
       armRx = -armLx;
       tail += Math.sin(Math.PI * ph) * 0.3 * k;
+      // 原地转身头先转（设计总监 c5：领先 10～20°；头的平滑本来就慢身体约 100 ms，目标先给到前面）
+      if (g.turn) headY += THREE.MathUtils.clamp(g.turn * 0.6, -0.3, 0.3);
     } else if (p.walking) {
       const w = t * 11;
       facing = p.noTurn ? 0 : p.dir === 'right' ? 0.75 : -0.75;

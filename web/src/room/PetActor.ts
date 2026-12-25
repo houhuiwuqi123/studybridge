@@ -85,7 +85,7 @@ export class PetActor {
   private readonly newWalk = playOn();
   private v = 0;
   private wasWalking = false;
-  private gait = { phase: 0.5, dx: 0, dz: 0, len: 0.5, k: 0 };
+  private gait = { phase: 0.5, dx: 0, dz: 0, len: 0.5, k: 0, turn: 0 };
   private kind: string;
   private outfitOn = false;
   /** 手里的小道具（吃东西时抱在怀里） */
@@ -795,6 +795,7 @@ export class PetActor {
     });
     // 插画在用时毛绒模型藏着，不用每帧算它的动作（省 CPU）
     if (!this.art?.ready) this.pet.tick(dt);
+    if (this.dots) this.placeDots();
     if (this.card) this.poseCard(dt, walking);
     if (this.cardShadow) this.cardShadow.position.y = -this.lift + 0.012;
     // 往屏幕哪边走：这一帧挪的方向和屏幕水平方向点乘（差一点点不换，免得来回跳）
@@ -881,6 +882,7 @@ export class PetActor {
       g.phase += da / (Math.PI / 3.5);
       g.dx = g.dz = 0;
       g.k = 0.45;
+      g.turn = diff;
       return true;
     }
     const vMax = Math.min(SPEED, Math.sqrt(2 * DEC * Math.max(0, stopAt - near * 0.5)));
@@ -898,7 +900,35 @@ export class PetActor {
     g.dx = dx / d;
     g.dz = dz / d;
     g.k = k;
+    g.turn = 0;
     return true;
+  }
+  /** 只给测试用：每只脚的着地点画个小点（着地实心、抬起空心；设计总监 c5：不打滑的话实心点一步里不动） */
+  testDots(on: boolean) {
+    if (!on) {
+      for (const m of this.dots ?? []) m.removeFromParent();
+      this.dots = null;
+      return;
+    }
+    if (this.dots) return;
+    const mat = new THREE.MeshBasicMaterial({ color: 0xff2d55, depthTest: false, transparent: true, side: THREE.DoubleSide });
+    this.dotGeo = [new THREE.CircleGeometry(0.06, 16), new THREE.RingGeometry(0.045, 0.065, 16)];
+    this.dots = [0, 1].map(() => {
+      const m = new THREE.Mesh(this.dotGeo![0], mat);
+      m.rotation.x = -Math.PI / 2;
+      m.renderOrder = 999;
+      this.group.parent?.add(m);
+      return m;
+    });
+  }
+  private dots: THREE.Mesh[] | null = null;
+  private dotGeo: THREE.BufferGeometry[] | null = null;
+  private placeDots() {
+    const f = this.pet.feet();
+    this.dots!.forEach((m, i) => {
+      m.geometry = this.dotGeo![f[i].down ? 0 : 1];
+      m.position.set(f[i].at.x, this.floorY + 0.012, f[i].at.z);
+    });
   }
   /** 只给测试用：两只脚在世界里的位置、着没着地、现在多快、走了几步（测试员 12-26 方案第 2 节量打滑） */
   feet() {

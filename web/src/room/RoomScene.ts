@@ -1299,7 +1299,7 @@ export class RoomScene {
     let T = this.look;
     // 测试拍走路小片：镜头跟着助手、拉近（testZoom）
     if (this.testZoomK && this.pet) {
-      const w = this.pet.where();
+      const w = this.testZoomAt ?? this.pet.where();
       T = this._zoomT.set(w.x, this.look.y, w.z);
     }
     this.camera.position.set(T.x + Math.sin(this.yaw) * Math.cos(pitch) * r, T.y + Math.sin(pitch) * r, T.z + Math.cos(this.yaw) * Math.cos(pitch) * r);
@@ -1309,10 +1309,15 @@ export class RoomScene {
     this.camera.updateProjectionMatrix();
   }
   private testZoomK = 0;
+  private testZoomAt: { x: number; z: number } | null = null;
   private _zoomT = new THREE.Vector3();
-  /** 测试用（逐帧拍走路小片，测试员 c5-r20）：镜头对着助手、放大 k 倍跟着走；null 恢复 */
-  testZoom(k: number | null) {
+  /**
+   * 测试用（逐帧拍走路小片）：放大 k 倍；给了 (x, z) 镜头固定对着那里（设计总监 c5：跟着走地面会动，看不出脚滑不滑），
+   * 不给就跟着助手；null 恢复
+   */
+  testZoom(k: number | null, x?: number, z?: number) {
     this.testZoomK = k ?? 0;
+    this.testZoomAt = k && typeof x === 'number' && typeof z === 'number' ? { x, z } : null;
     this.markShadow();
   }
 
