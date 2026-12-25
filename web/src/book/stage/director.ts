@@ -202,7 +202,8 @@ export class StageDirector {
   private async recentre(sp: Spread) {
     const E = this.engine;
     const t0 = performance.now();
-    while (!E.camSettled() && performance.now() - t0 < 2000) await new Promise((r) => requestAnimationFrame(r));
+    // 名字牌要按停好的真镜头摆：等镜头停好（云端一秒几帧、镜头移过去要好几秒，最多等 10 秒）；回正本身按目标镜头量，不靠这个
+    while (!E.camSettled() && performance.now() - t0 < 10000) await new Promise((r) => requestAnimationFrame(r));
     if (this.cur !== sp) return;
     try {
       this.recentreNow();
@@ -221,18 +222,15 @@ export class StageDirector {
     // 量看得见的；挪的时候连先藏着、后面才出来的一起挪
     const all = [...this.placed].filter(([, pl]) => typeof pl.item.x === 'number' && typeof pl.item.y === 'number').map(([id]) => id);
     const ids = all.filter((id) => this.shownNow(id));
-    let l = Infinity;
-    let r = -Infinity;
-    for (const id of ids) {
-      const b = E.box(id, false);
-      if (!b) continue;
-      l = Math.min(l, b.l);
-      r = Math.max(r, b.r);
-    }
+    // 按这一页镜头停好时量（不用真镜头：镜头可能还在移）
+    const ext = E.extentIn(ids, this.shot);
+    if (!ext) return;
     const W = E.viewW;
-    if (!Number.isFinite(l) || !Number.isFinite(r)) return;
-    const dpx = (W - r - l) / 2;
-    if (import.meta.env.DEV) console.warn('T:recentre', JSON.stringify({ l: Math.round(l), r: Math.round(W - r), dpx: Math.round(dpx) }));
+    const want = (W - ext.r - ext.l) / 2;
+    // 最多挪 8% 屏宽：估计和实测差的本来只有 0.05 屏宽左右，量到挪更多的多半是量错了，宁可不挪
+    const cap = W * 0.08;
+    const dpx = Math.max(-cap, Math.min(cap, want));
+    if (import.meta.env.DEV) console.warn('T:recentre', JSON.stringify({ l: Math.round(ext.l), r: Math.round(W - ext.r), want: Math.round(want), dpx: Math.round(dpx), n: ids.length }));
     if (Math.abs(dpx) < 8) return;
     const view = E.shotView(this.shot);
     const dn = (2 * dpx) / W;

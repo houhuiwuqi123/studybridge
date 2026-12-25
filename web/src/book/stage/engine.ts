@@ -813,6 +813,30 @@ export class StageEngine {
     };
   }
   private fitCam: THREE.PerspectiveCamera | null = null;
+  /**
+   * 这些纸片现在的样子（立着、合着）按镜头 s 停好时在画面上的左右边（CSS px）。director 量回正用：
+   * 不用真镜头——换页时镜头慢慢移过去，云端一秒才几帧，移过去要好几秒（测试 12-25 4d42382：1024 第 2 页按还没移到的镜头量，整排推出画 265 px）
+   */
+  extentIn(ids: string[], s: Shot): { l: number; r: number } | null {
+    this.shotView(s);
+    const cam = this.fitCam!;
+    let l = Infinity;
+    let r = -Infinity;
+    for (const id of ids) {
+      const p = this.byId.get(id);
+      if (!p || !p.h.group.visible) continue;
+      p.h.group.updateWorldMatrix(true, true);
+      this._bb.setFromObject(p.node);
+      if (this._bb.isEmpty()) continue;
+      for (let i = 0; i < 8; i++) {
+        this.v.set(i & 1 ? this._bb.max.x : this._bb.min.x, i & 2 ? this._bb.max.y : this._bb.min.y, i & 4 ? this._bb.max.z : this._bb.min.z).project(cam);
+        const sx = ((this.v.x + 1) / 2) * this.viewW;
+        l = Math.min(l, sx);
+        r = Math.max(r, sx);
+      }
+    }
+    return Number.isFinite(l) && Number.isFinite(r) ? { l, r } : null;
+  }
   private goalPos() {
     const { target: t, dist, pitch, yaw } = this.goal;
     const y = yaw * DEG;

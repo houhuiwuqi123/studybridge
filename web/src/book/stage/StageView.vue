@@ -384,10 +384,10 @@ function planTags(tags: HTMLElement[]) {
     }
     // 纸片还在立起来（进页、新出来的）：等立好再选（测试 12-25 9a02c34：进页时平躺着就选了，后排名字牌留在脚下压住翻盖上沿）；
     // 最多等 1.5 秒（有纸片故意不立直也不卡住）。没选好之前名字牌不露出来（tagAt 透明），选好直接出在该在的地方
-    // 还要等这一页摆好（镜头停好、回正完，director.layoutReady）；一共最多等 4 秒
+    // 还要等这一页摆好（镜头停好、回正完，director.layoutReady）；最多等 10 秒（iPad 上镜头约 1.5 秒停好；云端截图一秒几帧要更久）
     if (!d.layoutReady || [...rest.keys()].some((id) => d.standing(id) < 0.97)) {
         if (!standSince) standSince = t;
-        if (t - standSince < 4000) return;
+        if (t - standSince < 10000) return;
     } else standSince = 0;
     // 看得见的纸片和它们没跳时的脚底（8 px 一档）、翻开了哪几张：变了、稳住 0.3 秒再重选
     const sig = [...rest].map(([id, b]) => `${id}:${Math.round(b.x / 8)},${Math.round(b.foot / 8)}${lids.has(id) ? 'o' : ''}`).join('|');
