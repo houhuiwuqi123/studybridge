@@ -384,10 +384,18 @@ function planTags(tags: HTMLElement[]) {
     }
     // 纸片还在立起来（进页、新出来的）：等立好再选（测试 12-25 9a02c34：进页时平躺着就选了，后排名字牌留在脚下压住翻盖上沿）；
     // 最多等 1.5 秒（有纸片故意不立直也不卡住）。没选好之前名字牌不露出来（tagAt 透明），选好直接出在该在的地方
-    // 还要等这一页摆好（镜头停好、回正完，director.layoutReady）；最多等 10 秒（iPad 上镜头约 1.5 秒停好；云端截图一秒几帧要更久）
-    if (!d.layoutReady || [...rest.keys()].some((id) => d.standing(id) < 0.97)) {
+    // 这一页还没摆好（纸片在立、镜头在移、还没回正，director.layoutReady；director 保证 10 秒内摆好）：名字牌都收起来、计划清掉，
+    // 摆好了从头选（测试 12-25 912c887：等到超时就选了，第 4 页小星先出在脚下压着 f11；第 1 页重进同一页时旧计划还在、没等摆好就露出来）
+    if (!d.layoutReady) {
+        if (tagPlan.size) tagPlan.clear();
+        tagSig = tagPend = '';
+        standSince = 0;
+        return;
+    }
+    // 纸片还在立起来（摆好以后新出来的）：等立好再选，最多 1.5 秒
+    if ([...rest.keys()].some((id) => d.standing(id) < 0.97)) {
         if (!standSince) standSince = t;
-        if (t - standSince < 10000) return;
+        if (t - standSince < 1500) return;
     } else standSince = 0;
     // 看得见的纸片和它们没跳时的脚底（8 px 一档）、翻开了哪几张：变了、稳住 0.3 秒再重选
     const sig = [...rest].map(([id, b]) => `${id}:${Math.round(b.x / 8)},${Math.round(b.foot / 8)}${lids.has(id) ? 'o' : ''}`).join('|');
