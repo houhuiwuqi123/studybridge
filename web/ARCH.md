@@ -433,3 +433,16 @@
       - ② 给纸偶孩子、人物卡做“同一张图、同样参数”的画布缓存：只缓存画布，**不共享 texture / material**，因为 `engine.remove` 会 dispose 它们，见第 7 节 12-23。
       - 不建议改 paperkit 的画法本身。
   - **学到的**：(1) three 的贴图是**第一次被画的时候**才上传的，藏着的东西就会把上传拖到它露出来那一刻。要提前，就用 `renderer.initTexture`，或者趁预编时真画一次。(2) 云端无头 Chrome 的 2D 画布跑在 SwiftShader 上，`getImageData` 读回要和 WebGL 抢同一个 GPU 进程，耗时会随页面大小变，**不能按比例推到 iPad**；要判断是不是这个原因，用 `willReadFrequently: true` 做对照。
+- 2026-12-25（候选 5 技术关，拟定号 3659b64，范围 adda42b..3659b64 的 web/src、frontadmin/src、backend、voice；读代码判断，本机 CPU 77% 没跑构建，web/dist 是 12-24 的旧包没法 grep）：**不挡**。核对 / 今天我学会了这一批、开门 (c) 以前评过；上次的 [中]（draftStoryLearned 超时）已改成 270 s。
+  - **新走法关着时，老路径不变（读代码确认）**
+    - 孩子端 `PetActor`：`newWalk = playOn()` 默认 false，走 `stepTo`，`gait` 传 undefined；多出来的只有 `this.v = 0`、`wasWalking` 两次赋值。`placeDots` 只在 `testDots(true)` 之后才跑。
+    - `plush.placeFeet(null)`（后台和孩子端每帧都跑）：footOff 一直是 0、footLift 0、footYaw 从 0 往 0 收，走到 `continue` 分支，只把脚的 x / z 写回原位、rotation.y 写 0。老代码没有别处改脚的 x / z / rotation.y（脚的位置只在建模时 `g.position.set(side*0.44, 0, 0.2)` 设一次，换形象重建也是同一个值），所以画面逐位不变；每帧多 2 只脚 × 几次赋值，量不出来。footHome 第一次调用时取，和建模值一样。
+    - 开着（?play=1）时每帧多一次 `inner.updateWorldMatrix(true,false)` + 一次矩阵求逆 + `stopDist` 按路线点数循环（直线路线几个点），都是零分配（复用 _v1 / _v2 / _inv），估计 < 0.05 ms（猜测）。给孩子开之前请测试员用 `__roomRun` 比一次开 / 关的 JS 帧 p95。
+    - `RoomScene.placeCamera`：testZoomK 为 0 时 `zoomBase * (0 || 1)`，和原来一样。
+  - **开发钩子**：`__roomPause / Step / Resume` 和 devRun 的动态 import 都在 `import.meta.env.DEV` 块里，生产包不会有。`T:enter-step` 的 `mark` 是 `DEV && console.warn(...)`，生产短路，JSON 不算。`PetActor.testDots / feet`、`PlushPet.feet`、`RoomScene.testZoom` 是公开方法，生产里留着当死代码（约 1～2 KB，猜测），只有 `__room`（DEV 才挂）能调到，不调就不建材质、不分配。`trial.ts` 的 `?play=1` 是产品开关不是钩子，生产里本来就要能开。
+  - **回正提前（RECENTRE_MOVE = true，prefit）**：进页时同步做一次，`extentIn(ids, shot, at)` 临时把纸片摆到目标位置、立好、合上量完马上摆回去，中间不画（同一段同步代码里）；`open(k)` 只改转轴角度。每页 ≤ 30 件 × traverseVisible + 8 次投影，boundingBox 每个几何体只算一次，iPad 估计 < 1 ms（猜测）。走路的在 prefit 之后才 `walkTo(pl.home)`，走到挪好的位置，顺序对。`layoutReady` 只在 `cur === sp` 时置真，换页打断不会把下一页的标记提前打开。
+  - **光圈按底边宽（15d550d）**：`baseHalfWidth` 只在 `focus` 建光圈时算一次，存在 ringHW，删光圈时一起删；每帧只多查一次 Map。光圈没有上限（宽翻盖的圈会很大），一个透明面片的填充量，对性能无所谓；大小归设计总监看。
+  - **后台只看不改（b41a3d6）**：前端按 `cosyReady` 藏按钮，后端 save / draft 也拦。`CosyReady` 有 30 s 缓存，没缓存时最多探 2 s（持锁），只有后台点才触发，不碍事。用 `r.Context()` 探测、请求被取消会把 false 缓存 30 s，是 12-25 已记的低项，可以等。
+  - **核对：选项要有字（77416eb）**：`hasWords` 逐字符判断，纯 CPU，O(选项长度)，没有新依赖、新表。
+  - **没量到**：生产包实际内容（候选 5 低优先级构建时请顺手 grep：`__roomPause`、`__roomStep`、`roomRun`、`T:enter-step`、`frameProf`、`__room` 应为 0；`testDots`、`testZoom` 会在，是死代码）；frontadmin 这次没跑 vue-tsc（`damp` 在 plush.ts 第 331 行，类型上看不出问题）；新走法开着的帧耗时。
+  - **学到的**：(1) 每帧都跑的新函数，“关着时”要逐条确认写回的值和老代码一模一样（这次是脚的 x / z / rotation.y 老代码从不改，写回原位等于没写），而不是只看“有没有 if 包住”。(2) 量完要“摆回去”的临时改姿势（extentIn、baseHalfWidth）只要在同一段同步代码里完成，就不会被画出来；一旦中间有 await 就会闪。
