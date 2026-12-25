@@ -495,7 +495,7 @@ export class StageDirector {
         map = (n) => f * n + s;
       }
     }
-    // 开发服务器：每张估的左右边（屏幕横向 −1～1，收进镜头后），测试员拿去和真实的屏幕框比，核 reach 的 1.3 和 0.55
+    // 开发服务器：每张估的左右边（屏幕横向 −1～1，收进镜头后），测试员拿去和真实的屏幕框比，核 reach 的 1.3 和 0.6
     if (import.meta.env.DEV) {
       this.fitEst = {};
       spans.forEach(([n, L, R], i) => {
@@ -531,7 +531,7 @@ export class StageDirector {
   /**
    * 纸片往左、往右各占多宽（地面单位），fitFor 用。按画出来的真实大小（和 make 同一算法）再乘 1.3：
    * 纸片斜着朝镜头、带厚度，屏幕上比正面宽（测试 12-25：翻盖 w 120 算 3 单位，画出来的框 318 px，右边出画 11 px）。
-   * 翻盖的盖子装在右边、翻开转 2.0 弧度，往右多伸出约 0.55 个宽（测试 12-25 七张实测，越靠右越宽，贴画边约 0.56）：右边按翻开后算（翻开了也要整张在画里）
+   * 翻盖的盖子装在右边、翻开转 2.0 弧度，往右多伸出约 0.6 个宽（测试 12-25 实测：0.55 还少 7～11%）：右边按翻开后算（翻开了也要整张在画里）
    */
   private reach(it: PopItem): [number, number] {
     const M = 1.3;
@@ -540,7 +540,7 @@ export class StageDirector {
       const w = h * Math.max(0.7, Math.min(1.6, it.w / it.h));
       // 上沿转轴的（一排的）翻开不往右伸；盖子朝镜头斜着立在上面、透视下往画面外侧多出的那点在 fitFor 里按位置加（lidOut）
       if (it.id && this.topHinge.has(it.id)) return [(w / 2) * M, (w / 2) * M];
-      return [(w / 2) * M, (w / 2 + w * 0.55) * M];
+      return [(w / 2) * M, (w / 2 + w * 0.6) * M];
     }
     const half = (this.worldW('w' in it && typeof it.w === 'number' ? it.w : 60) / 2) * M;
     return [half, half];

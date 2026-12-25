@@ -60,10 +60,11 @@ export function offviewSampleLesson(): PopLesson | null {
           { id: 'xiaoming', kind: 'stand', asset: 'kid.xiaoming', label: '小明', w: 60, at: '餐桌旁', dx: -2.8, dz: -3.4 },
           { id: 'xiaohong', kind: 'stand', asset: 'kid.xiaohong', label: '小红', w: 60, at: '餐桌旁', dx: 0, dz: -3.4 },
           { id: 'xiaoxing', kind: 'stand', asset: 'kid.xiaoxing', label: '小星', w: 60, at: '餐桌旁', dx: 2.8, dz: -3.4 },
-          { id: 'box', kind: 'stand', asset: 'emoji:🖍️', label: '文具盒', w: 50, x: 310, y: 560 },
-          { id: 'k1', kind: 'flap', x: 148, y: 530, w: 150, h: 110, cover: '用完', color: '#e0775a', under: { t: 'text', text: '放回家' } },
-          { id: 'k2', kind: 'flap', x: 310, y: 530, w: 150, h: 110, cover: '睡前', color: '#6aa36f', under: { t: 'text', text: '收拾好' } },
-          { id: 'k3', kind: 'flap', x: 472, y: 530, w: 150, h: 110, cover: '掉了', color: '#5b8fc9', under: { t: 'text', text: '捡起来' } },
+          // 12-25 跟着《文具的家》新摆法：文具盒 👝 放到一排翻盖右边（原来在中间那张正前方、画成蜡笔）
+          { id: 'box', kind: 'stand', asset: 'emoji:👝', label: '文具盒', w: 50, x: 560, y: 560 },
+          { id: 'k1', kind: 'flap', x: 150, y: 530, w: 130, h: 110, cover: '用完', color: '#e0775a', under: { t: 'text', text: '放回家' } },
+          { id: 'k2', kind: 'flap', x: 290, y: 530, w: 130, h: 110, cover: '睡前', color: '#6aa36f', under: { t: 'text', text: '收拾好' } },
+          { id: 'k3', kind: 'flap', x: 430, y: 530, w: 130, h: 110, cover: '掉了', color: '#5b8fc9', under: { t: 'text', text: '捡起来' } },
         ],
         steps: [
           { say: '掀开第一张。', task: { type: 'open', id: 'k1', hint: '掀开第一张' } },
