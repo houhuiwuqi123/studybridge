@@ -364,20 +364,24 @@ export class StageDirector {
       const [x0, z0] = toWorld(this.scene, [it.x, it.y]);
       const [x, z] = [x0 + fx * push, z0 + fz * push];
       const n = view.ndcX(x, z);
-      let [l, r] = this.reach(it);
-      // 上沿转轴的翻盖翻开后，盖子透视下往画面外侧（离中线远的那边）多伸，越靠边越多：
-      // 离中线 0.7 以上约 0.3 个宽（测试 12-25：最左 / 最右那张各约 70 px）
-      if (it.kind === 'flap' && it.id && this.topHinge.has(it.id)) {
-        const out = l * (0.6 / 1.3) * Math.min(1, Math.abs(n) / 0.7);
-        if (n < 0) l += out;
-        else r += out;
-      }
+      const [l, r] = this.reach(it);
       const k = per(x, z);
-      spans.push([n, k * l, k * r]);
+      let L = k * l;
+      let R = k * r;
+      if (it.kind === 'flap') {
+        // 翻盖往画面外侧（离中线远的那边）多出来的，屏幕横向单位、按离中线远近（测试 12-25 两轮实测拟合）：
+        //   合上的牌子透视下比估的宽 ≈ 0.06 × |n|（|n| 0.72 处约 0.045）；
+        //   上沿转轴的盖子翻起来再多伸 ≈ 0.02 + 0.18 × |n|
+        let out = 0.06 * Math.abs(n);
+        if (it.id && this.topHinge.has(it.id)) out += 0.02 + 0.18 * Math.abs(n);
+        if (n < 0) L += out;
+        else R += out;
+      }
+      spans.push([n, L, R]);
       ids.push(it.id ?? '');
       feet.push(view.ndcY(x, z));
-      lo = Math.min(lo, n - k * l);
-      hi = Math.max(hi, n + k * r);
+      lo = Math.min(lo, n - L);
+      hi = Math.max(hi, n + R);
       if (view.ndcY(x, z) < -FIT_Y) low = true;
     }
     if (import.meta.env.DEV) this.fitEst = {};

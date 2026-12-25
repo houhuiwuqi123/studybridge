@@ -361,6 +361,8 @@ export class RoomScene {
     }, ms);
   }
   private warmTimer = 0;
+  /** 上次暖完以后看到的程序数 */
+  private progN = 0;
   private progBefore: Set<string> | null = null;
   private progNames() {
     // 整条 cacheKey 比（测试 12-25：截到前 120 个字比，新程序只在后面不一样，全被当成旧的，列出来是空的）
@@ -1348,6 +1350,15 @@ export class RoomScene {
       if (!this.warmed) {
         this.warmed = true;
         this.warmSoon(0);
+      } else {
+        // 程序数变了（贴图晚到换了 define、新加的东西）就再暖一遍：屋外画出来的是 0 盏点光源的版本，
+        // 开门要的 2 盏版本没编（测试 12-25 35960df：warm 后开门还新编 3 个，只差点光源盏数）。
+        // 暖完那遍会再加几个，下一帧再触发一次，什么也不缺就不会再变
+        const n = this.renderer.info.programs?.length ?? 0;
+        if (n !== this.progN) {
+          this.progN = n;
+          this.warmSoon(500);
+        }
       }
       if (D) {
         m = prof.lap('render', m);

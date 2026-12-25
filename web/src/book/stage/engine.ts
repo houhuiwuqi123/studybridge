@@ -708,13 +708,18 @@ export class StageEngine {
     return { x, top, foot, hw, l, r };
   }
   /**
-   * 翻开着的翻盖现在整个在画面上占的框（CSS px，连翻起来的盖子）；没翻开 / 看不见返回 null。
+   * 翻开着（或正在翻开）的翻盖翻到最开时整个在画面上占的框（CSS px，连翻起来的盖子）；没翻开 / 看不见返回 null。
    * 名字牌躲翻开的盖子用（测试 12-25：上沿转轴的盖子翻起来垫在后排“小明”名字牌底下）
    */
   openRect(id: string): { l: number; t: number; r: number; b: number } | null {
     const p = this.byId.get(id);
     if (!p || !p.open || p.openGoal < 0.5 || !p.h.group.visible) return null;
+    // 按翻到最开的样子量（测试 12-25 35960df：刚点开时盖子才转了一点，框还小，名字牌就留在了脚下、随后被盖子压住）
+    p.open(1);
+    p.node.updateWorldMatrix(true, true);
     this._bb.setFromObject(p.node);
+    p.open(p.openK);
+    p.node.updateWorldMatrix(true, true);
     if (this._bb.isEmpty()) return null;
     let l = Infinity;
     let t = Infinity;
