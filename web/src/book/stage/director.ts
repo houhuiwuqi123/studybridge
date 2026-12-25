@@ -175,8 +175,10 @@ export class StageDirector {
       this.placed.set(id, { item: it, key: this.keyOf(it), home });
       fresh.push(id);
     }
+    mark('made');
     // 回正在立起来之前做完（设计总监 c5 第 7 轮：孩子只看到“立起来”一个动作，不再立好后整排滑一下）
     this.prefit(instant ? [] : keep);
+    mark('prefit');
     if (instant) {
       if (!this.opened) for (const p of E.pieces) if (p.shown) p.h.reset(1);
       this.opened = true;
