@@ -46,6 +46,9 @@ export function loadImage(url: string) {
   });
 }
 
+/** 实测回正挪不挪：先关（只在开发服务器量、打 T:recentre） */
+const RECENTRE_MOVE = false;
+
 export class StageDirector {
   readonly engine: StageEngine;
   readonly scene: StageScene;
@@ -206,7 +209,8 @@ export class StageDirector {
     while (!E.camSettled() && performance.now() - t0 < 10000) await new Promise((r) => requestAnimationFrame(r));
     if (this.cur !== sp) return;
     try {
-      this.recentreNow();
+      // 回正只量、不挪（项目经理 12-25 降范围：42c60a8 第 1 页量错 l -6、第 2 页 1180 翻开以后才挪、整排跳 29 px），按 fitFor 的估计摆。量法查清后候选 5 再开
+      if (import.meta.env.DEV) this.recentreNow();
     } finally {
       this.layoutReady = true;
     }
@@ -231,7 +235,7 @@ export class StageDirector {
     const cap = W * 0.08;
     const dpx = Math.max(-cap, Math.min(cap, want));
     if (import.meta.env.DEV) console.warn('T:recentre', JSON.stringify({ l: Math.round(ext.l), r: Math.round(W - ext.r), want: Math.round(want), dpx: Math.round(dpx), n: ids.length }));
-    if (Math.abs(dpx) < 8) return;
+    if (!RECENTRE_MOVE || Math.abs(dpx) < 8) return;
     const view = E.shotView(this.shot);
     const dn = (2 * dpx) / W;
     this.fitShift += dn;
