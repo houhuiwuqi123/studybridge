@@ -853,6 +853,7 @@ export function imageCard(img, { height = 3, paper = null, thickness = 0.08, bac
   }
   g.userData.card = { thickness, width: w, height, color: avg };
   g.userData.setGlow = (v) => { for (const m of litMats) m.emissiveIntensity = v; };   // lights on / off, flicker
+  g.userData.backMat = backMat;   // studybridge: lets a caller lift the back face (flap lids that open toward the camera)
   return g;
 }
 

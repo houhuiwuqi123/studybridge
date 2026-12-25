@@ -665,7 +665,8 @@ export class StageEngine {
     const p = this.byId.get(id);
     if (!p || !p.h.group.visible) return null;
     // 纸片自己坐标里 (0, 高 × k, 0) 换到世界：立起程度、风吹的歪、往后靠、跳都算在里面（原来按 h.p 乘高，布景的 h.p 是 0、跳的高度还多算了一遍）
-    p.node.localToWorld(this.v.set(0, p.height * k, 0)).project(this.camera);
+    // p.height 是缩过的世界高度，node 自己也缩了（fitScale）：换回 node 自己坐标里的高度，不然缩了的页头顶算低了（设计总监 12-25：1024 下名字牌压住头发 / 天线约 15 px）
+    p.node.localToWorld(this.v.set(0, (p.height / (p.node.scale.y || 1)) * k, 0)).project(this.camera);
     if (this.v.z > 1) return null;
     // 用 resize 时记下的画布大小（每帧每个标记都读 clientWidth 会和写样式交替、逼浏览器重排，架构师 12-23）
     return { x: ((this.v.x + 1) / 2) * this.cw, y: ((1 - this.v.y) / 2) * this.ch };
@@ -685,7 +686,7 @@ export class StageEngine {
     if (this.v.z > 1) return null;
     const x = ((this.v.x + 1) / 2) * this.cw;
     const foot = ((1 - this.v.y) / 2) * this.ch;
-    p.node.localToWorld(this.v.set(0, p.height, 0));
+    p.node.localToWorld(this.v.set(0, p.height / (p.node.scale.y || 1), 0));
     this.v.y += dy;
     this.v.project(this.camera);
     const top = Math.min(foot, ((1 - this.v.y) / 2) * this.ch);
@@ -708,12 +709,13 @@ export class StageEngine {
     return { x, top, foot, hw, l, r };
   }
   /**
-   * 翻开着（或正在翻开）的翻盖翻到最开时整个在画面上占的框（CSS px，连翻起来的盖子）；没翻开 / 看不见返回 null。
+   * 翻盖翻到最开时整个在画面上占的框（CSS px，连翻起来的盖子），合着的也按翻开算；不是翻盖 / 看不见返回 null。
+   * 名字牌进页就按它选好位置，翻开前后不换（设计总监 12-25 第 4 轮）
    * 名字牌躲翻开的盖子用（测试 12-25：上沿转轴的盖子翻起来垫在后排“小明”名字牌底下）
    */
   openRect(id: string): { l: number; t: number; r: number; b: number } | null {
     const p = this.byId.get(id);
-    if (!p || !p.open || p.openGoal < 0.5 || !p.h.group.visible) return null;
+    if (!p || !p.open || !p.h.group.visible) return null;
     // 按翻到最开的样子量（测试 12-25 35960df：刚点开时盖子才转了一点，框还小，名字牌就留在了脚下、随后被盖子压住）
     p.open(1);
     p.node.updateWorldMatrix(true, true);

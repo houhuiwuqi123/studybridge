@@ -217,7 +217,7 @@ const marks = computed<Mark[]>(() => {
     if (!sp || closed.value || isHomework(sp)) return out;
     for (const it of sp.items ?? []) {
         if (!it.id) continue;
-        if (it.label && !words[it.id]) out.push({ key: 'tag:' + it.id, id: it.id, cls: 'tag', text: it.label, k: -0.04 });
+        if (it.label && !words[it.id]) out.push({ key: 'tag:' + it.id, id: it.id, cls: 'tag', text: it.label, k: 0 });
     }
     for (const [id, w] of Object.entries(words)) if (!id.startsWith('#')) out.push({ key: 'word:' + id, id, cls: 'word', text: w, k: 1, num: /^\d+$/.test(w), hi: words[WORD_HI] === id });
     for (const id of focus.value) out.push({ key: 'point:' + id, id, cls: 'point', k: 1 });
@@ -364,7 +364,7 @@ function planTags(tags: HTMLElement[]) {
     if (t - tagCheckAt < 100) return;
     tagCheckAt = t;
     const rest = new Map<string, Box>();
-    // 翻开着的翻盖：整个框（连翻起来的盖子）当障碍
+    // 翻盖：按翻到最开的整个框（连翻起来的盖子）当障碍，合着的也算——进页就选好，翻开前后名字牌不换位置
     const lids = new Map<string, Rect>();
     for (const it of cur.value?.items ?? []) {
         if (!it.id) continue;
@@ -405,7 +405,8 @@ function planTags(tags: HTMLElement[]) {
     for (const { id, size } of info) {
         const me = rest.get(id)!;
         const r = footRect(id, size.w, size.h);
-        for (const [o, ob] of rest) if (o !== id && ob.foot > me.foot + 4 && meet(r, lids.get(o) ?? boxRect(ob))) want.add(id);
+        // 离别的纸片 ≥ 8（设计总监 12-25：名字牌离自己那件要比离别的近）
+        for (const [o, ob] of rest) if (o !== id && ob.foot > me.foot + 4 && meet(grow(r, 8), lids.get(o) ?? boxRect(ob))) want.add(id);
     }
     // ② 同一排一起换
     for (const { id } of info) {
@@ -428,9 +429,9 @@ function planTags(tags: HTMLElement[]) {
             r.r > W - 8 ||
             (H > 0 && r.b > H) ||
             ui.some((u) => meet(grow(u, 12), r)) ||
-            [...rest.keys()].some((o) => o !== id && meet(face(o), r)) ||
-            [...lids].some(([o, lr]) => o !== id && meet(lr, r)) ||
-            placed.some((p) => meet(p, r));
+            [...rest.keys()].some((o) => o !== id && meet(face(o), grow(r, 8))) ||
+            [...lids].some(([o, lr]) => o !== id && meet(lr, grow(r, 8))) ||
+            placed.some((p) => meet(p, grow(r, 4)));
         if (bad) {
             want.delete(id);
             placed.push(footRect(id, size.w, size.h));
@@ -450,9 +451,9 @@ function tagAt(id: string, el: HTMLElement): { x: number; y: number; o?: number 
     if (!d) return null;
     const now = d.box(id);
     const plan = tagPlan.get(id);
-    if (!now || !plan) return d.project(id, -0.04);
+    if (!now || !plan) return d.project(id, 0);
     const { h } = sizeOf(el);
-    const pos = (up: boolean) => (up ? { x: now.x, y: now.top - 6 - h - TAG_M } : d.project(id, -0.04));
+    const pos = (up: boolean) => (up ? { x: now.x, y: now.top - 6 - h - TAG_M } : d.project(id, 0));
     const dt = performance.now() - plan.at;
     if (plan.from !== undefined && dt < TAG_FADE) {
         const p = pos(plan.from);

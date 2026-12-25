@@ -152,7 +152,18 @@ export function flapCard(paper: PaperTextures, height: number, o: FlapCardOpts) 
   g.add(back);
   const hinge = new THREE.Group();
   const ch = height * 0.995;
-  const cover = imageCard(textCanvas({ lines: [o.cover, '点我打开'], color: o.color ?? '#f6c453', ratio }), { height: ch, paper, rim: 0.04, contact: 0, back: 'kraft' });
+  const face = o.color ?? '#f6c453';
+  // 上沿转轴的盖子翻起来露的是内面、背着主光：内面 = 正面色和奶油色 7:3，再加一点自发光，孩子还认得出是哪张的盖子
+  // （设计总监 12-25 第 4 轮：蓝的翻开成灰黑、绿的成橄榄；一排靠颜色对应，不统一成牛皮纸色；单张右转轴照旧牛皮纸）
+  const inner = o.hinge === 'top' ? mixHex(face, '#f6ead7', 0.3) : undefined;
+  const cover = imageCard(textCanvas({ lines: [o.cover, '点我打开'], color: face, ratio }), { height: ch, paper, rim: 0.04, contact: 0, back: 'kraft', backColor: inner ?? null });
+  if (inner) {
+    const bm = cover.userData.backMat as THREE.MeshStandardMaterial | undefined;
+    if (bm) {
+      bm.emissive.set(inner);
+      bm.emissiveIntensity = 0.38;
+    }
+  }
   hinge.add(cover);
   g.add(hinge);
   if (o.hinge === 'top') {
@@ -176,6 +187,16 @@ export function flapCard(paper: PaperTextures, height: number, o: FlapCardOpts) 
   return { node: g, open };
 }
 
+/** 两个 #rrggbb 按 t 混（0 = a，1 = b） */
+function mixHex(a: string, b: string, t: number) {
+  const p = (h: string) => {
+    const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(h.trim());
+    const x = m ? (m[1].length === 3 ? [...m[1]].map((c) => c + c).join('') : m[1]) : 'f6c453';
+    return [0, 2, 4].map((i) => parseInt(x.slice(i, i + 2), 16));
+  };
+  const [ca, cb] = [p(a), p(b)];
+  return '#' + ca.map((v, i) => Math.round(v + (cb[i] - v) * t).toString(16).padStart(2, '0')).join('');
+}
 function fitFont(g: CanvasRenderingContext2D, text: string, maxW: number, size: number, weight = 900) {
   let s = size;
   for (; s > 18; s -= 4) {
