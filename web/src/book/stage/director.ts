@@ -134,7 +134,8 @@ export class StageDirector {
     // 一排 ≥ 2 张的翻盖（脚底前后差 ≤ 30）用上沿转轴：右转轴翻开往右伸出约 0.6 个宽，会压住同一排右边那张（设计总监 STYLE 13.10，12-25）
     const flaps = (sp.items ?? []).filter((it): it is PopItem & { kind: 'flap'; id: string } => it.kind === 'flap' && !!it.id && typeof it.y === 'number');
     this.topHinge = new Set(flaps.filter((a) => flaps.some((b) => b !== a && Math.abs((b.y as number) - (a.y as number)) <= 30)).map((a) => a.id));
-    this.fit = this.fitFor(sp.items ?? [], this.scene.shots[shotName]);
+    this.shot = this.scene.shots[shotName];
+    this.fit = this.fitFor(sp.items ?? [], this.shot);
     if (drop.length && !instant) await E.fall(drop.map((id) => E.byId.get(id)!).filter(Boolean));
     for (const id of drop) {
       E.remove(id);
@@ -283,6 +284,25 @@ export class StageDirector {
   private plane = new Set<string>();
   /** 这一页用上沿转轴的翻盖（一排 ≥ 2 张） */
   private topHinge = new Set<string>();
+  /** 这一页的镜头 */
+  private shot: Shot | null = null;
+  /**
+   * 上沿转轴的盖子翻多少（弧度）：刚好翻过从转轴看镜头的视线再多 8°，从镜头看是一条最窄的牛皮纸背面
+   * （固定 155° 时离镜头视线 15～25°，盖子在画面上一大块，压住后排的脚；测试 12-25）。
+   * 视线仰角按这张翻盖在镜头正面方向上离镜头多远算；最少 120°、最多 165°
+   */
+  private lidAngle(x: number, z: number, top: number) {
+    const s = this.shot;
+    if (!s) return 2.7;
+    const yaw = ((s.yaw ?? 0) * Math.PI) / 180;
+    const p = (s.pitch * Math.PI) / 180;
+    const cy = s.target[1] + Math.sin(p) * s.dist;
+    const cx = s.target[0] + Math.sin(yaw) * Math.cos(p) * s.dist;
+    const cz = s.target[2] + Math.cos(yaw) * Math.cos(p) * s.dist;
+    const dn = (cx - x) * Math.sin(yaw) + (cz - z) * Math.cos(yaw);
+    const elev = Math.atan2(cy - top, Math.max(0.1, dn));
+    return Math.max((120 * Math.PI) / 180, Math.min((165 * Math.PI) / 180, Math.PI / 2 + elev + (8 * Math.PI) / 180));
+  }
   /** 跨页坐标 → 地面坐标，再按这一页的镜头收进画面 */
   private toW(p: [number, number]): [number, number] {
     const w = toWorld(this.scene, p);
@@ -570,7 +590,7 @@ export class StageDirector {
       node = textCard(paper, height, { lines: it.lines ?? [], emoji: it.emoji, color: it.color, ratio: Math.max(0.6, Math.min(2.2, it.w / it.h)) });
     } else if (it.kind === 'flap') {
       height = Math.max(1.2, Math.min(3, this.worldW(it.h)));
-      const f = flapCard(paper, height, { cover: it.cover, under: printLines(it.under), color: it.color, ratio: Math.max(0.7, Math.min(1.6, it.w / it.h)), hinge: this.topHinge.has(id) ? 'top' : 'right' });
+      const f = flapCard(paper, height, { cover: it.cover, under: printLines(it.under), color: it.color, ratio: Math.max(0.7, Math.min(1.6, it.w / it.h)), hinge: this.topHinge.has(id) ? 'top' : 'right', lidAngle: this.topHinge.has(id) ? this.lidAngle(x, z, height * (this.fitScale < 1 ? this.fitScale : 1)) : undefined });
       node = f.node;
       open = f.open;
     }

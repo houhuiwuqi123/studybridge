@@ -134,6 +134,8 @@ interface FlapCardOpts {
   ratio?: number;
   /** 转轴在哪：right 右边缘（默认，单张翻盖）；top 上沿（一排 ≥ 2 张的翻盖，设计总监 STYLE 13.10，翻开不压右边那张） */
   hinge?: 'right' | 'top';
+  /** 上沿转轴翻到最开转多少弧度（director 按镜头视线算；不写 2.7） */
+  lidAngle?: number;
 }
 /**
  * 翻盖：立着的贺卡。后面一层印着底下的内容，前面一层是封面，右边缘是转轴（往右打开，不挡左边站着的角色；一排的用上沿转轴，见 hinge）；
@@ -154,12 +156,13 @@ export function flapCard(paper: PaperTextures, height: number, o: FlapCardOpts) 
   hinge.add(cover);
   g.add(hinge);
   if (o.hinge === 'top') {
-    // 上沿转轴：封面底边朝镜头这边掀起来，翻过视线（镜头俯 45°）立到卡片上面、往前斜，转 2.7 弧度（约 155°）：
+    // 上沿转轴：封面底边朝镜头这边掀起来，翻过视线（镜头俯 45°）立到卡片上面、往前斜，转 lidAngle（刚过视线 8°，默认 2.7 ≈ 155°）：
     // 从镜头看是卡片上沿上方一条窄窄的牛皮纸背面，露出底下的字，左右不伸出去（不压同一排旁边那张）
     hinge.position.set(0, ch, 0.09);
     cover.position.y = -ch;
+    const A = o.lidAngle ?? 2.7;
     const open = (k: number) => {
-      hinge.rotation.x = -k * 2.7;
+      hinge.rotation.x = -k * A;
     };
     return { node: g, open };
   }
