@@ -57,7 +57,7 @@ jobs:
         if: hashFiles('web/test/plan.json') != ''
         run: |
           ports=""
-          for pair in 632c371:5191 40bfcbb:5192 cb3c8a4:5193; do
+          for pair in 632c371:5191 40bfcbb:5192 cb3c8a4:5193 1cb3504:5194; do
             sha=${pair%%:*}; port=${pair##*:}
             grep -q "127.0.0.1:$port" web/test/plan.json || continue
             git worktree add -q "../c-$sha" "$sha"

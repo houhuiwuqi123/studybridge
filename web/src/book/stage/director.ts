@@ -206,11 +206,13 @@ export class StageDirector {
     const E = this.engine;
     if (this.cur !== sp) return;
     try {
-      // 回正按目标镜头量，不用等镜头：纸片一立好就挪（项目经理 12-25：一进页按合上的样子量、马上挪，别等孩子翻开以后整排跳）
-      await this.recentreNow();
+      // 回正按目标镜头量，不用等镜头：纸片一立好就挪（项目经理 12-25：一进页按合上的样子量、马上挪，别等孩子翻开以后整排跳）。
+      // 滑动和等镜头同时进行，不排队（测试 c5-r19：排着队时第 1 页名字牌晚出来约 5 s）
+      const slide = this.recentreNow();
       // 名字牌要按停好的真镜头摆：等镜头停好（云端一秒几帧、镜头移过去要好几秒，最多等 10 秒）
       const t0 = performance.now();
       while (!E.camSettled() && performance.now() - t0 < 10000 && this.cur === sp) await new Promise((r) => requestAnimationFrame(r));
+      await slide;
     } finally {
       if (this.cur === sp) this.layoutReady = true;
     }
