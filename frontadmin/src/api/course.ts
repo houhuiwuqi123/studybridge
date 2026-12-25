@@ -592,5 +592,12 @@ export const makeStory = (data: { book_id: number; unit_id: number; lesson_id: n
 export const storyOutline = (id: number) => get<{ id: number; outline: string }>('course/story/outline', { id });
 export const saveStoryOutline = (id: number, outline: StoryOutline) => post<{ id: number; outline: StoryOutline }>('course/story/outline/save', { id, outline: JSON.stringify(outline) });
 export const saveStory = (data: { id: number; script?: string; confirmed?: boolean }) => post<CourseStory>('course/story/save', data);
+/** 今天我学会了（learned）：现在的句子和每句最多几个字（一二年级 25、三四年级 35、五六年级 45） */
+export const storyLearned = (id: number) => get<{ lines: string[]; max: number }>('course/story/learned', { id });
+/** 只换今天我学会了（2～3 句），故事别的地方不动；上线的课自动排进声音队列 */
+export const saveStoryLearned = (id: number, lines: string[]) => post<CourseStory>('course/story/learned/save', { id, lines });
+/** 让大模型写今天我学会了（不存） */
+// 大模型慢：后端最多约 4 分钟，默认 30 s 会先报超时、再点一次就是两份调用（架构师 12-25）；要小于 Nginx 的 300 s
+export const draftStoryLearned = (id: number) => post<{ lines: string[] }>('course/story/learned/draft', { id }, { timeout: 270000 });
 export const exportStories = (book_id: number) => get<StoryFile>('course/story/export', { book_id });
 export const importStories = (book_id: number, file: StoryFile) => post<{ saved: number; skipped: number; unmatched: string[]; busy: string[]; voices: number; arts?: number; renamed?: string[] }>('course/story/import', { book_id, file });

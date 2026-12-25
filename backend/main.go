@@ -42,13 +42,17 @@ func main() {
 		return
 	}
 	// 本地写故事、存素材：studybridge story-put … / stage-art add|list …（见 internal/cmd/story_put.go），做完就退出
-	if len(os.Args) > 1 && (os.Args[1] == "story-put" || os.Args[1] == "stage-art" || os.Args[1] == "story-export") {
+	if len(os.Args) > 1 && (os.Args[1] == "story-put" || os.Args[1] == "stage-art" || os.Args[1] == "story-export" || os.Args[1] == "story-learned" || os.Args[1] == "story-check") {
 		run := cmd.StoryPutCLI
 		switch os.Args[1] {
 		case "stage-art":
 			run = cmd.StageArtCLI
 		case "story-export":
 			run = cmd.StoryExportCLI
+		case "story-learned":
+			run = cmd.StoryLearnedCLI
+		case "story-check":
+			run = cmd.StoryCheckCLI
 		}
 		if err := run(ctx, os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, "错误：", err)

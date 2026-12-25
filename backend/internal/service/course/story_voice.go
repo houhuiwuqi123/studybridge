@@ -349,7 +349,8 @@ func synthStory(ctx context.Context, id int64, onLine func(done, total int) bool
 			ready++
 		}
 	}
-	fails := 0
+	fails, failed := 0, 0 // 连着失败几句、一共失败几句
+	var lastErr error
 	for _, l := range lines {
 		if tts.HasLessonVoice(ctx, tts.LessonVoiceKey(l.Text, l.Mood)) {
 			continue
@@ -358,6 +359,8 @@ func synthStory(ctx context.Context, id int64, onLine func(done, total int) bool
 			return nil
 		}
 		if err := tts.SynthLessonVoice(ctx, l.Text, l.Mood); err != nil {
+			failed++
+			lastErr = err
 			if fails++; fails >= 3 {
 				return fmt.Errorf("连着 %d 句没合成出来：%v", fails, err)
 			}
@@ -368,6 +371,10 @@ func synthStory(ctx context.Context, id int64, onLine func(done, total int) bool
 	}
 	if onLine != nil {
 		onLine(ready, len(lines))
+	}
+	// 零星几句没合成出来也要报出来，别算成“声音齐了”（12-24 升国旗缺一句却显示齐了）
+	if failed > 0 {
+		return fmt.Errorf("有 %d 句没合成出来：%v", failed, lastErr)
 	}
 	return nil
 }

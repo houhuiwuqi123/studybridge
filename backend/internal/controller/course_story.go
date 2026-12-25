@@ -231,6 +231,69 @@ func CourseStorySave(r *ghttp.Request) (any, error) {
 	return course.LoadStory(r.Context(), in.Id)
 }
 
+// CourseStoryLearned GET course/story/learned?id=：这一课的“今天我学会了”和每句最多几个字（后台「核对」里的编辑框）
+func CourseStoryLearned(r *ghttp.Request) (any, error) {
+	a, err := accessOf(r)
+	if err != nil {
+		return nil, err
+	}
+	if !a.manage {
+		return nil, resp.Fail("没有编辑故事课的权限")
+	}
+	lines, max, err := course.LearnedOf(r.Context(), r.Get("id").Int64())
+	if err != nil {
+		return nil, resp.Fail(err.Error())
+	}
+	if lines == nil {
+		lines = []string{}
+	}
+	return g.Map{"lines": lines, "max": max}, nil
+}
+
+// CourseStoryLearnedSave POST course/story/learned/save {id, lines}：只换“今天我学会了”（2～3 句），故事别的地方不动；上线的课排进声音队列
+func CourseStoryLearnedSave(r *ghttp.Request) (any, error) {
+	a, err := accessOf(r)
+	if err != nil {
+		return nil, err
+	}
+	if !a.manage {
+		return nil, resp.Fail("没有编辑故事课的权限")
+	}
+	var in struct {
+		Id    int64    `json:"id"`
+		Lines []string `json:"lines"`
+	}
+	if err := json.Unmarshal(r.GetBody(), &in); err != nil || in.Id <= 0 {
+		return nil, resp.Fail("参数不对")
+	}
+	if _, err := course.SaveLearned(r.Context(), in.Id, in.Lines, true); err != nil {
+		return nil, resp.Fail(err.Error())
+	}
+	return course.LoadStory(r.Context(), in.Id)
+}
+
+// CourseStoryLearnedDraft POST course/story/learned/draft {id}：让大模型写“今天我学会了”（不存，编辑框里看过再存）
+func CourseStoryLearnedDraft(r *ghttp.Request) (any, error) {
+	a, err := accessOf(r)
+	if err != nil {
+		return nil, err
+	}
+	if !a.manage {
+		return nil, resp.Fail("没有编辑故事课的权限")
+	}
+	var in struct {
+		Id int64 `json:"id"`
+	}
+	if err := json.Unmarshal(r.GetBody(), &in); err != nil || in.Id <= 0 {
+		return nil, resp.Fail("参数不对")
+	}
+	lines, err := course.DraftLearned(r.Context(), in.Id)
+	if err != nil {
+		return nil, resp.Fail(err.Error())
+	}
+	return g.Map{"lines": lines}, nil
+}
+
 // CourseStoryExport GET course/story/export?book_id=：导出这本教材确认过的故事课（前端存成文件）
 func CourseStoryExport(r *ghttp.Request) (any, error) {
 	_, b, err := storyBook(r, true)

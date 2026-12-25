@@ -294,6 +294,21 @@ func TestCheckFind(t *testing.T) {
 			t.Errorf("核对结果里应该有 %q：%s", s, text)
 		}
 	}
+	// 去掉点不到的还够玩：照孩子端那样去掉（天安门换成字卡以后）
+	fix := `{"type":"find","things":[{"id":"tree1","word":"树"},{"id":"bird1","word":"鸟"},{"id":"f1","word":"盖子"}],"asks":["f1","bird1"]}`
+	out, notes := checkCore(page(fix), "chinese")
+	if len(notes) != 1 || notes[0].Level != "fixed" || !strings.Contains(notes[0].Text, "f1 不是") || strings.Count(notes[0].Text, "f1") != 1 {
+		t.Fatalf("点不到的应该去掉：%v", notes)
+	}
+	if !strings.Contains(out, `"asks":["bird1"]`) || strings.Contains(out, `"id":"f1","word"`) {
+		t.Fatalf("去掉以后：%s", out)
+	}
+	// 去掉了，话里还提到它：照样要人核对
+	said := `{"spreads":[{"items":[{"id":"tree1","kind":"stand","asset":"tree"},{"id":"bird1","kind":"stand","asset":"bird"},{"id":"f1","kind":"flap"}],"steps":[{"say":"找一找盖子和小鸟。","task":` + fix + `},{"say":"盖子找到啦。"}]}]}`
+	_, notes = checkCore(said, "chinese")
+	if !strings.Contains(fmt.Sprint(notes), "去掉了「盖子」") {
+		t.Fatalf("话里提到去掉的东西要核对：%v", notes)
+	}
 }
 
 func TestCheckMathAsks(t *testing.T) {

@@ -7,6 +7,7 @@ import (
 	"math"
 	"math/big"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -134,7 +135,12 @@ func (c *checker) spread(n int, m map[string]any) {
 		if t := jobj(sm["task"]); t != nil && jobj(sm["ask"]) == nil {
 			tasks++
 			if jstr(t, "type") == "find" {
-				c.find(where, t, stands)
+				// 这一步和下一步讲的话：去掉点不到的东西以后，话里还提到它要人改
+				talk := jstr(sm, "say") + jstr(t, "hint")
+				if ss := jarr(m, "steps"); j+1 < len(ss) {
+					talk += jstr(jobj(ss[j+1]), "say")
+				}
+				c.find(where, t, stands, talk)
 			}
 		}
 		if jobj(sm["ask"]) != nil {
@@ -265,14 +271,15 @@ func (c *checker) wrongs(where string, q map[string]any, opts []string) {
 	}
 }
 
-// find 找一找：要找的东西在 things 里，things 都是这一页立着的纸片、都有名字
-func (c *checker) find(where string, t map[string]any, stands []string) {
+// find 找一找：要找的东西在 things 里，things 都是这一页立着的纸片、都有名字。talk 是这一步和下一步讲的话
+func (c *checker) find(where string, t map[string]any, stands []string, talk string) {
 	isStand := map[string]bool{}
 	for _, id := range stands {
 		isStand[id] = true
 	}
 	things := map[string]bool{}
-	var bad []string
+	var bad, badWords []string
+	var keep []any
 	for _, x := range jarr(t, "things") {
 		xm := jobj(x)
 		if xm == nil {
@@ -281,18 +288,47 @@ func (c *checker) find(where string, t map[string]any, stands []string) {
 		id := jstr(xm, "id")
 		if !isStand[id] || jstr(xm, "word") == "" {
 			bad = append(bad, id)
+			if w := jstr(xm, "word"); w != "" {
+				badWords = append(badWords, w)
+			}
 			continue
 		}
 		things[id] = true
-	}
-	if len(bad) > 0 {
-		c.add("check", where, "找一找的 things 里 %s 不是这一页立着的纸片或没写名字", strings.Join(bad, "、"))
+		keep = append(keep, x)
 	}
 	var lost []string
+	var asks []any
 	for _, a := range jarr(t, "asks") {
 		if s, _ := a.(string); !things[s] {
 			lost = append(lost, fmt.Sprint(a))
+		} else {
+			asks = append(asks, a)
 		}
+	}
+	// 点不到的（换成字卡的、翻盖、没名字的）孩子端本来就不让点：剩下的够玩（能点的 ≥ 2、要找的 ≥ 1）就照孩子端那样去掉
+	if (len(bad) > 0 || len(lost) > 0) && len(keep) >= 2 && len(asks) > 0 {
+		t["things"], t["asks"] = keep, asks
+		c.changed = true
+		gone := []string{}
+		for _, id := range append(bad, lost...) {
+			if !slices.Contains(gone, id) {
+				gone = append(gone, id)
+			}
+		}
+		c.add("fixed", where, "找一找里 %s 不是这一页立着的纸片或没写名字，孩子点不到，已去掉", strings.Join(gone, "、"))
+		var said []string
+		for _, w := range badWords {
+			if strings.Contains(talk, w) && !slices.Contains(said, w) {
+				said = append(said, w)
+			}
+		}
+		if len(said) > 0 {
+			c.add("check", where, "找一找去掉了「%s」，讲的话、提示里还提到它：改话，或者换成这一页立着的纸片", strings.Join(said, "、"))
+		}
+		return
+	}
+	if len(bad) > 0 {
+		c.add("check", where, "找一找的 things 里 %s 不是这一页立着的纸片或没写名字", strings.Join(bad, "、"))
 	}
 	if len(lost) > 0 || len(jarr(t, "asks")) == 0 {
 		c.add("check", where, "找一找要找的 %s 不在 things 里", strings.Join(lost, "、"))

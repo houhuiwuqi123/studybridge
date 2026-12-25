@@ -56,7 +56,7 @@
                     <div v-if="u.goal" class="goal">🎯 {{ u.goal }}</div>
                     <!-- 没有分课的单元：整个单元一个故事 -->
                     <div v-if="storyOn && !u.lessons.length" class="story-row">
-                        <StoryCell :api="story" :unit-id="u.id" :unit-title="u.title" :lesson-id="0" lesson-title="" @edit="openStoryEdit" @outline="openStoryOutline" />
+                        <StoryCell :api="story" :unit-id="u.id" :unit-title="u.title" :lesson-id="0" lesson-title="" @edit="openStoryEdit" @outline="openStoryOutline" @learned="openStoryLearned" />
                     </div>
 
                     <!-- 单元级知识点 -->
@@ -88,7 +88,7 @@
                             </template>
                         </div>
                         <div v-if="storyOn" class="story-row">
-                            <StoryCell :api="story" :unit-id="u.id" :unit-title="u.title" :lesson-id="l.id" :lesson-title="l.title" @edit="openStoryEdit" @outline="openStoryOutline" />
+                            <StoryCell :api="story" :unit-id="u.id" :unit-title="u.title" :lesson-id="l.id" :lesson-title="l.title" @edit="openStoryEdit" @outline="openStoryOutline" @learned="openStoryLearned" />
                         </div>
                         <pre v-if="shownContent.has(l.id)" class="content">{{ l.content }}</pre>
                         <div v-for="p in lessonPoints(u, l.id)" :key="p.id" class="point">
@@ -131,6 +131,7 @@
 
     <!-- 故事课：拆解单（先拆课本再写故事；改了可以照它重写） -->
     <StoryOutline v-model:show="storyOutlineShow" :api="story" :target="storyOutlineTarget" />
+    <StoryLearned v-model:show="storyLearnedShow" :api="story" :row="storyLearnedRow" />
 
     <!-- 从自己家移除的平台教材 -->
     <n-modal v-model:show="hiddenShow" preset="card" title="已移除的平台教材" style="width: 480px; max-width: calc(100vw - 24px)">
@@ -294,6 +295,7 @@ import CourseImport from '@/components/course/CourseImport.vue';
 import StoryCell from '@/components/course/StoryCell.vue';
 import StoryBatchBar from '@/components/course/StoryBatchBar.vue';
 import StoryOutline from '@/components/course/StoryOutline.vue';
+import StoryLearned from '@/components/course/StoryLearned.vue';
 import { useCourseStory } from '@/components/course/story';
 import type { CourseStory } from '@/api/course';
 import { bookToCsv, downloadText } from '@/utils/courseImport';
@@ -435,6 +437,12 @@ const storyOutlineTarget = ref<{ row: CourseStory; unitId: number; lessonId: num
 const openStoryOutline = (t: { row: CourseStory; unitId: number; lessonId: number }) => {
     storyOutlineTarget.value = t;
     storyOutlineShow.value = true;
+};
+const storyLearnedShow = ref(false);
+const storyLearnedRow = ref<CourseStory | null>(null);
+const openStoryLearned = (row: CourseStory) => {
+    storyLearnedRow.value = row;
+    storyLearnedShow.value = true;
 };
 const submitStoryEdit = async () => {
     if (!storyEditRow.value) return;

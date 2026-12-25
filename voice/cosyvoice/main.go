@@ -51,9 +51,21 @@ const (
 	cosyRelease = "https://github.com/Lourdle/cosyvoice.cpp/releases/download/v0.2.0/cosyvoice-67d45fe-"
 	cosyHF      = "https://huggingface.co/Lourdle/Fun-CosyVoice3-0.5B-2512-GGUF/resolve/main/"
 	cosyModel   = "CosyVoice3-2512_F16.gguf"
-	// cosySeed 固定随机种子：同一句话每次合成出来一样（重新合成不会忽好忽坏）
-	cosySeed = "7"
 )
+
+// cosySeeds 固定随机种子：同一句话每次合成出来一样（重新合成不会忽好忽坏）。
+// 个别句子在种子 7 下一直生成停不下来（12-24「国歌响起来了，大家跟着一起唱。」卡满 10 分钟被杀），
+// 这时按顺序换下一个种子再试；种子 7 合成得出来的句子结果和以前一样
+var cosySeeds = []string{"7", "11", "23"}
+
+// tryTimeout 一次合成最多等多久：正常一句几十秒到两分多钟（字多、和别的程序抢 CPU 时慢），
+// 卡住的会一直不停，按字数给时间，超了就换种子
+func tryTimeout(text string) time.Duration {
+	return min(150*time.Second+time.Duration(len([]rune(text)))*3*time.Second, 5*time.Minute)
+}
+
+// totalTimeout 几个种子加起来最多等多久：后端一句最多等 11 分钟（tts/cosy.go），要在那之前回话
+const totalTimeout = 10*time.Minute + 30*time.Second
 
 // voices 能用的参考声音：录音地址 + 录音的原文
 var voices = map[string]struct{ wav, text string }{
@@ -150,7 +162,8 @@ func run(ctx context.Context, args ...string) error {
 	return nil
 }
 
-func synth(text, instruct, voice string) ([]byte, error) {
+// ctx 是这次请求的：后端放弃（超时、点了停止）就不再合成，把锁让给下一句
+func synth(ctx context.Context, text, instruct, voice string) ([]byte, error) {
 	if !ready() {
 		return nil, errors.New("CosyVoice 还没装好（./local.sh cosy-setup）")
 	}
@@ -168,29 +181,67 @@ func synth(text, instruct, voice string) ([]byte, error) {
 	_ = f.Close()
 	defer os.Remove(out)
 
+	instruct = strings.TrimSpace(instruct)
+	// 从收到请求算起：两条合成链同时来时要排队等锁，等的时间也算进去，才能在后端 11 分钟放弃之前回话
+	start := time.Now()
+	deadline := start.Add(totalTimeout)
+	mu.Lock()
+	defer mu.Unlock()
+	var lastErr error
+	for i, seed := range cosySeeds {
+		if ctx.Err() != nil {
+			return nil, errors.New("后端已经不等这一句了")
+		}
+		left := time.Until(deadline)
+		if left < 30*time.Second {
+			break
+		}
+		if i > 0 {
+			log.Printf("换种子 %s 再试（%d 字）：%v", seed, len([]rune(text)), lastErr)
+		}
+		samples, rate, err := synthOnce(ctx, text, instruct, voice, seed, out, min(tryTimeout(text), left))
+		if err == nil {
+			level(samples)
+			return audio.MP3(samples, rate)
+		}
+		lastErr = err
+	}
+	if lastErr == nil {
+		// 排队等锁就把时限用完了，一个种子都没试
+		return nil, fmt.Errorf("排队等了 %v，没时间合成了", time.Since(start).Round(time.Second))
+	}
+	return nil, lastErr
+}
+
+// synthOnce 用一个种子合成一次，读出声音
+func synthOnce(parent context.Context, text, instruct, voice, seed, out string, limit time.Duration) ([]float32, int, error) {
+	_ = os.Remove(out) // 上一次失败可能留下半截
 	args := []string{"--cpu", "-j", strconv.Itoa(threads), "-q", "-m", filepath.Join(cosyDir(), cosyModel),
-		"--prompt-speech", prompt(voice), "--text", text, "--output", out, "--seed", cosySeed,
+		"--prompt-speech", prompt(voice), "--text", text, "--output", out, "--seed", seed,
 		"--diffusion-steps", strconv.Itoa(steps)}
-	if instruct = strings.TrimSpace(instruct); instruct != "" {
+	if instruct != "" {
 		// CosyVoice 3 的指令格式：系统提示 + 说明（结尾的 <|endofprompt|> 程序会自己加）
 		args = append(args, "--mode", "instruct", "--instruction", "You are a helpful assistant. "+instruct)
 	}
-	mu.Lock()
-	defer mu.Unlock()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	ctx, cancel := context.WithTimeout(parent, limit)
 	defer cancel()
 	if err := run(ctx, args...); err != nil {
-		return nil, err
+		if parent.Err() != nil {
+			return nil, 0, errors.New("后端已经不等这一句了")
+		}
+		if ctx.Err() != nil {
+			return nil, 0, fmt.Errorf("种子 %s 超过 %v 没合成完", seed, limit.Round(time.Second))
+		}
+		return nil, 0, err
 	}
 	samples, rate, err := audio.ReadWav(out)
 	if err != nil {
-		return nil, fmt.Errorf("读合成的声音失败：%w", err)
+		return nil, 0, fmt.Errorf("读合成的声音失败：%w", err)
 	}
 	if len(samples) == 0 {
-		return nil, errors.New("没有合成出声音")
+		return nil, 0, errors.New("没有合成出声音")
 	}
-	level(samples)
-	return audio.MP3(samples, rate)
+	return samples, rate, nil
 }
 
 // level 响度拉到差不多一样（RMS 约 -20 dBFS，峰值不超过 -1 dBFS）：一课里每句听着一样响
@@ -251,7 +302,7 @@ func serve() {
 			return
 		}
 		t := time.Now()
-		mp3, err := synth(text, req.Instruct, req.Voice)
+		mp3, err := synth(r.Context(), text, req.Instruct, req.Voice)
 		if err != nil {
 			log.Printf("合成失败（%d 字）：%v", len([]rune(text)), err)
 			writeJSON(w, 500, map[string]string{"error": err.Error()})
