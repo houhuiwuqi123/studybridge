@@ -17,7 +17,7 @@ tools: Read, Glob, Grep, Write, Edit, Bash
 ## 截图环境（GitHub Actions）
 
 - 工作流 `.github/workflows/shots.yml`：main 上 `web/`、`frontadmin/src/` 有改动的推送会自动跑（也可以在 GitHub 网页手动点 Run）。它装好依赖、起开发服务器（5190，没有后端：书屋按未登录的样子打开，接口报错不算问题），用 `web/test/shots.mjs` 按 `web/test/plan.json` 截图（无头 Chrome + SwiftShader 软件渲染，iPad 横屏 1180×820、2 倍像素），截图和 `report.json`（每张的页面 error / warning / 异常）、`vite.log` 提交到 **shots 分支**的 `<月日-时分>-<提交号7位>/` 目录。一次大约 5～10 分钟。
-- 取回：`git fetch -q origin shots`，`git ls-tree --name-only origin/shots` 看有哪些目录，找到和要测的提交号对应的那个；`git show origin/shots:<目录>/<名字>.png > art-work/review/shots/<名字>.png` 存到本机，再用 Read 打开看。`report.json` 一样取。还没出来就过几分钟再 fetch，不要一直轮询。
+- 取回：`git fetch -q --depth=1 --filter=blob:none origin +shots:refs/remotes/origin/shots`（只拉最新一份的目录，图要看哪张 `git show` 时才下哪张；**不要用不带这两个参数的 `git fetch origin shots`**——shots 分支历史攒了好几 G 截图，12-25 本机 .git 因此涨到 5.8G、C 盘只剩 1.9G），`git ls-tree --name-only origin/shots` 看有哪些目录，找到和要测的提交号对应的那个；`git show origin/shots:<目录>/<名字>.png > art-work/review/shots/<名字>.png` 存到本机，再用 Read 打开看。只取要看的几张，不要整轮复制；判完一个候选后，本机 art-work/review/shots 下旧轮次的目录删掉（shots 分支上还有，要时再取）。`report.json` 一样取。还没出来就过几分钟再 fetch，不要一直轮询。
 - shots.mjs 只在云端跑，本机不要跑。
 
 ## 截图计划 `web/test/plan.json`
