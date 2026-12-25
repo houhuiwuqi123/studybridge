@@ -620,6 +620,7 @@ export class StageEngine {
       this.scene.remove(m);
       (m.material as THREE.Material).dispose();
       this.rings.delete(id);
+      this.ringHW.delete(id);
     }
     for (const id of ids) {
       const p = this.byId.get(id);
@@ -631,7 +632,24 @@ export class StageEngine {
       m.renderOrder = -1;
       this.scene.add(m);
       this.rings.set(id, m);
+      this.ringHW.set(id, this.baseHalfWidth(p));
     }
+  }
+  /** 每个光圈对应的纸片底边半宽（世界单位，立好、合上量） */
+  private ringHW = new Map<string, number>();
+  /** 纸片立好、合上时底边的一半宽（光圈要比它宽：设计总监 c5 第 8 轮，圈比翻盖窄只剩一个“U”露在下面） */
+  private baseHalfWidth(p: Piece) {
+    const piv = p.h.pivot;
+    const rx = piv.rotation.x;
+    piv.rotation.x = p.h.rest;
+    if (p.open) p.open(0);
+    p.h.group.updateWorldMatrix(true, true);
+    this.visibleBox(p.node);
+    if (p.open) p.open(p.openK);
+    piv.rotation.x = rx;
+    p.h.group.updateWorldMatrix(true, true);
+    if (this._bb.isEmpty()) return 0;
+    return Math.max(this._bb.max.x - this._bb.min.x, this._bb.max.z - this._bb.min.z) / 2;
   }
   /** 点在屏幕 (clientX, clientY)：点中了哪张能点的纸片（没点正就找附近 60 像素以内最近的，小手指点不准） */
   pickAt(clientX: number, clientY: number): string | null {
@@ -1099,7 +1117,9 @@ export class StageEngine {
     for (const [id, m] of this.rings) {
       const p = this.byId.get(id);
       if (!p) continue;
-      const r = Math.max(0.9, Math.min(3, p.height * 0.32)) * (1 + Math.sin(t * 5) * 0.1);
+      // 按身高给大小；宽的翻盖、字卡、道具至少比底边两头各宽出一截（一闪一闪缩到最小时也盖得住）
+      const base = Math.max(0.9, Math.min(3, p.height * 0.32), ((this.ringHW.get(id) ?? 0) * 1.12 + 0.18) / 0.9);
+      const r = base * (1 + Math.sin(t * 5) * 0.1);
       m.scale.set(r, r, r);
       m.position.set(p.x, 0.05, p.z);
       (m.material as THREE.MeshBasicMaterial).opacity = 0.72 + Math.sin(t * 5) * 0.22;
