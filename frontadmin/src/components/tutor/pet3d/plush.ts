@@ -338,7 +338,7 @@ const SWING_FROM = 1.1;
 const FWD = 0.38;
 /** 停下并脚：每只脚收回用多久、第二只晚多久 */
 const SETTLE_DUR = 0.22;
-const SETTLE_GAP = 0.16;
+const SETTLE_GAP = 0.24; // 等先迈的那只落地再抬（第 6 轮：0.16 时两脚同时离地 4 帧）
 const SWING_TO = 1.95;
 
 export class PlushPet {
@@ -819,7 +819,12 @@ export class PlushPet {
       const O = this._w0.set(0, 0, 0).applyMatrix4(M);
       if (g.cx !== undefined && g.cz !== undefined) O.set(g.cx, O.y, g.cz);
       const X = this._w1.setFromMatrixColumn(M, 0).setY(0).normalize();
-      const ground = g.floor ?? this._w2.copy(this.footHome[0]).applyMatrix4(M).y;
+      // 地面 = 站着时脚原位的高度：holder 往后仰，脚原位（在身前 0.2）比 holder 原点高一点；只按 holder 的仰角和缩放算，不随身子朝向变
+      // （测试走路第 6 轮：站着 −0.258、走着贴 −0.300，起步那一帧两脚落 0.022 H）
+      const hh = this.footHome[0];
+      const rx = this.holder.rotation.x;
+      const ground =
+        g.floor !== undefined ? g.floor + this.holder.scale.y * (hh.y * Math.cos(rx) - hh.z * Math.sin(rx)) : this._w2.copy(hh).applyMatrix4(M).y;
       for (let i = 0; i < 2; i++) {
         const h = this.footHome[i];
         const off = this.footOff[i];

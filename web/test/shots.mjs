@@ -49,7 +49,7 @@ async function frames(page, shot, f, logs) {
   const every = f.every ?? 2;
   const dt = f.dt ?? 1 / 60;
   await page.evaluate('__roomPause()');
-  let prevLen = 0;
+  let refLen = 0;
   try {
     for (let i = 1; i <= (f.n ?? 90); i++) {
       await page.evaluate(`__roomStep(${every}, ${dt})`);
@@ -59,16 +59,24 @@ async function frames(page, shot, f, logs) {
       const sc = Math.min(f.scale ?? 1, vp.dpr || 2) / (vp.dpr || 2);
       const clip = c ? { x: Math.max(0, c.x), y: Math.max(0, c.y), width: c.width, height: c.height, scale: sc } : { x: 0, y: 0, width: vp.width, height: vp.height, scale: sc };
       // 偶尔截到空画布（整格奶油色，测试走路第 5 轮坐实：画面画好了、截图那一下拿到空的）：
-      // 空格的 PNG 压得特别小，比上一张小到 1/4 以下就原地再画一帧（dt = 0，时间不往前走）重截，最多 3 次
+      // 空格的 PNG 比正常的小（第 6 轮量到 238～330 KB 对 490～520 KB），小于这段见过最大的 0.7 倍就原地再画一帧（dt = 0，时间不往前走）重截，最多 3 次；
+      // 第 1 张没得比，先多截一张取大的
       const file = path.join(dir, `${String(i).padStart(4, '0')}.png`);
       let buf = await page.screenshot({ clip });
-      for (let k = 0; k < 3 && prevLen && buf.length < prevLen / 4; k++) {
-        logs.push(`warn: T:frame-retake ${i} ${buf.length} ${prevLen}`);
+      if (!refLen) {
         await page.evaluate(`__roomStep(1, 0)`);
-        buf = await page.screenshot({ clip });
+        const b2 = await page.screenshot({ clip });
+        if (b2.length > buf.length) buf = b2;
+      }
+      for (let k = 0; k < 3 && refLen && buf.length < refLen * 0.7; k++) {
+        logs.push(`warn: T:frame-retake ${i} ${buf.length} ${refLen}`);
+        await page.evaluate(`__roomStep(1, 0)`);
+        const b2 = await page.screenshot({ clip });
+        if (b2.length > buf.length) buf = b2;
       }
       fs.writeFileSync(file, buf);
-      prevLen = buf.length;
+      // 参照取见过最大的，慢慢往下放（画面内容变了 PNG 大小也会变）
+      refLen = Math.max(buf.length, refLen * 0.98);
     }
   } finally {
     await page.evaluate('__roomResume()');
