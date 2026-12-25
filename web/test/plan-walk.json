@@ -1,0 +1,118 @@
+{
+  "base": "http://127.0.0.1:5190/",
+  "viewport": {
+    "width": 1180,
+    "height": 820,
+    "dpr": 2
+  },
+  "timezone": "Asia/Shanghai",
+  "shots": [
+    {
+      "name": "walk-new",
+      "path": "#/",
+      "time": "2026-07-10T10:00",
+      "wait": 6000,
+      "storage": {
+        "sb.play": "1"
+      },
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "window.__clipFor = (pts) => { const S = __room, cam = S.camera, rc = S.renderer.domElement.getBoundingClientRect(), p = S.pet, V = p.feet().feet[0].at.constructor, H = p.height * p.group.scale.x; let l = 1e9, t = 1e9, r = -1e9, b = -1e9; for (const [x, z] of pts) for (const y of [-0.3, -0.3 + H * 1.3]) for (const dx of [-0.6, 0.6]) for (const dz of [-0.6, 0.6]) { const v = new V(x + dx, y, z + dz).project(cam); const sx = rc.left + ((v.x + 1) / 2) * rc.width, sy = rc.top + ((1 - v.y) / 2) * rc.height; l = Math.min(l, sx); r = Math.max(r, sx); t = Math.min(t, sy); b = Math.max(b, sy); } l = Math.max(0, Math.floor(l - 40)); t = Math.max(0, Math.floor(t - 40)); r = Math.min(innerWidth, Math.ceil(r + 40)); b = Math.min(innerHeight, Math.ceil(b + 40)); let w = r - l, h = b - t; if (w % 2) w--; if (h % 2) h--; const box = { x: l, y: t, width: w, height: h }; console.warn('T:clip ' + JSON.stringify({ pts, box, H: +H.toFixed(3) })); return box; }; 0",
+        "window.__fl = () => { const p = __room.pet, f = p.feet(); window.__fi = (window.__fi || 0) + 1; const rt = window.__retarget; if (rt && window.__fi === rt.at) { p.walk([rt.to]); console.warn('T:retarget ' + JSON.stringify(rt)); } const r = (v) => Math.round(v * 1000) / 1000; const ft = (q) => [r(q.at.x), r(q.at.y), r(q.at.z), q.down ? 1 : 0]; return { i: window.__fi, v: r(f.v || 0), ph: r(f.phase || 0), hd: r(f.heading || 0), nw: f.newWalk, pos: [r(p.pos.x), r(p.pos.y)], L: ft(f.feet[0]), R: ft(f.feet[1]), H: r(p.height * p.group.scale.x), busy: p.busy }; }; 0",
+        "__w(() => window.__room && __room.pet && __room.pet.feet && !__room.pet.inRoom, 30000)",
+        5000,
+        "(() => { const S = __room, p = S.pet; S.petRoam = () => console.warn('T:roam-blocked'); p.route = []; p.onArrive = null; p.pos.set(8.2, 1.6); p.heading = Math.PI / 2; console.warn('T:walk-start ' + JSON.stringify({ newWalk: p.feet().newWalk, inRoom: p.inRoom, inside: p.inside, H: p.height, scale: p.group.scale.x })); })()",
+        1000,
+        "window.__fi = 0; window.__retarget = null; window.__cb = __clipFor([[8.2,1.6],[12.4,1.6]]); console.warn('T:seg-straight ' + JSON.stringify({ ok: __room.pet.yardWalk({\"x\":12.4,\"z\":1.6}) })); 0",
+        {
+          "frames": {
+            "name": "straight",
+            "n": 110,
+            "every": 2,
+            "dt": 0.016666666666666666,
+            "clip": "window.__cb",
+            "log": "__fl()"
+          }
+        },
+        1500,
+        "window.__fi = 0; window.__retarget = null; window.__cb = __clipFor([[9.4,1.6],[12.4,1.6]]); console.warn('T:seg-turn ' + JSON.stringify({ ok: __room.pet.yardWalk({\"x\":9.4,\"z\":1.6}) })); 0",
+        {
+          "frames": {
+            "name": "turn",
+            "n": 100,
+            "every": 2,
+            "dt": 0.016666666666666666,
+            "clip": "window.__cb",
+            "log": "__fl()"
+          }
+        },
+        1500,
+        "window.__fi = 0; window.__retarget = {\"at\":30,\"to\":{\"x\":11.8,\"z\":1.6}}; window.__cb = __clipFor([[6.9,1.6],[11.8,1.6]]); console.warn('T:seg-uturn ' + JSON.stringify({ ok: __room.pet.yardWalk({\"x\":6.9,\"z\":1.6}) })); 0",
+        {
+          "frames": {
+            "name": "uturn",
+            "n": 110,
+            "every": 2,
+            "dt": 0.016666666666666666,
+            "clip": "window.__cb",
+            "log": "__fl()"
+          }
+        },
+        1500,
+        "(() => { const p = __room.pet; console.warn('T:walk-end ' + JSON.stringify({ pos: [p.pos.x, p.pos.y], busy: p.busy })); })()"
+      ]
+    },
+    {
+      "name": "walk-old",
+      "path": "#/",
+      "time": "2026-07-10T10:00",
+      "wait": 6000,
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "window.__clipFor = (pts) => { const S = __room, cam = S.camera, rc = S.renderer.domElement.getBoundingClientRect(), p = S.pet, V = p.feet().feet[0].at.constructor, H = p.height * p.group.scale.x; let l = 1e9, t = 1e9, r = -1e9, b = -1e9; for (const [x, z] of pts) for (const y of [-0.3, -0.3 + H * 1.3]) for (const dx of [-0.6, 0.6]) for (const dz of [-0.6, 0.6]) { const v = new V(x + dx, y, z + dz).project(cam); const sx = rc.left + ((v.x + 1) / 2) * rc.width, sy = rc.top + ((1 - v.y) / 2) * rc.height; l = Math.min(l, sx); r = Math.max(r, sx); t = Math.min(t, sy); b = Math.max(b, sy); } l = Math.max(0, Math.floor(l - 40)); t = Math.max(0, Math.floor(t - 40)); r = Math.min(innerWidth, Math.ceil(r + 40)); b = Math.min(innerHeight, Math.ceil(b + 40)); let w = r - l, h = b - t; if (w % 2) w--; if (h % 2) h--; const box = { x: l, y: t, width: w, height: h }; console.warn('T:clip ' + JSON.stringify({ pts, box, H: +H.toFixed(3) })); return box; }; 0",
+        "window.__fl = () => { const p = __room.pet, f = p.feet(); window.__fi = (window.__fi || 0) + 1; const rt = window.__retarget; if (rt && window.__fi === rt.at) { p.walk([rt.to]); console.warn('T:retarget ' + JSON.stringify(rt)); } const r = (v) => Math.round(v * 1000) / 1000; const ft = (q) => [r(q.at.x), r(q.at.y), r(q.at.z), q.down ? 1 : 0]; return { i: window.__fi, v: r(f.v || 0), ph: r(f.phase || 0), hd: r(f.heading || 0), nw: f.newWalk, pos: [r(p.pos.x), r(p.pos.y)], L: ft(f.feet[0]), R: ft(f.feet[1]), H: r(p.height * p.group.scale.x), busy: p.busy }; }; 0",
+        "__w(() => window.__room && __room.pet && __room.pet.feet && !__room.pet.inRoom, 30000)",
+        5000,
+        "(() => { const S = __room, p = S.pet; S.petRoam = () => console.warn('T:roam-blocked'); p.route = []; p.onArrive = null; p.pos.set(8.2, 1.6); p.heading = Math.PI / 2; console.warn('T:walk-start ' + JSON.stringify({ newWalk: p.feet().newWalk, inRoom: p.inRoom, inside: p.inside, H: p.height, scale: p.group.scale.x })); })()",
+        1000,
+        "window.__fi = 0; window.__retarget = null; window.__cb = __clipFor([[8.2,1.6],[12.4,1.6]]); console.warn('T:seg-straight ' + JSON.stringify({ ok: __room.pet.yardWalk({\"x\":12.4,\"z\":1.6}) })); 0",
+        {
+          "frames": {
+            "name": "straight",
+            "n": 110,
+            "every": 2,
+            "dt": 0.016666666666666666,
+            "clip": "window.__cb",
+            "log": "__fl()"
+          }
+        },
+        1500,
+        "window.__fi = 0; window.__retarget = null; window.__cb = __clipFor([[9.4,1.6],[12.4,1.6]]); console.warn('T:seg-turn ' + JSON.stringify({ ok: __room.pet.yardWalk({\"x\":9.4,\"z\":1.6}) })); 0",
+        {
+          "frames": {
+            "name": "turn",
+            "n": 100,
+            "every": 2,
+            "dt": 0.016666666666666666,
+            "clip": "window.__cb",
+            "log": "__fl()"
+          }
+        },
+        1500,
+        "window.__fi = 0; window.__retarget = {\"at\":30,\"to\":{\"x\":11.8,\"z\":1.6}}; window.__cb = __clipFor([[6.9,1.6],[11.8,1.6]]); console.warn('T:seg-uturn ' + JSON.stringify({ ok: __room.pet.yardWalk({\"x\":6.9,\"z\":1.6}) })); 0",
+        {
+          "frames": {
+            "name": "uturn",
+            "n": 110,
+            "every": 2,
+            "dt": 0.016666666666666666,
+            "clip": "window.__cb",
+            "log": "__fl()"
+          }
+        },
+        1500,
+        "(() => { const p = __room.pet; console.warn('T:walk-end ' + JSON.stringify({ pos: [p.pos.x, p.pos.y], busy: p.busy })); })()"
+      ]
+    }
+  ]
+}
