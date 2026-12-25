@@ -49,6 +49,7 @@ async function frames(page, shot, f, logs) {
   const every = f.every ?? 2;
   const dt = f.dt ?? 1 / 60;
   await page.evaluate('__roomPause()');
+  let prevLen = 0;
   try {
     for (let i = 1; i <= (f.n ?? 90); i++) {
       await page.evaluate(`__roomStep(${every}, ${dt})`);
@@ -57,7 +58,17 @@ async function frames(page, shot, f, logs) {
       // scale：截几倍像素（默认 1 倍；最多到 dpr）
       const sc = Math.min(f.scale ?? 1, vp.dpr || 2) / (vp.dpr || 2);
       const clip = c ? { x: Math.max(0, c.x), y: Math.max(0, c.y), width: c.width, height: c.height, scale: sc } : { x: 0, y: 0, width: vp.width, height: vp.height, scale: sc };
-      await page.screenshot({ path: path.join(dir, `${String(i).padStart(4, '0')}.png`), clip });
+      // 偶尔截到空画布（整格奶油色，测试走路第 5 轮坐实：画面画好了、截图那一下拿到空的）：
+      // 空格的 PNG 压得特别小，比上一张小到 1/4 以下就原地再画一帧（dt = 0，时间不往前走）重截，最多 3 次
+      const file = path.join(dir, `${String(i).padStart(4, '0')}.png`);
+      let buf = await page.screenshot({ clip });
+      for (let k = 0; k < 3 && prevLen && buf.length < prevLen / 4; k++) {
+        logs.push(`warn: T:frame-retake ${i} ${buf.length} ${prevLen}`);
+        await page.evaluate(`__roomStep(1, 0)`);
+        buf = await page.screenshot({ clip });
+      }
+      fs.writeFileSync(file, buf);
+      prevLen = buf.length;
     }
   } finally {
     await page.evaluate('__roomResume()');

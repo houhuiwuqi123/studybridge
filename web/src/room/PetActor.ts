@@ -40,6 +40,10 @@ const HEAD_LEAD = 0.1;
 /** 停下后转向镜头：差 ≥ 这么多才迈步转（小于它不转，免得原地扭），转的速度 */
 const IDLE_TURN_MIN = 0.15;
 const IDLE_TURN = 2.4;
+/** 起步 / 慢速时方向差超过这么多先原地转 */
+const START_TURN = 0.26;
+/** 收步收到这么慢才停（第 5 轮：0.1 时最后一帧 0.15 → 0 占 10.1%） */
+const COAST_MIN = 0.05;
 /** 身体半径：离篱笆、小屋墙至少这么远，免得身体嵌进去 */
 const BODY = 0.55;
 const GRAVITY = 22;
@@ -93,7 +97,8 @@ export class PetActor {
   private wasWalking = false;
   private turning = false;
   private turnWait = 0;
-  private gait = { phase: 0.5, dx: 0, dz: 0, len: 0.5, k: 0, turn: 0 };
+  private gait = { phase: 0.1, dx: 0, dz: 0, len: 0.5, k: 0, turn: 0, cx: 0, cz: 0, floor: 0 };
+  private _gw = new THREE.Vector3();
   private kind: string;
   private outfitOn = false;
   /** 手里的小道具（吃东西时抱在怀里） */
@@ -786,7 +791,7 @@ export class PetActor {
       }
     }
     // 新走法到了还有余速：顺着朝向再收几步，一帧速度变化 ≤ 平常 10%（测试走路第 2 轮：0.27～0.31 一帧到 0）
-    if (!walking && this.newWalk && this.v > 0.1 && !this.held && !this.fly) walking = this.coast(dt);
+    if (!walking && this.newWalk && this.v > COAST_MIN && !this.held && !this.fly) walking = this.coast(dt);
     if (!walking) {
       this.v = 0;
       this.turning = false;
@@ -802,6 +807,13 @@ export class PetActor {
     if (!this.fly) this.lift += (this.liftTarget - this.lift) * Math.min(1, dt * 12);
     if (this.testLiftH !== null) this.lift = this.testLiftH;
     this.place();
+    if (this.newWalk) {
+      // 身体中心、地面高度给毛绒那边算落点（世界里）
+      const w = this.group.getWorldPosition(this._gw);
+      this.gait.cx = w.x;
+      this.gait.cz = w.z;
+      this.gait.floor = w.y;
+    }
     this.pet.setPose({
       ...this.brain,
       walking: walking || stepTurn,
@@ -891,11 +903,13 @@ export class PetActor {
     const g = this.gait;
     if (d < near) return false;
     // 从站着起步：从两脚并拢的那一刻开始迈
-    if (!this.wasWalking) g.phase = 0.5;
+    // 从站着起步：右脚正好开始迈（phase + 1 = 1.1），第一帧不会一下抬到半空（第 5 轮：一帧抬 0.027 H）
+    if (!this.wasWalking) g.phase = 0.1;
     const want = Math.atan2(dx, dz);
     let diff = want - this.heading;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-    if (!this.turning && Math.abs(diff) > TURN_IN_PLACE) {
+    // 站着（或快停了）差 > 15° 也先原地转过去再迈（第 5 轮：差 45° 就沿路走，速度过 0.5 还差 24.6°，侧着滑）
+    if (!this.turning && (Math.abs(diff) > TURN_IN_PLACE || (this.v < 0.15 && Math.abs(diff) > START_TURN))) {
       if (this.v > 0.12) {
         // 走着改了个背后的目标：先顺着原来的方向收住脚步再转（测试 c5-r24：1.06 一帧掉到 0）
         this.v = Math.max(0, this.v - DEC * dt);
@@ -935,7 +949,9 @@ export class PetActor {
     // 按“到停点还剩多远”减速，到点时正好收到最低速（测试 c5-r24：停下最后一帧 0.51 → 0）
     const vMax = Math.min(SPEED, Math.sqrt(2 * DEC * Math.max(0, stopAt - near)));
     // 快到了也留一点速度走完最后一点（0.12 不到全速的 10%，停下那一帧不算急停）
-    const goal = Math.max(0.12, vMax);
+    // 朝向还差 > 15° 就放慢，等身子转过来（15.2：朝向和走的方向差 ≤ 15°）
+    const ad = Math.abs(diff);
+    const goal = Math.max(0.12, ad > START_TURN ? Math.min(vMax, SPEED * Math.max(0.25, 1 - (ad - START_TURN) / 0.5)) : vMax);
     this.v = this.v < goal ? Math.min(goal, this.v + ACC * dt) : Math.max(goal, this.v - DEC * dt);
     const step = Math.min(d, this.v * dt);
     this.pos.x += (dx / d) * step;
@@ -955,7 +971,7 @@ export class PetActor {
   private coast(dt: number) {
     const g = this.gait;
     this.v = Math.max(0, this.v - DEC * dt);
-    if (this.v <= 0.1) return false;
+    if (this.v <= COAST_MIN) return false;
     const s = this.v * dt;
     const hx = Math.sin(this.heading);
     const hz = Math.cos(this.heading);
@@ -1025,7 +1041,7 @@ export class PetActor {
   }
   /** 只给测试用：两只脚在世界里的位置、着没着地、现在多快、走了几步（测试员 12-26 方案第 2 节量打滑） */
   feet() {
-    return { feet: this.pet.feet(), v: this.v, phase: this.gait.phase, heading: this.heading, newWalk: this.newWalk };
+    return { feet: this.pet.feet(), v: this.v, phase: this.gait.phase, heading: this.heading, newWalk: this.newWalk, route: this.route.length, following: this.following, turning: this.turning, idleTurn: this.idleTurn };
   }
 
   private stepTo(t: Point, dt: number, near: number) {

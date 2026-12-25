@@ -31,7 +31,7 @@ export interface PetPose {
    * phase 走了几步（整数 = 一只脚刚着地）；dx / dz 世界里往哪走（单位向量，原地转身为 0）；len 一步多长（世界单位）；k 现在多快（0～1，摆幅跟着变）。
    * 着地的脚按这一步走过的距离往后挪，正好抵消身体往前，在地上不滑（设计总监 STYLE 15）
    */
-  gait?: { phase: number; dx: number; dz: number; len: number; k: number; turn?: number };
+  gait?: { phase: number; dx: number; dz: number; len: number; k: number; turn?: number; cx?: number; cz?: number; floor?: number };
 }
 
 interface Spec {
@@ -334,6 +334,11 @@ const damp = (cur: number, target: number, k: number, dt: number) => cur + (targ
 const NARROW = 0.62;
 /** 一只脚在两步（phase 0～2）里哪段迈步，其余着地 */
 const SWING_FROM = 1.1;
+/** 落点往前多少步（第 5 轮：0.45 时斜着走量到往前 0.177 H，标准 ≤ 0.15） */
+const FWD = 0.38;
+/** 停下并脚：每只脚收回用多久、第二只晚多久 */
+const SETTLE_DUR = 0.22;
+const SETTLE_GAP = 0.16;
 const SWING_TO = 1.95;
 
 export class PlushPet {
@@ -789,6 +794,9 @@ export class PlushPet {
   private _v3 = new THREE.Vector3();
   /** 上一帧 inner 的世界矩阵：落地那一帧按它钉（按这一帧钉会把这一帧身体走的那段算进去，脚往前挪 0.014 H，测试走路第 2 轮） */
   private prevM = new THREE.Matrix4();
+  private settleT = 0;
+  private settleFrom = [new THREE.Vector3(), new THREE.Vector3()];
+  private settleFirst = 0;
   private _w0 = new THREE.Vector3();
   private _w1 = new THREE.Vector3();
   private _w2 = new THREE.Vector3();
@@ -807,10 +815,11 @@ export class PlushPet {
       const step = this._v2.sub(this._v1);
       const sl = step.length();
       // 落点在世界的地面上算，再换回 inner：holder 往后仰 24°，在 inner 里前后挪脚会带出 0.41 倍的上下（测试走路第 3 轮：脚悬空 2 cm 被钉住、停下陷地 0.075 H）
-      // 地面高度 = 脚原位在世界里的高度；左右轴 = inner 的 x 轴放平
+      // 身体中心、地面高度优先用孩子端给的（第 5 轮：脚原位的高度会随身子朝向变，斜着朝镜头走时着地的脚悬空 0.02～0.03 H）；左右轴 = inner 的 x 轴放平
       const O = this._w0.set(0, 0, 0).applyMatrix4(M);
+      if (g.cx !== undefined && g.cz !== undefined) O.set(g.cx, O.y, g.cz);
       const X = this._w1.setFromMatrixColumn(M, 0).setY(0).normalize();
-      const ground = this._w2.copy(this.footHome[0]).applyMatrix4(M).y;
+      const ground = g.floor ?? this._w2.copy(this.footHome[0]).applyMatrix4(M).y;
       for (let i = 0; i < 2; i++) {
         const h = this.footHome[i];
         const off = this.footOff[i];
@@ -832,20 +841,23 @@ export class PlushPet {
           }
           this.footLift[i] = 0;
         } else {
-          this.plant[i] = false;
+          // 迈步在世界里从抬脚点插到落点（第 5 轮：在模型里插，离地那一帧脚跟着身子往前蹭 0.013 H）
           if (!this.swing[i]) {
-            this.liftFrom[i].copy(off);
+            if (this.plant[i]) this.liftFrom[i].copy(this.anchor[i]);
+            else this.liftFrom[i].copy(h).add(off).applyMatrix4(M).setY(ground);
             this.swing[i] = true;
           }
+          this.plant[i] = false;
           // 落点以身体中心为准（世界里）：顺着走的方向往前 0.45 步，左右收到原位的 0.62，高度贴地
           // （设计总监样片第 1 轮：脚在肚子底下走，横向 ≤ 0.08 H、往前 ≤ 0.15 H，合起来 ≤ 0.18 H；身子朝镜头、斜着走时也按走的方向算）
           const lat = this._w2.copy(h).applyMatrix4(M).sub(O).dot(X) * NARROW;
-          const t = this._v3.set(O.x + g.dx * g.len * 0.45 + X.x * lat, ground, O.z + g.dz * g.len * 0.45 + X.z * lat).applyMatrix4(this._inv).sub(h);
+          const fw = g.len * FWD;
+          const t = this._v3.set(O.x + g.dx * fw + X.x * lat, ground, O.z + g.dz * fw + X.z * lat);
           const w = (u - SWING_FROM) / (SWING_TO - SWING_FROM);
           const e = w * w * (3 - 2 * w);
-          off.copy(this.liftFrom[i]).lerp(t, e);
-          // 抬脚高 0.03～0.05 H（1 个 inner 单位约 0.24 H：第 2 轮 0.3 量到 0.07 H）
-          this.footLift[i] = Math.sin(Math.PI * w) * (0.2 + 0.35 * g.k);
+          off.copy(this.liftFrom[i]).lerp(t, e).applyMatrix4(this._inv).sub(h);
+          // 抬脚高 0.03～0.05 H（1 个 inner 单位约 0.24 H：第 2 轮 0.3 量到 0.07 H，第 5 轮 E 段 0.55 量到 0.056 H）
+          this.footLift[i] = Math.sin(Math.PI * w) * (0.18 + 0.3 * g.k);
         }
       }
       // 脚尖朝走的方向（设计总监 c5：横着走、往里走时不能身子朝前脚也朝镜头）；最多转 108°，原地转身慢慢回正
@@ -854,14 +866,29 @@ export class PlushPet {
       this.prevM.copy(M);
       this.hasPrevM = true;
     } else {
+      // 停下来并脚：离得远的那只先迈一小步收回来（0.22 s），另一只晚 0.16 s 再收；不在地上拖
+      // （第 5 轮：原来两只一起一帧抬 0.03 H、悬空 5～16 帧慢慢落）
+      if (this.hasPrevM) {
+        this.settleT = 0;
+        for (let i = 0; i < 2; i++) this.settleFrom[i].copy(this.footOff[i]);
+        this.settleFirst = this.settleFrom[0].lengthSq() >= this.settleFrom[1].lengthSq() ? 0 : 1;
+      }
       this.hasPrevM = false;
-      // 停下来：离得远的那只脚抬一下收回来（并脚），不在地上拖
+      this.settleT += dt;
       for (let i = 0; i < 2; i++) {
         this.plant[i] = this.swing[i] = false;
+        const from = this.settleFrom[i];
+        const d = from.length();
         const o = this.footOff[i];
-        const d = o.length();
-        o.multiplyScalar(Math.exp(-12 * dt));
-        this.footLift[i] = d > 0.02 ? Math.min(0.4, d * 1.6) : 0;
+        if (d < 1e-4) {
+          o.set(0, 0, 0);
+          this.footLift[i] = 0;
+        } else {
+          const s = THREE.MathUtils.clamp((this.settleT - (i === this.settleFirst ? 0 : SETTLE_GAP)) / SETTLE_DUR, 0, 1);
+          o.copy(from).multiplyScalar(1 - s * s * (3 - 2 * s));
+          this.footLift[i] = d > 0.03 ? Math.sin(Math.PI * s) * Math.min(0.35, d * 2) : 0;
+          if (s >= 1) from.set(0, 0, 0);
+        }
         this.footYaw[i] = damp(this.footYaw[i], 0, 8, dt);
       }
     }
