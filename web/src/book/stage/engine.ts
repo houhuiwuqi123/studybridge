@@ -744,6 +744,18 @@ export class StageEngine {
     return { l, t, r, b };
   }
   private _bb = new THREE.Box3();
+  private _bb2 = new THREE.Box3();
+  /** 只算看得见的部分的框（setFromObject 连藏着的子件也算）→ this._bb */
+  private visibleBox(node: THREE.Object3D) {
+    this._bb.makeEmpty();
+    node.traverseVisible((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.geometry) return;
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      this._bb2.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld);
+      this._bb.union(this._bb2);
+    });
+  }
   /** 纸片立起来几成（0 平躺 ～ 1 立好）；看不见 / 没有返回 1。名字牌等全立好再选位置 */
   standing(id: string) {
     const p = this.byId.get(id);
@@ -825,8 +837,17 @@ export class StageEngine {
     for (const id of ids) {
       const p = this.byId.get(id);
       if (!p || !p.h.group.visible) continue;
+      // 按立好、合上的样子量（候选 5，设计总监第 6 轮：回正按合上量）：还没立起来平躺着、或盖子翻开了都会量宽
+      // （42c60a8 第 1 页量出 l -6、实际 138；第 2 页量进了翻开的盖子）。量完马上摆回去，不会画出来
+      const piv = p.h.pivot;
+      const rx = piv.rotation.x;
+      piv.rotation.x = p.h.rest;
+      if (p.open) p.open(0);
       p.h.group.updateWorldMatrix(true, true);
-      this._bb.setFromObject(p.node);
+      this.visibleBox(p.node);
+      if (p.open) p.open(p.openK);
+      piv.rotation.x = rx;
+      p.h.group.updateWorldMatrix(true, true);
       if (this._bb.isEmpty()) continue;
       for (let i = 0; i < 8; i++) {
         this.v.set(i & 1 ? this._bb.max.x : this._bb.min.x, i & 2 ? this._bb.max.y : this._bb.min.y, i & 4 ? this._bb.max.z : this._bb.min.z).project(cam);

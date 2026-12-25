@@ -46,8 +46,8 @@ export function loadImage(url: string) {
   });
 }
 
-/** 实测回正挪不挪：先关（只在开发服务器量、打 T:recentre） */
-const RECENTRE_MOVE = false;
+/** 实测回正挪不挪（候选 5 重开：按立好、合上的样子量，进页马上挪，翻开过盖子就不挪；一轮截图不过就关回 false） */
+const RECENTRE_MOVE = true;
 
 export class StageDirector {
   readonly engine: StageEngine;
@@ -198,21 +198,21 @@ export class StageDirector {
   }
 
   /**
-   * 收过的页：纸片立好、镜头停好以后，用真镜头量一次这一页纸片（脚本写 x / y 的）合上时看得见的左右边，
+   * 收过的页：纸片立好以后，按这一页镜头停好的样子量一次纸片（脚本写 x / y 的）立好、合上时看得见的左右边，
    * 整组平移到左右留边一样（只平移，不再缩）。设计总监 12-25 第 5 轮兜底第 1 条：第 2、3 页实测整排比 fitFor 的估计偏右约 0.05 个屏宽
    * （原因还在查，见 fitPlan / T:fitpos），留边 194 / 100。后面“走到哪”的跨页坐标也加同一平移（fitShift）
    */
   private async recentre(sp: Spread) {
     const E = this.engine;
-    const t0 = performance.now();
-    // 名字牌要按停好的真镜头摆：等镜头停好（云端一秒几帧、镜头移过去要好几秒，最多等 10 秒）；回正本身按目标镜头量，不靠这个
-    while (!E.camSettled() && performance.now() - t0 < 10000) await new Promise((r) => requestAnimationFrame(r));
     if (this.cur !== sp) return;
     try {
-      // 回正只量、不挪（项目经理 12-25 降范围：42c60a8 第 1 页量错 l -6、第 2 页 1180 翻开以后才挪、整排跳 29 px），按 fitFor 的估计摆。量法查清后候选 5 再开
-      if (import.meta.env.DEV) this.recentreNow();
+      // 回正按目标镜头量，不用等镜头：纸片一立好就挪（项目经理 12-25：一进页按合上的样子量、马上挪，别等孩子翻开以后整排跳）
+      await this.recentreNow();
+      // 名字牌要按停好的真镜头摆：等镜头停好（云端一秒几帧、镜头移过去要好几秒，最多等 10 秒）
+      const t0 = performance.now();
+      while (!E.camSettled() && performance.now() - t0 < 10000 && this.cur === sp) await new Promise((r) => requestAnimationFrame(r));
     } finally {
-      this.layoutReady = true;
+      if (this.cur === sp) this.layoutReady = true;
     }
   }
   /**
@@ -220,12 +220,14 @@ export class StageDirector {
    * 小星头顶 5 个位置全被判出界，第一次露出来在脚下压着 f11，随后才跳到头顶）
    */
   layoutReady = false;
-  private recentreNow() {
+  private async recentreNow() {
     if (!this.fit || !this.shot) return;
     const E = this.engine;
     // 量看得见的；挪的时候连先藏着、后面才出来的一起挪
     const all = [...this.placed].filter(([, pl]) => typeof pl.item.x === 'number' && typeof pl.item.y === 'number').map(([id]) => id);
     const ids = all.filter((id) => this.shownNow(id));
+    // 孩子已经翻开过盖子（立好前就点了）：不挪，免得点过的东西从手底下跑开
+    const opened = ids.some((id) => (E.byId.get(id)?.openK ?? 0) > 0.01);
     // 按这一页镜头停好时量（不用真镜头：镜头可能还在移）
     const ext = E.extentIn(ids, this.shot);
     if (!ext) return;
@@ -234,15 +236,30 @@ export class StageDirector {
     // 最多挪 8% 屏宽：估计和实测差的本来只有 0.05 屏宽左右，量到挪更多的多半是量错了，宁可不挪
     const cap = W * 0.08;
     const dpx = Math.max(-cap, Math.min(cap, want));
-    if (import.meta.env.DEV) console.warn('T:recentre', JSON.stringify({ l: Math.round(ext.l), r: Math.round(W - ext.r), want: Math.round(want), dpx: Math.round(dpx), n: ids.length }));
-    if (!RECENTRE_MOVE || Math.abs(dpx) < 8) return;
+    if (import.meta.env.DEV) console.warn('T:recentre', JSON.stringify({ l: Math.round(ext.l), r: Math.round(W - ext.r), want: Math.round(want), dpx: Math.round(dpx), n: ids.length, opened }));
+    if (!RECENTRE_MOVE || opened || Math.abs(dpx) < 8) return;
     const view = E.shotView(this.shot);
     const dn = (2 * dpx) / W;
     this.fitShift += dn;
+    // 看得见的 300 ms 滑过去（不跳；不用 walkTo，它会把纸片转向走的方向），藏着的直接摆
+    const slide: [string, number, number, number, number][] = [];
     for (const id of all) {
       const pl = this.placed.get(id)!;
+      const p = E.byId.get(id);
       pl.home = this.shiftW(pl.home, dn, view);
-      E.placeNow(id, ...pl.home);
+      if (p && this.shownNow(id)) slide.push([id, p.x, p.z, pl.home[0], pl.home[1]]);
+      else E.placeNow(id, ...pl.home);
+    }
+    const sp = this.cur;
+    const t0 = performance.now();
+    for (;;) {
+      // 滑到一半翻页了：新的一页自己摆
+      if (this.cur !== sp) return;
+      const k = Math.min(1, (performance.now() - t0) / 300);
+      const e = k * k * (3 - 2 * k);
+      for (const [id, fx, fz, tx, tz] of slide) E.placeNow(id, fx + (tx - fx) * e, fz + (tz - fz) * e);
+      if (k >= 1) break;
+      await new Promise((r) => requestAnimationFrame(r));
     }
   }
   /** 地面点往屏幕右边挪 dn（屏幕横向单位，同一远近线性） */
