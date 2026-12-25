@@ -94,7 +94,7 @@ jobs:
           if git fetch -q --depth 1 origin shots; then git checkout -q -b shots FETCH_HEAD; else git checkout -q --orphan shots; fi
           mkdir -p "$DIR" && cp -r ../shots-out/. "$DIR"/
           # 只留最近 20 次，分支别越长越大
-          ls -d */ 2>/dev/null | sort | head -n -20 | xargs -r git rm -rq
+          ls -d */ 2>/dev/null | sort | head -n -6 | xargs -r git rm -rq
           git add -A
           git commit -qm "shots $DIR"
           git push -q origin shots
