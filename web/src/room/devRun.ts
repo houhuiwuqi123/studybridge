@@ -104,9 +104,10 @@ export function roomPause(scene: RoomScene) {
 }
 export function roomStep(scene: RoomScene, n = 1, dt = 1 / 60) {
   if (pausedT === null) roomPause(scene);
+  // 只画最后一帧（中间几帧只推动画，不截图也就不用画；云端软件渲染一帧要好几秒，测试 c5-r20 每张 6.9 s）
   for (let i = 0; i < n; i++) {
     pausedT! += dt;
-    scene.frame(pausedT!, dt, true);
+    scene.frame(pausedT!, dt, i === n - 1);
   }
   return pausedT;
 }

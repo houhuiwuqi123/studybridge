@@ -1276,12 +1276,24 @@ export class RoomScene {
   private placeCamera() {
     const r = 40;
     const pitch = this.pitch;
-    const T = this.look;
+    let T = this.look;
+    // 测试拍走路小片：镜头跟着助手、拉近（testZoom）
+    if (this.testZoomK && this.pet) {
+      const w = this.pet.where();
+      T = this._zoomT.set(w.x, this.look.y, w.z);
+    }
     this.camera.position.set(T.x + Math.sin(this.yaw) * Math.cos(pitch) * r, T.y + Math.sin(pitch) * r, T.z + Math.cos(this.yaw) * Math.cos(pitch) * r);
     this.camera.lookAt(T);
     this.amb.setView(this.yaw, pitch);
-    this.camera.zoom = this.zoomBase;
+    this.camera.zoom = this.zoomBase * (this.testZoomK || 1);
     this.camera.updateProjectionMatrix();
+  }
+  private testZoomK = 0;
+  private _zoomT = new THREE.Vector3();
+  /** 测试用（逐帧拍走路小片，测试员 c5-r20）：镜头对着助手、放大 k 倍跟着走；null 恢复 */
+  testZoom(k: number | null) {
+    this.testZoomK = k ?? 0;
+    this.markShadow();
   }
 
   private loop = () => {

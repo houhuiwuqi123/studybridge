@@ -118,7 +118,12 @@ export class StageDirector {
     const E = this.engine;
     this.cur = sp;
     this.layoutReady = false;
+    // 开发服务器：开书每一步的时间（测试 c5-r20：第 1 页名字牌比候选 4 晚约 5 s，查是哪一步慢）
+    const T0 = performance.now();
+    const mark = (k: string) => import.meta.env.DEV && console.warn('T:enter-step', JSON.stringify({ k, ms: Math.round(performance.now() - T0), si: sp.key, instant }));
+    mark('start');
     await this.loadFigures(sp.items ?? []);
+    mark('figures');
     const want = new Map<string, PopItem>();
     for (const it of sp.items ?? []) if (it.id) want.set(it.id, it);
     // 留下同一个角色，别的倒下拿走
@@ -148,6 +153,7 @@ export class StageDirector {
     this.fitShift = 0;
     this.fit = this.fitFor(sp.items ?? [], this.shot);
     if (drop.length && !instant) await E.fall(drop.map((id) => E.byId.get(id)!).filter(Boolean));
+    mark('fell');
     for (const id of drop) {
       E.remove(id);
       this.placed.delete(id);
@@ -195,8 +201,11 @@ export class StageDirector {
     });
     const rising = this.opened ? fresh.map((id) => E.byId.get(id)!).filter((p) => p.shown) : E.pieces.filter((p) => p.shown);
     this.opened = true;
+    mark('rise-start');
     await Promise.all([E.rise(rising), ...walks]);
+    mark('risen');
     await this.recentre(sp);
+    mark('ready');
   }
 
   /**

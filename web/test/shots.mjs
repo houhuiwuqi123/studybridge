@@ -18,7 +18,7 @@
 // }
 // steps 里的字符串在页面里执行（开发服务器上 window.__room 是书屋场景、window.__lesson 是故事课的 runner），数字是等多少毫秒，
 //   { "tap": "表达式" }：表达式算出 [x, y]（页面 CSS 像素，比如 __room.screenOf('desk')），用鼠标真的点一下。
-//   { "frames": { "name": "walk", "n": 90, "every": 2, "dt": 0.016667, "clip": "表达式（可选）", "log": "表达式（可选）" } }：
+//   { "frames": { "name": "walk", "n": 90, "every": 2, "dt": 0.016667, "clip": "表达式（可选）", "log": "表达式（可选）", "scale": 2 } }：
 //     逐帧拍小片（测试员 12-26 方案第 1 节）：先 __roomPause() 停掉真实时间，每次 __roomStep(every, dt) 往前推 every 帧再截一张，共 n 张，
 //     存到 frames/<图名>-<name>/0001.png…（1 倍像素；clip 算出 {x, y, width, height} 就只截那一块）。log 每张算一次、打成 T:frame。
 //     拍完 __roomResume()。工作流拼成 mp4、gif 和帧序列大图，原始帧只留 6 张关键帧
@@ -54,7 +54,9 @@ async function frames(page, shot, f, logs) {
       await page.evaluate(`__roomStep(${every}, ${dt})`);
       if (f.log) logs.push(`warn: T:frame ${i} ${JSON.stringify(await page.evaluate(f.log))}`);
       const c = f.clip ? await page.evaluate(f.clip) : null;
-      const clip = c ? { x: Math.max(0, c.x), y: Math.max(0, c.y), width: c.width, height: c.height, scale: 1 / (vp.dpr || 2) } : { x: 0, y: 0, width: vp.width, height: vp.height, scale: 1 / (vp.dpr || 2) };
+      // scale：截几倍像素（默认 1 倍；最多到 dpr）
+      const sc = Math.min(f.scale ?? 1, vp.dpr || 2) / (vp.dpr || 2);
+      const clip = c ? { x: Math.max(0, c.x), y: Math.max(0, c.y), width: c.width, height: c.height, scale: sc } : { x: 0, y: 0, width: vp.width, height: vp.height, scale: sc };
       await page.screenshot({ path: path.join(dir, `${String(i).padStart(4, '0')}.png`), clip });
     }
   } finally {
