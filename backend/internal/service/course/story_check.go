@@ -24,6 +24,7 @@ import (
 //	   标了 oops 的步骤（角色故意说错、先错一次再弄明白）讲的话不核对
 //	③ 只有一个算式的判断题（“6+2=9”）：按算式对不对改正答案
 //	④ 数学课里选项全是数、却没写 calc 的选择题：记下来（程序没法核对）
+//	⑤ 选项里要有字（汉字、字母或数字）：只有图标（🍎）或空着的，学习助手读选项时合成声音会失败（2026-12-26 用户定）
 //
 // 改正的记成 fixed，要人核对的记成 check；生成时有 check 的会让大模型照着改一轮
 
@@ -428,6 +429,15 @@ func (c *checker) homework(n int, h map[string]any) {
 
 // choice 选择题：按 calc 算出得数核对答案序号；没写 calc、题目本身是“9+5=？”的，按题目里的算式算
 func (c *checker) choice(where string, q map[string]any, question string, opts []string, count func(string) int) {
+	for i, o := range opts {
+		if !hasWords(o) {
+			if strings.TrimSpace(o) == "" {
+				c.add("check", where, "第 %d 个选项没有字：学习助手要读选项，没字合成声音会失败", i+1)
+			} else {
+				c.add("check", where, "第 %d 个选项「%s」只有图标没有字，合成声音会失败：加上字（比如「🍎 苹果」）", i+1, o)
+			}
+		}
+	}
 	if len(opts) < 2 {
 		return
 	}
@@ -906,6 +916,16 @@ func ratText(v *big.Rat) string {
 		}
 	}
 	return v.RatString()
+}
+
+// hasWords 有没有能读出来的字（汉字、字母、数字）：表情、符号、空格都不算
+func hasWords(s string) bool {
+	for _, r := range s {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return true
+		}
+	}
+	return false
 }
 
 // ---------------------------------------------------------------- 选项里的数

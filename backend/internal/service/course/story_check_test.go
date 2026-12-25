@@ -311,6 +311,26 @@ func TestCheckFind(t *testing.T) {
 	}
 }
 
+func TestCheckOptionWords(t *testing.T) {
+	page := func(opts string) string {
+		return `{"spreads":[{"items":[{"kind":"stand","id":"a1"}],"steps":[{"say":"点一点苹果。","task":{"type":"tap","target":"a1"}},{"say":"哪个是苹果？","ask":{"q":"哪个是苹果？","options":` + opts + `,"answer":0,"wrong":[{"say":"那是香蕉。"}]}}]}]}`
+	}
+	_, notes := checkCore(page(`[{"text":"🍎 苹果"},{"text":"🍌 香蕉"}]`), "chinese")
+	if strings.Contains(fmt.Sprint(notes), "没有字") {
+		t.Fatalf("带字的选项不该报：%v", notes)
+	}
+	_, notes = checkCore(page(`[{"text":"🍎"},{"text":""}]`), "chinese")
+	text := fmt.Sprint(notes)
+	for _, s := range []string{"第 1 个选项「🍎」只有图标没有字", "第 2 个选项没有字"} {
+		if !strings.Contains(text, s) {
+			t.Errorf("核对结果里应该有 %q：%s", s, text)
+		}
+	}
+	if !hasWords("3") || !hasWords("A") || hasWords("🍎🍌 ！") {
+		t.Fatal("hasWords 判错")
+	}
+}
+
 func TestCheckMathAsks(t *testing.T) {
 	s := `{"spreads":[{"steps":[{"say":"掀开看答案。","task":{"type":"open","id":"f1"}}]}]}`
 	if _, notes := checkCore(s, "math"); len(notes) != 1 || !strings.Contains(notes[0].Text, "自己算一算") {
