@@ -345,6 +345,8 @@ const LIFT_UP = 4;
 /** 停下并脚：每只脚收回用多久、第二只晚多久 */
 const SETTLE_DUR = 0.22;
 const SETTLE_GAP = 0.24;
+/** 跳起来转圈多久 */
+const SPIN_DUR = 0.55;
 // 并脚：离原位多远才迈（inner 单位，1 约 0.24 H）。远的那只 ≥ 0.12（约 0.03 H），另一只 ≥ 0.25（约 0.06 H）；
 // 差得少就留在原地不动（测试走路第 14 轮 A 段：转身落在离站姿差 0.04 H 处，又补了 2 步）
 const SETTLE_MIN1 = 0.12;
@@ -1070,6 +1072,11 @@ export class PlushPet {
     return this.armR.localToWorld(out.set(0, -0.9, 0));
   }
 
+  /** 测试用：身子现在的横滚、前探、转圈角、在做的动作（量站定后歪一下是哪一层） */
+  poseDebug() {
+    return { rootZ: +this.cur.rootZ.toFixed(4), lean: +this.cur.lean.toFixed(4), spin: +this.spin.toFixed(3), root: +this.root.position.y.toFixed(3), action: this.actionKey };
+  }
+
   /** 有只脚还在空中（起步前等它落地） */
   airborne() {
     return this.footLift[0] > 0.005 || this.footLift[1] > 0.005;
@@ -1135,6 +1142,8 @@ export class PlushPet {
     let rootZ = 0;
     /** 身子往前探（敲屏幕） */
     let lean = 0;
+    /** 整只跳离地（连脚，转圈时） */
+    let hop = 0;
     let squash = 1 + breathe * 0.012;
     let eyeOpen = 1;
     let mouth = 0;
@@ -1228,10 +1237,10 @@ export class PlushPet {
         mouth = 0.7;
         break;
       case 'spin': {
-        // 转圈是跳起来转：转的是模型里面那一层，脚贴地就跟着在地上滑、陷进地里（测试走路第 16 轮 A 段：3 帧滑 0.35 H）
-        const sp = THREE.MathUtils.clamp(this.spin / (Math.PI * 2), 0, 1);
-        rootY = Math.sin(Math.PI * Math.min(1, sp * 1.15)) * 0.38;
-        footL = footR = rootY * 0.8;
+        // 转圈是跳起来转，整只（连脚）跳离地 0.55 s、跳在空中转完一圈（root 往上抬，影子留在地上）：
+        // 转的是模型里面那一层，脚贴地就跟着在地上滑、陷进地里（测试走路第 16 轮 3 帧滑 0.35 H；第 18 轮跳 0.03 H 不够离地）
+        hop = Math.sin(Math.PI * Math.min(1, at / SPIN_DUR)) * 0.55;
+        footL = footR = at < SPIN_DUR ? 0.35 : 0;
         armLz = 1.2;
         armRz = -1.2;
         mouth = 0.6;
@@ -1353,7 +1362,8 @@ export class PlushPet {
         blush = 0.6;
         break;
     }
-    if (a === 'spin') this.spin = damp(this.spin, Math.PI * 2, 5, dt);
+    // 转圈：跟着跳的时间转，跳起来时开始、落地时正好转完
+    if (a === 'spin') this.spin = Math.PI * 2 * THREE.MathUtils.smoothstep(at, 0.04, SPIN_DUR - 0.06);
     else this.spin = this.spin > Math.PI * 1.9 ? 0 : damp(this.spin, 0, 8, dt);
     if (this.landT < 0.5) squash *= 1 - Math.sin((this.landT / 0.5) * Math.PI) * 0.16 * Math.cos((this.landT / 0.5) * 5);
 
@@ -1391,6 +1401,7 @@ export class PlushPet {
 
     // ---- 写回关节
     this.root.rotation.set(0, this.facing + this.spin, 0);
+    this.root.position.y = hop;
     this.flipG.rotation.z = p.flying ? t * 11 : damp(this.flipG.rotation.z % (Math.PI * 2), 0, 14, dt);
     this.bodyG.position.y = c.rootY;
     this.bodyG.rotation.z = c.rootZ;

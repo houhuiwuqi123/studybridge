@@ -1198,7 +1198,7 @@ export class PetActor {
   }
   /** 只给测试用：两只脚在世界里的位置、着没着地、现在多快、走了几步（测试员 12-26 方案第 2 节量打滑） */
   feet() {
-    return { feet: this.pet.feet(), v: this.v, phase: this.gait.phase, heading: this.heading, newWalk: this.newWalk, route: this.route.length, to: this.route[0] ? [+this.route[0].x.toFixed(2), +this.route[0].z.toFixed(2)] : null, following: this.following, turning: this.turning, idleTurn: this.idleTurn };
+    return { feet: this.pet.feet(), pose: this.pet.poseDebug(), faceOff: +this.faceOff.toFixed(3), v: this.v, phase: this.gait.phase, heading: this.heading, newWalk: this.newWalk, route: this.route.length, to: this.route[0] ? [+this.route[0].x.toFixed(2), +this.route[0].z.toFixed(2)] : null, following: this.following, turning: this.turning, idleTurn: this.idleTurn };
   }
 
   private stepTo(t: Point, dt: number, near: number) {
