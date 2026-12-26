@@ -791,6 +791,8 @@ export class PlushPet {
   private footOff = [new THREE.Vector3(), new THREE.Vector3()];
   private footLift = [0, 0];
   private footYaw = [0, 0];
+  /** 脚尖在世界里的朝向（新走法） */
+  private footYawW = [0, 0];
   private footHome: THREE.Vector3[] | null = null;
   private _v1 = new THREE.Vector3();
   private _v2 = new THREE.Vector3();
@@ -874,6 +876,9 @@ export class PlushPet {
       // 换动作（刚开始走 / 原地转身 → 走）时重排步子：一只脚留在地上、只再撑半步（离地时在身后 ≤ 0.14 H），另一只从现在的位置接着迈
       // （测试走路第 9～11 轮：空中的脚一帧落 0.012～0.025 H；转身留下的那只脚拖到身后 0.279 H 才抬）
       // 留下的：只有一只着地就是它；都着地取顺着走的方向更靠前的那只；都在空中取低的那只
+      // 走 / 停切换那一刻还在空中的脚落点锁住；要放在重排步子前面：重排后接着迈的那只不能被锁在“身子底下”
+      // （测试走路第 17 轮：锁在后面时它落在身子底下、再撑 1.1 步，起步后脚拖到身后 0.39 H）
+      if (this.hasPrevM && moving !== this.wasMoving) for (let i = 0; i < 2; i++) if (this.swing[i]) this.lockL[i] = true;
       if (!this.hasPrevM || (moving && !this.wasMoving)) {
         const a0 = this.footLift[0] > 0.005;
         const a1 = this.footLift[1] > 0.005;
@@ -912,7 +917,6 @@ export class PlushPet {
         this.latL[o].copy(this.latS);
         this.mL[o] = this.mS;
       }
-      if (this.hasPrevM && moving !== this.wasMoving) for (let i = 0; i < 2; i++) if (this.swing[i]) this.lockL[i] = true;
       this.wasMoving = moving;
       // 1 个 inner 单位在世界里多长：站着转身时空中的脚最快 2.5 单位 / s（约 0.6 H / s，截图每帧 ≤ 0.04 H）
       const unitW = this._w2.setFromMatrixColumn(M, 0).length();
@@ -983,9 +987,21 @@ export class PlushPet {
           this.footLift[i] = Math.min(Math.sin(Math.PI * w) * (0.18 + 0.3 * g.k), this.footLift[i] + LIFT_UP * dt);
         }
       }
-      // 脚尖朝走的方向（设计总监 c5：横着走、往里走时不能身子朝前脚也朝镜头）；最多转 108°，原地转身慢慢回正
-      const yaw = sl > 1e-3 ? THREE.MathUtils.clamp(Math.atan2(step.x, step.z), -Math.PI * 0.6, Math.PI * 0.6) : 0;
-      for (let i = 0; i < 2; i++) this.footYaw[i] = damp(this.footYaw[i], yaw, 10, dt);
+      // 脚尖朝走的方向（设计总监 c5：横着走、往里走时不能身子朝前脚也朝镜头），在世界里算：
+      // 着地的脚朝向钉住不动；空中的脚往走的方向转（走的最短那一圈），原地转身时跟着身子。再换回 inner 里
+      // （测试走路第 17 轮：按相对身子算、限 ±108°，弧上身子换边那一下两只脚 2 帧转 244°，着地的也跟着转）
+      const fw = this._w2.setFromMatrixColumn(M, 2).setY(0);
+      const bodyYaw = Math.atan2(fw.x, fw.z);
+      const goYaw = moving && sl > 1e-3 ? Math.atan2(g.dx, g.dz) : bodyYaw;
+      for (let i = 0; i < 2; i++) {
+        if (!this.hasPrevM) this.footYawW[i] = bodyYaw + this.footYaw[i];
+        if (!this.plant[i]) {
+          const d = goYaw - this.footYawW[i];
+          this.footYawW[i] += Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-10 * dt));
+        }
+        const v = this._w5.set(Math.sin(this.footYawW[i]), 0, Math.cos(this.footYawW[i])).transformDirection(this._inv);
+        this.footYaw[i] = Math.atan2(v.x, v.z);
+      }
       this.prevM.copy(M);
       this.hasPrevM = true;
     } else {

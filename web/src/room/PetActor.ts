@@ -834,6 +834,7 @@ export class PetActor {
     this.wasStepTurn = stepTurn;
     if (!this.fly) this.lift += (this.liftTarget - this.lift) * Math.min(1, dt * 12);
     if (this.testLiftH !== null) this.lift = this.testLiftH;
+    this.stepFace(dt);
     this.place();
     if (this.newWalk) {
       // 身体中心、地面高度给毛绒那边算落点（世界里）
@@ -1235,9 +1236,23 @@ export class PetActor {
 
   /** 身体的朝向：往要去的方向转，但离“面朝镜头”不超过 FACE_MAX，所以总看得到脸 */
   private faced() {
+    return CAM + this.faceOff;
+  }
+  /** 身体离“面朝镜头”偏多少（stepFace 每帧推） */
+  private faceOff = 0;
+  /**
+   * 走的方向在身后时（离背对镜头 ≤ 0.6 rad）身子留在原来那一边，不一帧换边；换边最快 3.5 rad / s
+   * （测试走路第 17 轮：弧上走的方向跨过背后，身子 ±0.75 一帧换到另一边，脚尖跟着乱指）
+   */
+  private stepFace(dt: number) {
     let d = this.heading - CAM;
     d = Math.atan2(Math.sin(d), Math.cos(d));
-    return CAM + Math.max(-FACE_MAX, Math.min(FACE_MAX, d));
+    let want = Math.max(-FACE_MAX, Math.min(FACE_MAX, d));
+    // 试玩开关关着（老走法）照旧马上转过去
+    if (!this.newWalk) return void (this.faceOff = want);
+    if (Math.abs(d) > Math.PI - 0.6 && this.faceOff !== 0 && Math.sign(d) !== Math.sign(this.faceOff)) want = Math.sign(this.faceOff) * FACE_MAX;
+    const lim = 3.5 * dt;
+    this.faceOff += Math.max(-lim, Math.min(lim, want - this.faceOff));
   }
 
   /** 头顶在屏幕上的位置（气泡跟着它） */
