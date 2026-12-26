@@ -1356,10 +1356,14 @@ export class PlushPet {
         eyeOpen = 0.35;
         break;
       case 'nap-up': {
-        // 手撑地屁股抬起（0～0.25）、小跳一下站直（0.25～0.5）、落地压扁 0.95 回弹
+        // 手撑地屁股抬起（0～0.25）、整只小跳一下（0.25～0.5，脚在空中收回到身子下面）、落地压扁 0.95 回弹
+        // （测试员睡懒觉第 1 轮：原来脚贴地往回滑 0.12）
         const u = THREE.MathUtils.smoothstep(at, 0, 0.25);
-        sit = 0.32 * (1 - u);
-        rootY = -0.24 * (1 - u) + (at > 0.25 && at < 0.5 ? Math.sin(((at - 0.25) / 0.25) * Math.PI) * 0.18 : 0);
+        const air = at > 0.25 && at < 0.5 ? Math.sin(((at - 0.25) / 0.25) * Math.PI) : 0;
+        sit = at < 0.25 ? 0.32 : 0.32 * (1 - THREE.MathUtils.smoothstep(at, 0.27, 0.45));
+        rootY = -0.24 * (1 - u);
+        hop = air * 0.35;
+        footL = footR = air * 0.3;
         armLz = 0.75 * (1 - u) + 0.35;
         armRz = -armLz;
         if (at >= 0.5) squash = 0.95 + (at - 0.5) * 0.5;
@@ -1544,7 +1548,7 @@ export class PlushPet {
     this.kickNow = a === 'ball-kick' ? kick : damp(this.kickNow, kick, 18, dt);
     this.kickUpNow = damp(this.kickUpNow, kickUp, 25, dt);
     this.kickYaw = p.kickYaw ?? 0;
-    this.sitNow = damp(this.sitNow, sit, 10, dt);
+    this.sitNow = damp(this.sitNow, sit, a === 'nap-up' ? 30 : 10, dt);
     this.flipG.rotation.z = p.flying ? t * 11 : damp(this.flipG.rotation.z % (Math.PI * 2), 0, 14, dt);
     this.bodyG.position.y = c.rootY;
     this.bodyG.rotation.z = c.rootZ;

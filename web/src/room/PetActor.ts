@@ -967,7 +967,8 @@ export class PetActor {
       this.art.update(dt, this.camera, {
         mood: this.brain.mood,
         expr: this.brain.expr,
-        action: this.brain.action,
+        // 演的那一段（睡懒觉、敲屏幕、玩皮球）的动作盖过大脑那边的（测试员睡懒觉第 1 轮：插画一直是站着那张）
+        action: this.gag || this.brain.action,
         petted: this.brain.petted,
         walking,
         left: this.goingLeft,
