@@ -381,6 +381,8 @@ export class BallPlay {
 
   private end(how: 'self' | 'pass' | 'other' | 'lost') {
     const opts = this.opts;
+    // 溜达去靠近点的路上被打断：当普通溜达走完，不停步（产品 12-26）
+    const strolling = this.state === 'approach';
     this.state = '';
     this.opts = null;
     window.removeEventListener('pointerdown', this.onDown, true);
@@ -388,7 +390,7 @@ export class BallPlay {
     this.host.pet?.setGagFace(null);
     this.host.pet?.setKickReach(null);
     // 被点别的、点助手收掉：正在往站位走的那段路也停下
-    if (how === 'other' || how === 'lost') this.host.pet?.stopWalk();
+    if ((how === 'other' || how === 'lost') && !strolling) this.host.pet?.stopWalk();
     this.doneAt = how === 'self' || how === 'pass' ? this.clock : -1e9;
     if (how === 'other' || how === 'lost') this.lastOpts = null;
     opts?.done(how);
