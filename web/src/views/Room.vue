@@ -725,7 +725,12 @@ onMounted(async () => {
     h.setUiBusy(() => !!card.value || !!strip.value || !!picker.value || editable.value);
     h.setKnockAvoid(() => (scene.value ? blocksFor(scene.value) : []));
     // 开发地址 ?antic=knock：马上敲一次（测试员拼小片看）
-    if (import.meta.env.DEV && route.query.antic === 'knock') window.setTimeout(() => h.knock(true), 1500);
+    // 欢迎气泡挂着（talking）会挡住：每 0.5 s 再试一次，最多 15 s（测试员读代码：1.5 s 时欢迎语还在）
+    if (import.meta.env.DEV && route.query.antic === 'knock') {
+        let tries = 0;
+        const go = () => !disposed && !h.knock(true) && ++tries < 30 && window.setTimeout(go, 500);
+        window.setTimeout(go, 1500);
+    }
     void loadDyn();
     const name = kid.child?.nickname || kid.child?.name || '';
     // 已经在屋里（从别的页面回来）就不说“点房子进屋”（测试 12-22）

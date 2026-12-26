@@ -348,7 +348,8 @@ export function useHelper(getScene: () => RoomScene | null) {
   const act = (force = false) => {
     const a = actor();
     if (chat.value || menu.value || held.value || a?.following || a?.inside || document.visibilityState !== 'visible') return;
-    if (artSaying()) return;
+    // 敲屏幕演着的时候不插小动作、不插话（测试员读代码：一段 8 s 约 20～35% 会撞上）
+    if (artSaying() || getScene()?.knocking) return;
     if (!tutor.config.antics && !force) return;
     doAction(pickAction(mood.value));
     count++;
@@ -364,7 +365,7 @@ export function useHelper(getScene: () => RoomScene | null) {
     loopTimer = window.setTimeout(() => {
       now.value = new Date();
       const a = actor();
-      if (a && !menu.value && !chat.value && !held.value && !a.following) {
+      if (a && !menu.value && !chat.value && !held.value && !a.following && !getScene()?.knocking) {
         if (mood.value === 'sleepy') {
           // 屋里犯困：回不了小屋，就打哈欠、说犯困的话（不乱跑）
           if (a.inRoom) act();
