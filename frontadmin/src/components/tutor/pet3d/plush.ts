@@ -1387,14 +1387,14 @@ export class PlushPet {
         break;
       }
       case 'ball-kick':
-        // 脚 0.12 s 快速往前，最快那一帧碰到球；身子跟着前倾 6°
+        // 脚 0.12 s 越来越快往前，最快那一帧碰到球（测试员皮球第 2 轮：原来一开始最快、碰球时只剩 35%，还差 0.06 够不着）；身子跟着前倾 6°
         if (at < 0.12) {
           const u = at / 0.12;
-          kick = -0.35 + 0.95 * (1 - (1 - u) ** 2);
+          kick = -0.35 + 1.2 * u * u;
           kickUp = 0.15;
         } else {
           const u = Math.min(1, (at - 0.12) / 0.28);
-          kick = 0.6 * (1 - u);
+          kick = 0.85 * (1 - u);
           kickUp = 0.15 * (1 - u);
         }
         lean = 0.1;
@@ -1466,7 +1466,8 @@ export class PlushPet {
     // ---- 写回关节
     this.root.rotation.set(0, this.facing + this.spin, 0);
     this.root.position.y = hop;
-    this.kickNow = damp(this.kickNow, kick, a === 'ball-kick' ? 40 : 18, dt);
+    // 踢那一下直接跟目标（damp 会把最快的那段抹平）
+    this.kickNow = a === 'ball-kick' ? kick : damp(this.kickNow, kick, 18, dt);
     this.kickUpNow = damp(this.kickUpNow, kickUp, 25, dt);
     this.kickYaw = p.kickYaw ?? 0;
     this.flipG.rotation.z = p.flying ? t * 11 : damp(this.flipG.rotation.z % (Math.PI * 2), 0, 14, dt);

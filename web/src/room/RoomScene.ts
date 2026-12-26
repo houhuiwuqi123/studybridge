@@ -1014,7 +1014,8 @@ export class RoomScene {
     const a = Math.atan2(dz / d, dx / d) + (Math.random() - 0.5) * 0.6;
     const v = 4 + Math.random() * 2.5;
     // 球的子物体挪到球心上的一个支点里，转的时候绕球心转
-    if (!n.obj.userData.pivot) {
+    // 插画卡片（皮球是 ART.ball）不进支点、不转：平面卡片一转就侧过去看不见了（测试员皮球第 2 轮），只平移
+    if (!n.art && !n.obj.userData.pivot) {
       const pivot = new THREE.Group();
       pivot.position.y = 0.32;
       [...n.obj.children].forEach((c) => {
@@ -1898,7 +1899,8 @@ export class RoomScene {
     const n = this.ballNode();
     if (!n || this.roll || this.moving) return;
     const p = { x: n.obj.position.x, z: n.obj.position.z };
-    if (!n.obj.userData.pivot) {
+    // 插画卡片（皮球是 ART.ball）不进支点、不转：平面卡片一转就侧过去看不见了（测试员皮球第 2 轮），只平移
+    if (!n.art && !n.obj.userData.pivot) {
       const pivot = new THREE.Group();
       pivot.position.y = 0.32;
       [...n.obj.children].forEach((c) => {
