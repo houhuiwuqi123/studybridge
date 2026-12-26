@@ -731,6 +731,12 @@ onMounted(async () => {
         const go = () => !disposed && !h.knock(true) && ++tries < 30 && window.setTimeout(go, 500);
         window.setTimeout(go, 1500);
     }
+    // 开发地址 ?antic=ball：马上自己玩一次皮球（同样每 0.5 s 再试，最多 15 s；离球远照样不玩）
+    if (import.meta.env.DEV && route.query.antic === 'ball') {
+        let tries = 0;
+        const go = () => !disposed && !h.playBall(true) && ++tries < 30 && window.setTimeout(go, 500);
+        window.setTimeout(go, 1500);
+    }
     void loadDyn();
     const name = kid.child?.nickname || kid.child?.name || '';
     // 已经在屋里（从别的页面回来）就不说“点房子进屋”（测试 12-22）
