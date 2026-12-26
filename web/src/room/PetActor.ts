@@ -530,6 +530,21 @@ export class PetActor {
   setGagFace(a: number | null) {
     this.gagFace = a;
   }
+  /** 玩皮球：踢的那只脚往前伸多少（毛绒内部单位）；null 用默认 */
+  private kickReach: number | null = null;
+  setKickReach(r: number | null) {
+    this.kickReach = r;
+  }
+  /** 毛绒内部 1 单位在世界里多长（脚挪多少按这个换算） */
+  footScale() {
+    return this.pet.footScale();
+  }
+  /** 不走了（玩皮球被点助手收掉：测试员皮球第 3 轮，菜单弹了还在往站位走） */
+  stopWalk() {
+    if (!this.route.length) return;
+    this.route = [];
+    this.onArrive = null;
+  }
   /** 站定了：没在走、没在原地转身、速度 0（敲屏幕走到前面以后等它站好再开始） */
   get settled() {
     return !this.route.length && !this.idleTurn && !this.turning && this.v === 0 && !this.held && !this.following && !this.fly && !this.inside;
@@ -861,6 +876,7 @@ export class PetActor {
       // 敲屏幕这一段的动作盖过大脑那边的小动作
       ...(this.gag ? { action: this.gag } : {}),
       kickYaw: this.heading - this.faced(),
+      ...(this.kickReach !== null ? { kickReach: this.kickReach } : {}),
       walking: walking || stepTurn,
       held: this.held,
       flying: !!this.fly,

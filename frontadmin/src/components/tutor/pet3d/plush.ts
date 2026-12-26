@@ -34,6 +34,8 @@ export interface PetPose {
   gait?: { phase: number; dx: number; dz: number; len: number; k: number; turn?: number; cx?: number; cz?: number; floor?: number; ahead?: number };
   /** 踢球那只脚往哪踢（相对身子朝前的角，弧度；孩子端书屋玩皮球） */
   kickYaw?: number;
+  /** 踢球那只脚最远往前伸多少（inner 单位，按球在哪量；默认 0.85） */
+  kickReach?: number;
 }
 
 interface Spec {
@@ -1093,6 +1095,10 @@ export class PlushPet {
     return this.footLift[0] > 0.005 || this.footLift[1] > 0.005;
   }
 
+  /** inner 1 单位在世界里多长（脚的父物体的世界缩放） */
+  footScale() {
+    return this.footR.parent ? this.footR.parent.getWorldScale(new THREE.Vector3()).x : 1;
+  }
   feet() {
     return [this.footL, this.footR].map((f, i) => ({ at: f.getWorldPosition(new THREE.Vector3()), down: this.footLift[i] < 0.01 }));
   }
@@ -1386,15 +1392,16 @@ export class PlushPet {
         armRz = -1.0;
         break;
       }
-      case 'ball-kick':
+      case 'ball-kick': {
+        const reach = p.kickReach ?? 0.85;
         // 脚 0.12 s 越来越快往前，最快那一帧碰到球（测试员皮球第 2 轮：原来一开始最快、碰球时只剩 35%，还差 0.06 够不着）；身子跟着前倾 6°
         if (at < 0.12) {
           const u = at / 0.12;
-          kick = -0.35 + 1.2 * u * u;
+          kick = -0.35 + (reach + 0.35) * u * u;
           kickUp = 0.15;
         } else {
           const u = Math.min(1, (at - 0.12) / 0.28);
-          kick = 0.85 * (1 - u);
+          kick = reach * (1 - u);
           kickUp = 0.15 * (1 - u);
         }
         lean = 0.1;
@@ -1402,6 +1409,7 @@ export class PlushPet {
         armRz = -1.0;
         mouth = 0.4;
         break;
+      }
       case 'ball-watch':
         // 踮脚颠 2 下、拍拍手
         rootY = at < 1.2 ? Math.abs(Math.sin((at * Math.PI) / 0.6)) * 0.07 : 0;

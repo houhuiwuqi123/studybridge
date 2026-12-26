@@ -1876,6 +1876,19 @@ export class RoomScene {
       },
       rolling: () => !!this.roll,
       rollSpeed: () => (this.roll ? Math.hypot(this.roll.vx, this.roll.vz) : 0),
+      camDir: () => ({ x: Math.sin(this.yaw), z: Math.cos(this.yaw) }),
+      // 踢的那只脚要往前伸多少（毛绒内部单位）才正好碰到球面：按右脚现在在哪、球在哪量（测试员皮球第 3 轮：站的地方每次不一样，固定伸 0.85 多数够不着）
+      kickReach: (dx, dz) => {
+        const pet = this.pet;
+        const n = this.ballNode();
+        if (!pet || !n) return null;
+        const f = pet.feet().feet[1]?.at;
+        const s = pet.footScale();
+        if (!f || !(s > 1e-4)) return null;
+        const b = this.roll?.n === n ? { x: this.roll.x, z: this.roll.z } : { x: n.obj.position.x, z: n.obj.position.z };
+        const gap = (b.x - f.x) * dx + (b.z - f.z) * dz - 0.32;
+        return Math.max(0.3, Math.min(1.4, gap / s));
+      },
       kick: (dx, dz, v) => this.petKick(dx, dz, v),
       spotOk: (to) => this.ballSpotOk(to),
       kickDirs: (from, pass) => this.kickDirs(from, pass),
@@ -1948,8 +1961,8 @@ export class RoomScene {
       const dx = Math.cos(a);
       const dz = Math.sin(a);
       const toCam = dx * cam.x + dz * cam.z;
-      // 自己玩：和朝镜头的方向夹角 > 60°（测试 G1：原来 > 70° 加上要空 1.2，常一个方向都找不到）
-      if (pass ? toCam < Math.cos(0.96) : toCam > 0.5) continue;
+      // 自己玩：和朝镜头的方向夹角 60°～107°（横着踢）：> 60° 不朝镜头；< 107° 助手站在球后面时不挡在球和镜头之间（测试员皮球第 3 轮：助手挡住球，点球点到助手）
+      if (pass ? toCam < Math.cos(0.96) : toCam > 0.5 || toCam < -0.3) continue;
       let free = 0;
       for (let d = 0.2; d <= 6; d += 0.2) {
         const x = from.x + dx * d;
@@ -1958,10 +1971,24 @@ export class RoomScene {
         free = d;
       }
       if (free < 0.9) continue;
-      const s = pass ? toCam * 2 + Math.min(free, 3) * 0.3 : Math.min(free, 4) - Math.abs(toCam) * 0.5 + Math.random() * 0.4;
+      // 滚停的地方屏幕上不能被高家具的插画挡住（测试员皮球第 3 轮：停在床头后面，点球点到床）
+      const H = this.pet ? this.pet.height * this.pet.group.scale.x : 1.9;
+      const end = Math.max(0.8, Math.min(free - 0.4, pass ? H * 1.4 : H * 2));
+      if (!this.ballSeen(from.x + dx * end, from.z + dz * end) || !this.ballSeen(from.x + dx * end * 0.6, from.z + dz * end * 0.6)) continue;
+      // 空出来够滚 1.5 H 的优先（第二脚往墙角只空 1.0、撞墙弹回，只滚了 0.26 H）
+      const roomy = free >= H * 1.5 + 0.4 ? 3 : 0;
+      const s = pass ? toCam * 2 + Math.min(free, 3) * 0.3 : roomy + Math.min(free, 4) - Math.abs(toCam) * 0.5 + Math.random() * 0.4;
       out.push({ dx, dz, free, s });
     }
     return out.sort((p, q) => q.s - p.s).map(({ dx, dz, free }) => ({ dx, dz, free }));
+  }
+  /** 球停在 (x, z) 时屏幕上看不看得见：从镜头往球心那一点看，先碰到的不是别的家具（助手会走开，不算） */
+  private ballSeen(x: number, z: number) {
+    const [cx, cy] = this.toPage(new THREE.Vector3(x, 0.32, z));
+    const h = this.hit({ clientX: cx, clientY: cy });
+    if (!h || h.pick.kind !== 'slot') return true;
+    const n = this.nodes.get(h.pick.id);
+    return !n || n.style === 'ball' || n.slot.place === 'flat';
   }
 
   /** 测试用：敲屏幕现在演到哪（knock.ts info） */

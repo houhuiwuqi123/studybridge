@@ -14,6 +14,8 @@ export type BallHost = {
   pet: {
     setGag(k: string): void;
     setGagFace(a: number | null): void;
+    setKickReach(r: number | null): void;
+    stopWalk(): void;
     readonly settled: boolean;
     readonly held: boolean;
     readonly flying: boolean;
@@ -27,6 +29,10 @@ export type BallHost = {
   rolling(): boolean;
   /** 球现在滚多快（停着 0） */
   rollSpeed(): number;
+  /** 朝镜头的水平方向（单位向量） */
+  camDir(): P;
+  /** 沿 (dx, dz) 踢，脚要往前伸多少才碰到球（毛绒内部单位）；量不了 null */
+  kickReach(dx: number, dz: number): number | null;
   /** 助手踢一脚（不记位置） */
   kick(dx: number, dz: number, v: number): void;
   /** 能不能站到 to、从助手现在的地方走得过去 */
@@ -158,6 +164,8 @@ export class BallPlay {
         return;
       case 'ready':
         if (this.playT0 < 0 && !this.pass) this.playT0 = this.clock;
+        // 预备开始时脚还在原位：量一下要伸多远正好碰到球
+        if (this.t <= dt + 1e-6) pet.setKickReach(this.host.kickReach(this.dir.dx, this.dir.dz));
         if (this.t >= 0.3) {
           this.kicked = false;
           this.begin('kick', 'ball-kick');
@@ -260,10 +268,17 @@ export class BallPlay {
     const p = pet.where();
     const d = Math.hypot(ball.x - p.x, ball.z - p.z);
     const back = this.host.height() * 0.3;
-    // 停球最多走 2 s：远了就原地转过去说
-    if (!here && d > back + 0.15 && d - back <= TRAP_MAX) {
-      const to = { x: ball.x - ((ball.x - p.x) / d) * back, z: ball.z - ((ball.z - p.z) / d) * back };
-      if (this.host.spotOk(to)) {
+    // 停球最多走 2 s：远了就原地转过去说。站到球远离镜头那一边，或者左右两边，不挡在球和镜头之间（测试员皮球第 3 轮）
+    if (!here && d > back + 0.15) {
+      const c = this.host.camDir();
+      const sides: P[] = [
+        { x: -c.x, z: -c.z },
+        { x: c.z, z: -c.x },
+        { x: -c.z, z: c.x },
+      ];
+      for (const s of sides) {
+        const to = { x: ball.x + s.x * back, z: ball.z + s.z * back };
+        if (Math.hypot(to.x - p.x, to.z - p.z) > TRAP_MAX || !this.host.spotOk(to)) continue;
         this.begin('trapGo');
         pet.setGagFace(null);
         if (pet.roomWalk([to], () => this.state === 'trapGo' && (pet.setGagFace(this.yawTo(ball)), this.begin('trap', 'ball-trap')))) return;
@@ -309,6 +324,9 @@ export class BallPlay {
     window.removeEventListener('pointerdown', this.onDown, true);
     this.host.pet?.setGag('');
     this.host.pet?.setGagFace(null);
+    this.host.pet?.setKickReach(null);
+    // 被点别的、点助手收掉：正在往站位走的那段路也停下
+    if (how === 'other' || how === 'lost') this.host.pet?.stopWalk();
     this.doneAt = how === 'self' || how === 'pass' ? this.clock : -1e9;
     if (how === 'other' || how === 'lost') this.lastOpts = null;
     opts?.done(how);
