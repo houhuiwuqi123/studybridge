@@ -40,7 +40,8 @@ const HEAD_LEAD = 0.1;
 /** 停下后转向镜头：差 ≥ 这么多才迈步转（小于它不转，免得原地扭），转的速度 */
 // 设计总监走路第 12 轮：≤ 30° 不迈步（只转上身和头）；每 60° 一步；从走着停下到站定合计 ≤ 1 s
 const IDLE_TURN_MIN = 0.52;
-const IDLE_TURN = 3.2;
+// 4.2（同原地转身）：转 154° 原来 1.43 s 才站定（测试走路第 15 轮），要 ≤ 1 s
+const IDLE_TURN = 4.2;
 /** 起步 / 慢速时方向差超过这么多先原地转 */
 const START_TURN = 0.26;
 /** 收步收到这么慢才停（第 5 轮：0.1 时最后一帧 0.15 → 0 占 10.1%） */
@@ -671,7 +672,7 @@ export class PetActor {
 
   private walk(route: Point[], then?: () => void) {
     this.route = route.map((p) => ({ ...p }));
-    this.arc = null;
+    this.arcs.clear();
     this.onArc = false;
     this.onArrive = then ?? null;
   }
@@ -783,7 +784,6 @@ export class PetActor {
       // 新走法：到了中间的路点接着走下一段，不在这一帧停住（停住会把速度清零）
       while (!moving && this.newWalk && this.route.length > 1) {
         this.route.shift();
-        this.arc = null;
         this.onArc = false;
         moving = this.routeStep(dt);
       }
@@ -892,10 +892,10 @@ export class PetActor {
       const sx = q.x - px;
       const sz = q.z - pz;
       const L = Math.hypot(sx, sz);
-      // 拐角要停：走不成弧的（第一个拐角按 arcPlan 算，后面的按 ≤ 90° 估）
+      // 拐角要停：走不成弧的（测试走路第 15 轮：第 2 个拐角放不下弧，原来按 ≤ 90° 估成不停）
       if (i > 0 && L > 1e-4) {
-        const flows = i === 1 ? !!this.arcPlan()?.ok : hx * sx + hz * sz >= 0;
-        if (!flows) break;
+        const prev = i === 1 ? { x: this.pos.x, z: this.pos.y } : this.route[i - 2];
+        if (!this.arcAt(prev, this.route[i - 1], q).ok) break;
       }
       d += L;
       if (L > 1e-4) [hx, hz] = [sx / L, sz / L];
@@ -915,15 +915,20 @@ export class PetActor {
   private arcPlan() {
     const [a, b] = this.route;
     if (!b) return null;
-    if (this.arc && this.arc.a === a) return this.arc;
-    const ux0 = a.x - this.pos.x;
-    const uz0 = a.z - this.pos.y;
+    return this.arcAt({ x: this.pos.x, z: this.pos.y }, a, b);
+  }
+  /** 从 p 走到拐角 a、再去 b：这个拐角的弧（按拐角缓存，换路线清掉） */
+  private arcAt(p: Point, a: Point, b: Point) {
+    const hit = this.arcs.get(a);
+    if (hit) return hit;
+    const ux0 = a.x - p.x;
+    const uz0 = a.z - p.z;
     const wx0 = b.x - a.x;
     const wz0 = b.z - a.z;
     const La = Math.hypot(ux0, uz0);
     const Lb = Math.hypot(wx0, wz0);
     const plan = { a, ok: false, T: 0, R: 0, th: 0, v: SPEED, outH: 0, sign: 1 };
-    this.arc = plan;
+    this.arcs.set(a, plan);
     if (La < 1e-3 || Lb < 1e-3) return plan;
     const [ux, uz, wx, wz] = [ux0 / La, uz0 / La, wx0 / Lb, wz0 / Lb];
     const th = Math.acos(THREE.MathUtils.clamp(ux * wx + uz * wz, -1, 1));
@@ -953,7 +958,7 @@ export class PetActor {
     return plan;
   }
   /** 弧上的一帧：顺着身子走，朝向按 v / R 转，转到下一段的方向就下弧 */
-  private arcStep(plan: NonNullable<PetActor['arc']>, dt: number) {
+  private arcStep(plan: NonNullable<ReturnType<PetActor['arcPlan']>>, dt: number) {
     let diff = plan.outH - this.heading;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     if (Math.abs(diff) < 0.01) {
@@ -987,7 +992,6 @@ export class PetActor {
         if (this.arcStep(plan, dt)) return true;
         this.onArc = false;
         this.route.shift();
-        this.arc = null;
         return this.route.length ? this.routeStep(dt) : false;
       }
       const r = this.stride(this.route[0], dt, 0.06, this.stopDist(), { v: plan.v, at: plan.T });
@@ -1001,8 +1005,10 @@ export class PetActor {
   }
   /** 屋里：弧上这些点离家具够不够远（RoomScene 给） */
   arcFree: ((pts: Point[]) => boolean) | null = null;
-  private arc: { a: Point; ok: boolean; T: number; R: number; th: number; v: number; outH: number; sign: number } | null = null;
+  private arcs = new Map<Point, { a: Point; ok: boolean; T: number; R: number; th: number; v: number; outH: number; sign: number }>();
   private onArc = false;
+  /** 起步前等空中的脚落地，最多等 0.5 s */
+  private landWait = 0;
   private stride(t: Point, dt: number, near: number, stopAt: number, cap?: { v: number; at: number }) {
     const dx = t.x - this.pos.x;
     const dz = t.z - this.pos.y;
@@ -1054,6 +1060,23 @@ export class PetActor {
         return true;
       }
     }
+    // 从站着起步前，转身最后一步还在空中就先把它落下（原地接着迈完），两脚着地再起步：
+    // 不然留下的脚可能在身后、空中的脚要一下赶到前面（测试走路第 15 轮：拐角 2 起步空中的脚一帧跳 0.15 H、后脚拖到 0.39 H）
+    if (this.v === 0 && this.landWait < 0.5 && this.pet.airborne()) {
+      this.landWait += dt;
+      g.dx = g.dz = 0;
+      g.k = 0.45;
+      g.turn = diff;
+      // 推到那只脚刚落地就停（迈步段 1.05～1.95），不越过去让另一只又抬起来、一直原地踏步
+      let adv = 0;
+      for (let i = 0; i < 2; i++) {
+        const u = (((g.phase + i) % 2) + 2) % 2;
+        if (u >= 1.05 && u < 1.95) adv = Math.max(adv, 1.96 - u);
+      }
+      g.phase += Math.min(adv, (TURN * dt) / (Math.PI / 3.5));
+      return true;
+    }
+    this.landWait = 0;
     // 按“到停点还剩多远”减速，到点时正好收到最低速（测试 c5-r24：停下最后一帧 0.51 → 0）
     let vMax = Math.min(SPEED, Math.sqrt(2 * DEC * Math.max(0, stopAt - near)));
     // 快到了也留一点速度走完最后一点（0.12 不到全速的 10%，停下那一帧不算急停）

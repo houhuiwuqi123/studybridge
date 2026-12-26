@@ -801,6 +801,10 @@ export class PlushPet {
   /** 迈步从哪儿起（抬脚那一刻的偏移） */
   private swing = [false, false];
   private resume = [false, false];
+  /** 换动作那一刻还在空中的脚：落点锁住，落在原来要落的地方（测试走路第 15 轮：停下那一帧空中的脚跟着落点收回 0.086 H） */
+  private lockL = [false, false];
+  /** 空中的脚上一帧在世界里的位置：站着转身时限速 */
+  private swingW = [new THREE.Vector3(), new THREE.Vector3()];
   private liftFrom = [new THREE.Vector3(), new THREE.Vector3()];
   private _v3 = new THREE.Vector3();
   /** 上一帧 inner 的世界矩阵：落地那一帧按它钉（按这一帧钉会把这一帧身体走的那段算进去，脚往前挪 0.014 H，测试走路第 2 轮） */
@@ -889,7 +893,8 @@ export class PlushPet {
         if (moving) {
           const fs = this._w2.copy(this.footHome[st]).add(this.footOff[st]).applyMatrix4(M);
           const behind = (O.x - fs.x) * g.dx + (O.z - fs.z) * g.dz;
-          remain = THREE.MathUtils.clamp((g.len * 0.55 - behind) / g.len, 0.15, REMAIN);
+          // 最少 0.37：另一只迈到 ≤ 70% 处接着走，不一下落到落点（测试走路第 15 轮：0.15 时空中的脚一帧跳 0.15 H）
+          remain = THREE.MathUtils.clamp((g.len * 0.55 - behind) / g.len, 0.37, REMAIN);
         }
         g.phase = SWING_FROM - remain - st;
         if (!this.plant[st]) {
@@ -901,11 +906,16 @@ export class PlushPet {
         this.resume[o] = true;
         this.plant[o] = false;
         this.liftFrom[o].copy(this.footHome[o]).add(this.footOff[o]).applyMatrix4(M).setY(ground);
+        this.swingW[o].copy(this.liftFrom[o]);
+        this.lockL[o] = false;
         this.fwdL[o].copy(this.fwdS);
         this.latL[o].copy(this.latS);
         this.mL[o] = this.mS;
       }
+      if (this.hasPrevM && moving !== this.wasMoving) for (let i = 0; i < 2; i++) if (this.swing[i]) this.lockL[i] = true;
       this.wasMoving = moving;
+      // 1 个 inner 单位在世界里多长：站着转身时空中的脚最快 2.5 单位 / s（约 0.6 H / s，截图每帧 ≤ 0.04 H）
+      const unitW = this._w2.setFromMatrixColumn(M, 0).length();
       for (let i = 0; i < 2; i++) {
         const h = this.footHome[i];
         const off = this.footOff[i];
@@ -913,6 +923,7 @@ export class PlushPet {
         const u = (((g.phase + i) % 2) + 2) % 2;
         if (u < SWING_FROM || u >= SWING_TO) {
           this.swing[i] = false;
+          this.lockL[i] = false;
           if (!this.plant[i]) {
             // 刚落地：就钉在上一帧画出来的那一点（接着迈步的终点，不跳）
             this.anchor[i].copy(h).add(off).applyMatrix4(this.hasPrevM ? this.prevM : M);
@@ -932,6 +943,7 @@ export class PlushPet {
             if (this.plant[i]) this.liftFrom[i].copy(this.anchor[i]);
             else this.liftFrom[i].copy(h).add(off).applyMatrix4(M).setY(ground);
             this.swing[i] = true;
+            this.swingW[i].copy(this.liftFrom[i]);
             this.fwdL[i].copy(this.fwdS);
             this.latL[i].copy(this.latS);
             this.mL[i] = this.mS;
@@ -942,7 +954,7 @@ export class PlushPet {
           const lat = this._w2.copy(h).applyMatrix4(M).sub(O).dot(X) * NARROW;
           const w = (u - SWING_FROM) / (SWING_TO - SWING_FROM);
           // 快落地（最后 15%）就不再跟着平滑的落点挪，只跟身体走：停下头先转那 0.1 s 相位停着，快落地的脚原来跟着落点贴地滑回 0.10 H（测试走路第 12 轮 D 段）
-          if (w <= 0.85) {
+          if (w <= 0.85 && !this.lockL[i]) {
             this.fwdL[i].copy(this.fwdS);
             this.latL[i].copy(this.latS);
             this.mL[i] = this.mS;
@@ -957,7 +969,15 @@ export class PlushPet {
             this.resume[i] = false;
             if (e < 0.95) this.liftFrom[i].addScaledVector(t, -e).multiplyScalar(1 / (1 - e));
           }
-          off.copy(this.liftFrom[i]).lerp(t, e).applyMatrix4(this._inv).sub(h);
+          const pw = this._w5.copy(this.liftFrom[i]).lerp(t, e);
+          // 站着转身（不往前走）时空中的脚限速：脚分得开时一步要挪得远，3 帧挪完一帧跳 0.13 H（测试走路第 15 轮 G2）；够不着就落在半路，下一步再收
+          if (!moving && this.swing[i] && !this.resume[i] && e > 0) {
+            const lim = 2.5 * unitW * dt;
+            const dd = this._w2.copy(pw).sub(this.swingW[i]).setY(0);
+            if (dd.length() > lim) pw.copy(this.swingW[i]).add(dd.setLength(lim)).setY(pw.y);
+          }
+          this.swingW[i].copy(pw);
+          off.copy(pw).applyMatrix4(this._inv).sub(h);
           // 抬脚高 0.03～0.05 H（1 个 inner 单位约 0.24 H：第 2 轮 0.3 量到 0.07 H，第 5 轮 E 段 0.55 量到 0.056 H）
           // 抬得再快也有个上限：接着迈的那一步从地上起，不一帧抬到半空
           this.footLift[i] = Math.min(Math.sin(Math.PI * w) * (0.18 + 0.3 * g.k), this.footLift[i] + LIFT_UP * dt);
@@ -1028,6 +1048,11 @@ export class PlushPet {
     }
   }
   /** 只给测试用：两只脚在世界里的位置、是不是着地（量脚打滑，测试员方案第 2 节） */
+  /** 有只脚还在空中（起步前等它落地） */
+  airborne() {
+    return this.footLift[0] > 0.005 || this.footLift[1] > 0.005;
+  }
+
   feet() {
     return [this.footL, this.footR].map((f, i) => ({ at: f.getWorldPosition(new THREE.Vector3()), down: this.footLift[i] < 0.01 }));
   }
