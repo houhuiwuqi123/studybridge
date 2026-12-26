@@ -802,6 +802,8 @@ export class PlushPet {
   private _w0 = new THREE.Vector3();
   private _w1 = new THREE.Vector3();
   private _w2 = new THREE.Vector3();
+  private _w3 = new THREE.Vector3();
+  private latSign = 1;
   private hasPrevM = false;
   private placeFeet(g: PetPose['gait'] | null, dt: number) {
     const feet = [this.footL, this.footR];
@@ -821,6 +823,15 @@ export class PlushPet {
       const O = this._w0.set(0, 0, 0).applyMatrix4(M);
       if (g.cx !== undefined && g.cz !== undefined) O.set(g.cx, O.y, g.cz);
       const X = this._w1.setFromMatrixColumn(M, 0).setY(0).normalize();
+      // 左右按“走的方向的垂直线”量，不按身子的 x 轴：身子最多偏离镜头 0.75，斜着走时身子和走的方向差约 45°，
+      // 按身子量两只脚的落点会一前一后歪 45°（测试走路第 8 轮：E / F 一只往前 0.187 H、一只 0.08 H）。
+      // 垂直线的正负跟身子 x 轴同向（左脚还在左边）；快垂直时沿用上一次，不来回翻
+      const P = this._w3.set(g.dz, 0, -g.dx);
+      if (P.lengthSq() > 1e-6) {
+        const dp = P.dot(X);
+        if (Math.abs(dp) > 0.3) this.latSign = Math.sign(dp);
+        P.multiplyScalar(this.latSign);
+      } else P.copy(X);
       // 地面 = 站着时脚原位的高度：holder 往后仰，脚原位（在身前 0.2）比 holder 原点高一点；只按 holder 的仰角和缩放算，不随身子朝向变
       // （测试走路第 6 轮：站着 −0.258、走着贴 −0.300，起步那一帧两脚落 0.022 H）
       const hh = this.footHome[0];
@@ -859,7 +870,7 @@ export class PlushPet {
           // （设计总监样片第 1 轮：脚在肚子底下走，横向 ≤ 0.08 H、往前 ≤ 0.15 H，合起来 ≤ 0.18 H；身子朝镜头、斜着走时也按走的方向算）
           const lat = this._w2.copy(h).applyMatrix4(M).sub(O).dot(X) * NARROW;
           const fw = g.len * FWD;
-          const t = this._v3.set(O.x + g.dx * fw + X.x * lat, ground, O.z + g.dz * fw + X.z * lat);
+          const t = this._v3.set(O.x + g.dx * fw + P.x * lat, ground, O.z + g.dz * fw + P.z * lat);
           const w = (u - SWING_FROM) / (SWING_TO - SWING_FROM);
           const e = w * w * (3 - 2 * w);
           off.copy(this.liftFrom[i]).lerp(t, e).applyMatrix4(this._inv).sub(h);
@@ -1049,7 +1060,8 @@ export class PlushPet {
     }
     // 小动作
     const jump = (period: number, height: number) => Math.abs(Math.sin((at * Math.PI) / period)) * height;
-    switch (a) {
+    // 新走法走着不做小动作（设计总监狐狸样片：起步时一只手甩到水平，是挥手之类叠在走路上；走路手摆 ±15～25°）
+    switch (g ? '' : a) {
       case 'wave':
       case 'heart':
         armRz = -2.6 + Math.sin(at * 14) * 0.35;

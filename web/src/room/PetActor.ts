@@ -804,6 +804,7 @@ export class PetActor {
       else this.heading = turn(this.heading, Math.PI / 4, dt * 3);
     }
     if (!stepTurn) this.idleTurn = false;
+    this.wasStepTurn = stepTurn;
     if (!this.fly) this.lift += (this.liftTarget - this.lift) * Math.min(1, dt * 12);
     if (this.testLiftH !== null) this.lift = this.testLiftH;
     this.place();
@@ -904,7 +905,8 @@ export class PetActor {
     if (d < near) return false;
     // 从站着起步：从两脚并拢的那一刻开始迈
     // 从站着起步：右脚正好开始迈（phase + 1 = SWING_FROM 1.05），第一帧不会一下抬到半空（第 5 轮：一帧抬 0.027 H）
-    if (!this.wasWalking) g.phase = 0.05;
+    // 原地转向镜头那一步正迈着就接着走：不重置相位（测试走路第 7 轮：悬空的脚一帧落 0.02 H）
+    if (!this.wasWalking && !this.wasStepTurn) g.phase = 0.05;
     const want = Math.atan2(dx, dz);
     let diff = want - this.heading;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
@@ -986,6 +988,7 @@ export class PetActor {
   }
   /** 站着转到某个朝向：差得多才迈小步转（头先转 0.1 s），差一点点直接收掉；转着返回 true */
   private idleTurn = false;
+  private wasStepTurn = false;
   private turnToward(want: number, dt: number) {
     let diff = want - this.heading;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
@@ -1041,7 +1044,7 @@ export class PetActor {
   }
   /** 只给测试用：两只脚在世界里的位置、着没着地、现在多快、走了几步（测试员 12-26 方案第 2 节量打滑） */
   feet() {
-    return { feet: this.pet.feet(), v: this.v, phase: this.gait.phase, heading: this.heading, newWalk: this.newWalk, route: this.route.length, following: this.following, turning: this.turning, idleTurn: this.idleTurn };
+    return { feet: this.pet.feet(), v: this.v, phase: this.gait.phase, heading: this.heading, newWalk: this.newWalk, route: this.route.length, to: this.route[0] ? [+this.route[0].x.toFixed(2), +this.route[0].z.toFixed(2)] : null, following: this.following, turning: this.turning, idleTurn: this.idleTurn };
   }
 
   private stepTo(t: Point, dt: number, near: number) {
