@@ -8,7 +8,7 @@
   "timezone": "Asia/Shanghai",
   "shots": [
     {
-      "name": "walk-new-room",
+      "name": "walk-new-yard",
       "path": "#/",
       "time": "2026-07-10T10:00",
       "wait": 6000,
@@ -22,35 +22,17 @@
         "window.__fit = (pts, kMax, lat, at) => { lat = lat || 0.5; const S = __room, p = S.pet, cam = S.camera, rc = S.renderer.domElement.getBoundingClientRect(), V = cam.position.constructor, H = p.height * p.group.scale.x; const cx = at ? at[0] : pts.reduce((s, q) => s + q[0], 0) / pts.length, cz = at ? at[1] : pts.reduce((s, q) => s + q[1], 0) / pts.length; const box = () => { let l = 1e9, t = 1e9, r = -1e9, b = -1e9; for (const [x, z] of pts) for (const y of [-0.2, H * 1.25]) for (const dx of [-lat, lat]) for (const dz of [-lat, lat]) { const v = new V(x + dx, S.pet.group.position.y + y, z + dz).project(cam); const sx = rc.left + (v.x + 1) / 2 * rc.width, sy = rc.top + (1 - v.y) / 2 * rc.height; l = Math.min(l, sx); r = Math.max(r, sx); t = Math.min(t, sy); b = Math.max(b, sy); } return { l, t, r, b }; }; let k = kMax, B; for (; k >= 1; k -= 0.25) { S.testZoom(k, cx, cz); S.placeCamera(); B = box(); if (B.l >= 16 && B.t >= 16 && B.r <= innerWidth - 16 && B.b <= innerHeight - 16) break; } const g = p.group.position, a = new V(g.x, g.y, g.z).project(cam), h = new V(g.x, g.y + H, g.z).project(cam); const px = Math.round(Math.abs(a.y - h.y) / 2 * rc.height); const l = Math.max(0, Math.floor(B.l - 30)), t = Math.max(0, Math.floor(B.t - 30)); window.__cb = { x: l, y: t, width: Math.min(innerWidth, Math.ceil(B.r + 30)) - l, height: Math.min(innerHeight, Math.ceil(B.b + 30)) - t }; const fi = document.getElementById('fi'); fi.style.left = (l + 6) + 'px'; fi.style.top = (t + 6) + 'px'; console.warn('T:fit ' + JSON.stringify({ k, at: [+cx.toFixed(2), +cz.toFixed(2)], petPx: px, H: +H.toFixed(3), clip: __cb })); return k; }; 0",
         "window.__goto = (x, z, dx, dz, room) => { const S = __room, p = S.pet; window.__recording = false; const L = Math.hypot(dx, dz) || 1; const pre = { x: x - dx / L * 0.9, z: z - dz / L * 0.9 }; let w0 = 0; while (w0 < 20 && p.busy) { __roomStep(30, 1 / 60); w0++; } let ok = room ? p.roomWalk([pre, { x, z }]) : (p.walk([pre, { x, z }]), true); for (let k = 0; room && !ok && k < 10; k++) { __roomStep(30, 1 / 60); ok = p.roomWalk([pre, { x, z }]); } let n = 0; while (n < 30 && ((p.route && p.route.length) || p.busy)) { __roomStep(60, 1 / 60); n++; } __roomStep(36, 1 / 60); const f = p.feet(); console.warn('T:goto ' + JSON.stringify({ ok, want: [x, z], pos: [+p.pos.x.toFixed(3), +p.pos.y.toFixed(3)], heading: +(+f.heading).toFixed(3), chunks: n, busy: !!p.busy })); }; 0",
         "__w(() => window.__room && __room.pet && __room.pet.feet && window.__roomStep, 30000)",
-        3000,
-        "(() => { __room.pet.wander = () => (console.warn('T:wander-blocked'), false); console.warn('T:wander-patched ' + (typeof __room.pet.wander)); return 1; })()",
-        "__room.setInside(true, true)",
         5000,
-        "(() => { const S = __room; S.petFinish(); S.testPet(1.8, 3.0); S.pet.route = []; S.pet.onArrive = null; S.pet.testDots(true); console.warn('T:walk-start ' + JSON.stringify({ newWalk: S.pet.feet().newWalk, inRoom: S.pet.inRoom, pos: [S.pet.pos.x, S.pet.pos.y] })); return 1; })()",
-        1500,
+        "(() => { __room.pet.wander = () => (console.warn('T:wander-blocked'), false); console.warn('T:wander-patched ' + (typeof __room.pet.wander)); return 1; })()",
+        "(() => { const S = __room, p = S.pet; if (p.inside) p.comeOut(); S.petFinish(); p.route = []; p.onArrive = null; S.settleOff = true; p.pos.set(6.8, 2.2); p.testDots(true); console.warn('T:walk-start ' + JSON.stringify({ newWalk: p.feet().newWalk, inRoom: p.inRoom, inside: p.inside, H: p.height, scale: p.group.scale.x, pos: [p.pos.x, p.pos.y] })); return 1; })()",
         "__roomPause()",
-        "__goto(1.0, 1.2, -0.54, -0.84, true)",
-        "(() => { __room.testZoom(null); __room.placeCamera(); window.__cb = { x: 0, y: 0, width: innerWidth, height: innerHeight }; const fi = document.getElementById('fi'); fi.style.left = '12px'; fi.style.top = '70px'; return 1; })()",
-        "(() => { window.__seg = 'G1'; window.__fi = 0; window.__FD = []; 0; window.__acts = [{ at: 4, k: 'route', f: () => __room.pet.roomWalk([{ x: -0.6, z: -1.85 }, { x: -3.75, z: -1.85 }, { x: -4.0, z: -2.7 }]) }]; window.__recording = true; console.warn('T:seg ' + JSON.stringify({ k: 'G1', pos: [__room.pet.pos.x, __room.pet.pos.y], heading: __room.pet.feet().heading })); return 1; })()",
+        "__goto(7.2, 1.0, 1, 0)",
+        "__fit([[7.2, 1.0], [12.6, 1.0]], 4.5)",
+        "(() => { window.__seg = 'A'; window.__fi = 0; window.__FD = []; 0; window.__acts = [{ at: 4, k: 'walk', f: () => __room.pet.walk([{ x: 12.6, z: 1.0 }]) }]; window.__recording = true; console.warn('T:seg ' + JSON.stringify({ k: 'A', pos: [__room.pet.pos.x, __room.pet.pos.y], heading: __room.pet.feet().heading })); return 1; })()",
         {
           "frames": {
-            "name": "G1",
-            "n": 140,
-            "every": 4,
-            "dt": 0.016666666666666666,
-            "clip": "window.__cb",
-            "log": "(() => { const i = (window.__fi = (window.__fi || 0) + 1); const fi = document.getElementById('fi'); if (fi) fi.textContent = (window.__seg || '') + ' ' + String(i).padStart(3, '0'); const R0 = __room.renderer, cv = R0.domElement; const gl = { w: cv.width, h: cv.height, calls: R0.info.render.calls, frame: R0.info.render.frame, lost: R0.getContext().isContextLost() }; const a = window.__FD; window.__FD = []; for (const x of (window.__acts || [])) if (x.at === i) { try { x.f(); console.warn('T:act ' + (window.__seg || '') + ' ' + i + ' ' + x.k); } catch (e) { console.warn('T:act-err ' + x.k + ' ' + e.message); } } return { i, gl, f: a }; })()",
-            "scale": 1
-          }
-        },
-        "window.__recording = false; 0",
-        "__goto(1.0, 1.2, -0.54, -0.84, true)",
-        "(() => { const S = __room, p = S.pet; S.testZoom(3); window.__followC = true; __roomStep(2, 1 / 60); const rc = S.renderer.domElement.getBoundingClientRect(), g = p.group.position, V = S.camera.position.constructor, H = p.height * p.group.scale.x; const v = new V(g.x, g.y + H * 0.5, g.z).project(S.camera); const cx = rc.left + (v.x + 1) / 2 * rc.width, cy = rc.top + (1 - v.y) / 2 * rc.height; const w = 720, h = 720; window.__cb = { x: Math.round((innerWidth - w) / 2), y: Math.round((innerHeight - h) / 2), width: w, height: h }; console.warn('T:g2clip ' + JSON.stringify({ petCx: Math.round(cx), petCy: Math.round(cy), clip: __cb })); const fi = document.getElementById('fi'); fi.style.left = (__cb.x + 6) + 'px'; fi.style.top = (__cb.y + 6) + 'px'; return 1; })()",
-        "(() => { window.__seg = 'G2'; window.__fi = 0; window.__FD = []; 0; window.__acts = [{ at: 4, k: 'route', f: () => __room.pet.roomWalk([{ x: -0.6, z: -1.85 }, { x: -3.75, z: -1.85 }, { x: -4.0, z: -2.7 }]) }]; window.__recording = true; console.warn('T:seg ' + JSON.stringify({ k: 'G2', pos: [__room.pet.pos.x, __room.pet.pos.y], heading: __room.pet.feet().heading })); return 1; })()",
-        {
-          "frames": {
-            "name": "G2",
-            "n": 140,
+            "name": "A",
+            "n": 125,
             "every": 4,
             "dt": 0.016666666666666666,
             "clip": "window.__cb",
@@ -59,7 +41,121 @@
           }
         },
         "window.__recording = false; 0",
-        "window.__followC = false; __room.testZoom(null); 0",
+        "__goto(12.6, 1.0, 1, 0)",
+        "__fit([[11.6, 1.0], [12.8, 1.0]], 4.5, 1.0, [12.6, 1.0])",
+        "(() => { window.__seg = 'B'; window.__fi = 0; window.__FD = []; 0; window.__acts = [{ at: 4, k: 'turn180', f: () => __room.pet.walk([{ x: 11.9, z: 1.0 }]) }]; window.__recording = true; console.warn('T:seg ' + JSON.stringify({ k: 'B', pos: [__room.pet.pos.x, __room.pet.pos.y], heading: __room.pet.feet().heading })); return 1; })()",
+        {
+          "frames": {
+            "name": "B",
+            "n": 90,
+            "every": 4,
+            "dt": 0.016666666666666666,
+            "clip": "window.__cb",
+            "log": "(() => { const i = (window.__fi = (window.__fi || 0) + 1); const fi = document.getElementById('fi'); if (fi) fi.textContent = (window.__seg || '') + ' ' + String(i).padStart(3, '0'); const R0 = __room.renderer, cv = R0.domElement; const gl = { w: cv.width, h: cv.height, calls: R0.info.render.calls, frame: R0.info.render.frame, lost: R0.getContext().isContextLost() }; const a = window.__FD; window.__FD = []; for (const x of (window.__acts || [])) if (x.at === i) { try { x.f(); console.warn('T:act ' + (window.__seg || '') + ' ' + i + ' ' + x.k); } catch (e) { console.warn('T:act-err ' + x.k + ' ' + e.message); } } return { i, gl, f: a }; })()",
+            "scale": 2
+          }
+        },
+        "window.__recording = false; 0",
+        "__goto(11.9, 1.0, -1, 0)",
+        "__fit([[11.9, 0.6], [11.9, 3.6]], 4.5)",
+        "(() => { window.__seg = 'C'; window.__fi = 0; window.__FD = []; 0; window.__acts = [{ at: 4, k: 'turn90', f: () => __room.pet.walk([{ x: 11.9, z: 3.6 }]) }]; window.__recording = true; console.warn('T:seg ' + JSON.stringify({ k: 'C', pos: [__room.pet.pos.x, __room.pet.pos.y], heading: __room.pet.feet().heading })); return 1; })()",
+        {
+          "frames": {
+            "name": "C",
+            "n": 90,
+            "every": 4,
+            "dt": 0.016666666666666666,
+            "clip": "window.__cb",
+            "log": "(() => { const i = (window.__fi = (window.__fi || 0) + 1); const fi = document.getElementById('fi'); if (fi) fi.textContent = (window.__seg || '') + ' ' + String(i).padStart(3, '0'); const R0 = __room.renderer, cv = R0.domElement; const gl = { w: cv.width, h: cv.height, calls: R0.info.render.calls, frame: R0.info.render.frame, lost: R0.getContext().isContextLost() }; const a = window.__FD; window.__FD = []; for (const x of (window.__acts || [])) if (x.at === i) { try { x.f(); console.warn('T:act ' + (window.__seg || '') + ' ' + i + ' ' + x.k); } catch (e) { console.warn('T:act-err ' + x.k + ' ' + e.message); } } return { i, gl, f: a }; })()",
+            "scale": 2
+          }
+        },
+        "window.__recording = false; 0",
+        "__goto(11.9, 3.6, 0, 1)",
+        "__fit([[7.6, 3.6], [12.8, 3.6]], 4.5)",
+        "(() => { window.__seg = 'D'; window.__fi = 0; window.__FD = []; 0; window.__acts = [{ at: 3, k: 'walk', f: () => __room.pet.walk([{ x: 7.6, z: 3.6 }]) }, { at: 13, k: 'uturn', f: () => __room.pet.walk([{ x: 12.6, z: 3.6 }]) }]; window.__recording = true; console.warn('T:seg ' + JSON.stringify({ k: 'D', pos: [__room.pet.pos.x, __room.pet.pos.y], heading: __room.pet.feet().heading })); return 1; })()",
+        {
+          "frames": {
+            "name": "D",
+            "n": 54,
+            "every": 4,
+            "dt": 0.016666666666666666,
+            "clip": "window.__cb",
+            "log": "(() => { const i = (window.__fi = (window.__fi || 0) + 1); const fi = document.getElementById('fi'); if (fi) fi.textContent = (window.__seg || '') + ' ' + String(i).padStart(3, '0'); const R0 = __room.renderer, cv = R0.domElement; const gl = { w: cv.width, h: cv.height, calls: R0.info.render.calls, frame: R0.info.render.frame, lost: R0.getContext().isContextLost() }; const a = window.__FD; window.__FD = []; for (const x of (window.__acts || [])) if (x.at === i) { try { x.f(); console.warn('T:act ' + (window.__seg || '') + ' ' + i + ' ' + x.k); } catch (e) { console.warn('T:act-err ' + x.k + ' ' + e.message); } } return { i, gl, f: a }; })()",
+            "scale": 2
+          }
+        },
+        "window.__recording = false; 0",
+        "(() => { const m = __room.camera.matrixWorld.elements; const n = (x, z) => { const l = Math.hypot(x, z); return [x / l, z / l]; }; window.__R = n(m[0], m[2]); window.__F = n(-m[8], -m[10]); const c = [9.8, 0.4]; window.__E = [[c[0] - __R[0] * 1.4, c[1] - __R[1] * 1.4], [c[0] + __R[0] * 1.4, c[1] + __R[1] * 1.4]]; window.__Fp = [[c[0] - __F[0] * 1.4, c[1] - __F[1] * 1.4], [c[0] + __F[0] * 1.4, c[1] + __F[1] * 1.4]]; console.warn('T:dirs ' + JSON.stringify({ right: __R, fwd: __F, E: __E, F: __Fp })); return 1; })()",
+        "__goto(__E[0][0], __E[0][1], __R[0], __R[1])",
+        "__fit(__E, 4.5)",
+        "(() => { window.__seg = 'E'; window.__fi = 0; window.__FD = []; 0; window.__acts = [{ at: 4, k: 'walk', f: () => __room.pet.walk([{ x: __E[1][0], z: __E[1][1] }]) }]; window.__recording = true; console.warn('T:seg ' + JSON.stringify({ k: 'E', pos: [__room.pet.pos.x, __room.pet.pos.y], heading: __room.pet.feet().heading })); return 1; })()",
+        {
+          "frames": {
+            "name": "E",
+            "n": 45,
+            "every": 4,
+            "dt": 0.016666666666666666,
+            "clip": "window.__cb",
+            "log": "(() => { const i = (window.__fi = (window.__fi || 0) + 1); const fi = document.getElementById('fi'); if (fi) fi.textContent = (window.__seg || '') + ' ' + String(i).padStart(3, '0'); const R0 = __room.renderer, cv = R0.domElement; const gl = { w: cv.width, h: cv.height, calls: R0.info.render.calls, frame: R0.info.render.frame, lost: R0.getContext().isContextLost() }; const a = window.__FD; window.__FD = []; for (const x of (window.__acts || [])) if (x.at === i) { try { x.f(); console.warn('T:act ' + (window.__seg || '') + ' ' + i + ' ' + x.k); } catch (e) { console.warn('T:act-err ' + x.k + ' ' + e.message); } } return { i, gl, f: a }; })()",
+            "scale": 2
+          }
+        },
+        "window.__recording = false; 0",
+        "__goto(__Fp[0][0], __Fp[0][1], __F[0], __F[1])",
+        "__fit(__Fp, 4.5)",
+        "(() => { window.__seg = 'F'; window.__fi = 0; window.__FD = []; 0; window.__acts = [{ at: 4, k: 'walk', f: () => __room.pet.walk([{ x: __Fp[1][0], z: __Fp[1][1] }]) }]; window.__recording = true; console.warn('T:seg ' + JSON.stringify({ k: 'F', pos: [__room.pet.pos.x, __room.pet.pos.y], heading: __room.pet.feet().heading })); return 1; })()",
+        {
+          "frames": {
+            "name": "F",
+            "n": 45,
+            "every": 4,
+            "dt": 0.016666666666666666,
+            "clip": "window.__cb",
+            "log": "(() => { const i = (window.__fi = (window.__fi || 0) + 1); const fi = document.getElementById('fi'); if (fi) fi.textContent = (window.__seg || '') + ' ' + String(i).padStart(3, '0'); const R0 = __room.renderer, cv = R0.domElement; const gl = { w: cv.width, h: cv.height, calls: R0.info.render.calls, frame: R0.info.render.frame, lost: R0.getContext().isContextLost() }; const a = window.__FD; window.__FD = []; for (const x of (window.__acts || [])) if (x.at === i) { try { x.f(); console.warn('T:act ' + (window.__seg || '') + ' ' + i + ' ' + x.k); } catch (e) { console.warn('T:act-err ' + x.k + ' ' + e.message); } } return { i, gl, f: a }; })()",
+            "scale": 2
+          }
+        },
+        "window.__recording = false; 0",
+        "__roomResume(); 0"
+      ]
+    },
+    {
+      "name": "walk-fox-yard",
+      "path": "#/",
+      "time": "2026-07-10T10:00",
+      "wait": 6000,
+      "storage": {
+        "sb.play": "1"
+      },
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "(() => { const st = document.createElement('style'); st.textContent = '.bubble-box, .anchor { visibility: hidden !important; } #fi { position: fixed; z-index: 99999; font: bold 22px/1 monospace; color: #fff; background: rgba(0,0,0,.6); padding: 4px 8px; border-radius: 4px; pointer-events: none; }'; document.head.appendChild(st); const d = document.createElement('div'); d.id = 'fi'; document.body.appendChild(d); __room.petRoam = () => (console.warn('T:roam-blocked'), false); __room.petSettle = () => (console.warn('T:settle-blocked'), false); __room.testSettle = () => false; if (__room.amb && __room.amb.group) __room.amb.group.visible = false; return 1; })()",
+        "(() => { const S = __room; if (S.__recOn) return 0; S.__recOn = 1; window.__FD = []; window.__recording = false; const o = S.frame; S.frame = function (t, dt) { if (window.__followC && this.pet) { const p = this.pet, g = p.group.position, Hh = p.height * p.group.scale.x, C = this.camera, e = C.matrixWorld.elements, ox = (C.left + C.right) / 2, oy = (C.top + C.bottom) / 2, qx = g.x - e[0] * ox - e[4] * oy, qy = g.y + Hh * 0.5 - e[1] * ox - e[5] * oy, qz = g.z - e[2] * ox - e[6] * oy, c = (qy - this.look.y) / -e[9]; this.testZoomAt = { x: qx + e[8] * c, z: qz + e[10] * c }; } const r = o.apply(this, arguments); try { const p = this.pet; if (p && window.__recording) { const f = p.feet(), P = p.pet || {}, c = P.cur || {}, R = P.root ? P.root.rotation : null, q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : null); __FD.push([q(t), q(p.pos.x), q(p.pos.y), q(f.v), q(f.heading), q(f.phase), ...f.feet.flatMap((k) => [q(k.at.x), q(k.at.y), q(k.at.z), k.down ? 1 : 0]), q(c.rootY), q(c.rootZ), q(c.headY), q(c.headX), R ? q(R.x) : null, R ? q(R.z) : null, q(c.footL), q(c.footR), q(c.armLz), q(c.armRz), P.bodyG ? q(P.bodyG.getWorldPosition(P.bodyG.position.clone()).y) : null, P.footL ? q(P.footL.rotation.x) : null, P.footR ? q(P.footR.rotation.x) : null, ...['route', 'following', 'turning', 'idleTurn'].map((n) => { const x = f[n]; return typeof x === 'number' ? q(x) : x == null ? null : x ? 1 : 0; }), ...((t) => (t ? [q(t.x ?? t[0]), q(t.z ?? t.y ?? t[1])] : [null, null]))(f.to), ...[P.footL, P.footR].map((o) => { if (!o) return null; o.updateWorldMatrix(true, false); const m = o.matrixWorld.elements; return q(Math.atan2(m[8], m[10])); }), ...((po) => (po ? [q(po.rootZ), q(po.lean), q(po.spin), q(po.root), po.action || ''] : [null, null, null, null, null]))(f.pose), q(f.faceOff)]); } } catch (e) { if (!window.__recErr) { window.__recErr = 1; console.warn('T:rec-err ' + e.message); } } return r; }; console.warn('T:fd-cols ' + JSON.stringify(['t', 'x', 'z', 'v', 'heading', 'phase', 'Lx', 'Ly', 'Lz', 'Ldown', 'Rx', 'Ry', 'Rz', 'Rdown', 'rootY', 'rootZ', 'headY', 'headX', 'rootRotX', 'rootRotZ', 'footL', 'footR', 'armLz', 'armRz', 'bodyWorldY', 'footLrotX', 'footRrotX', 'route', 'following', 'turning', 'idleTurn', 'toX', 'toZ', 'footLyaw', 'footRyaw', 'poseRootZ', 'poseLean', 'poseSpin', 'poseRoot', 'poseAction', 'faceOff'])); return 1; })()",
+        "window.__fit = (pts, kMax, lat, at) => { lat = lat || 0.5; const S = __room, p = S.pet, cam = S.camera, rc = S.renderer.domElement.getBoundingClientRect(), V = cam.position.constructor, H = p.height * p.group.scale.x; const cx = at ? at[0] : pts.reduce((s, q) => s + q[0], 0) / pts.length, cz = at ? at[1] : pts.reduce((s, q) => s + q[1], 0) / pts.length; const box = () => { let l = 1e9, t = 1e9, r = -1e9, b = -1e9; for (const [x, z] of pts) for (const y of [-0.2, H * 1.25]) for (const dx of [-lat, lat]) for (const dz of [-lat, lat]) { const v = new V(x + dx, S.pet.group.position.y + y, z + dz).project(cam); const sx = rc.left + (v.x + 1) / 2 * rc.width, sy = rc.top + (1 - v.y) / 2 * rc.height; l = Math.min(l, sx); r = Math.max(r, sx); t = Math.min(t, sy); b = Math.max(b, sy); } return { l, t, r, b }; }; let k = kMax, B; for (; k >= 1; k -= 0.25) { S.testZoom(k, cx, cz); S.placeCamera(); B = box(); if (B.l >= 16 && B.t >= 16 && B.r <= innerWidth - 16 && B.b <= innerHeight - 16) break; } const g = p.group.position, a = new V(g.x, g.y, g.z).project(cam), h = new V(g.x, g.y + H, g.z).project(cam); const px = Math.round(Math.abs(a.y - h.y) / 2 * rc.height); const l = Math.max(0, Math.floor(B.l - 30)), t = Math.max(0, Math.floor(B.t - 30)); window.__cb = { x: l, y: t, width: Math.min(innerWidth, Math.ceil(B.r + 30)) - l, height: Math.min(innerHeight, Math.ceil(B.b + 30)) - t }; const fi = document.getElementById('fi'); fi.style.left = (l + 6) + 'px'; fi.style.top = (t + 6) + 'px'; console.warn('T:fit ' + JSON.stringify({ k, at: [+cx.toFixed(2), +cz.toFixed(2)], petPx: px, H: +H.toFixed(3), clip: __cb })); return k; }; 0",
+        "window.__goto = (x, z, dx, dz, room) => { const S = __room, p = S.pet; window.__recording = false; const L = Math.hypot(dx, dz) || 1; const pre = { x: x - dx / L * 0.9, z: z - dz / L * 0.9 }; let w0 = 0; while (w0 < 20 && p.busy) { __roomStep(30, 1 / 60); w0++; } let ok = room ? p.roomWalk([pre, { x, z }]) : (p.walk([pre, { x, z }]), true); for (let k = 0; room && !ok && k < 10; k++) { __roomStep(30, 1 / 60); ok = p.roomWalk([pre, { x, z }]); } let n = 0; while (n < 30 && ((p.route && p.route.length) || p.busy)) { __roomStep(60, 1 / 60); n++; } __roomStep(36, 1 / 60); const f = p.feet(); console.warn('T:goto ' + JSON.stringify({ ok, want: [x, z], pos: [+p.pos.x.toFixed(3), +p.pos.y.toFixed(3)], heading: +(+f.heading).toFixed(3), chunks: n, busy: !!p.busy })); }; 0",
+        "__w(() => window.__room && __room.pet && __room.pet.feet && window.__roomStep, 30000)",
+        5000,
+        "(() => { __room.pet.wander = () => (console.warn('T:wander-blocked'), false); console.warn('T:wander-patched ' + (typeof __room.pet.wander)); return 1; })()",
+        "(() => { __room.setPet('fox', '小智'); console.warn('T:pet fox'); return 1; })()",
+        2000,
+        "(() => { const S = __room, p = S.pet; if (p.inside) p.comeOut(); S.petFinish(); p.route = []; p.onArrive = null; S.settleOff = true; p.pos.set(6.8, 2.2); p.testDots(true); console.warn('T:walk-start ' + JSON.stringify({ newWalk: p.feet().newWalk, inRoom: p.inRoom, inside: p.inside, H: p.height, scale: p.group.scale.x, pos: [p.pos.x, p.pos.y] })); return 1; })()",
+        "__roomPause()",
+        "__goto(12.6, 1.0, 1, 0)",
+        "__fit([[11.6, 1.0], [12.8, 1.0]], 4.5, 1.0, [12.6, 1.0])",
+        "(() => { window.__seg = 'B'; window.__fi = 0; window.__FD = []; 0; window.__acts = [{ at: 4, k: 'turn180', f: () => __room.pet.walk([{ x: 11.9, z: 1.0 }]) }]; window.__recording = true; console.warn('T:seg ' + JSON.stringify({ k: 'B', pos: [__room.pet.pos.x, __room.pet.pos.y], heading: __room.pet.feet().heading })); return 1; })()",
+        {
+          "frames": {
+            "name": "B",
+            "n": 90,
+            "every": 4,
+            "dt": 0.016666666666666666,
+            "clip": "window.__cb",
+            "log": "(() => { const i = (window.__fi = (window.__fi || 0) + 1); const fi = document.getElementById('fi'); if (fi) fi.textContent = (window.__seg || '') + ' ' + String(i).padStart(3, '0'); const R0 = __room.renderer, cv = R0.domElement; const gl = { w: cv.width, h: cv.height, calls: R0.info.render.calls, frame: R0.info.render.frame, lost: R0.getContext().isContextLost() }; const a = window.__FD; window.__FD = []; for (const x of (window.__acts || [])) if (x.at === i) { try { x.f(); console.warn('T:act ' + (window.__seg || '') + ' ' + i + ' ' + x.k); } catch (e) { console.warn('T:act-err ' + x.k + ' ' + e.message); } } return { i, gl, f: a }; })()",
+            "scale": 2
+          }
+        },
+        "window.__recording = false; 0",
         "__roomResume(); 0"
       ]
     }
