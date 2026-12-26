@@ -1941,7 +1941,8 @@ export class RoomScene {
         return Math.max(0.3, Math.min(1.4, gap / s));
       },
       kick: (dx, dz, v) => this.petKick(dx, dz, v),
-      spotOk: (to) => this.ballSpotOk(to),
+      spotOk: (to, from) => this.ballSpotOk(to, from),
+      nearOk: (p) => this.ballNearOk(p),
       kickDirs: (from, pass) => this.kickDirs(from, pass),
       height: () => (this.pet ? this.pet.height * this.pet.group.scale.x : 1.9),
       ballPage: () => {
@@ -1980,14 +1981,15 @@ export class RoomScene {
     this.roll = { n, x: p.x, z: p.z, y: 0, vx: dx * v, vz: dz * v, vy: 1.2, bumped: false, byPet: true, skipPet: true };
   }
   /** 站到 to 踢球：身体离家具 ≥ 身体半径、在屋里；从现在的地方直着走得过去，路上不穿过球 */
-  private ballSpotOk(to: { x: number; z: number }) {
+  private ballSpotOk(to: { x: number; z: number }, start?: { x: number; z: number }) {
     const pet = this.pet;
     const n = this.ballNode();
     if (!pet || !n) return false;
     // 不算皮球自己的挡板（它往外 0.9，站的地方离球才 0.35 H：测试员皮球第 1 轮，11 个方向全站不上去）；路上不穿过球下面单独量
     const rects = this.blockers(0.45, n.slot.id);
     if (!this.roomFree(to.x, to.z, rects)) return false;
-    const from = pet.where();
+    // start：从“靠近点”走过去（离球远时先溜达到那里，产品 12-26 离球远怎么办）
+    const from = start ?? pet.where();
     if (!this.roomPath(from, to, rects)) return false;
     const b = this.roll?.n === n ? { x: this.roll.x, z: this.roll.z } : { x: n.obj.position.x, z: n.obj.position.z };
     const sx = to.x - from.x;
@@ -1996,6 +1998,22 @@ export class RoomScene {
     const k = L2 > 1e-6 ? Math.max(0, Math.min(1, ((b.x - from.x) * sx + (b.z - from.z) * sz) / L2)) : 0;
     // 走到球后面那一点本身离球 0.35 H；路上别的地方离球 ≥ 0.6
     return k > 0.92 || Math.hypot(from.x + sx * k - b.x, from.z + sz * k - b.z) >= 0.6;
+  }
+  /**
+   * 离球远时先溜达到的“靠近点”P（产品 12-26）：平常溜达能直着走到、停下不挡家具和名字牌，离球 ≥ 0.6，
+   * 屏幕上和球左右错开（横着离球 ≥ 0.8，助手不挡球）
+   */
+  private ballNearOk(p: { x: number; z: number }) {
+    const pet = this.pet;
+    const n = this.ballNode();
+    if (!pet || !n) return false;
+    const rects = this.blockers();
+    if (!this.roomFree(p.x, p.z, rects) || !this.roomPath(pet.where(), p, rects)) return false;
+    if (!this.roomFree(p.x, p.z, this.blockers(0.6, n.slot.id)) || !this.stopOk(p, null, this.stopScene())) return false;
+    const b = { x: n.obj.position.x, z: n.obj.position.z };
+    if (Math.hypot(p.x - b.x, p.z - b.z) < 0.6) return false;
+    const c = { x: Math.sin(this.yaw), z: Math.cos(this.yaw) };
+    return Math.abs((p.x - b.x) * c.z - (p.z - b.z) * c.x) >= 0.8;
   }
   /**
    * 从 from（球）往哪踢有空地：16 个方向各往外量能滚多远（不出屋、不碰家具）。

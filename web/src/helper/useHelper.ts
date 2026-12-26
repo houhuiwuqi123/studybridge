@@ -664,8 +664,12 @@ export function useHelper(getScene: () => RoomScene | null) {
       say: (l) => say(BALL_LINES[l], 2400),
       sfx: (n) => sfx(n),
       done: () => undefined,
+      // 从“发现”那一下起才扣次数、算间隔（离球远先溜达过去，途中被打断不算）
+      began: () => countBall(),
     });
-    if (!ok) return false;
+    return ok;
+  };
+  const countBall = () => {
     lastBig = Date.now();
     ballInRoom++;
     const k = ballLog();

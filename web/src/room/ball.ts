@@ -37,8 +37,10 @@ export type BallHost = {
   kickReach(dx: number, dz: number): number | null;
   /** 助手踢一脚（不记位置） */
   kick(dx: number, dz: number, v: number): void;
-  /** 能不能站到 to、从助手现在的地方走得过去 */
-  spotOk(to: P): boolean;
+  /** 能不能站到 to、从助手现在的地方（或 from）直着走得过去 */
+  spotOk(to: P, from?: P): boolean;
+  /** 离球远时先溜达到的靠近点 p 合不合格（平常溜达走得到、停得下、不挡球） */
+  nearOk(p: P): boolean;
   /** 从球那里往哪些方向踢出去有空地（好的在前，单位向量 + 空出来多远） */
   kickDirs(from: P, pass: boolean): { dx: number; dz: number; free: number }[];
   /** 助手身高（世界单位） */
@@ -49,6 +51,8 @@ export type BallHost = {
 export type BallOpts = {
   say: (line: BallLine) => void;
   sfx: (name: 'thump') => void;
+  /** 从“发现”那一下起才算玩了一次（扣次数、算间隔）；离球远先溜达过去、途中被打断就不调 */
+  began: () => void;
   done: (how: 'self' | 'pass' | 'other' | 'lost') => void;
 };
 
@@ -69,7 +73,7 @@ const WATCH_MAX = 2.5;
 
 export class BallPlay {
   private opts: BallOpts | null = null;
-  private state: '' | 'notice' | 'go' | 'face' | 'ready' | 'kick' | 'watch' | 'waitChild' | 'trapGo' | 'trap' | 'yay' = '';
+  private state: '' | 'approach' | 'pause' | 'notice' | 'go' | 'face' | 'ready' | 'kick' | 'watch' | 'waitChild' | 'trapGo' | 'trap' | 'yay' = '';
   private t = 0;
   private total = 0;
   private kicks = 0;
@@ -97,9 +101,13 @@ export class BallPlay {
   }
 
   start(opts: BallOpts) {
-    if (this.state || !this.host.ball() || !this.host.pet?.inRoom) return false;
-    // 离球远（走到球后面 > 4 s）这次不玩：返回 false，不扣次数、不算间隔
-    if (!this.pick(WALK_MAX)) return false;
+    const pet = this.host.pet;
+    if (this.state || !this.host.ball() || !pet?.inRoom) return false;
+    // 离球远（走到球后面 > 4 s）：先像平常溜达一样走到球附近的靠近点，停 1 s 再“发现”（产品 12-26 离球远怎么办）；
+    // 找不到靠近点就这次不玩：返回 false，不扣次数、不算间隔
+    const near = !!this.pick(WALK_MAX);
+    const P = near ? null : this.nearPoint();
+    if (!near && !P) return false;
     this.opts = opts;
     this.lastOpts = opts;
     this.pass = false;
@@ -108,13 +116,49 @@ export class BallPlay {
     this.maxKicks = 2;
     this.total = 0;
     this.playT0 = -1;
-    this.begin('notice', 'ball-notice');
+    if (P) {
+      this.begin('approach');
+      if (!pet.roomWalk([P], () => this.state === 'approach' && this.begin('pause'))) {
+        this.state = '';
+        this.opts = null;
+        return false;
+      }
+    } else this.notice();
     window.addEventListener('pointerdown', this.onDown, true);
     return true;
+  }
+  /** “发现”球：从这一下起算玩了一次 */
+  private notice() {
+    this.opts?.began();
+    this.begin('notice', 'ball-notice');
+  }
+  /** 离球远时先溜达到的靠近点：到某个踢球站位直线 ≤ 2.5、直着走过去不碰家具不挨着球；挑离助手最近的 */
+  private nearPoint(): P | null {
+    const pet = this.host.pet!;
+    const ball = this.host.ball()!;
+    const p = pet.where();
+    const back = this.host.height() * 0.35;
+    let best: P | null = null;
+    let bd = Infinity;
+    for (const d of this.host.kickDirs(ball, false)) {
+      const S = { x: ball.x - d.dx * back, z: ball.z - d.dz * back };
+      const a0 = Math.atan2(p.x - S.x, p.z - S.z);
+      for (const r of [2.3, 1.8, 1.3])
+        for (const da of [0, 0.5, -0.5, 1, -1]) {
+          const Q = { x: S.x + Math.sin(a0 + da) * r, z: S.z + Math.cos(a0 + da) * r };
+          const dist = Math.hypot(Q.x - p.x, Q.z - p.z);
+          if (dist >= bd || !this.host.nearOk(Q) || !this.host.spotOk(S, Q)) continue;
+          best = Q;
+          bd = dist;
+        }
+    }
+    return best;
   }
 
   /** 孩子踢了球（RoomScene.kick 调）：在玩或刚玩完 10 s 内 → 传球 */
   childKick() {
+    // 溜达过去的路上孩子点了球：当普通溜达，不玩（产品 12-26）
+    if (this.state === 'approach' || this.state === 'pause') return this.end('other');
     if (!this.state) {
       if (this.clock - this.doneAt > 10 || !this.lastOpts || !this.host.pet?.inRoom) return;
       this.opts = this.lastOpts;
@@ -149,6 +193,13 @@ export class BallPlay {
       return;
     }
     switch (this.state) {
+      case 'approach':
+        return;
+      case 'pause':
+        // 到了靠近点先站 1 s 左右；这时离站位太远（球被挪了）就当普通溜达收掉
+        if (this.t < 1) return;
+        if (!this.pick(WALK_MAX)) return this.end('other');
+        return this.notice();
       case 'notice':
         // 头先转向球，身体跟着转一半（站着转向 = 迈小步转）
         pet.setGagFace(this.yawTo(ball));
