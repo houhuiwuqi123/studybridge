@@ -1203,8 +1203,16 @@ export class PlushPet {
         footL = footR = rootY * 0.8;
         mouth = 0.7;
         break;
-      case 'spin':
+      case 'spin': {
+        // 转圈是跳起来转：转的是模型里面那一层，脚贴地就跟着在地上滑、陷进地里（测试走路第 16 轮 A 段：3 帧滑 0.35 H）
+        const sp = THREE.MathUtils.clamp(this.spin / (Math.PI * 2), 0, 1);
+        rootY = Math.sin(Math.PI * Math.min(1, sp * 1.15)) * 0.38;
+        footL = footR = rootY * 0.8;
+        armLz = 1.2;
+        armRz = -1.2;
+        mouth = 0.6;
         break;
+      }
       case 'wiggle':
       case 'face':
         rootZ = Math.sin(at * 16) * 0.16;
