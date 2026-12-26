@@ -36,7 +36,7 @@
         "(() => { const p = __room.pet; if (p.inside) p.comeOut(); return 1; })()",
         "__w(() => { __helper.bubble.value = ''; return __helper.knockWhy(true) === ''; }, 40000)",
         "(() => { const H = __helper, p = __room.pet; console.warn('T:free ' + JSON.stringify({ label: 'before-time-gates', why: H.knockWhy(true), held: H.held ? H.held.value : null, flying: !!p.flying, following: !!p.following, inside: !!p.inside, busy: !!p.busy, pos: [p.pos.x, p.pos.y] })); return 1; })()",
-        "(() => { Object.assign(__helper.knockTest, { enter: 600, idle: 600, big: 600, gap: 600, day: 2 }); return 1; })()",
+        "(() => { Object.assign(__helper.knockTest, { enter: 600, idle: 600, big: 0, gap: 600, day: 2 }); return 1; })()",
         "__g('first-visit（这一趟 visits = 1）', 'first-visit')",
         "(() => { localStorage.setItem('sb-knock', JSON.stringify(Object.assign({ day: '', n: 0, last: 0, met: true, visits: 5 }, {}))); return 1; })()",
         "__g('just-entered（进来不到 enter 秒）', 'just-entered')",
@@ -48,6 +48,7 @@
         "window.dispatchEvent(new PointerEvent('pointerdown')); 0",
         "__g('刚点了一下（pointerdown）', 'touched')",
         2500,
+        "__helper.knockTest.big = 600",
         "(() => { const ok = __helper.knock(true); __room.stopKnock(); console.warn('T:knock-for-bigGap ' + ok); return ok; })()",
         "__w(() => !__room.knocking, 30000)",
         "__w(() => { __helper.bubble.value = ''; return __helper.knockWhy(true) === ''; }, 40000)",
@@ -65,9 +66,10 @@
         "(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); __g('hidden（页面不在前台）', 'hidden'); delete document.visibilityState; return 1; })()",
         "(() => { __helper.menu.value = true; __g('ui（助手菜单开着）', 'ui'); __helper.menu.value = false; __helper.chat.value = true; __g('ui（聊天开着）', 'ui'); __helper.chat.value = false; return 1; })()",
         "(() => { __helper.say('测试一句话', 8000); __g('talking（在说话）', 'talking'); __helper.bubble.value = ''; return 1; })()",
-        "(() => { const p = __room.pet; window.__wt0 = Date.now(); const ok = p.walk([{ x: p.pos.x - 1.0, z: p.pos.y }]); console.warn('T:walk-test ' + JSON.stringify({ ok, from: [p.pos.x, p.pos.y] })); __g('pet-busy（在走）', 'pet-busy'); return 1; })()",
+        "(() => { const p = __room.pet; window.__wt0 = Date.now(); const to = { x: p.pos.x - 1.0, z: p.pos.y }; const ok = p.inRoom ? p.roomWalk([to]) : p.yardWalk(to); window.__wlog = []; window.__wiv = setInterval(() => window.__wlog.push([Math.round((Date.now() - window.__wt0) / 100) / 10, Math.round(p.pos.x * 1000) / 1000, Math.round(p.pos.y * 1000) / 1000, p.route.length, !!document.hidden, !!__room.raf]), 1000); console.warn('T:walk-test ' + JSON.stringify({ ok, api: p.inRoom ? 'roomWalk' : 'yardWalk', from: [p.pos.x, p.pos.y], to, inRoom: p.inRoom, raf: !!__room.raf })); __g('pet-busy（在走）', 'pet-busy'); return 1; })()",
         "__w(() => { __helper.bubble.value = ''; return __helper.knockWhy(true) === ''; }, 40000)",
         "(() => { console.warn('T:walk-busy ' + JSON.stringify({ s: (Date.now() - window.__wt0) / 1000, pos: [__room.pet.pos.x, __room.pet.pos.y], why: __helper.knockWhy(true) })); return 1; })()",
+        "(() => { clearInterval(window.__wiv); const p = __room.pet; console.warn('T:walk-trace ' + JSON.stringify(window.__wlog.slice(0, 45))); if (p.route.length) { console.warn('T:walk-stuck ' + JSON.stringify({ route: p.route, pos: [p.pos.x, p.pos.y], raf: !!__room.raf })); p.route = []; } return 1; })()",
         "(() => { Object.assign(__helper.knockTest, { enter: 0, idle: 0, big: 0, gap: 0, day: 9 }); return 1; })()",
         "(() => { localStorage.setItem('sb-knock', JSON.stringify(Object.assign({ day: '', n: 0, last: 0, met: true, visits: 5 }, {}))); return 1; })()",
         "__g('全部满足（自然触发前）', '')",
@@ -627,43 +629,6 @@
             "scale": 1
           }
         },
-        "__roomPause()",
-        "(() => { const k = __room.knockInfo(), b = __room.petBox(); const m = k.crack.r + 24; const x0 = Math.max(0, Math.floor(Math.min(k.crack.x - m, b.l - 40))), y0 = Math.max(0, Math.floor(Math.min(k.crack.y - m, b.t - 50))), x1 = Math.min(innerWidth, Math.ceil(Math.max(k.crack.x + m, b.r + 40))), y1 = Math.min(innerHeight, Math.ceil(Math.max(k.crack.y + m, b.b + 20))); window.__cc = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }; console.warn('T:mask ' + JSON.stringify({ seg: window.__seg, clip: window.__cc, info: k, pb: [b.l, b.t, b.r, b.b], cov: window.__cov(__room.knockShow), bg: '#1e6b8f' })); return 1; })()",
-        "(() => { window.__hid = []; for (const el of document.body.children) if (!el.classList.contains('knock-layer')) { window.__hid.push([el, el.style.visibility]); el.style.visibility = 'hidden'; } window.__bg = [document.documentElement.style.background, document.body.style.background]; document.documentElement.style.background = document.body.style.background = '#1e6b8f'; return 1; })()",
-        {
-          "frames": {
-            "name": "P-crack",
-            "n": 1,
-            "every": 1,
-            "dt": 0,
-            "clip": "window.__cc",
-            "scale": 1
-          }
-        },
-        "(() => { for (const [el, v] of window.__hid) el.style.visibility = v; document.documentElement.style.background = window.__bg[0]; document.body.style.background = window.__bg[1]; return 1; })()",
-        "(() => { document.querySelectorAll('.knock-layer').forEach((e) => (e.style.visibility = 'hidden')); return 1; })()",
-        {
-          "frames": {
-            "name": "P-scene",
-            "n": 1,
-            "every": 1,
-            "dt": 0,
-            "clip": "window.__cc",
-            "scale": 1
-          }
-        },
-        "(() => { __room.pet.group.visible = false; return 1; })()",
-        {
-          "frames": {
-            "name": "P-nopet",
-            "n": 1,
-            "every": 1,
-            "dt": 0,
-            "clip": "window.__cc",
-            "scale": 1
-          }
-        },
-        "(() => { __room.pet.group.visible = true; document.querySelectorAll('.knock-layer').forEach((e) => (e.style.visibility = '')); return 1; })()",
         "__roomPause()",
         "(() => { window.__krec = 0; window.__tscale = 1; console.warn('T:after ' + JSON.stringify({ info: __room.knockInfo(), layers: document.querySelectorAll('.knock-layer').length, stage: __room.host && __room.host.style.transform, bubble: __helper.bubble.value, sb: localStorage.getItem('sb-knock'), lt: { n: window.__lt.length, max: Math.max(0, ...window.__lt) } })); return 1; })()"
       ]
