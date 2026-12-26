@@ -25,6 +25,8 @@ export type BallHost = {
   /** 球现在在哪（滚着也算）；没有球 null */
   ball(): P | null;
   rolling(): boolean;
+  /** 球现在滚多快（停着 0） */
+  rollSpeed(): number;
   /** 助手踢一脚（不记位置） */
   kick(dx: number, dz: number, v: number): void;
   /** 能不能站到 to、从助手现在的地方走得过去 */
@@ -43,6 +45,17 @@ export type BallOpts = {
 };
 
 const FRICTION = 1.6;
+/**
+ * 时长口径（产品 helper-play-1226 第三节“12-26 时长口径”）：
+ *   走过去（发现 → 第一脚预备）≤ 4 s：路线 > 4.5 单位这次不玩（不扣次数、不算间隔）；
+ *   玩（第一脚预备 → 欢呼完）8～12 s，到 12 s 马上收；只踢 2 脚；看球最多 2.5 s、慢到起脚速度 3 成就追；
+ *   第一脚预备 6 s 后不踢第二脚；停球最多走 2 s（约 2.2 单位），远了就原地转过去说。传球那段不算
+ */
+const WALK_MAX = 4.5;
+const TRAP_MAX = 2.2;
+const PLAY_MAX = 12;
+const SECOND_BY = 6;
+const WATCH_MAX = 2.5;
 
 export class BallPlay {
   private opts: BallOpts | null = null;
@@ -58,6 +71,10 @@ export class BallPlay {
   /** 玩完的时间（场景时钟）：10 s 内孩子踢球还能接着传 */
   private doneAt = -1e9;
   private clock = 0;
+  /** 第一脚预备开始的时间（场景时钟）；-1 还没开始玩 */
+  private playT0 = -1;
+  /** 这一脚踢出去时球的速度（慢到 3 成就追） */
+  private kickV = 0;
   private lastOpts: BallOpts | null = null;
   private onDown = (e: PointerEvent) => this.pointer(e);
 
@@ -69,13 +86,16 @@ export class BallPlay {
 
   start(opts: BallOpts) {
     if (this.state || !this.host.ball() || !this.host.pet?.inRoom) return false;
+    // 离球远（走到球后面 > 4 s）这次不玩：返回 false，不扣次数、不算间隔
+    if (!this.pick(WALK_MAX)) return false;
     this.opts = opts;
     this.lastOpts = opts;
     this.pass = false;
     this.passes = 0;
     this.kicks = 0;
-    this.maxKicks = 2 + (Math.random() < 0.5 ? 1 : 0);
+    this.maxKicks = 2;
     this.total = 0;
+    this.playT0 = -1;
     this.begin('notice', 'ball-notice');
     window.addEventListener('pointerdown', this.onDown, true);
     return true;
@@ -109,6 +129,13 @@ export class BallPlay {
     this.t += dt;
     this.total += dt;
     const ball = this.host.ball()!;
+    // 玩到 12 s 马上收：直接说、欢呼，球自己滚到停（传球那段不算）
+    if (!this.pass && this.playT0 >= 0 && this.clock - this.playT0 >= PLAY_MAX && this.state !== 'trap' && this.state !== 'yay') {
+      pet.setGagFace(this.yawTo(ball));
+      this.begin('trap', 'ball-watch');
+      this.t = 0.6;
+      return;
+    }
     switch (this.state) {
       case 'notice':
         // 头先转向球，身体跟着转一半（站着转向 = 迈小步转）
@@ -128,6 +155,7 @@ export class BallPlay {
         else if (this.t > 2) this.begin('ready', 'ball-ready');
         return;
       case 'ready':
+        if (this.playT0 < 0 && !this.pass) this.playT0 = this.clock;
         if (this.t >= 0.3) {
           this.kicked = false;
           this.begin('kick', 'ball-kick');
@@ -142,14 +170,20 @@ export class BallPlay {
         return;
       case 'watch':
         pet.setGagFace(this.yawTo(ball));
-        if (this.host.rolling() && this.t < 4) return;
-        if (this.t < (this.pass ? 0.3 : 1)) return;
+        if (this.pass) {
+          if (this.host.rolling() && this.t < 4) return;
+          if (this.t < 0.3) return;
+        } else {
+          // 看球最多 2.5 s；慢到起脚速度 3 成以下就去追
+          if (this.host.rolling() && this.t < WATCH_MAX && this.host.rollSpeed() > this.kickV * 0.3) return;
+          if (this.t < 0.6) return;
+        }
         if (this.pass) {
           // 孩子踢过来的球停了：追过去传回去；助手刚传过去：等孩子
           if (this.kicks > 0) return this.begin('waitChild', 'ball-watch');
           return this.plan();
         }
-        if (this.kicks < this.maxKicks && this.total < 10) return this.plan();
+        if (this.kicks < this.maxKicks && this.playT0 >= 0 && this.clock - this.playT0 < SECOND_BY) return this.plan();
         return this.trapPlan();
       case 'waitChild':
         pet.setGagFace(this.yawTo(ball));
@@ -187,14 +221,25 @@ export class BallPlay {
     return Math.atan2(b.x - p.x, b.z - p.z);
   }
 
-  /** 找要踢的方向和站的地方（球后面 0.35 H），走过去 */
-  private plan() {
+  /** 找要踢的方向和站的地方（球后面 0.35 H、直着走过去不超过 maxWalk） */
+  private pick(maxWalk = Infinity) {
     const pet = this.host.pet!;
     const ball = this.host.ball()!;
+    const p = pet.where();
     const back = this.host.height() * 0.35;
+    const out: { d: { dx: number; dz: number; free: number }; to: P }[] = [];
     for (const d of this.host.kickDirs(ball, this.pass)) {
       const to = { x: ball.x - d.dx * back, z: ball.z - d.dz * back };
-      if (!this.host.spotOk(to)) continue;
+      if (Math.hypot(to.x - p.x, to.z - p.z) > maxWalk) continue;
+      if (this.host.spotOk(to)) out.push({ d, to });
+    }
+    return out.length ? out : null;
+  }
+
+  /** 找好方向和站的地方，走过去 */
+  private plan() {
+    const pet = this.host.pet!;
+    for (const { d, to } of this.pick(this.playT0 < 0 && !this.pass ? WALK_MAX : Infinity) ?? []) {
       this.dir = d;
       this.begin('go');
       pet.setGagFace(null);
@@ -213,7 +258,8 @@ export class BallPlay {
     const p = pet.where();
     const d = Math.hypot(ball.x - p.x, ball.z - p.z);
     const back = this.host.height() * 0.3;
-    if (!here && d > back + 0.15) {
+    // 停球最多走 2 s：远了就原地转过去说
+    if (!here && d > back + 0.15 && d - back <= TRAP_MAX) {
       const to = { x: ball.x - ((ball.x - p.x) / d) * back, z: ball.z - ((ball.z - p.z) / d) * back };
       if (this.host.spotOk(to)) {
         this.begin('trapGo');
@@ -230,7 +276,8 @@ export class BallPlay {
     const H = this.host.height();
     const want = this.pass ? H * 1.4 : H * (1.5 + Math.random() * 1.0);
     const dist = Math.max(H * 0.8, Math.min(want, this.dir.free - 0.4));
-    this.host.kick(this.dir.dx, this.dir.dz, dist * FRICTION);
+    this.kickV = dist * FRICTION;
+    this.host.kick(this.dir.dx, this.dir.dz, this.kickV);
     this.opts?.sfx('thump');
     this.kicks++;
     if (this.pass) {

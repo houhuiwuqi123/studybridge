@@ -1875,6 +1875,7 @@ export class RoomScene {
         return { x: n.obj.position.x, z: n.obj.position.z };
       },
       rolling: () => !!this.roll,
+      rollSpeed: () => (this.roll ? Math.hypot(this.roll.vx, this.roll.vz) : 0),
       kick: (dx, dz, v) => this.petKick(dx, dz, v),
       spotOk: (to) => this.ballSpotOk(to),
       kickDirs: (from, pass) => this.kickDirs(from, pass),
