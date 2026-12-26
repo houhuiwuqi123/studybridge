@@ -29,6 +29,8 @@ export type BallHost = {
   rolling(): boolean;
   /** 球现在滚多快（停着 0） */
   rollSpeed(): number;
+  /** 球滚着的话估计停在哪（没滚就是现在的地方） */
+  ballStop(): P | null;
   /** 朝镜头的水平方向（单位向量） */
   camDir(): P;
   /** 沿 (dx, dz) 踢，脚要往前伸多少才碰到球（毛绒内部单位）；量不了 null */
@@ -57,9 +59,9 @@ const FRICTION = 1.6;
  *   玩（第一脚预备 → 欢呼完）8～12 s，到 12 s 马上收；只踢 2 脚；看球最多 2.5 s、慢到起脚速度 3 成就追；
  *   第一脚预备 6 s 后不踢第二脚；停球最多走 2 s（约 2.2 单位），远了就原地转过去说。传球那段不算
  */
-// 走过去 4 s 里还有发现 0.6、转向约 0.7，走路约 1.22 单位/s（测试员皮球第 2 轮实测）→ 最多 3.3。
+// 走过去 4 s 里还有发现 0.6、转向约 0.55，走路实测 1.0～1.22 单位/s（测试员皮球第 2、4 轮）→ 最多 2.8。
 // 站的地方要直着走得过去（spotOk 里 roomPath），所以直线距离就是路线长度
-const WALK_MAX = 3.3;
+const WALK_MAX = 2.8;
 const TRAP_MAX = 2.2;
 const PLAY_MAX = 12;
 const SECOND_BY = 6;
@@ -83,6 +85,8 @@ export class BallPlay {
   private playT0 = -1;
   /** 这一脚踢出去时球的速度（慢到 3 成就追） */
   private kickV = 0;
+  /** 出发去球那里时球的速度（走着时球变快了 = 又被踢了） */
+  private goV = 0;
   private lastOpts: BallOpts | null = null;
   private onDown = (e: PointerEvent) => this.pointer(e);
 
@@ -151,15 +155,19 @@ export class BallPlay {
         if (this.t >= 0.6) this.plan();
         return;
       case 'go':
-      case 'trapGo':
-        // 走着的时候球又被踢走了：重新找
-        if (this.host.rolling() && this.t > 0.2) {
+      case 'trapGo': {
+        // 走着的时候球又被踢了一脚（比出发时快）：停下、重新看。球只是还在慢慢滚不算（按估计停的地方走过去的）
+        const v = this.host.rollSpeed();
+        if (v > this.goV + 0.5 && this.t > 0.2) {
+          pet.stopWalk();
           this.begin('watch', 'ball-watch');
         }
+        this.goV = Math.min(this.goV, v);
         return;
+      }
       case 'face':
         pet.setGagFace(Math.atan2(this.dir.dx, this.dir.dz));
-        if (pet.settled && this.t > 0.15) this.begin('ready', 'ball-ready');
+        if (pet.settled && this.t > 0.15 && !this.host.rolling()) this.begin('ready', 'ball-ready');
         else if (this.t > 2) this.begin('ready', 'ball-ready');
         return;
       case 'ready':
@@ -234,7 +242,8 @@ export class BallPlay {
   /** 找要踢的方向和站的地方（球后面 0.35 H、直着走过去不超过 maxWalk） */
   private pick(maxWalk = Infinity) {
     const pet = this.host.pet!;
-    const ball = this.host.ball()!;
+    // 球还在慢慢滚：按估计停的地方找站位（测试员皮球第 4 轮：按滚着的位置去追、又被拉回去看，第二脚踢不成）
+    const ball = this.host.ballStop() ?? this.host.ball()!;
     const p = pet.where();
     const back = this.host.height() * 0.35;
     const out: { d: { dx: number; dz: number; free: number }; to: P }[] = [];
@@ -252,6 +261,7 @@ export class BallPlay {
     for (const { d, to } of this.pick(this.playT0 < 0 && !this.pass ? WALK_MAX : Infinity) ?? []) {
       this.dir = d;
       this.begin('go');
+      this.goV = this.host.rollSpeed();
       pet.setGagFace(null);
       if (!pet.roomWalk([to], () => this.state === 'go' && this.begin('face', 'ball-face'))) continue;
       return;
@@ -264,7 +274,7 @@ export class BallPlay {
   /** 最后走过去用脚停住球（停不了就地说一句歇一歇） */
   private trapPlan(here = false) {
     const pet = this.host.pet!;
-    const ball = this.host.ball()!;
+    const ball = this.host.ballStop() ?? this.host.ball()!;
     const p = pet.where();
     const d = Math.hypot(ball.x - p.x, ball.z - p.z);
     const back = this.host.height() * 0.3;
@@ -280,6 +290,7 @@ export class BallPlay {
         const to = { x: ball.x + s.x * back, z: ball.z + s.z * back };
         if (Math.hypot(to.x - p.x, to.z - p.z) > TRAP_MAX || !this.host.spotOk(to)) continue;
         this.begin('trapGo');
+        this.goV = this.host.rollSpeed();
         pet.setGagFace(null);
         if (pet.roomWalk([to], () => this.state === 'trapGo' && (pet.setGagFace(this.yawTo(ball)), this.begin('trap', 'ball-trap')))) return;
       }

@@ -1876,6 +1876,15 @@ export class RoomScene {
       },
       rolling: () => !!this.roll,
       rollSpeed: () => (this.roll ? Math.hypot(this.roll.vx, this.roll.vz) : 0),
+      // 地上滚每秒少 1.6 倍速度：还能滚 v / 1.6；按屋子边收（撞墙会弹回来，估个大概）
+      ballStop: () => {
+        const n = this.ballNode();
+        if (!n) return null;
+        const r = this.roll;
+        if (!r || r.n !== n) return { x: n.obj.position.x, z: n.obj.position.z };
+        const m = HALF - 0.4;
+        return { x: Math.max(-m, Math.min(m, r.x + r.vx / 1.6)), z: Math.max(-m, Math.min(m, r.z + r.vz / 1.6)) };
+      },
       camDir: () => ({ x: Math.sin(this.yaw), z: Math.cos(this.yaw) }),
       // 踢的那只脚要往前伸多少（毛绒内部单位）才正好碰到球面：按右脚现在在哪、球在哪量（测试员皮球第 3 轮：站的地方每次不一样，固定伸 0.85 多数够不着）
       kickReach: (dx, dz) => {
