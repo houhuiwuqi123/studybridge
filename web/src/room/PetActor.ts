@@ -515,6 +515,11 @@ export class PetActor {
   get busy() {
     return this.route.length > 0 || this.held || this.following || !!this.fly || !!this.gag;
   }
+  /** 停下多久了（秒，performance.now 算）：停步后 1 s 内不做站着的小动作（设计总监敲屏幕第 1 轮） */
+  private movedAt = 0;
+  get stillFor() {
+    return (performance.now() - this.movedAt) / 1000;
+  }
   /** 敲屏幕（knock.ts）这一段在演的动作：knock-peek / knock-tap …；'' 不演 */
   private gag = '';
   setGag(key: string) {
@@ -790,6 +795,7 @@ export class PetActor {
   update(dt: number, camera?: THREE.Camera) {
     if (camera) this.camera = camera;
     this.stepTint(dt);
+    if (this.route.length > 0 || this.v > 0.01) this.movedAt = performance.now();
     let walking = false;
     const now = performance.now();
     if (this.fly) {

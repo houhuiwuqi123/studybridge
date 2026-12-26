@@ -351,6 +351,8 @@ export function useHelper(getScene: () => RoomScene | null) {
     if (chat.value || menu.value || held.value || a?.following || a?.inside || document.visibilityState !== 'visible') return;
     // 敲屏幕演着的时候不插小动作、不插话（测试员读代码：一段 8 s 约 20～35% 会撞上）
     if (artSaying() || getScene()?.knocking || getScene()?.balling) return;
+    // 走着不做、停步 1 s 内也不做（测试员屋里 G：全速走着转了一圈；设计总监：停步后 1 s 内不做小动作）
+    if (!force && playOn() && a && (a.busy || a.stillFor < 1)) return;
     if (!tutor.config.antics && !force) return;
     doAction(pickAction(mood.value));
     count++;
