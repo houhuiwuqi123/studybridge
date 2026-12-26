@@ -1261,10 +1261,13 @@ export class PlushPet {
         break;
       }
       case 'wiggle':
-      case 'face':
-        rootZ = Math.sin(at * 16) * 0.16;
-        headZ = -Math.sin(at * 16) * 0.12;
+      case 'face': {
+        // 扭一扭：身子歪 ≤ 5°、只扭 0.5 s（设计总监 STYLE 15.2；测试员院子第 21 轮：原来整个 1.8 s 都在扭、目标 ±9°）
+        const env = at < 0.5 ? Math.sin((Math.PI * at) / 0.5) : 0;
+        rootZ = Math.sin(at * 16) * 0.085 * env;
+        headZ = -Math.sin(at * 16) * 0.1 * env;
         break;
+      }
       case 'peek':
         rootY = -Math.sin(Math.min(1, at / 1.6) * Math.PI) * 0.5;
         break;
