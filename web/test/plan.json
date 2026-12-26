@@ -8,319 +8,664 @@
   "timezone": "Asia/Shanghai",
   "shots": [
     {
-      "path": "#/",
-      "wait": 6000,
+      "path": "#/?antic=knock",
+      "wait": 1200,
+      "name": "knock-gate",
       "time": "2026-07-10T10:00",
       "storage": {
-        "sb.play": "1"
+        "sb.play": "1",
+        "sb-knock": {
+          "day": "",
+          "n": 0,
+          "last": 0,
+          "met": false,
+          "visits": 0
+        }
       },
-      "name": "ball-gate",
       "steps": [
         "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
-        "__w(() => window.__room && __room.pet && window.__helper && window.__roomStep && __helper.ballWhy, 30000)",
-        3000,
-        "(() => {\n  const S = __room, H = __helper;\n  S.petRoam = () => (console.warn('T:roam-blocked'), false);\n  if (S.pet) S.pet.wander = () => (console.warn('T:wander-blocked'), false);\n  if (!window.__ST) { window.__ST = window.setTimeout.bind(window); window.__tscale = 1; window.setTimeout = (f, ms, ...a) => window.__ST(f, (ms || 0) * window.__tscale, ...a); }\n  if (S.__brecOn) return 0;\n  S.__brecOn = 1; window.__BD = []; window.__BEV = []; window.__brec = 0; window.__bt = 0;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  window.__q = q;\n  const V = S.camera.position.constructor;\n  window.__page = (x, y, z) => { const p = S.toPage(new V(x, y, z)); return [Math.round(p[0]), Math.round(p[1])]; };\n  // 球现在真正在哪（摆着的 = 物体的位置；滚着的 = roll）和 posOf 记的位置\n  window.__ballAt = () => { const n = S.ballNode(); if (!n) return null; const o = n.obj.position; return { obj: [q(o.x), q(o.y), q(o.z)], posOf: (() => { const p = S.posOf(n.slot); return [q(p.x), q(p.z)]; })(), roll: S.roll && S.roll.n === n ? [q(S.roll.x), q(S.roll.z)] : null }; };\n  window.__feetNow = () => { const f = S.pet.feet(); return f.feet.map((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]); };\n  const ev = (a) => window.__BEV.push([q(window.__bt), ...a]);\n  const kd = S.kickDirs.bind(S); S.kickDirs = (from, pass) => { const r = kd(from, pass); ev(['dirs', pass ? 1 : 0, from && [q(from.x), q(from.z)], r.length, r.slice(0, 5).map((d) => [q(Math.atan2(d.dx, d.dz)), q(d.free)])]); return r; };\n  const so = S.ballSpotOk.bind(S); S.ballSpotOk = (to) => { const ok = so(to); ev(['spot', [q(to.x), q(to.z)], ok ? 1 : 0, [q(S.pet.pos.x), q(S.pet.pos.y)]]); return ok; };\n  const rw = S.pet.roomWalk.bind(S.pet); S.pet.roomWalk = (route, then) => { const ok = rw(route, then); ev(['walk', route.map((p) => [q(p.x), q(p.z)]), ok ? 1 : 0]); return ok; };\n  const pk = S.petKick.bind(S); S.petKick = (dx, dz, v) => { ev(['petKick', q(Math.atan2(dx, dz)), q(v), window.__ballAt(), window.__feetNow(), q(S.pet.feet().heading)]); return pk(dx, dz, v); };\n  const ck = S.kick.bind(S); S.kick = (n, at) => { ev(['childKick', n && n.style, [q(at.x), q(at.y), q(at.z)], S.roll ? 1 : 0, window.__ballAt()]); return ck(n, at); };\n  const pb = S.playBall.bind(S); S.playBall = (o) => { const ok = pb(o); console.warn('T:ball-start ' + JSON.stringify({ ok, t: q(window.__bt), pet: [q(S.pet.pos.x), q(S.pet.pos.y)], ball: window.__ballAt() })); return ok; };\n  const LK = 'STUDYBRIDGES_KID_ROOM_guest';\n  const o = S.frame;\n  let wasRoll = null;\n  S.frame = function (t, dt) {\n    window.__bt = t;\n    const r = o.apply(this, arguments);\n    try {\n      // 球停下那一帧：记位置有没有存（助手踢的不该记，孩子踢的该记）\n      if (wasRoll && !this.roll) ev(['stop', wasRoll.byPet ? 1 : 0, window.__ballAt(), this.layout && this.layout.pos ? (this.layout.pos.toy || null) : null, (localStorage.getItem(LK) || '').slice(0, 400)]);\n      wasRoll = this.roll ? { byPet: !!this.roll.byPet } : null;\n      if (window.__brec) {\n        const b = this.ballInfo(), n = this.ballNode(), rl = this.roll, p = this.pet, f = p.feet();\n        const ba = n ? (rl && rl.n === n ? [q(rl.x), q(rl.y), q(rl.z), q(rl.vx), q(rl.vz), 1, rl.byPet ? 1 : 0] : [q(n.obj.position.x), q(n.obj.position.y), q(n.obj.position.z), 0, 0, 0, 0]) : null;\n        const po = f.pose;\n        window.__BD.push([q(t), b ? b.state : '', b ? b.t : 0, b ? b.total : 0, b ? b.kicks : 0, b && b.pass ? 1 : 0, b ? b.passes : 0, b && b.dir ? [q(b.dir.dx), q(b.dir.dz), q(b.dir.free)] : null,\n          ba, n ? (() => { const s = this.posOf(n.slot); return [q(s.x), q(s.z)]; })() : null, H.bubble.value || '',\n          [q(p.pos.x), q(p.pos.y), p.busy ? 1 : 0, p.settled ? 1 : 0, q(f.heading), q(f.v)],\n          f.feet.flatMap((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]),\n          po ? [q(po.rootZ), q(po.lean), q(po.spin), q(po.root), po.action || ''] : null, q(f.faceOff), p.gag || '', H.menu.value ? 1 : 0]);\n      }\n    } catch (e) { if (!window.__recErr) { window.__recErr = 1; console.warn('T:rec-err ' + e.message); } }\n    return r;\n  };\n  console.warn('T:bcols ' + JSON.stringify(['t', 'state', 'stateT', 'total', 'kicks', 'pass', 'passes', 'dir[dx,dz,free]', 'ball[x,y,z,vx,vz,rolling,byPet]', 'posOf[x,z]', 'bubble', 'pet[x,z,busy,settled,heading,v]', 'feet[Lx,Ly,Lz,Ld,Rx,Ry,Rz,Rd]', 'pose[rootZ,lean,spin,root,action]', 'faceOff', 'gag', 'menu']));\n  console.warn('T:scene ' + JSON.stringify({ yaw: q(S.yaw), cam: [q(Math.sin(S.yaw)), q(Math.cos(S.yaw))], petH: q(S.pet.height * S.pet.group.scale.x), blockers: S.blockers().map((b) => [q(b.x0), q(b.z0), q(b.x1), q(b.z1)]), ball: window.__ballAt(), toyStyle: S.layout && S.layout.styles ? S.layout.styles.toy : null, saved: (localStorage.getItem(LK) || '').slice(0, 400) }));\n  return 1;\n})()",
-        "window.__until = (label, pred, maxF, step) => { const c = step || 6; let n = 0; while (n < maxF && !pred()) { __roomStep(c, 1 / 60); n += c; } console.warn('T:rows ' + JSON.stringify({ seg: window.__seg || '', label, ev: window.__BEV.splice(0), rows: window.__BD.splice(0) })); console.warn('T:until ' + JSON.stringify({ label, n, ok: !!pred(), info: __room.ballInfo(), ball: window.__ballAt(), bubble: __helper.bubble.value })); return n; }; 0",
-        "window.__g = (label, expect) => { const H = __helper; const a = H.ballWhy(), b = H.ballWhy(true); const p = __room.pet; const busy = a === 'pet-busy' ? { held: H.held ? H.held.value : null, flying: !!p.flying, following: !!p.following, inside: !!p.inside, route: (p.route || []).length, fly: !!p.fly, gag: p.gag || '', knocking: !!__room.knocking, balling: !!__room.balling } : undefined; console.warn('T:gate ' + JSON.stringify({ label, expect, why: a, whyForce: b, pass: a === expect, busy })); return a; }; 0",
+        "__w(() => window.__room && __room.pet && window.__helper && window.__roomStep, 30000)",
+        "(() => {\n  const S = __room, H = __helper;\n  S.petRoam = () => (console.warn('T:roam-blocked'), false);\n  if (S.pet) S.pet.wander = () => (console.warn('T:wander-blocked'), false);\n  if (!window.__ST) { window.__ST = window.setTimeout.bind(window); window.__tscale = 1; window.setTimeout = (f, ms, ...a) => window.__ST(f, (ms || 0) * window.__tscale, ...a); }\n  if (!window.__lt) { window.__lt = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push(Math.round(e.duration)); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-err ' + e.message); } }\n  if (S.__krecOn) return 0;\n  S.__krecOn = 1; window.__KD = []; window.__krec = 0;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  // 裂纹按现在的样子（长出来的进度、每块淡掉多少）画到一张 canvas 上数像素：头区（助手框上 50% 外扩 6 px）、身子（框下 50%）、全部、剩多少（按像素透明度加权，满 = 全长出来、不淡）\n  const opOf = (el, svg) => { let a = 1; for (let e = el; e; e = e.parentNode) { if (e.getAttribute) { const o = e.getAttribute('opacity'); if (o !== null && o !== '') a *= +o; } if (e.style && e.style.opacity !== '') a *= +e.style.opacity; if (e === svg) break; } return a; };\n  const paint = (c, full) => {\n    const svg = c.svg, size = +svg.getAttribute('width'), cv = (window.__cv = window.__cv || document.createElement('canvas'));\n    cv.width = size; cv.height = size; const g = cv.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, size, size);\n    g.save(); g.translate(size / 2, size / 2);\n    const so = svg.style.opacity !== '' ? +svg.style.opacity : 1;\n    for (const el of svg.querySelectorAll('path, circle')) {\n      if (el.closest('defs') || el === c.fog) continue;\n      const a = full ? so : opOf(el, svg);\n      if (a <= 0.001) continue;\n      g.save();\n      const tr = el.getAttribute('transform'); if (tr) { const m = tr.match(/translate\\(([-\\d.]+)[ ,]+([-\\d.]+)\\)/); if (m) g.translate(+m[1], +m[2]); }\n      if (el.tagName === 'circle') { const ci = new Path2D(); ci.arc(+el.getAttribute('cx') || 0, +el.getAttribute('cy') || 0, +el.getAttribute('r'), 0, Math.PI * 2); if (el.getAttribute('fill') && el.getAttribute('fill') !== 'none') { g.globalAlpha = Math.min(1, a * +(el.getAttribute('fill-opacity') || 1)); g.fillStyle = '#000'; g.fill(ci); } const sw = +(el.getAttribute('stroke-width') || 0); if (sw && el.getAttribute('stroke') && el.getAttribute('stroke') !== 'none') { g.globalAlpha = Math.min(1, a * +(el.getAttribute('stroke-opacity') || 1)); g.lineWidth = sw; g.strokeStyle = '#000'; g.stroke(ci); } g.restore(); continue; }\n      const sw = +(el.getAttribute('stroke-width') || 0); if (!sw) { g.restore(); continue; }\n      g.globalAlpha = Math.min(1, a * +(el.getAttribute('stroke-opacity') || 1));\n      g.lineWidth = sw; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#000';\n      const da = el.getAttribute('stroke-dasharray'); if (da && !full) { g.setLineDash([+da, +da]); g.lineDashOffset = +(el.getAttribute('stroke-dashoffset') || 0); }\n      g.stroke(new Path2D(el.getAttribute('d'))); g.restore();\n    }\n    g.restore();\n    return { size, data: g.getImageData(0, 0, size, size).data };\n  };\n  // [头区像素, 身子像素, 身子框面积, 全部像素, 剩多少, 头区最大透明度]（像素 = 透明度 ≥ 0.1；不算后面的雾）\n  window.__cov = (ks) => {\n    const c = ks && ks.crack; if (!c || !c.svg) return null;\n    const pb = S.petBox ? S.petBox() : null; const now = paint(c, false); const sz = now.size, x0 = c.x - sz / 2, y0 = c.y - sz / 2;\n    if (!c.__full) { const f = paint(c, true); let s = 0; for (let i = 3; i < f.data.length; i += 4) s += f.data[i]; c.__full = s; }\n    const hb = pb ? { l: pb.l - 6, r: pb.r + 6, t: pb.t - 6, b: pb.t + (pb.b - pb.t) * 0.5 + 6 } : null;\n    const bb = pb ? { l: pb.l, r: pb.r, t: pb.t + (pb.b - pb.t) * 0.5, b: pb.b } : null;\n    let head = 0, body = 0, all = 0, sum = 0, headMax = 0;\n    const d = now.data;\n    for (let yy = 0; yy < sz; yy++) for (let xx = 0; xx < sz; xx++) { const al = d[(yy * sz + xx) * 4 + 3]; if (!al) continue; sum += al; if (al < 26) continue; all++; const px = x0 + xx + 0.5, py = y0 + yy + 0.5; if (hb && px > hb.l && px < hb.r && py > hb.t && py < hb.b) { head++; headMax = Math.max(headMax, al); } if (bb && px > bb.l && px < bb.r && py > bb.t && py < bb.b) body++; }\n    const bodyArea = bb ? Math.max(1, Math.round((bb.r - bb.l) * (bb.b - bb.t))) : 0;\n    return [head, body, bodyArea, all, c.__full ? Math.round((sum / c.__full) * 1000) / 1000 : null, headMax];\n  };\n  const o = S.frame;\n  S.frame = function (t, dt) {\n    const ks = this.knockShow;\n    if (ks && !ks.__w) {\n      ks.__w = 1;\n      const u = ks.update.bind(ks);\n      ks.update = (d) => { const a = performance.now(); u(d); window.__kLast = performance.now() - a; };\n      const h = ks.hit.bind(ks);\n      ks.hit = () => { const a = performance.now(); h(); const ms = performance.now() - a; const k = S.knockInfo(); const pb = S.petBox(); console.warn('T:hit-ms ' + ms.toFixed(2)); console.warn('T:crack ' + JSON.stringify({ seg: window.__seg || '', crack: k && k.crack, paw: k && k.paw, pb: pb && [pb.l, pb.t, pb.r, pb.b].map((v) => Math.round(v * 10) / 10), vw: innerWidth, vh: innerHeight })); };\n    }\n    window.__kLast = 0;\n    const r = o.apply(this, arguments);\n    if (window.__krec) {\n      try {\n        const k = this.knockInfo(), p = this.pet, lay = document.querySelector('.knock-layer');\n        const rip = ks ? ks.fx.filter((f) => f.kind === 'ripple').map((f) => [q(+f.el.firstChild.getAttribute('r')), q(+f.el.firstChild.getAttribute('opacity'))]) : [];\n        const ff = p ? p.feet() : null;\n        window.__KD.push([q(t), k ? k.state : '', k ? k.step : '', k ? k.stepT : 0, k ? k.paw : null, k ? k.crack : null, k ? k.fx : 0, rip,\n          H.bubble.value || '', this.host ? this.host.style.transform : '', document.querySelectorAll('.knock-layer').length, lay ? lay.querySelectorAll('svg').length : 0,\n          p ? [q(p.pos.x), q(p.pos.y), p.busy ? 1 : 0, p.settled ? 1 : 0, q(ff.heading)] : null,\n          ff ? ff.feet.flatMap((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]) : null, q(window.__kLast || 0), p && p.brain ? p.brain.action || '' : '', window.__cov(ks)]);\n      } catch (e) { if (!window.__recErr) { window.__recErr = 1; console.warn('T:rec-err ' + e.message); } }\n    }\n    return r;\n  };\n  console.warn('T:kcols ' + JSON.stringify(['t', 'state', 'step', 'stepT', 'paw', 'crack', 'fx', 'ripples[r,op]', 'bubble', 'stageTransform', 'layers', 'svgs', 'pet[x,z,busy,settled,heading]', 'feet[Lx,Ly,Lz,Ld,Rx,Ry,Rz,Rd]', 'updateMs', 'petAction', 'cov[head,body,bodyArea,all,remain,headMaxAlpha]']));\n  return 1;\n})()",
+        "window.__until = (pred, maxF) => { let n = 0; while (n < maxF && !pred()) { const k = __room.knockInfo(); const c = k && k.state === 'go' ? 30 : 6; __roomStep(c, 1 / 60); n += c; } console.warn('T:until ' + JSON.stringify({ n, ok: !!pred(), info: __room.knockInfo() })); return n; }; 0",
+        "window.__toStep = (name, at) => { __until(() => { const k = __room.knockInfo(); return !k || k.state === 'show' || k.state === ''; }, 1200); const k = __room.knockInfo(); if (!k || k.state !== 'show') { console.warn('T:tostep-miss ' + JSON.stringify(k)); return -1; } const D = { 'knock-peek': 0.8, 'knock-tap': 0.8, 'knock-hit': 0.6, 'knock-oops': 1.0, 'knock-wipe': 1.4, 'knock-yay': 0.8 }; const L = Object.keys(D); const i = L.indexOf(k.step), j = L.indexOf(name); let rem = 0; if (i < j) { rem = D[k.step] - k.stepT + at; for (let x = i + 1; x < j; x++) rem += D[L[x]]; } else if (i === j) rem = at - k.stepT; const n = Math.max(0, Math.round(rem * 60)); if (n) __roomStep(n, 1 / 60); console.warn('T:tostep ' + JSON.stringify({ want: [name, at], n, info: __room.knockInfo() })); return n; }; 0",
+        "window.__g = (label, expect) => { const H = __helper; if (expect !== 'talking') H.bubble.value = ''; const a = H.knockWhy(), b = H.knockWhy(true); const p = __room.pet; const busy = a === 'pet-busy' ? { held: H.held ? H.held.value : null, flying: !!p.flying, following: !!p.following, inside: !!p.inside, busy: !!p.busy, route: (p.route || []).length, gag: p.gag || '', knocking: !!__room.knocking, balling: !!__room.balling } : undefined; console.warn('T:gate ' + JSON.stringify({ label, expect, why: a, whyForce: b, pass: a === expect, busy })); return a; }; 0",
+        "(() => { window.__bcN = 0; window.__bc = setInterval(() => { if (__helper.bubble.value && !__room.knocking) { window.__bcN++; __helper.bubble.value = ''; } }, 100); return 1; })()",
+        "__w(() => __room.knocking, 20000)",
+        "(() => { clearInterval(window.__bc); console.warn('T:auto ' + JSON.stringify({ knocking: __room.knocking, info: __room.knockInfo(), cleared: window.__bcN, sb: localStorage.getItem('sb-knock') })); __room.stopKnock(); return 1; })()",
+        "__w(() => !__room.knocking, 30000)",
         "(() => { const p = __room.pet; if (p.inside) p.comeOut(); return 1; })()",
-        "__w(() => !__room.pet.inside && (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
-        "(() => { window.__tscale = 100; __helper.bubble.value = ''; return 1; })()",
-        "__w(() => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
-        500,
-        "__w(() => { __helper.bubble.value = ''; return __helper.ballWhy(true) === 'not-room'; }, 30000)",
-        "(() => { __helper.bubble.value = ''; __g('not-room（在院子里）', 'not-room'); console.warn('T:yard-play ' + JSON.stringify({ ok: __helper.playBall(true) })); return 1; })()",
-        "__room.setInside(true, true)",
-        4000,
-        "(() => { const S = __room; S.petFinish(); S.testPet(1.8, 3.0); S.pet.route = []; S.pet.onArrive = null; window.__tscale = 100; __helper.bubble.value = ''; return 1; })()",
-        "__w(() => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })() && __helper.ballWhy(true) === '', 30000)",
-        "(() => { Object.assign(__helper.ballTest, { enter: 600, idle: 600, gap: 600, room: 2, day: 4 }); localStorage.removeItem('sb-ball'); return 1; })()",
+        "__w(() => { __helper.bubble.value = ''; return __helper.knockWhy(true) === ''; }, 40000)",
+        "(() => { const H = __helper, p = __room.pet; console.warn('T:free ' + JSON.stringify({ label, why: H.knockWhy(true), held: H.held ? H.held.value : null, flying: !!p.flying, following: !!p.following, inside: !!p.inside, busy: !!p.busy, pos: [p.pos.x, p.pos.y] })); return 1; })()",
+        "(() => { Object.assign(__helper.knockTest, { enter: 600, idle: 600, big: 600, gap: 600, day: 2 }); return 1; })()",
+        "__g('first-visit（这一趟 visits = 1）', 'first-visit')",
+        "(() => { localStorage.setItem('sb-knock', JSON.stringify(Object.assign({ day: '', n: 0, last: 0, met: true, visits: 5 }, {}))); return 1; })()",
         "__g('just-entered（进来不到 enter 秒）', 'just-entered')",
-        "__helper.ballTest.enter = 0",
+        "__helper.knockTest.enter = 0",
         "__g('touched（idle 秒内点过）', 'touched')",
-        "__helper.ballTest.idle = 0",
-        "__g('全部满足（还没玩过）', '')",
-        "(() => { const ok = __helper.playBall(true); __room.stopBall(); console.warn('T:play-for-gap ' + JSON.stringify({ ok, sb: localStorage.getItem('sb-ball') })); return ok; })()",
-        "__roomPause()",
-        "__until('free', () => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 1800, 10)",
-        "__roomResume()",
-        "__g('big-gap（离上次大动作不到 gap 秒）', 'big-gap')",
-        "(() => { __helper.ballTest.gap = 2; return 1; })()",
+        "__helper.knockTest.idle = 2",
         2500,
-        "(() => { localStorage.setItem('sb-ball', JSON.stringify(Object.assign({ day: '', n: 0, last: 0 }, { day: new Date().toLocaleDateString('sv'), n: 1, last: Date.now() }))); return 1; })()",
-        "__g('gap（离上次玩不到 gap 秒）', 'gap')",
-        "(() => { localStorage.setItem('sb-ball', JSON.stringify(Object.assign({ day: '', n: 0, last: 0 }, { day: new Date().toLocaleDateString('sv'), n: 4, last: 0 }))); return 1; })()",
-        "__g('day-max（今天已 4 次）', 'day-max')",
-        "(() => { localStorage.setItem('sb-ball', JSON.stringify(Object.assign({ day: '', n: 0, last: 0 }, { day: new Date().toLocaleDateString('sv'), n: 1, last: 0 }))); return 1; })()",
-        "__g('全部满足（玩过 1 次）', '')",
-        "(() => { const ok = __helper.playBall(); console.warn('T:play-natural ' + JSON.stringify({ ok, info: __room.ballInfo(), sb: localStorage.getItem('sb-ball') })); __g('pet-busy（正在玩）', 'pet-busy'); console.warn('T:knock-while-ball ' + JSON.stringify({ why: __helper.knockWhy(true), ok: __helper.knock(true) })); __room.stopBall(); return ok; })()",
-        "__roomPause()",
-        "__until('free', () => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 1800, 10)",
-        "__roomResume()",
+        "__g('idle 到了（下一条应是通过）', '')",
+        "window.dispatchEvent(new PointerEvent('pointerdown')); 0",
+        "__g('刚点了一下（pointerdown）', 'touched')",
         2500,
-        "__g('room-max（这一趟屋里已 2 次）', 'room-max')",
-        "__helper.ballTest.room = 9",
-        "(() => { localStorage.removeItem('sb.play'); __g('play-off（试玩开关关）', 'play-off'); localStorage.setItem('sb.play', '1'); __helper.menu.value = true; __g('ui（助手菜单开着）', 'ui'); __helper.menu.value = false; __helper.say('测试一句话', 8000); __g('talking（在说话）', 'talking'); __helper.bubble.value = ''; return 1; })()",
-        "(() => { const p = __room.pet; const ok = p.roomWalk([{ x: 1.8, z: 2.0 }]); __g('pet-busy（在走 ' + ok + '）', 'pet-busy'); return 1; })()",
+        "(() => { const ok = __helper.knock(true); __room.stopKnock(); console.warn('T:knock-for-bigGap ' + ok); return ok; })()",
+        "__w(() => !__room.knocking, 30000)",
+        "__w(() => { __helper.bubble.value = ''; return __helper.knockWhy(true) === ''; }, 40000)",
+        "(() => { const H = __helper, p = __room.pet; console.warn('T:free ' + JSON.stringify({ label, why: H.knockWhy(true), held: H.held ? H.held.value : null, flying: !!p.flying, following: !!p.following, inside: !!p.inside, busy: !!p.busy, pos: [p.pos.x, p.pos.y] })); return 1; })()",
+        "__g('big-gap（离上次大动作不到 big 秒）', 'big-gap')",
+        "__helper.knockTest.big = 0",
+        "(() => { localStorage.setItem('sb-knock', JSON.stringify(Object.assign({ day: '', n: 0, last: 0, met: true, visits: 5 }, { day: new Date().toLocaleDateString('sv'), n: 2 }))); return 1; })()",
+        "__g('day-max（今天已 2 次）', 'day-max')",
+        "(() => { localStorage.setItem('sb-knock', JSON.stringify(Object.assign({ day: '', n: 0, last: 0, met: true, visits: 5 }, { day: new Date().toLocaleDateString('sv'), n: 1, last: Date.now() - 60000 }))); return 1; })()",
+        "__g('gap（离上次不到 gap 秒）', 'gap')",
+        "__helper.knockTest.gap = 0",
+        "__g('全部满足', '')",
+        "(() => { localStorage.removeItem('sb.play'); __g('play-off（试玩开关关）', 'play-off'); localStorage.setItem('sb.play', '1'); return 1; })()",
+        "(() => { __helper.tutor.config.antics = false; __g('antics-off（家长关小动作）', 'antics-off'); __helper.tutor.config.antics = true; return 1; })()",
+        "(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); __g('hidden（页面不在前台）', 'hidden'); delete document.visibilityState; return 1; })()",
+        "(() => { __helper.menu.value = true; __g('ui（助手菜单开着）', 'ui'); __helper.menu.value = false; __helper.chat.value = true; __g('ui（聊天开着）', 'ui'); __helper.chat.value = false; return 1; })()",
+        "(() => { __helper.say('测试一句话', 8000); __g('talking（在说话）', 'talking'); __helper.bubble.value = ''; return 1; })()",
+        "(() => { const p = __room.pet; window.__wt0 = Date.now(); const ok = p.walk([{ x: p.pos.x - 1.0, z: p.pos.y }]); console.warn('T:walk-test ' + JSON.stringify({ ok, from: [p.pos.x, p.pos.y] })); __g('pet-busy（在走）', 'pet-busy'); return 1; })()",
+        "__w(() => { __helper.bubble.value = ''; return __helper.knockWhy(true) === ''; }, 40000)",
+        "(() => { console.warn('T:walk-busy ' + JSON.stringify({ s: (Date.now() - window.__wt0) / 1000, pos: [__room.pet.pos.x, __room.pet.pos.y], why: __helper.knockWhy(true) })); return 1; })()",
+        "(() => { Object.assign(__helper.knockTest, { enter: 0, idle: 0, big: 0, gap: 0, day: 9 }); return 1; })()",
+        "(() => { localStorage.setItem('sb-knock', JSON.stringify(Object.assign({ day: '', n: 0, last: 0, met: true, visits: 5 }, {}))); return 1; })()",
+        "__g('全部满足（自然触发前）', '')",
+        "(() => { const ok = __helper.knock(); console.warn('T:knock-natural ' + JSON.stringify({ ok, info: __room.knockInfo(), sb: localStorage.getItem('sb-knock') })); __g('pet-busy（正在敲）', 'pet-busy'); return 1; })()",
         "__roomPause()",
-        "__until('free', () => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 1800, 10)",
+        "__toStep('knock-oops', 0.4)",
+        "(async () => { window.__krec = 1; window.__KD = []; __helper.menu.value = true; await new Promise((r) => requestAnimationFrame(() => r())); const out = []; for (let i = 0; i < 10; i++) { __roomStep(6, 1 / 60); const k = __room.knockInfo(); out.push([+(i * 0.1 + 0.1).toFixed(1), k ? k.state : '', k && k.crack ? k.crack.left : null, document.querySelectorAll('.knock-layer').length]); } window.__krec = 0; window.__KD = []; console.warn('T:menu-stop ' + JSON.stringify(out)); __helper.menu.value = false; return 1; })()",
         "__roomResume()",
-        "(() => { const S = __room; window.__lay0 = JSON.parse(JSON.stringify(S.layout)); const l = JSON.parse(JSON.stringify(S.layout)); l.styles = { ...(l.styles || {}), toy: 'teddy' }; S.setLayout(l); return 1; })()",
-        1500,
-        "(() => { __g('no-ball（玩具是泰迪熊）', 'no-ball'); console.warn('T:teddy-play ' + JSON.stringify({ ok: __helper.playBall(true), hasBall: __room.hasBall })); __room.setLayout(window.__lay0); return 1; })()",
-        1500,
-        "(() => { __g('全部满足（换回皮球）', ''); console.warn('T:gate-end ' + JSON.stringify({ hasBall: __room.hasBall, ball: window.__ballAt(), sb: localStorage.getItem('sb-ball') })); return 1; })()"
+        "__w(() => !__room.knocking, 30000)",
+        "__w(() => { __helper.bubble.value = ''; return __helper.knockWhy(true) === ''; }, 40000)",
+        "__roomPause()",
+        "(() => { __helper.bubble.value = ''; const ok = __helper.knock(true); console.warn('T:knock-loop ' + ok); return ok; })()",
+        "__toStep('knock-oops', 0.2)",
+        "(() => { window.__b0 = __helper.bubble.value; return 1; })()",
+        "__w(() => (__room.pet.brain && __room.pet.brain.action) || (__helper.bubble.value && __helper.bubble.value !== window.__b0), 60000)",
+        "(() => { console.warn('T:loop-during-knock ' + JSON.stringify({ action: __room.pet.brain && __room.pet.brain.action, bubble: __helper.bubble.value, b0: window.__b0, info: __room.knockInfo() })); __room.stopKnock(); return 1; })()",
+        "__roomResume()",
+        "__w(() => !__room.knocking, 30000)",
+        "__w(() => { __helper.bubble.value = ''; return __helper.knockWhy(true) === ''; }, 40000)",
+        "(() => { __room.setInside(true); const why = __helper.knockWhy(true); const ok = __helper.knock(true); console.warn('T:door ' + JSON.stringify({ ok, why })); return 1; })()",
+        "(() => { console.warn('T:longtask ' + JSON.stringify({ n: window.__lt.length, max: Math.max(0, ...window.__lt) })); return 1; })()"
       ]
     },
     {
       "path": "#/",
       "wait": 6000,
+      "name": "knock-gate-reduced",
       "time": "2026-07-10T10:00",
       "storage": {
-        "sb.play": "1"
+        "sb.play": "1",
+        "sb-knock": {
+          "day": "",
+          "n": 0,
+          "last": 0,
+          "met": true,
+          "visits": 5
+        }
       },
-      "name": "ball-self",
+      "media": [
+        {
+          "name": "prefers-reduced-motion",
+          "value": "reduce"
+        }
+      ],
       "steps": [
         "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
-        "__w(() => window.__room && __room.pet && window.__helper && window.__roomStep && __helper.ballWhy, 30000)",
+        "__w(() => window.__room && __room.pet && window.__helper && window.__roomStep, 30000)",
         3000,
-        "(() => {\n  const S = __room, H = __helper;\n  S.petRoam = () => (console.warn('T:roam-blocked'), false);\n  if (S.pet) S.pet.wander = () => (console.warn('T:wander-blocked'), false);\n  if (!window.__ST) { window.__ST = window.setTimeout.bind(window); window.__tscale = 1; window.setTimeout = (f, ms, ...a) => window.__ST(f, (ms || 0) * window.__tscale, ...a); }\n  if (S.__brecOn) return 0;\n  S.__brecOn = 1; window.__BD = []; window.__BEV = []; window.__brec = 0; window.__bt = 0;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  window.__q = q;\n  const V = S.camera.position.constructor;\n  window.__page = (x, y, z) => { const p = S.toPage(new V(x, y, z)); return [Math.round(p[0]), Math.round(p[1])]; };\n  // 球现在真正在哪（摆着的 = 物体的位置；滚着的 = roll）和 posOf 记的位置\n  window.__ballAt = () => { const n = S.ballNode(); if (!n) return null; const o = n.obj.position; return { obj: [q(o.x), q(o.y), q(o.z)], posOf: (() => { const p = S.posOf(n.slot); return [q(p.x), q(p.z)]; })(), roll: S.roll && S.roll.n === n ? [q(S.roll.x), q(S.roll.z)] : null }; };\n  window.__feetNow = () => { const f = S.pet.feet(); return f.feet.map((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]); };\n  const ev = (a) => window.__BEV.push([q(window.__bt), ...a]);\n  const kd = S.kickDirs.bind(S); S.kickDirs = (from, pass) => { const r = kd(from, pass); ev(['dirs', pass ? 1 : 0, from && [q(from.x), q(from.z)], r.length, r.slice(0, 5).map((d) => [q(Math.atan2(d.dx, d.dz)), q(d.free)])]); return r; };\n  const so = S.ballSpotOk.bind(S); S.ballSpotOk = (to) => { const ok = so(to); ev(['spot', [q(to.x), q(to.z)], ok ? 1 : 0, [q(S.pet.pos.x), q(S.pet.pos.y)]]); return ok; };\n  const rw = S.pet.roomWalk.bind(S.pet); S.pet.roomWalk = (route, then) => { const ok = rw(route, then); ev(['walk', route.map((p) => [q(p.x), q(p.z)]), ok ? 1 : 0]); return ok; };\n  const pk = S.petKick.bind(S); S.petKick = (dx, dz, v) => { ev(['petKick', q(Math.atan2(dx, dz)), q(v), window.__ballAt(), window.__feetNow(), q(S.pet.feet().heading)]); return pk(dx, dz, v); };\n  const ck = S.kick.bind(S); S.kick = (n, at) => { ev(['childKick', n && n.style, [q(at.x), q(at.y), q(at.z)], S.roll ? 1 : 0, window.__ballAt()]); return ck(n, at); };\n  const pb = S.playBall.bind(S); S.playBall = (o) => { const ok = pb(o); console.warn('T:ball-start ' + JSON.stringify({ ok, t: q(window.__bt), pet: [q(S.pet.pos.x), q(S.pet.pos.y)], ball: window.__ballAt() })); return ok; };\n  const LK = 'STUDYBRIDGES_KID_ROOM_guest';\n  const o = S.frame;\n  let wasRoll = null;\n  S.frame = function (t, dt) {\n    window.__bt = t;\n    const r = o.apply(this, arguments);\n    try {\n      // 球停下那一帧：记位置有没有存（助手踢的不该记，孩子踢的该记）\n      if (wasRoll && !this.roll) ev(['stop', wasRoll.byPet ? 1 : 0, window.__ballAt(), this.layout && this.layout.pos ? (this.layout.pos.toy || null) : null, (localStorage.getItem(LK) || '').slice(0, 400)]);\n      wasRoll = this.roll ? { byPet: !!this.roll.byPet } : null;\n      if (window.__brec) {\n        const b = this.ballInfo(), n = this.ballNode(), rl = this.roll, p = this.pet, f = p.feet();\n        const ba = n ? (rl && rl.n === n ? [q(rl.x), q(rl.y), q(rl.z), q(rl.vx), q(rl.vz), 1, rl.byPet ? 1 : 0] : [q(n.obj.position.x), q(n.obj.position.y), q(n.obj.position.z), 0, 0, 0, 0]) : null;\n        const po = f.pose;\n        window.__BD.push([q(t), b ? b.state : '', b ? b.t : 0, b ? b.total : 0, b ? b.kicks : 0, b && b.pass ? 1 : 0, b ? b.passes : 0, b && b.dir ? [q(b.dir.dx), q(b.dir.dz), q(b.dir.free)] : null,\n          ba, n ? (() => { const s = this.posOf(n.slot); return [q(s.x), q(s.z)]; })() : null, H.bubble.value || '',\n          [q(p.pos.x), q(p.pos.y), p.busy ? 1 : 0, p.settled ? 1 : 0, q(f.heading), q(f.v)],\n          f.feet.flatMap((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]),\n          po ? [q(po.rootZ), q(po.lean), q(po.spin), q(po.root), po.action || ''] : null, q(f.faceOff), p.gag || '', H.menu.value ? 1 : 0]);\n      }\n    } catch (e) { if (!window.__recErr) { window.__recErr = 1; console.warn('T:rec-err ' + e.message); } }\n    return r;\n  };\n  console.warn('T:bcols ' + JSON.stringify(['t', 'state', 'stateT', 'total', 'kicks', 'pass', 'passes', 'dir[dx,dz,free]', 'ball[x,y,z,vx,vz,rolling,byPet]', 'posOf[x,z]', 'bubble', 'pet[x,z,busy,settled,heading,v]', 'feet[Lx,Ly,Lz,Ld,Rx,Ry,Rz,Rd]', 'pose[rootZ,lean,spin,root,action]', 'faceOff', 'gag', 'menu']));\n  console.warn('T:scene ' + JSON.stringify({ yaw: q(S.yaw), cam: [q(Math.sin(S.yaw)), q(Math.cos(S.yaw))], petH: q(S.pet.height * S.pet.group.scale.x), blockers: S.blockers().map((b) => [q(b.x0), q(b.z0), q(b.x1), q(b.z1)]), ball: window.__ballAt(), toyStyle: S.layout && S.layout.styles ? S.layout.styles.toy : null, saved: (localStorage.getItem(LK) || '').slice(0, 400) }));\n  return 1;\n})()",
-        "window.__until = (label, pred, maxF, step) => { const c = step || 6; let n = 0; while (n < maxF && !pred()) { __roomStep(c, 1 / 60); n += c; } console.warn('T:rows ' + JSON.stringify({ seg: window.__seg || '', label, ev: window.__BEV.splice(0), rows: window.__BD.splice(0) })); console.warn('T:until ' + JSON.stringify({ label, n, ok: !!pred(), info: __room.ballInfo(), ball: window.__ballAt(), bubble: __helper.bubble.value })); return n; }; 0",
-        "window.__g = (label, expect) => { const H = __helper; const a = H.ballWhy(), b = H.ballWhy(true); const p = __room.pet; const busy = a === 'pet-busy' ? { held: H.held ? H.held.value : null, flying: !!p.flying, following: !!p.following, inside: !!p.inside, route: (p.route || []).length, fly: !!p.fly, gag: p.gag || '', knocking: !!__room.knocking, balling: !!__room.balling } : undefined; console.warn('T:gate ' + JSON.stringify({ label, expect, why: a, whyForce: b, pass: a === expect, busy })); return a; }; 0",
+        "(() => {\n  const S = __room, H = __helper;\n  S.petRoam = () => (console.warn('T:roam-blocked'), false);\n  if (S.pet) S.pet.wander = () => (console.warn('T:wander-blocked'), false);\n  if (!window.__ST) { window.__ST = window.setTimeout.bind(window); window.__tscale = 1; window.setTimeout = (f, ms, ...a) => window.__ST(f, (ms || 0) * window.__tscale, ...a); }\n  if (!window.__lt) { window.__lt = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push(Math.round(e.duration)); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-err ' + e.message); } }\n  if (S.__krecOn) return 0;\n  S.__krecOn = 1; window.__KD = []; window.__krec = 0;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  // 裂纹按现在的样子（长出来的进度、每块淡掉多少）画到一张 canvas 上数像素：头区（助手框上 50% 外扩 6 px）、身子（框下 50%）、全部、剩多少（按像素透明度加权，满 = 全长出来、不淡）\n  const opOf = (el, svg) => { let a = 1; for (let e = el; e; e = e.parentNode) { if (e.getAttribute) { const o = e.getAttribute('opacity'); if (o !== null && o !== '') a *= +o; } if (e.style && e.style.opacity !== '') a *= +e.style.opacity; if (e === svg) break; } return a; };\n  const paint = (c, full) => {\n    const svg = c.svg, size = +svg.getAttribute('width'), cv = (window.__cv = window.__cv || document.createElement('canvas'));\n    cv.width = size; cv.height = size; const g = cv.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, size, size);\n    g.save(); g.translate(size / 2, size / 2);\n    const so = svg.style.opacity !== '' ? +svg.style.opacity : 1;\n    for (const el of svg.querySelectorAll('path, circle')) {\n      if (el.closest('defs') || el === c.fog) continue;\n      const a = full ? so : opOf(el, svg);\n      if (a <= 0.001) continue;\n      g.save();\n      const tr = el.getAttribute('transform'); if (tr) { const m = tr.match(/translate\\(([-\\d.]+)[ ,]+([-\\d.]+)\\)/); if (m) g.translate(+m[1], +m[2]); }\n      if (el.tagName === 'circle') { const ci = new Path2D(); ci.arc(+el.getAttribute('cx') || 0, +el.getAttribute('cy') || 0, +el.getAttribute('r'), 0, Math.PI * 2); if (el.getAttribute('fill') && el.getAttribute('fill') !== 'none') { g.globalAlpha = Math.min(1, a * +(el.getAttribute('fill-opacity') || 1)); g.fillStyle = '#000'; g.fill(ci); } const sw = +(el.getAttribute('stroke-width') || 0); if (sw && el.getAttribute('stroke') && el.getAttribute('stroke') !== 'none') { g.globalAlpha = Math.min(1, a * +(el.getAttribute('stroke-opacity') || 1)); g.lineWidth = sw; g.strokeStyle = '#000'; g.stroke(ci); } g.restore(); continue; }\n      const sw = +(el.getAttribute('stroke-width') || 0); if (!sw) { g.restore(); continue; }\n      g.globalAlpha = Math.min(1, a * +(el.getAttribute('stroke-opacity') || 1));\n      g.lineWidth = sw; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#000';\n      const da = el.getAttribute('stroke-dasharray'); if (da && !full) { g.setLineDash([+da, +da]); g.lineDashOffset = +(el.getAttribute('stroke-dashoffset') || 0); }\n      g.stroke(new Path2D(el.getAttribute('d'))); g.restore();\n    }\n    g.restore();\n    return { size, data: g.getImageData(0, 0, size, size).data };\n  };\n  // [头区像素, 身子像素, 身子框面积, 全部像素, 剩多少, 头区最大透明度]（像素 = 透明度 ≥ 0.1；不算后面的雾）\n  window.__cov = (ks) => {\n    const c = ks && ks.crack; if (!c || !c.svg) return null;\n    const pb = S.petBox ? S.petBox() : null; const now = paint(c, false); const sz = now.size, x0 = c.x - sz / 2, y0 = c.y - sz / 2;\n    if (!c.__full) { const f = paint(c, true); let s = 0; for (let i = 3; i < f.data.length; i += 4) s += f.data[i]; c.__full = s; }\n    const hb = pb ? { l: pb.l - 6, r: pb.r + 6, t: pb.t - 6, b: pb.t + (pb.b - pb.t) * 0.5 + 6 } : null;\n    const bb = pb ? { l: pb.l, r: pb.r, t: pb.t + (pb.b - pb.t) * 0.5, b: pb.b } : null;\n    let head = 0, body = 0, all = 0, sum = 0, headMax = 0;\n    const d = now.data;\n    for (let yy = 0; yy < sz; yy++) for (let xx = 0; xx < sz; xx++) { const al = d[(yy * sz + xx) * 4 + 3]; if (!al) continue; sum += al; if (al < 26) continue; all++; const px = x0 + xx + 0.5, py = y0 + yy + 0.5; if (hb && px > hb.l && px < hb.r && py > hb.t && py < hb.b) { head++; headMax = Math.max(headMax, al); } if (bb && px > bb.l && px < bb.r && py > bb.t && py < bb.b) body++; }\n    const bodyArea = bb ? Math.max(1, Math.round((bb.r - bb.l) * (bb.b - bb.t))) : 0;\n    return [head, body, bodyArea, all, c.__full ? Math.round((sum / c.__full) * 1000) / 1000 : null, headMax];\n  };\n  const o = S.frame;\n  S.frame = function (t, dt) {\n    const ks = this.knockShow;\n    if (ks && !ks.__w) {\n      ks.__w = 1;\n      const u = ks.update.bind(ks);\n      ks.update = (d) => { const a = performance.now(); u(d); window.__kLast = performance.now() - a; };\n      const h = ks.hit.bind(ks);\n      ks.hit = () => { const a = performance.now(); h(); const ms = performance.now() - a; const k = S.knockInfo(); const pb = S.petBox(); console.warn('T:hit-ms ' + ms.toFixed(2)); console.warn('T:crack ' + JSON.stringify({ seg: window.__seg || '', crack: k && k.crack, paw: k && k.paw, pb: pb && [pb.l, pb.t, pb.r, pb.b].map((v) => Math.round(v * 10) / 10), vw: innerWidth, vh: innerHeight })); };\n    }\n    window.__kLast = 0;\n    const r = o.apply(this, arguments);\n    if (window.__krec) {\n      try {\n        const k = this.knockInfo(), p = this.pet, lay = document.querySelector('.knock-layer');\n        const rip = ks ? ks.fx.filter((f) => f.kind === 'ripple').map((f) => [q(+f.el.firstChild.getAttribute('r')), q(+f.el.firstChild.getAttribute('opacity'))]) : [];\n        const ff = p ? p.feet() : null;\n        window.__KD.push([q(t), k ? k.state : '', k ? k.step : '', k ? k.stepT : 0, k ? k.paw : null, k ? k.crack : null, k ? k.fx : 0, rip,\n          H.bubble.value || '', this.host ? this.host.style.transform : '', document.querySelectorAll('.knock-layer').length, lay ? lay.querySelectorAll('svg').length : 0,\n          p ? [q(p.pos.x), q(p.pos.y), p.busy ? 1 : 0, p.settled ? 1 : 0, q(ff.heading)] : null,\n          ff ? ff.feet.flatMap((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]) : null, q(window.__kLast || 0), p && p.brain ? p.brain.action || '' : '', window.__cov(ks)]);\n      } catch (e) { if (!window.__recErr) { window.__recErr = 1; console.warn('T:rec-err ' + e.message); } }\n    }\n    return r;\n  };\n  console.warn('T:kcols ' + JSON.stringify(['t', 'state', 'step', 'stepT', 'paw', 'crack', 'fx', 'ripples[r,op]', 'bubble', 'stageTransform', 'layers', 'svgs', 'pet[x,z,busy,settled,heading]', 'feet[Lx,Ly,Lz,Ld,Rx,Ry,Rz,Rd]', 'updateMs', 'petAction', 'cov[head,body,bodyArea,all,remain,headMaxAlpha]']));\n  return 1;\n})()",
+        "window.__until = (pred, maxF) => { let n = 0; while (n < maxF && !pred()) { const k = __room.knockInfo(); const c = k && k.state === 'go' ? 30 : 6; __roomStep(c, 1 / 60); n += c; } console.warn('T:until ' + JSON.stringify({ n, ok: !!pred(), info: __room.knockInfo() })); return n; }; 0",
+        "window.__toStep = (name, at) => { __until(() => { const k = __room.knockInfo(); return !k || k.state === 'show' || k.state === ''; }, 1200); const k = __room.knockInfo(); if (!k || k.state !== 'show') { console.warn('T:tostep-miss ' + JSON.stringify(k)); return -1; } const D = { 'knock-peek': 0.8, 'knock-tap': 0.8, 'knock-hit': 0.6, 'knock-oops': 1.0, 'knock-wipe': 1.4, 'knock-yay': 0.8 }; const L = Object.keys(D); const i = L.indexOf(k.step), j = L.indexOf(name); let rem = 0; if (i < j) { rem = D[k.step] - k.stepT + at; for (let x = i + 1; x < j; x++) rem += D[L[x]]; } else if (i === j) rem = at - k.stepT; const n = Math.max(0, Math.round(rem * 60)); if (n) __roomStep(n, 1 / 60); console.warn('T:tostep ' + JSON.stringify({ want: [name, at], n, info: __room.knockInfo() })); return n; }; 0",
+        "window.__g = (label, expect) => { const H = __helper; if (expect !== 'talking') H.bubble.value = ''; const a = H.knockWhy(), b = H.knockWhy(true); const p = __room.pet; const busy = a === 'pet-busy' ? { held: H.held ? H.held.value : null, flying: !!p.flying, following: !!p.following, inside: !!p.inside, busy: !!p.busy, route: (p.route || []).length, gag: p.gag || '', knocking: !!__room.knocking, balling: !!__room.balling } : undefined; console.warn('T:gate ' + JSON.stringify({ label, expect, why: a, whyForce: b, pass: a === expect, busy })); return a; }; 0",
         "(() => { const p = __room.pet; if (p.inside) p.comeOut(); return 1; })()",
-        "__w(() => !__room.pet.inside && (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
+        "__w(() => !__room.pet.inside && !__room.pet.busy && !__helper.bubble.value, 30000)",
+        1000,
+        "(() => { const r = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); }; const hud = [...document.querySelectorAll('.hud .actions > *, .menu-dock > *')].map(r).filter((b) => b[2] - b[0] > 1 && b[3] - b[1] > 1); const tags = (__room.tagRects ? __room.tagRects() : []).map((q) => [q.l, q.t, q.r, q.b].map(Math.round)); console.warn('T:hud ' + JSON.stringify({ vw: innerWidth, vh: innerHeight, hud, tags, night: __room.dyn && __room.dyn.night, inRoom: __room.pet && __room.pet.inRoom })); return 1; })()",
+        "__g('reduced（系统减少动态效果）', 'reduced')",
+        "(() => { console.warn('T:knock-reduced ' + JSON.stringify({ ok: __helper.knock(true) })); return 1; })()"
+      ]
+    },
+    {
+      "path": "#/",
+      "wait": 6000,
+      "name": "knock-gate-sleepy",
+      "time": "2026-07-10T22:00",
+      "storage": {
+        "sb.play": "1",
+        "sb-knock": {
+          "day": "",
+          "n": 0,
+          "last": 0,
+          "met": true,
+          "visits": 5
+        }
+      },
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => window.__room && __room.pet && window.__helper && window.__roomStep, 30000)",
+        3000,
+        "(() => {\n  const S = __room, H = __helper;\n  S.petRoam = () => (console.warn('T:roam-blocked'), false);\n  if (S.pet) S.pet.wander = () => (console.warn('T:wander-blocked'), false);\n  if (!window.__ST) { window.__ST = window.setTimeout.bind(window); window.__tscale = 1; window.setTimeout = (f, ms, ...a) => window.__ST(f, (ms || 0) * window.__tscale, ...a); }\n  if (!window.__lt) { window.__lt = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push(Math.round(e.duration)); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-err ' + e.message); } }\n  if (S.__krecOn) return 0;\n  S.__krecOn = 1; window.__KD = []; window.__krec = 0;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  // 裂纹按现在的样子（长出来的进度、每块淡掉多少）画到一张 canvas 上数像素：头区（助手框上 50% 外扩 6 px）、身子（框下 50%）、全部、剩多少（按像素透明度加权，满 = 全长出来、不淡）\n  const opOf = (el, svg) => { let a = 1; for (let e = el; e; e = e.parentNode) { if (e.getAttribute) { const o = e.getAttribute('opacity'); if (o !== null && o !== '') a *= +o; } if (e.style && e.style.opacity !== '') a *= +e.style.opacity; if (e === svg) break; } return a; };\n  const paint = (c, full) => {\n    const svg = c.svg, size = +svg.getAttribute('width'), cv = (window.__cv = window.__cv || document.createElement('canvas'));\n    cv.width = size; cv.height = size; const g = cv.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, size, size);\n    g.save(); g.translate(size / 2, size / 2);\n    const so = svg.style.opacity !== '' ? +svg.style.opacity : 1;\n    for (const el of svg.querySelectorAll('path, circle')) {\n      if (el.closest('defs') || el === c.fog) continue;\n      const a = full ? so : opOf(el, svg);\n      if (a <= 0.001) continue;\n      g.save();\n      const tr = el.getAttribute('transform'); if (tr) { const m = tr.match(/translate\\(([-\\d.]+)[ ,]+([-\\d.]+)\\)/); if (m) g.translate(+m[1], +m[2]); }\n      if (el.tagName === 'circle') { const ci = new Path2D(); ci.arc(+el.getAttribute('cx') || 0, +el.getAttribute('cy') || 0, +el.getAttribute('r'), 0, Math.PI * 2); if (el.getAttribute('fill') && el.getAttribute('fill') !== 'none') { g.globalAlpha = Math.min(1, a * +(el.getAttribute('fill-opacity') || 1)); g.fillStyle = '#000'; g.fill(ci); } const sw = +(el.getAttribute('stroke-width') || 0); if (sw && el.getAttribute('stroke') && el.getAttribute('stroke') !== 'none') { g.globalAlpha = Math.min(1, a * +(el.getAttribute('stroke-opacity') || 1)); g.lineWidth = sw; g.strokeStyle = '#000'; g.stroke(ci); } g.restore(); continue; }\n      const sw = +(el.getAttribute('stroke-width') || 0); if (!sw) { g.restore(); continue; }\n      g.globalAlpha = Math.min(1, a * +(el.getAttribute('stroke-opacity') || 1));\n      g.lineWidth = sw; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#000';\n      const da = el.getAttribute('stroke-dasharray'); if (da && !full) { g.setLineDash([+da, +da]); g.lineDashOffset = +(el.getAttribute('stroke-dashoffset') || 0); }\n      g.stroke(new Path2D(el.getAttribute('d'))); g.restore();\n    }\n    g.restore();\n    return { size, data: g.getImageData(0, 0, size, size).data };\n  };\n  // [头区像素, 身子像素, 身子框面积, 全部像素, 剩多少, 头区最大透明度]（像素 = 透明度 ≥ 0.1；不算后面的雾）\n  window.__cov = (ks) => {\n    const c = ks && ks.crack; if (!c || !c.svg) return null;\n    const pb = S.petBox ? S.petBox() : null; const now = paint(c, false); const sz = now.size, x0 = c.x - sz / 2, y0 = c.y - sz / 2;\n    if (!c.__full) { const f = paint(c, true); let s = 0; for (let i = 3; i < f.data.length; i += 4) s += f.data[i]; c.__full = s; }\n    const hb = pb ? { l: pb.l - 6, r: pb.r + 6, t: pb.t - 6, b: pb.t + (pb.b - pb.t) * 0.5 + 6 } : null;\n    const bb = pb ? { l: pb.l, r: pb.r, t: pb.t + (pb.b - pb.t) * 0.5, b: pb.b } : null;\n    let head = 0, body = 0, all = 0, sum = 0, headMax = 0;\n    const d = now.data;\n    for (let yy = 0; yy < sz; yy++) for (let xx = 0; xx < sz; xx++) { const al = d[(yy * sz + xx) * 4 + 3]; if (!al) continue; sum += al; if (al < 26) continue; all++; const px = x0 + xx + 0.5, py = y0 + yy + 0.5; if (hb && px > hb.l && px < hb.r && py > hb.t && py < hb.b) { head++; headMax = Math.max(headMax, al); } if (bb && px > bb.l && px < bb.r && py > bb.t && py < bb.b) body++; }\n    const bodyArea = bb ? Math.max(1, Math.round((bb.r - bb.l) * (bb.b - bb.t))) : 0;\n    return [head, body, bodyArea, all, c.__full ? Math.round((sum / c.__full) * 1000) / 1000 : null, headMax];\n  };\n  const o = S.frame;\n  S.frame = function (t, dt) {\n    const ks = this.knockShow;\n    if (ks && !ks.__w) {\n      ks.__w = 1;\n      const u = ks.update.bind(ks);\n      ks.update = (d) => { const a = performance.now(); u(d); window.__kLast = performance.now() - a; };\n      const h = ks.hit.bind(ks);\n      ks.hit = () => { const a = performance.now(); h(); const ms = performance.now() - a; const k = S.knockInfo(); const pb = S.petBox(); console.warn('T:hit-ms ' + ms.toFixed(2)); console.warn('T:crack ' + JSON.stringify({ seg: window.__seg || '', crack: k && k.crack, paw: k && k.paw, pb: pb && [pb.l, pb.t, pb.r, pb.b].map((v) => Math.round(v * 10) / 10), vw: innerWidth, vh: innerHeight })); };\n    }\n    window.__kLast = 0;\n    const r = o.apply(this, arguments);\n    if (window.__krec) {\n      try {\n        const k = this.knockInfo(), p = this.pet, lay = document.querySelector('.knock-layer');\n        const rip = ks ? ks.fx.filter((f) => f.kind === 'ripple').map((f) => [q(+f.el.firstChild.getAttribute('r')), q(+f.el.firstChild.getAttribute('opacity'))]) : [];\n        const ff = p ? p.feet() : null;\n        window.__KD.push([q(t), k ? k.state : '', k ? k.step : '', k ? k.stepT : 0, k ? k.paw : null, k ? k.crack : null, k ? k.fx : 0, rip,\n          H.bubble.value || '', this.host ? this.host.style.transform : '', document.querySelectorAll('.knock-layer').length, lay ? lay.querySelectorAll('svg').length : 0,\n          p ? [q(p.pos.x), q(p.pos.y), p.busy ? 1 : 0, p.settled ? 1 : 0, q(ff.heading)] : null,\n          ff ? ff.feet.flatMap((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]) : null, q(window.__kLast || 0), p && p.brain ? p.brain.action || '' : '', window.__cov(ks)]);\n      } catch (e) { if (!window.__recErr) { window.__recErr = 1; console.warn('T:rec-err ' + e.message); } }\n    }\n    return r;\n  };\n  console.warn('T:kcols ' + JSON.stringify(['t', 'state', 'step', 'stepT', 'paw', 'crack', 'fx', 'ripples[r,op]', 'bubble', 'stageTransform', 'layers', 'svgs', 'pet[x,z,busy,settled,heading]', 'feet[Lx,Ly,Lz,Ld,Rx,Ry,Rz,Rd]', 'updateMs', 'petAction', 'cov[head,body,bodyArea,all,remain,headMaxAlpha]']));\n  return 1;\n})()",
+        "window.__until = (pred, maxF) => { let n = 0; while (n < maxF && !pred()) { const k = __room.knockInfo(); const c = k && k.state === 'go' ? 30 : 6; __roomStep(c, 1 / 60); n += c; } console.warn('T:until ' + JSON.stringify({ n, ok: !!pred(), info: __room.knockInfo() })); return n; }; 0",
+        "window.__toStep = (name, at) => { __until(() => { const k = __room.knockInfo(); return !k || k.state === 'show' || k.state === ''; }, 1200); const k = __room.knockInfo(); if (!k || k.state !== 'show') { console.warn('T:tostep-miss ' + JSON.stringify(k)); return -1; } const D = { 'knock-peek': 0.8, 'knock-tap': 0.8, 'knock-hit': 0.6, 'knock-oops': 1.0, 'knock-wipe': 1.4, 'knock-yay': 0.8 }; const L = Object.keys(D); const i = L.indexOf(k.step), j = L.indexOf(name); let rem = 0; if (i < j) { rem = D[k.step] - k.stepT + at; for (let x = i + 1; x < j; x++) rem += D[L[x]]; } else if (i === j) rem = at - k.stepT; const n = Math.max(0, Math.round(rem * 60)); if (n) __roomStep(n, 1 / 60); console.warn('T:tostep ' + JSON.stringify({ want: [name, at], n, info: __room.knockInfo() })); return n; }; 0",
+        "window.__g = (label, expect) => { const H = __helper; if (expect !== 'talking') H.bubble.value = ''; const a = H.knockWhy(), b = H.knockWhy(true); const p = __room.pet; const busy = a === 'pet-busy' ? { held: H.held ? H.held.value : null, flying: !!p.flying, following: !!p.following, inside: !!p.inside, busy: !!p.busy, route: (p.route || []).length, gag: p.gag || '', knocking: !!__room.knocking, balling: !!__room.balling } : undefined; console.warn('T:gate ' + JSON.stringify({ label, expect, why: a, whyForce: b, pass: a === expect, busy })); return a; }; 0",
         "__room.setInside(true, true)",
         4000,
-        "(() => { const S = __room; S.petFinish(); S.testPet(1.8, 3.0); S.pet.route = []; S.pet.onArrive = null; console.warn('T:in-room ' + JSON.stringify({ inRoom: S.pet.inRoom, pos: [S.pet.pos.x, S.pet.pos.y], ball: window.__ballAt() })); return 1; })()",
+        "(() => { const S = __room; S.petFinish(); S.testPet(1.8, 3.0); S.pet.route = []; S.pet.onArrive = null; console.warn('T:in-room ' + JSON.stringify({ inRoom: S.pet.inRoom, pos: [S.pet.pos.x, S.pet.pos.y] })); return 1; })()",
         1500,
-        "(() => { window.__tscale = 100; __helper.bubble.value = ''; return 1; })()",
-        "__w(() => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
-        500,
+        "(() => { const p = __room.pet; if (p.inside) p.comeOut(); return 1; })()",
+        "__w(() => !__room.pet.inside && !__room.pet.busy && !__helper.bubble.value, 30000)",
+        1000,
+        "(() => { const r = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); }; const hud = [...document.querySelectorAll('.hud .actions > *, .menu-dock > *')].map(r).filter((b) => b[2] - b[0] > 1 && b[3] - b[1] > 1); const tags = (__room.tagRects ? __room.tagRects() : []).map((q) => [q.l, q.t, q.r, q.b].map(Math.round)); console.warn('T:hud ' + JSON.stringify({ vw: innerWidth, vh: innerHeight, hud, tags, night: __room.dyn && __room.dyn.night, inRoom: __room.pet && __room.pet.inRoom })); return 1; })()",
+        "__helper.bubble.value = ''; __g('sleepy（21:30～6:30）', 'sleepy')",
+        "(() => { console.warn('T:knock-sleepy ' + JSON.stringify({ ok: __helper.knock(true), mood: __helper.mood.value })); return 1; })()"
+      ]
+    },
+    {
+      "path": "#/",
+      "wait": 6000,
+      "name": "knock-room",
+      "time": "2026-07-10T10:00",
+      "storage": {
+        "sb.play": "1",
+        "sb-knock": {
+          "day": "",
+          "n": 0,
+          "last": 0,
+          "met": false,
+          "visits": 3
+        }
+      },
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => window.__room && __room.pet && window.__helper && window.__roomStep, 30000)",
+        3000,
+        "(() => {\n  const S = __room, H = __helper;\n  S.petRoam = () => (console.warn('T:roam-blocked'), false);\n  if (S.pet) S.pet.wander = () => (console.warn('T:wander-blocked'), false);\n  if (!window.__ST) { window.__ST = window.setTimeout.bind(window); window.__tscale = 1; window.setTimeout = (f, ms, ...a) => window.__ST(f, (ms || 0) * window.__tscale, ...a); }\n  if (!window.__lt) { window.__lt = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push(Math.round(e.duration)); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-err ' + e.message); } }\n  if (S.__krecOn) return 0;\n  S.__krecOn = 1; window.__KD = []; window.__krec = 0;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  // 裂纹按现在的样子（长出来的进度、每块淡掉多少）画到一张 canvas 上数像素：头区（助手框上 50% 外扩 6 px）、身子（框下 50%）、全部、剩多少（按像素透明度加权，满 = 全长出来、不淡）\n  const opOf = (el, svg) => { let a = 1; for (let e = el; e; e = e.parentNode) { if (e.getAttribute) { const o = e.getAttribute('opacity'); if (o !== null && o !== '') a *= +o; } if (e.style && e.style.opacity !== '') a *= +e.style.opacity; if (e === svg) break; } return a; };\n  const paint = (c, full) => {\n    const svg = c.svg, size = +svg.getAttribute('width'), cv = (window.__cv = window.__cv || document.createElement('canvas'));\n    cv.width = size; cv.height = size; const g = cv.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, size, size);\n    g.save(); g.translate(size / 2, size / 2);\n    const so = svg.style.opacity !== '' ? +svg.style.opacity : 1;\n    for (const el of svg.querySelectorAll('path, circle')) {\n      if (el.closest('defs') || el === c.fog) continue;\n      const a = full ? so : opOf(el, svg);\n      if (a <= 0.001) continue;\n      g.save();\n      const tr = el.getAttribute('transform'); if (tr) { const m = tr.match(/translate\\(([-\\d.]+)[ ,]+([-\\d.]+)\\)/); if (m) g.translate(+m[1], +m[2]); }\n      if (el.tagName === 'circle') { const ci = new Path2D(); ci.arc(+el.getAttribute('cx') || 0, +el.getAttribute('cy') || 0, +el.getAttribute('r'), 0, Math.PI * 2); if (el.getAttribute('fill') && el.getAttribute('fill') !== 'none') { g.globalAlpha = Math.min(1, a * +(el.getAttribute('fill-opacity') || 1)); g.fillStyle = '#000'; g.fill(ci); } const sw = +(el.getAttribute('stroke-width') || 0); if (sw && el.getAttribute('stroke') && el.getAttribute('stroke') !== 'none') { g.globalAlpha = Math.min(1, a * +(el.getAttribute('stroke-opacity') || 1)); g.lineWidth = sw; g.strokeStyle = '#000'; g.stroke(ci); } g.restore(); continue; }\n      const sw = +(el.getAttribute('stroke-width') || 0); if (!sw) { g.restore(); continue; }\n      g.globalAlpha = Math.min(1, a * +(el.getAttribute('stroke-opacity') || 1));\n      g.lineWidth = sw; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#000';\n      const da = el.getAttribute('stroke-dasharray'); if (da && !full) { g.setLineDash([+da, +da]); g.lineDashOffset = +(el.getAttribute('stroke-dashoffset') || 0); }\n      g.stroke(new Path2D(el.getAttribute('d'))); g.restore();\n    }\n    g.restore();\n    return { size, data: g.getImageData(0, 0, size, size).data };\n  };\n  // [头区像素, 身子像素, 身子框面积, 全部像素, 剩多少, 头区最大透明度]（像素 = 透明度 ≥ 0.1；不算后面的雾）\n  window.__cov = (ks) => {\n    const c = ks && ks.crack; if (!c || !c.svg) return null;\n    const pb = S.petBox ? S.petBox() : null; const now = paint(c, false); const sz = now.size, x0 = c.x - sz / 2, y0 = c.y - sz / 2;\n    if (!c.__full) { const f = paint(c, true); let s = 0; for (let i = 3; i < f.data.length; i += 4) s += f.data[i]; c.__full = s; }\n    const hb = pb ? { l: pb.l - 6, r: pb.r + 6, t: pb.t - 6, b: pb.t + (pb.b - pb.t) * 0.5 + 6 } : null;\n    const bb = pb ? { l: pb.l, r: pb.r, t: pb.t + (pb.b - pb.t) * 0.5, b: pb.b } : null;\n    let head = 0, body = 0, all = 0, sum = 0, headMax = 0;\n    const d = now.data;\n    for (let yy = 0; yy < sz; yy++) for (let xx = 0; xx < sz; xx++) { const al = d[(yy * sz + xx) * 4 + 3]; if (!al) continue; sum += al; if (al < 26) continue; all++; const px = x0 + xx + 0.5, py = y0 + yy + 0.5; if (hb && px > hb.l && px < hb.r && py > hb.t && py < hb.b) { head++; headMax = Math.max(headMax, al); } if (bb && px > bb.l && px < bb.r && py > bb.t && py < bb.b) body++; }\n    const bodyArea = bb ? Math.max(1, Math.round((bb.r - bb.l) * (bb.b - bb.t))) : 0;\n    return [head, body, bodyArea, all, c.__full ? Math.round((sum / c.__full) * 1000) / 1000 : null, headMax];\n  };\n  const o = S.frame;\n  S.frame = function (t, dt) {\n    const ks = this.knockShow;\n    if (ks && !ks.__w) {\n      ks.__w = 1;\n      const u = ks.update.bind(ks);\n      ks.update = (d) => { const a = performance.now(); u(d); window.__kLast = performance.now() - a; };\n      const h = ks.hit.bind(ks);\n      ks.hit = () => { const a = performance.now(); h(); const ms = performance.now() - a; const k = S.knockInfo(); const pb = S.petBox(); console.warn('T:hit-ms ' + ms.toFixed(2)); console.warn('T:crack ' + JSON.stringify({ seg: window.__seg || '', crack: k && k.crack, paw: k && k.paw, pb: pb && [pb.l, pb.t, pb.r, pb.b].map((v) => Math.round(v * 10) / 10), vw: innerWidth, vh: innerHeight })); };\n    }\n    window.__kLast = 0;\n    const r = o.apply(this, arguments);\n    if (window.__krec) {\n      try {\n        const k = this.knockInfo(), p = this.pet, lay = document.querySelector('.knock-layer');\n        const rip = ks ? ks.fx.filter((f) => f.kind === 'ripple').map((f) => [q(+f.el.firstChild.getAttribute('r')), q(+f.el.firstChild.getAttribute('opacity'))]) : [];\n        const ff = p ? p.feet() : null;\n        window.__KD.push([q(t), k ? k.state : '', k ? k.step : '', k ? k.stepT : 0, k ? k.paw : null, k ? k.crack : null, k ? k.fx : 0, rip,\n          H.bubble.value || '', this.host ? this.host.style.transform : '', document.querySelectorAll('.knock-layer').length, lay ? lay.querySelectorAll('svg').length : 0,\n          p ? [q(p.pos.x), q(p.pos.y), p.busy ? 1 : 0, p.settled ? 1 : 0, q(ff.heading)] : null,\n          ff ? ff.feet.flatMap((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]) : null, q(window.__kLast || 0), p && p.brain ? p.brain.action || '' : '', window.__cov(ks)]);\n      } catch (e) { if (!window.__recErr) { window.__recErr = 1; console.warn('T:rec-err ' + e.message); } }\n    }\n    return r;\n  };\n  console.warn('T:kcols ' + JSON.stringify(['t', 'state', 'step', 'stepT', 'paw', 'crack', 'fx', 'ripples[r,op]', 'bubble', 'stageTransform', 'layers', 'svgs', 'pet[x,z,busy,settled,heading]', 'feet[Lx,Ly,Lz,Ld,Rx,Ry,Rz,Rd]', 'updateMs', 'petAction', 'cov[head,body,bodyArea,all,remain,headMaxAlpha]']));\n  return 1;\n})()",
+        "window.__until = (pred, maxF) => { let n = 0; while (n < maxF && !pred()) { const k = __room.knockInfo(); const c = k && k.state === 'go' ? 30 : 6; __roomStep(c, 1 / 60); n += c; } console.warn('T:until ' + JSON.stringify({ n, ok: !!pred(), info: __room.knockInfo() })); return n; }; 0",
+        "window.__toStep = (name, at) => { __until(() => { const k = __room.knockInfo(); return !k || k.state === 'show' || k.state === ''; }, 1200); const k = __room.knockInfo(); if (!k || k.state !== 'show') { console.warn('T:tostep-miss ' + JSON.stringify(k)); return -1; } const D = { 'knock-peek': 0.8, 'knock-tap': 0.8, 'knock-hit': 0.6, 'knock-oops': 1.0, 'knock-wipe': 1.4, 'knock-yay': 0.8 }; const L = Object.keys(D); const i = L.indexOf(k.step), j = L.indexOf(name); let rem = 0; if (i < j) { rem = D[k.step] - k.stepT + at; for (let x = i + 1; x < j; x++) rem += D[L[x]]; } else if (i === j) rem = at - k.stepT; const n = Math.max(0, Math.round(rem * 60)); if (n) __roomStep(n, 1 / 60); console.warn('T:tostep ' + JSON.stringify({ want: [name, at], n, info: __room.knockInfo() })); return n; }; 0",
+        "window.__g = (label, expect) => { const H = __helper; if (expect !== 'talking') H.bubble.value = ''; const a = H.knockWhy(), b = H.knockWhy(true); const p = __room.pet; const busy = a === 'pet-busy' ? { held: H.held ? H.held.value : null, flying: !!p.flying, following: !!p.following, inside: !!p.inside, busy: !!p.busy, route: (p.route || []).length, gag: p.gag || '', knocking: !!__room.knocking, balling: !!__room.balling } : undefined; console.warn('T:gate ' + JSON.stringify({ label, expect, why: a, whyForce: b, pass: a === expect, busy })); return a; }; 0",
+        "__room.setInside(true, true)",
+        4000,
+        "(() => { const S = __room; S.petFinish(); S.testPet(1.8, 3.0); S.pet.route = []; S.pet.onArrive = null; console.warn('T:in-room ' + JSON.stringify({ inRoom: S.pet.inRoom, pos: [S.pet.pos.x, S.pet.pos.y] })); return 1; })()",
+        1500,
+        "(() => { const p = __room.pet; if (p.inside) p.comeOut(); return 1; })()",
+        "__w(() => !__room.pet.inside && !__room.pet.busy && !__helper.bubble.value, 30000)",
+        1000,
+        "(() => { const r = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); }; const hud = [...document.querySelectorAll('.hud .actions > *, .menu-dock > *')].map(r).filter((b) => b[2] - b[0] > 1 && b[3] - b[1] > 1); const tags = (__room.tagRects ? __room.tagRects() : []).map((q) => [q.l, q.t, q.r, q.b].map(Math.round)); console.warn('T:hud ' + JSON.stringify({ vw: innerWidth, vh: innerHeight, hud, tags, night: __room.dyn && __room.dyn.night, inRoom: __room.pet && __room.pet.inRoom })); return 1; })()",
         "__roomPause()",
-        "(() => { window.__seg = 'S1'; window.__bi = 0; window.__BD = []; window.__BEV = []; window.__brec = 1; __helper.bubble.value = ''; const why = __helper.ballWhy(true); const ok = __helper.playBall(true); console.warn('T:play ' + JSON.stringify({ seg: 'S1', ok, why, info: __room.ballInfo(), pet: [__room.pet.pos.x, __room.pet.pos.y], ball: window.__ballAt(), sb: localStorage.getItem('sb-ball') })); return ok; })()",
+        "(() => { window.__seg = 'K1'; window.__ki = 0; window.__KD = []; window.__tscale = 100; window.__krec = 1; __helper.bubble.value = ''; const ok = __helper.knock(true); const p = __room.pet; console.warn('T:knock ' + JSON.stringify({ seg: 'K1', ok, why: __helper.knockWhy(true), info: __room.knockInfo(), from: [p.pos.x, p.pos.y], route: (p.route || []).map((q) => [+q.x.toFixed(2), +q.z.toFixed(2)]), sb: localStorage.getItem('sb-knock') })); return ok; })()",
         {
           "frames": {
-            "name": "S1",
-            "n": 140,
+            "name": "K1",
+            "n": 95,
             "every": 6,
             "dt": 0.016666666666666666,
-            "log": "(() => { const S = __room; const a = window.__BD; window.__BD = []; const e = window.__BEV; window.__BEV = []; const pb = S.petBox ? S.petBox() : null; const ba = window.__ballAt(); const bp = S.ballPlay && S.ballPlay.host ? S.ballPlay.host.ballPage() : null; return { i: (window.__bi = (window.__bi || 0) + 1), seg: window.__seg || '', pb: pb && [pb.l, pb.t, pb.r, pb.b].map(Math.round), ballXY: ba ? window.__page(ba.roll ? ba.roll[0] : ba.obj[0], 0.32, ba.roll ? ba.roll[1] : ba.obj[2]) : null, ballPage: bp && bp.map(Math.round), ev: e, rows: a }; })()",
+            "log": "(() => { const a = window.__KD; window.__KD = []; const S = __room; const pb = S.petBox ? S.petBox() : null; const bb = document.querySelector('.bubble-box .bubble'); const br = bb ? bb.getBoundingClientRect() : null; return { i: (window.__ki = (window.__ki || 0) + 1), seg: window.__seg || '', pb: pb && [pb.l, pb.t, pb.r, pb.b].map(Math.round), bub: br && br.width ? [br.left, br.top, br.right, br.bottom].map(Math.round) : null, rows: a }; })()",
             "scale": 1
           }
         },
         "__roomPause()",
-        "__until('to-end', () => !__room.balling && !__room.roll, 1800, 10)",
-        "(() => { console.warn('T:rows ' + JSON.stringify({ seg: window.__seg || '', label: 'end', ev: window.__BEV.splice(0), rows: window.__BD.splice(0) })); window.__brec = 0; console.warn('T:after ' + JSON.stringify({ info: __room.ballInfo(), balling: __room.balling, roll: !!__room.roll, ball: window.__ballAt(), bubble: __helper.bubble.value, menu: __helper.menu.value, pet: [__room.pet.pos.x, __room.pet.pos.y, __room.pet.busy], toy: __room.layout && __room.layout.pos ? __room.layout.pos.toy || null : null, saved: (localStorage.getItem('STUDYBRIDGES_KID_ROOM_guest') || '').slice(0, 400), sb: localStorage.getItem('sb-ball') })); return 1; })()",
-        "__until('free', () => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 1800, 10)",
-        "(() => { window.__seg = 'Z'; window.__bi = 0; window.__BD = []; window.__BEV = []; window.__brec = 1; __helper.bubble.value = ''; const why = __helper.ballWhy(true); const ok = __helper.playBall(true); console.warn('T:play ' + JSON.stringify({ seg: 'Z', ok, why, info: __room.ballInfo(), pet: [__room.pet.pos.x, __room.pet.pos.y], ball: window.__ballAt(), sb: localStorage.getItem('sb-ball') })); return ok; })()",
-        "__until('to-face', () => { const b = __room.ballInfo(); return !b || b.state === 'face' || b.state === 'ready'; }, 1800, 2)",
-        "(() => { const a = window.__ballAt(); const xy = window.__page(a.obj[0], 0.32, a.obj[2]); const b = __room.petBox(); const cx = (xy[0] + (b.l + b.r) / 2) / 2, cy = (xy[1] + (b.t + b.b) / 2) / 2; const s = 440; window.__zc = { x: Math.round(Math.max(0, Math.min(innerWidth - s, cx - s / 2))), y: Math.round(Math.max(0, Math.min(innerHeight - s, cy - s / 2))), width: s, height: s }; console.warn('T:zclip ' + JSON.stringify({ zc: window.__zc, xy, info: __room.ballInfo() })); return 1; })()",
+        "__until(() => !__room.knocking, 600)",
+        "(() => { const bb = document.querySelector('.bubble-box .bubble'); const br = bb ? bb.getBoundingClientRect() : null; console.warn('T:gentle ' + JSON.stringify({ bubble: __helper.bubble.value, bub: br && [br.left, br.top, br.right, br.bottom].map(Math.round), info: __room.knockInfo(), sb: localStorage.getItem('sb-knock') })); window.__cc = { x: 0, y: 0, width: innerWidth, height: innerHeight }; return 1; })()",
+        {
+          "frames": {
+            "name": "K1end",
+            "n": 1,
+            "every": 1,
+            "dt": 0,
+            "clip": "window.__cc",
+            "scale": 1
+          }
+        },
+        "(() => { window.__krec = 0; window.__tscale = 1; console.warn('T:after ' + JSON.stringify({ info: __room.knockInfo(), layers: document.querySelectorAll('.knock-layer').length, stage: __room.host && __room.host.style.transform, bubble: __helper.bubble.value, sb: localStorage.getItem('sb-knock'), lt: { n: window.__lt.length, max: Math.max(0, ...window.__lt) } })); return 1; })()",
+        "__roomPause()",
+        "__until(() => !__room.knocking && !__room.pet.busy, 600)",
+        600,
+        "(() => { window.__seg = 'Z'; window.__ki = 0; window.__KD = []; window.__tscale = 100; window.__krec = 1; __helper.bubble.value = ''; const ok = __helper.knock(true); const p = __room.pet; console.warn('T:knock ' + JSON.stringify({ seg: 'Z', ok, why: __helper.knockWhy(true), info: __room.knockInfo(), from: [p.pos.x, p.pos.y], route: (p.route || []).map((q) => [+q.x.toFixed(2), +q.z.toFixed(2)]), sb: localStorage.getItem('sb-knock') })); return ok; })()",
+        "__toStep('knock-tap', 0.5)",
+        "(() => { const k = __room.knockInfo(), b = __room.petBox(); const cx = (k.paw[0] + (b.l + b.r) / 2) / 2, cy = (k.paw[1] + (b.t + b.b) / 2) / 2; const s = 520; window.__zc = { x: Math.round(Math.max(0, Math.min(innerWidth - s, cx - s / 2))), y: Math.round(Math.max(0, Math.min(innerHeight - s, cy - s / 2))), width: s, height: s }; console.warn('T:zclip ' + JSON.stringify({ zc: window.__zc, info: k, pb: [b.l, b.t, b.r, b.b] })); return 1; })()",
         {
           "frames": {
             "name": "Z",
-            "n": 36,
-            "every": 2,
+            "n": 62,
+            "every": 4,
             "dt": 0.016666666666666666,
             "clip": "window.__zc",
-            "log": "(() => { const S = __room; const a = window.__BD; window.__BD = []; const e = window.__BEV; window.__BEV = []; const pb = S.petBox ? S.petBox() : null; const ba = window.__ballAt(); const bp = S.ballPlay && S.ballPlay.host ? S.ballPlay.host.ballPage() : null; return { i: (window.__bi = (window.__bi || 0) + 1), seg: window.__seg || '', pb: pb && [pb.l, pb.t, pb.r, pb.b].map(Math.round), ballXY: ba ? window.__page(ba.roll ? ba.roll[0] : ba.obj[0], 0.32, ba.roll ? ba.roll[1] : ba.obj[2]) : null, ballPage: bp && bp.map(Math.round), ev: e, rows: a }; })()",
+            "log": "(() => { const a = window.__KD; window.__KD = []; const S = __room; const pb = S.petBox ? S.petBox() : null; const bb = document.querySelector('.bubble-box .bubble'); const br = bb ? bb.getBoundingClientRect() : null; return { i: (window.__ki = (window.__ki || 0) + 1), seg: window.__seg || '', pb: pb && [pb.l, pb.t, pb.r, pb.b].map(Math.round), bub: br && br.width ? [br.left, br.top, br.right, br.bottom].map(Math.round) : null, rows: a }; })()",
+            "scale": 2
+          }
+        },
+        "(() => { window.__krec = 0; window.__tscale = 1; console.warn('T:after ' + JSON.stringify({ info: __room.knockInfo(), layers: document.querySelectorAll('.knock-layer').length, stage: __room.host && __room.host.style.transform, bubble: __helper.bubble.value, sb: localStorage.getItem('sb-knock'), lt: { n: window.__lt.length, max: Math.max(0, ...window.__lt) } })); return 1; })()",
+        "__roomPause()",
+        "__until(() => !__room.knocking && !__room.pet.busy, 600)",
+        600,
+        "(() => { window.__seg = 'M'; window.__ki = 0; window.__KD = []; window.__tscale = 100; window.__krec = 1; __helper.bubble.value = ''; const ok = __helper.knock(true); const p = __room.pet; console.warn('T:knock ' + JSON.stringify({ seg: 'M', ok, why: __helper.knockWhy(true), info: __room.knockInfo(), from: [p.pos.x, p.pos.y], route: (p.route || []).map((q) => [+q.x.toFixed(2), +q.z.toFixed(2)]), sb: localStorage.getItem('sb-knock') })); return ok; })()",
+        "__toStep('knock-oops', 0.4)",
+        "__roomPause()",
+        "(() => { const k = __room.knockInfo(), b = __room.petBox(); const m = k.crack.r + 24; const x0 = Math.max(0, Math.floor(Math.min(k.crack.x - m, b.l - 40))), y0 = Math.max(0, Math.floor(Math.min(k.crack.y - m, b.t - 50))), x1 = Math.min(innerWidth, Math.ceil(Math.max(k.crack.x + m, b.r + 40))), y1 = Math.min(innerHeight, Math.ceil(Math.max(k.crack.y + m, b.b + 20))); window.__cc = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }; console.warn('T:mask ' + JSON.stringify({ seg: window.__seg, clip: window.__cc, info: k, pb: [b.l, b.t, b.r, b.b], cov: window.__cov(__room.knockShow), bg: '#1e6b8f' })); return 1; })()",
+        "(() => { window.__hid = []; for (const el of document.body.children) if (!el.classList.contains('knock-layer')) { window.__hid.push([el, el.style.visibility]); el.style.visibility = 'hidden'; } window.__bg = [document.documentElement.style.background, document.body.style.background]; document.documentElement.style.background = document.body.style.background = '#1e6b8f'; return 1; })()",
+        {
+          "frames": {
+            "name": "M-crack",
+            "n": 1,
+            "every": 1,
+            "dt": 0,
+            "clip": "window.__cc",
+            "scale": 1
+          }
+        },
+        "(() => { for (const [el, v] of window.__hid) el.style.visibility = v; document.documentElement.style.background = window.__bg[0]; document.body.style.background = window.__bg[1]; return 1; })()",
+        "(() => { document.querySelectorAll('.knock-layer').forEach((e) => (e.style.visibility = 'hidden')); return 1; })()",
+        {
+          "frames": {
+            "name": "M-scene",
+            "n": 1,
+            "every": 1,
+            "dt": 0,
+            "clip": "window.__cc",
+            "scale": 1
+          }
+        },
+        "(() => { __room.pet.group.visible = false; return 1; })()",
+        {
+          "frames": {
+            "name": "M-nopet",
+            "n": 1,
+            "every": 1,
+            "dt": 0,
+            "clip": "window.__cc",
+            "scale": 1
+          }
+        },
+        "(() => { __room.pet.group.visible = true; document.querySelectorAll('.knock-layer').forEach((e) => (e.style.visibility = '')); return 1; })()",
+        "__roomPause()",
+        "(() => { window.__krec = 0; window.__tscale = 1; console.warn('T:after ' + JSON.stringify({ info: __room.knockInfo(), layers: document.querySelectorAll('.knock-layer').length, stage: __room.host && __room.host.style.transform, bubble: __helper.bubble.value, sb: localStorage.getItem('sb-knock'), lt: { n: window.__lt.length, max: Math.max(0, ...window.__lt) } })); return 1; })()"
+      ]
+    },
+    {
+      "path": "#/",
+      "wait": 6000,
+      "name": "knock-tap",
+      "time": "2026-07-10T10:00",
+      "storage": {
+        "sb.play": "1",
+        "sb-knock": {
+          "day": "",
+          "n": 0,
+          "last": 0,
+          "met": true,
+          "visits": 3
+        }
+      },
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => window.__room && __room.pet && window.__helper && window.__roomStep, 30000)",
+        3000,
+        "(() => {\n  const S = __room, H = __helper;\n  S.petRoam = () => (console.warn('T:roam-blocked'), false);\n  if (S.pet) S.pet.wander = () => (console.warn('T:wander-blocked'), false);\n  if (!window.__ST) { window.__ST = window.setTimeout.bind(window); window.__tscale = 1; window.setTimeout = (f, ms, ...a) => window.__ST(f, (ms || 0) * window.__tscale, ...a); }\n  if (!window.__lt) { window.__lt = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push(Math.round(e.duration)); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-err ' + e.message); } }\n  if (S.__krecOn) return 0;\n  S.__krecOn = 1; window.__KD = []; window.__krec = 0;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  // 裂纹按现在的样子（长出来的进度、每块淡掉多少）画到一张 canvas 上数像素：头区（助手框上 50% 外扩 6 px）、身子（框下 50%）、全部、剩多少（按像素透明度加权，满 = 全长出来、不淡）\n  const opOf = (el, svg) => { let a = 1; for (let e = el; e; e = e.parentNode) { if (e.getAttribute) { const o = e.getAttribute('opacity'); if (o !== null && o !== '') a *= +o; } if (e.style && e.style.opacity !== '') a *= +e.style.opacity; if (e === svg) break; } return a; };\n  const paint = (c, full) => {\n    const svg = c.svg, size = +svg.getAttribute('width'), cv = (window.__cv = window.__cv || document.createElement('canvas'));\n    cv.width = size; cv.height = size; const g = cv.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, size, size);\n    g.save(); g.translate(size / 2, size / 2);\n    const so = svg.style.opacity !== '' ? +svg.style.opacity : 1;\n    for (const el of svg.querySelectorAll('path, circle')) {\n      if (el.closest('defs') || el === c.fog) continue;\n      const a = full ? so : opOf(el, svg);\n      if (a <= 0.001) continue;\n      g.save();\n      const tr = el.getAttribute('transform'); if (tr) { const m = tr.match(/translate\\(([-\\d.]+)[ ,]+([-\\d.]+)\\)/); if (m) g.translate(+m[1], +m[2]); }\n      if (el.tagName === 'circle') { const ci = new Path2D(); ci.arc(+el.getAttribute('cx') || 0, +el.getAttribute('cy') || 0, +el.getAttribute('r'), 0, Math.PI * 2); if (el.getAttribute('fill') && el.getAttribute('fill') !== 'none') { g.globalAlpha = Math.min(1, a * +(el.getAttribute('fill-opacity') || 1)); g.fillStyle = '#000'; g.fill(ci); } const sw = +(el.getAttribute('stroke-width') || 0); if (sw && el.getAttribute('stroke') && el.getAttribute('stroke') !== 'none') { g.globalAlpha = Math.min(1, a * +(el.getAttribute('stroke-opacity') || 1)); g.lineWidth = sw; g.strokeStyle = '#000'; g.stroke(ci); } g.restore(); continue; }\n      const sw = +(el.getAttribute('stroke-width') || 0); if (!sw) { g.restore(); continue; }\n      g.globalAlpha = Math.min(1, a * +(el.getAttribute('stroke-opacity') || 1));\n      g.lineWidth = sw; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#000';\n      const da = el.getAttribute('stroke-dasharray'); if (da && !full) { g.setLineDash([+da, +da]); g.lineDashOffset = +(el.getAttribute('stroke-dashoffset') || 0); }\n      g.stroke(new Path2D(el.getAttribute('d'))); g.restore();\n    }\n    g.restore();\n    return { size, data: g.getImageData(0, 0, size, size).data };\n  };\n  // [头区像素, 身子像素, 身子框面积, 全部像素, 剩多少, 头区最大透明度]（像素 = 透明度 ≥ 0.1；不算后面的雾）\n  window.__cov = (ks) => {\n    const c = ks && ks.crack; if (!c || !c.svg) return null;\n    const pb = S.petBox ? S.petBox() : null; const now = paint(c, false); const sz = now.size, x0 = c.x - sz / 2, y0 = c.y - sz / 2;\n    if (!c.__full) { const f = paint(c, true); let s = 0; for (let i = 3; i < f.data.length; i += 4) s += f.data[i]; c.__full = s; }\n    const hb = pb ? { l: pb.l - 6, r: pb.r + 6, t: pb.t - 6, b: pb.t + (pb.b - pb.t) * 0.5 + 6 } : null;\n    const bb = pb ? { l: pb.l, r: pb.r, t: pb.t + (pb.b - pb.t) * 0.5, b: pb.b } : null;\n    let head = 0, body = 0, all = 0, sum = 0, headMax = 0;\n    const d = now.data;\n    for (let yy = 0; yy < sz; yy++) for (let xx = 0; xx < sz; xx++) { const al = d[(yy * sz + xx) * 4 + 3]; if (!al) continue; sum += al; if (al < 26) continue; all++; const px = x0 + xx + 0.5, py = y0 + yy + 0.5; if (hb && px > hb.l && px < hb.r && py > hb.t && py < hb.b) { head++; headMax = Math.max(headMax, al); } if (bb && px > bb.l && px < bb.r && py > bb.t && py < bb.b) body++; }\n    const bodyArea = bb ? Math.max(1, Math.round((bb.r - bb.l) * (bb.b - bb.t))) : 0;\n    return [head, body, bodyArea, all, c.__full ? Math.round((sum / c.__full) * 1000) / 1000 : null, headMax];\n  };\n  const o = S.frame;\n  S.frame = function (t, dt) {\n    const ks = this.knockShow;\n    if (ks && !ks.__w) {\n      ks.__w = 1;\n      const u = ks.update.bind(ks);\n      ks.update = (d) => { const a = performance.now(); u(d); window.__kLast = performance.now() - a; };\n      const h = ks.hit.bind(ks);\n      ks.hit = () => { const a = performance.now(); h(); const ms = performance.now() - a; const k = S.knockInfo(); const pb = S.petBox(); console.warn('T:hit-ms ' + ms.toFixed(2)); console.warn('T:crack ' + JSON.stringify({ seg: window.__seg || '', crack: k && k.crack, paw: k && k.paw, pb: pb && [pb.l, pb.t, pb.r, pb.b].map((v) => Math.round(v * 10) / 10), vw: innerWidth, vh: innerHeight })); };\n    }\n    window.__kLast = 0;\n    const r = o.apply(this, arguments);\n    if (window.__krec) {\n      try {\n        const k = this.knockInfo(), p = this.pet, lay = document.querySelector('.knock-layer');\n        const rip = ks ? ks.fx.filter((f) => f.kind === 'ripple').map((f) => [q(+f.el.firstChild.getAttribute('r')), q(+f.el.firstChild.getAttribute('opacity'))]) : [];\n        const ff = p ? p.feet() : null;\n        window.__KD.push([q(t), k ? k.state : '', k ? k.step : '', k ? k.stepT : 0, k ? k.paw : null, k ? k.crack : null, k ? k.fx : 0, rip,\n          H.bubble.value || '', this.host ? this.host.style.transform : '', document.querySelectorAll('.knock-layer').length, lay ? lay.querySelectorAll('svg').length : 0,\n          p ? [q(p.pos.x), q(p.pos.y), p.busy ? 1 : 0, p.settled ? 1 : 0, q(ff.heading)] : null,\n          ff ? ff.feet.flatMap((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]) : null, q(window.__kLast || 0), p && p.brain ? p.brain.action || '' : '', window.__cov(ks)]);\n      } catch (e) { if (!window.__recErr) { window.__recErr = 1; console.warn('T:rec-err ' + e.message); } }\n    }\n    return r;\n  };\n  console.warn('T:kcols ' + JSON.stringify(['t', 'state', 'step', 'stepT', 'paw', 'crack', 'fx', 'ripples[r,op]', 'bubble', 'stageTransform', 'layers', 'svgs', 'pet[x,z,busy,settled,heading]', 'feet[Lx,Ly,Lz,Ld,Rx,Ry,Rz,Rd]', 'updateMs', 'petAction', 'cov[head,body,bodyArea,all,remain,headMaxAlpha]']));\n  return 1;\n})()",
+        "window.__until = (pred, maxF) => { let n = 0; while (n < maxF && !pred()) { const k = __room.knockInfo(); const c = k && k.state === 'go' ? 30 : 6; __roomStep(c, 1 / 60); n += c; } console.warn('T:until ' + JSON.stringify({ n, ok: !!pred(), info: __room.knockInfo() })); return n; }; 0",
+        "window.__toStep = (name, at) => { __until(() => { const k = __room.knockInfo(); return !k || k.state === 'show' || k.state === ''; }, 1200); const k = __room.knockInfo(); if (!k || k.state !== 'show') { console.warn('T:tostep-miss ' + JSON.stringify(k)); return -1; } const D = { 'knock-peek': 0.8, 'knock-tap': 0.8, 'knock-hit': 0.6, 'knock-oops': 1.0, 'knock-wipe': 1.4, 'knock-yay': 0.8 }; const L = Object.keys(D); const i = L.indexOf(k.step), j = L.indexOf(name); let rem = 0; if (i < j) { rem = D[k.step] - k.stepT + at; for (let x = i + 1; x < j; x++) rem += D[L[x]]; } else if (i === j) rem = at - k.stepT; const n = Math.max(0, Math.round(rem * 60)); if (n) __roomStep(n, 1 / 60); console.warn('T:tostep ' + JSON.stringify({ want: [name, at], n, info: __room.knockInfo() })); return n; }; 0",
+        "window.__g = (label, expect) => { const H = __helper; if (expect !== 'talking') H.bubble.value = ''; const a = H.knockWhy(), b = H.knockWhy(true); const p = __room.pet; const busy = a === 'pet-busy' ? { held: H.held ? H.held.value : null, flying: !!p.flying, following: !!p.following, inside: !!p.inside, busy: !!p.busy, route: (p.route || []).length, gag: p.gag || '', knocking: !!__room.knocking, balling: !!__room.balling } : undefined; console.warn('T:gate ' + JSON.stringify({ label, expect, why: a, whyForce: b, pass: a === expect, busy })); return a; }; 0",
+        "(() => { const p = __room.pet; if (p.inside) p.comeOut(); return 1; })()",
+        "__w(() => !__room.pet.inside && !__room.pet.busy && !__helper.bubble.value, 30000)",
+        1000,
+        "(() => { const r = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); }; const hud = [...document.querySelectorAll('.hud .actions > *, .menu-dock > *')].map(r).filter((b) => b[2] - b[0] > 1 && b[3] - b[1] > 1); const tags = (__room.tagRects ? __room.tagRects() : []).map((q) => [q.l, q.t, q.r, q.b].map(Math.round)); console.warn('T:hud ' + JSON.stringify({ vw: innerWidth, vh: innerHeight, hud, tags, night: __room.dyn && __room.dyn.night, inRoom: __room.pet && __room.pet.inRoom })); return 1; })()",
+        "__roomPause()",
+        "(() => { window.__seg = 'crack'; window.__ki = 0; window.__KD = []; window.__tscale = 100; window.__krec = 1; __helper.bubble.value = ''; const ok = __helper.knock(true); const p = __room.pet; console.warn('T:knock ' + JSON.stringify({ seg: 'crack', ok, why: __helper.knockWhy(true), info: __room.knockInfo(), from: [p.pos.x, p.pos.y], route: (p.route || []).map((q) => [+q.x.toFixed(2), +q.z.toFixed(2)]), sb: localStorage.getItem('sb-knock') })); return ok; })()",
+        "__toStep('knock-oops', 0.3)",
+        {
+          "frames": {
+            "name": "crack-pre",
+            "n": 2,
+            "every": 6,
+            "dt": 0.016666666666666666,
+            "log": "(() => { const a = window.__KD; window.__KD = []; const S = __room; const pb = S.petBox ? S.petBox() : null; const bb = document.querySelector('.bubble-box .bubble'); const br = bb ? bb.getBoundingClientRect() : null; return { i: (window.__ki = (window.__ki || 0) + 1), seg: window.__seg || '', pb: pb && [pb.l, pb.t, pb.r, pb.b].map(Math.round), bub: br && br.width ? [br.left, br.top, br.right, br.bottom].map(Math.round) : null, rows: a }; })()",
+            "scale": 1
+          }
+        },
+        "__roomPause()",
+        "(() => { const k = __room.knockInfo(), b = __room.petBox(); const m = k.crack.r + 24; const x0 = Math.max(0, Math.floor(Math.min(k.crack.x - m, b.l - 40))), y0 = Math.max(0, Math.floor(Math.min(k.crack.y - m, b.t - 50))), x1 = Math.min(innerWidth, Math.ceil(Math.max(k.crack.x + m, b.r + 40))), y1 = Math.min(innerHeight, Math.ceil(Math.max(k.crack.y + m, b.b + 20))); window.__cc = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }; console.warn('T:mask ' + JSON.stringify({ seg: window.__seg, clip: window.__cc, info: k, pb: [b.l, b.t, b.r, b.b], cov: window.__cov(__room.knockShow), bg: '#1e6b8f' })); return 1; })()",
+        "(() => { window.__hid = []; for (const el of document.body.children) if (!el.classList.contains('knock-layer')) { window.__hid.push([el, el.style.visibility]); el.style.visibility = 'hidden'; } window.__bg = [document.documentElement.style.background, document.body.style.background]; document.documentElement.style.background = document.body.style.background = '#1e6b8f'; return 1; })()",
+        {
+          "frames": {
+            "name": "Yd-crack",
+            "n": 1,
+            "every": 1,
+            "dt": 0,
+            "clip": "window.__cc",
+            "scale": 1
+          }
+        },
+        "(() => { for (const [el, v] of window.__hid) el.style.visibility = v; document.documentElement.style.background = window.__bg[0]; document.body.style.background = window.__bg[1]; return 1; })()",
+        "(() => { document.querySelectorAll('.knock-layer').forEach((e) => (e.style.visibility = 'hidden')); return 1; })()",
+        {
+          "frames": {
+            "name": "Yd-scene",
+            "n": 1,
+            "every": 1,
+            "dt": 0,
+            "clip": "window.__cc",
+            "scale": 1
+          }
+        },
+        "(() => { __room.pet.group.visible = false; return 1; })()",
+        {
+          "frames": {
+            "name": "Yd-nopet",
+            "n": 1,
+            "every": 1,
+            "dt": 0,
+            "clip": "window.__cc",
+            "scale": 1
+          }
+        },
+        "(() => { __room.pet.group.visible = true; document.querySelectorAll('.knock-layer').forEach((e) => (e.style.visibility = '')); return 1; })()",
+        "__roomPause()",
+        "__roomPause()",
+        "(() => { window.__tscale = 1; return 1; })()",
+        {
+          "tap": "(() => { const k = __room.knockInfo(), b = __room.petBox(); const px = (b.l + b.r) / 2, py = (b.t + b.b) / 2; let dx = k.crack.x - px, dy = k.crack.y - py; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d; const xy = [Math.round(k.crack.x + dx * k.crack.r * 0.4), Math.round(k.crack.y + dy * k.crack.r * 0.4)]; console.warn('T:tap crack ' + JSON.stringify({ xy, inBox: xy[0] >= b.l && xy[0] <= b.r && xy[1] >= b.t && xy[1] <= b.b, info: k })); return xy; })()"
+        },
+        800,
+        "(() => { window.__tscale = 100; console.warn('T:after-tap crack ' + JSON.stringify({ info: __room.knockInfo(), menu: __helper.menu.value, bubble: __helper.bubble.value })); return 1; })()",
+        {
+          "frames": {
+            "name": "crack",
+            "n": 14,
+            "every": 4,
+            "dt": 0.016666666666666666,
+            "log": "(() => { const a = window.__KD; window.__KD = []; const S = __room; const pb = S.petBox ? S.petBox() : null; const bb = document.querySelector('.bubble-box .bubble'); const br = bb ? bb.getBoundingClientRect() : null; return { i: (window.__ki = (window.__ki || 0) + 1), seg: window.__seg || '', pb: pb && [pb.l, pb.t, pb.r, pb.b].map(Math.round), bub: br && br.width ? [br.left, br.top, br.right, br.bottom].map(Math.round) : null, rows: a }; })()",
+            "scale": 1
+          }
+        },
+        "__roomPause()",
+        "__until(() => !__room.knocking && !__room.pet.busy, 600)",
+        "(() => { window.__krec = 0; window.__tscale = 1; console.warn('T:after ' + JSON.stringify({ info: __room.knockInfo(), layers: document.querySelectorAll('.knock-layer').length, stage: __room.host && __room.host.style.transform, bubble: __helper.bubble.value, sb: localStorage.getItem('sb-knock'), lt: { n: window.__lt.length, max: Math.max(0, ...window.__lt) } })); return 1; })()",
+        "__roomResume()",
+        800,
+        "__roomPause()",
+        "(() => { window.__seg = 'pet'; window.__ki = 0; window.__KD = []; window.__tscale = 100; window.__krec = 1; __helper.bubble.value = ''; const ok = __helper.knock(true); const p = __room.pet; console.warn('T:knock ' + JSON.stringify({ seg: 'pet', ok, why: __helper.knockWhy(true), info: __room.knockInfo(), from: [p.pos.x, p.pos.y], route: (p.route || []).map((q) => [+q.x.toFixed(2), +q.z.toFixed(2)]), sb: localStorage.getItem('sb-knock') })); return ok; })()",
+        "__toStep('knock-oops', 0.3)",
+        {
+          "frames": {
+            "name": "pet-pre",
+            "n": 2,
+            "every": 6,
+            "dt": 0.016666666666666666,
+            "log": "(() => { const a = window.__KD; window.__KD = []; const S = __room; const pb = S.petBox ? S.petBox() : null; const bb = document.querySelector('.bubble-box .bubble'); const br = bb ? bb.getBoundingClientRect() : null; return { i: (window.__ki = (window.__ki || 0) + 1), seg: window.__seg || '', pb: pb && [pb.l, pb.t, pb.r, pb.b].map(Math.round), bub: br && br.width ? [br.left, br.top, br.right, br.bottom].map(Math.round) : null, rows: a }; })()",
+            "scale": 1
+          }
+        },
+        "__roomPause()",
+        "(() => { window.__tscale = 1; return 1; })()",
+        {
+          "tap": "(() => { const k = __room.knockInfo(), b = __room.petBox(); const xy = [Math.round((b.l + b.r) / 2), Math.round(b.t + (b.b - b.t) * 0.65)]; console.warn('T:tap pet ' + JSON.stringify({ xy, inCrack: k.crack ? Math.hypot(xy[0] - k.crack.x, xy[1] - k.crack.y) <= k.crack.r * 0.8 : null, crack: k.crack, box: b })); return xy; })()"
+        },
+        800,
+        "(() => { window.__tscale = 100; console.warn('T:after-tap pet ' + JSON.stringify({ info: __room.knockInfo(), menu: __helper.menu.value, bubble: __helper.bubble.value })); return 1; })()",
+        {
+          "frames": {
+            "name": "pet",
+            "n": 14,
+            "every": 4,
+            "dt": 0.016666666666666666,
+            "log": "(() => { const a = window.__KD; window.__KD = []; const S = __room; const pb = S.petBox ? S.petBox() : null; const bb = document.querySelector('.bubble-box .bubble'); const br = bb ? bb.getBoundingClientRect() : null; return { i: (window.__ki = (window.__ki || 0) + 1), seg: window.__seg || '', pb: pb && [pb.l, pb.t, pb.r, pb.b].map(Math.round), bub: br && br.width ? [br.left, br.top, br.right, br.bottom].map(Math.round) : null, rows: a }; })()",
+            "scale": 1
+          }
+        },
+        "__roomPause()",
+        "__until(() => !__room.knocking && !__room.pet.busy, 600)",
+        "(() => { window.__krec = 0; window.__tscale = 1; console.warn('T:after ' + JSON.stringify({ info: __room.knockInfo(), layers: document.querySelectorAll('.knock-layer').length, stage: __room.host && __room.host.style.transform, bubble: __helper.bubble.value, sb: localStorage.getItem('sb-knock'), lt: { n: window.__lt.length, max: Math.max(0, ...window.__lt) } })); return 1; })()",
+        "__roomResume()",
+        800,
+        "__roomPause()",
+        "(() => { window.__seg = 'other'; window.__ki = 0; window.__KD = []; window.__tscale = 100; window.__krec = 1; __helper.bubble.value = ''; const ok = __helper.knock(true); const p = __room.pet; console.warn('T:knock ' + JSON.stringify({ seg: 'other', ok, why: __helper.knockWhy(true), info: __room.knockInfo(), from: [p.pos.x, p.pos.y], route: (p.route || []).map((q) => [+q.x.toFixed(2), +q.z.toFixed(2)]), sb: localStorage.getItem('sb-knock') })); return ok; })()",
+        "__toStep('knock-oops', 0.3)",
+        {
+          "frames": {
+            "name": "other-pre",
+            "n": 2,
+            "every": 6,
+            "dt": 0.016666666666666666,
+            "log": "(() => { const a = window.__KD; window.__KD = []; const S = __room; const pb = S.petBox ? S.petBox() : null; const bb = document.querySelector('.bubble-box .bubble'); const br = bb ? bb.getBoundingClientRect() : null; return { i: (window.__ki = (window.__ki || 0) + 1), seg: window.__seg || '', pb: pb && [pb.l, pb.t, pb.r, pb.b].map(Math.round), bub: br && br.width ? [br.left, br.top, br.right, br.bottom].map(Math.round) : null, rows: a }; })()",
+            "scale": 1
+          }
+        },
+        "__roomPause()",
+        "(() => { window.__tscale = 1; return 1; })()",
+        {
+          "tap": "(() => { const k = __room.knockInfo(), b = __room.petBox(), W = innerWidth, H = innerHeight; let best = null, bd = -1; for (const [x, y] of [[W * 0.1, H * 0.6], [W * 0.9, H * 0.6], [W * 0.12, H * 0.85], [W * 0.88, H * 0.85]]) { const dc = k.crack ? Math.hypot(x - k.crack.x, y - k.crack.y) - k.crack.r : 999; const dp = Math.max(b.l - x, 0, x - b.r) + Math.max(b.t - y, 0, y - b.b); const d = Math.min(dc, dp); if (d > bd) { bd = d; best = [x, y]; } } console.warn('T:tap other ' + JSON.stringify({ best, bd, crack: k.crack, box: b })); return best; })()"
+        },
+        800,
+        "(() => { window.__tscale = 100; console.warn('T:after-tap other ' + JSON.stringify({ info: __room.knockInfo(), menu: __helper.menu.value, bubble: __helper.bubble.value })); return 1; })()",
+        {
+          "frames": {
+            "name": "other",
+            "n": 14,
+            "every": 4,
+            "dt": 0.016666666666666666,
+            "log": "(() => { const a = window.__KD; window.__KD = []; const S = __room; const pb = S.petBox ? S.petBox() : null; const bb = document.querySelector('.bubble-box .bubble'); const br = bb ? bb.getBoundingClientRect() : null; return { i: (window.__ki = (window.__ki || 0) + 1), seg: window.__seg || '', pb: pb && [pb.l, pb.t, pb.r, pb.b].map(Math.round), bub: br && br.width ? [br.left, br.top, br.right, br.bottom].map(Math.round) : null, rows: a }; })()",
+            "scale": 1
+          }
+        },
+        "__roomPause()",
+        "__until(() => !__room.knocking && !__room.pet.busy, 600)",
+        "(() => { window.__krec = 0; window.__tscale = 1; console.warn('T:after ' + JSON.stringify({ info: __room.knockInfo(), layers: document.querySelectorAll('.knock-layer').length, stage: __room.host && __room.host.style.transform, bubble: __helper.bubble.value, sb: localStorage.getItem('sb-knock'), lt: { n: window.__lt.length, max: Math.max(0, ...window.__lt) } })); return 1; })()",
+        "__roomResume()",
+        800
+      ]
+    },
+    {
+      "path": "#/",
+      "wait": 6000,
+      "name": "knock-yard",
+      "time": "2026-07-10T10:00",
+      "storage": {
+        "sb.play": "1",
+        "sb-knock": {
+          "day": "",
+          "n": 0,
+          "last": 0,
+          "met": true,
+          "visits": 3
+        }
+      },
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => window.__room && __room.pet && window.__helper && window.__roomStep, 30000)",
+        3000,
+        "(() => {\n  const S = __room, H = __helper;\n  S.petRoam = () => (console.warn('T:roam-blocked'), false);\n  if (S.pet) S.pet.wander = () => (console.warn('T:wander-blocked'), false);\n  if (!window.__ST) { window.__ST = window.setTimeout.bind(window); window.__tscale = 1; window.setTimeout = (f, ms, ...a) => window.__ST(f, (ms || 0) * window.__tscale, ...a); }\n  if (!window.__lt) { window.__lt = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push(Math.round(e.duration)); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-err ' + e.message); } }\n  if (S.__krecOn) return 0;\n  S.__krecOn = 1; window.__KD = []; window.__krec = 0;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  // 裂纹按现在的样子（长出来的进度、每块淡掉多少）画到一张 canvas 上数像素：头区（助手框上 50% 外扩 6 px）、身子（框下 50%）、全部、剩多少（按像素透明度加权，满 = 全长出来、不淡）\n  const opOf = (el, svg) => { let a = 1; for (let e = el; e; e = e.parentNode) { if (e.getAttribute) { const o = e.getAttribute('opacity'); if (o !== null && o !== '') a *= +o; } if (e.style && e.style.opacity !== '') a *= +e.style.opacity; if (e === svg) break; } return a; };\n  const paint = (c, full) => {\n    const svg = c.svg, size = +svg.getAttribute('width'), cv = (window.__cv = window.__cv || document.createElement('canvas'));\n    cv.width = size; cv.height = size; const g = cv.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, size, size);\n    g.save(); g.translate(size / 2, size / 2);\n    const so = svg.style.opacity !== '' ? +svg.style.opacity : 1;\n    for (const el of svg.querySelectorAll('path, circle')) {\n      if (el.closest('defs') || el === c.fog) continue;\n      const a = full ? so : opOf(el, svg);\n      if (a <= 0.001) continue;\n      g.save();\n      const tr = el.getAttribute('transform'); if (tr) { const m = tr.match(/translate\\(([-\\d.]+)[ ,]+([-\\d.]+)\\)/); if (m) g.translate(+m[1], +m[2]); }\n      if (el.tagName === 'circle') { const ci = new Path2D(); ci.arc(+el.getAttribute('cx') || 0, +el.getAttribute('cy') || 0, +el.getAttribute('r'), 0, Math.PI * 2); if (el.getAttribute('fill') && el.getAttribute('fill') !== 'none') { g.globalAlpha = Math.min(1, a * +(el.getAttribute('fill-opacity') || 1)); g.fillStyle = '#000'; g.fill(ci); } const sw = +(el.getAttribute('stroke-width') || 0); if (sw && el.getAttribute('stroke') && el.getAttribute('stroke') !== 'none') { g.globalAlpha = Math.min(1, a * +(el.getAttribute('stroke-opacity') || 1)); g.lineWidth = sw; g.strokeStyle = '#000'; g.stroke(ci); } g.restore(); continue; }\n      const sw = +(el.getAttribute('stroke-width') || 0); if (!sw) { g.restore(); continue; }\n      g.globalAlpha = Math.min(1, a * +(el.getAttribute('stroke-opacity') || 1));\n      g.lineWidth = sw; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#000';\n      const da = el.getAttribute('stroke-dasharray'); if (da && !full) { g.setLineDash([+da, +da]); g.lineDashOffset = +(el.getAttribute('stroke-dashoffset') || 0); }\n      g.stroke(new Path2D(el.getAttribute('d'))); g.restore();\n    }\n    g.restore();\n    return { size, data: g.getImageData(0, 0, size, size).data };\n  };\n  // [头区像素, 身子像素, 身子框面积, 全部像素, 剩多少, 头区最大透明度]（像素 = 透明度 ≥ 0.1；不算后面的雾）\n  window.__cov = (ks) => {\n    const c = ks && ks.crack; if (!c || !c.svg) return null;\n    const pb = S.petBox ? S.petBox() : null; const now = paint(c, false); const sz = now.size, x0 = c.x - sz / 2, y0 = c.y - sz / 2;\n    if (!c.__full) { const f = paint(c, true); let s = 0; for (let i = 3; i < f.data.length; i += 4) s += f.data[i]; c.__full = s; }\n    const hb = pb ? { l: pb.l - 6, r: pb.r + 6, t: pb.t - 6, b: pb.t + (pb.b - pb.t) * 0.5 + 6 } : null;\n    const bb = pb ? { l: pb.l, r: pb.r, t: pb.t + (pb.b - pb.t) * 0.5, b: pb.b } : null;\n    let head = 0, body = 0, all = 0, sum = 0, headMax = 0;\n    const d = now.data;\n    for (let yy = 0; yy < sz; yy++) for (let xx = 0; xx < sz; xx++) { const al = d[(yy * sz + xx) * 4 + 3]; if (!al) continue; sum += al; if (al < 26) continue; all++; const px = x0 + xx + 0.5, py = y0 + yy + 0.5; if (hb && px > hb.l && px < hb.r && py > hb.t && py < hb.b) { head++; headMax = Math.max(headMax, al); } if (bb && px > bb.l && px < bb.r && py > bb.t && py < bb.b) body++; }\n    const bodyArea = bb ? Math.max(1, Math.round((bb.r - bb.l) * (bb.b - bb.t))) : 0;\n    return [head, body, bodyArea, all, c.__full ? Math.round((sum / c.__full) * 1000) / 1000 : null, headMax];\n  };\n  const o = S.frame;\n  S.frame = function (t, dt) {\n    const ks = this.knockShow;\n    if (ks && !ks.__w) {\n      ks.__w = 1;\n      const u = ks.update.bind(ks);\n      ks.update = (d) => { const a = performance.now(); u(d); window.__kLast = performance.now() - a; };\n      const h = ks.hit.bind(ks);\n      ks.hit = () => { const a = performance.now(); h(); const ms = performance.now() - a; const k = S.knockInfo(); const pb = S.petBox(); console.warn('T:hit-ms ' + ms.toFixed(2)); console.warn('T:crack ' + JSON.stringify({ seg: window.__seg || '', crack: k && k.crack, paw: k && k.paw, pb: pb && [pb.l, pb.t, pb.r, pb.b].map((v) => Math.round(v * 10) / 10), vw: innerWidth, vh: innerHeight })); };\n    }\n    window.__kLast = 0;\n    const r = o.apply(this, arguments);\n    if (window.__krec) {\n      try {\n        const k = this.knockInfo(), p = this.pet, lay = document.querySelector('.knock-layer');\n        const rip = ks ? ks.fx.filter((f) => f.kind === 'ripple').map((f) => [q(+f.el.firstChild.getAttribute('r')), q(+f.el.firstChild.getAttribute('opacity'))]) : [];\n        const ff = p ? p.feet() : null;\n        window.__KD.push([q(t), k ? k.state : '', k ? k.step : '', k ? k.stepT : 0, k ? k.paw : null, k ? k.crack : null, k ? k.fx : 0, rip,\n          H.bubble.value || '', this.host ? this.host.style.transform : '', document.querySelectorAll('.knock-layer').length, lay ? lay.querySelectorAll('svg').length : 0,\n          p ? [q(p.pos.x), q(p.pos.y), p.busy ? 1 : 0, p.settled ? 1 : 0, q(ff.heading)] : null,\n          ff ? ff.feet.flatMap((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]) : null, q(window.__kLast || 0), p && p.brain ? p.brain.action || '' : '', window.__cov(ks)]);\n      } catch (e) { if (!window.__recErr) { window.__recErr = 1; console.warn('T:rec-err ' + e.message); } }\n    }\n    return r;\n  };\n  console.warn('T:kcols ' + JSON.stringify(['t', 'state', 'step', 'stepT', 'paw', 'crack', 'fx', 'ripples[r,op]', 'bubble', 'stageTransform', 'layers', 'svgs', 'pet[x,z,busy,settled,heading]', 'feet[Lx,Ly,Lz,Ld,Rx,Ry,Rz,Rd]', 'updateMs', 'petAction', 'cov[head,body,bodyArea,all,remain,headMaxAlpha]']));\n  return 1;\n})()",
+        "window.__until = (pred, maxF) => { let n = 0; while (n < maxF && !pred()) { const k = __room.knockInfo(); const c = k && k.state === 'go' ? 30 : 6; __roomStep(c, 1 / 60); n += c; } console.warn('T:until ' + JSON.stringify({ n, ok: !!pred(), info: __room.knockInfo() })); return n; }; 0",
+        "window.__toStep = (name, at) => { __until(() => { const k = __room.knockInfo(); return !k || k.state === 'show' || k.state === ''; }, 1200); const k = __room.knockInfo(); if (!k || k.state !== 'show') { console.warn('T:tostep-miss ' + JSON.stringify(k)); return -1; } const D = { 'knock-peek': 0.8, 'knock-tap': 0.8, 'knock-hit': 0.6, 'knock-oops': 1.0, 'knock-wipe': 1.4, 'knock-yay': 0.8 }; const L = Object.keys(D); const i = L.indexOf(k.step), j = L.indexOf(name); let rem = 0; if (i < j) { rem = D[k.step] - k.stepT + at; for (let x = i + 1; x < j; x++) rem += D[L[x]]; } else if (i === j) rem = at - k.stepT; const n = Math.max(0, Math.round(rem * 60)); if (n) __roomStep(n, 1 / 60); console.warn('T:tostep ' + JSON.stringify({ want: [name, at], n, info: __room.knockInfo() })); return n; }; 0",
+        "window.__g = (label, expect) => { const H = __helper; if (expect !== 'talking') H.bubble.value = ''; const a = H.knockWhy(), b = H.knockWhy(true); const p = __room.pet; const busy = a === 'pet-busy' ? { held: H.held ? H.held.value : null, flying: !!p.flying, following: !!p.following, inside: !!p.inside, busy: !!p.busy, route: (p.route || []).length, gag: p.gag || '', knocking: !!__room.knocking, balling: !!__room.balling } : undefined; console.warn('T:gate ' + JSON.stringify({ label, expect, why: a, whyForce: b, pass: a === expect, busy })); return a; }; 0",
+        "(() => { const p = __room.pet; if (p.inside) p.comeOut(); return 1; })()",
+        "__w(() => !__room.pet.inside && !__room.pet.busy && !__helper.bubble.value, 30000)",
+        1000,
+        "(() => { const r = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); }; const hud = [...document.querySelectorAll('.hud .actions > *, .menu-dock > *')].map(r).filter((b) => b[2] - b[0] > 1 && b[3] - b[1] > 1); const tags = (__room.tagRects ? __room.tagRects() : []).map((q) => [q.l, q.t, q.r, q.b].map(Math.round)); console.warn('T:hud ' + JSON.stringify({ vw: innerWidth, vh: innerHeight, hud, tags, night: __room.dyn && __room.dyn.night, inRoom: __room.pet && __room.pet.inRoom })); return 1; })()",
+        "__roomPause()",
+        "(() => { window.__seg = 'Y1'; window.__ki = 0; window.__KD = []; window.__tscale = 100; window.__krec = 1; __helper.bubble.value = ''; const ok = __helper.knock(true); const p = __room.pet; console.warn('T:knock ' + JSON.stringify({ seg: 'Y1', ok, why: __helper.knockWhy(true), info: __room.knockInfo(), from: [p.pos.x, p.pos.y], route: (p.route || []).map((q) => [+q.x.toFixed(2), +q.z.toFixed(2)]), sb: localStorage.getItem('sb-knock') })); return ok; })()",
+        {
+          "frames": {
+            "name": "Y1",
+            "n": 70,
+            "every": 8,
+            "dt": 0.016666666666666666,
+            "log": "(() => { const a = window.__KD; window.__KD = []; const S = __room; const pb = S.petBox ? S.petBox() : null; const bb = document.querySelector('.bubble-box .bubble'); const br = bb ? bb.getBoundingClientRect() : null; return { i: (window.__ki = (window.__ki || 0) + 1), seg: window.__seg || '', pb: pb && [pb.l, pb.t, pb.r, pb.b].map(Math.round), bub: br && br.width ? [br.left, br.top, br.right, br.bottom].map(Math.round) : null, rows: a }; })()",
+            "scale": 1
+          }
+        },
+        "(() => { window.__krec = 0; window.__tscale = 1; console.warn('T:after ' + JSON.stringify({ info: __room.knockInfo(), layers: document.querySelectorAll('.knock-layer').length, stage: __room.host && __room.host.style.transform, bubble: __helper.bubble.value, sb: localStorage.getItem('sb-knock'), lt: { n: window.__lt.length, max: Math.max(0, ...window.__lt) } })); return 1; })()"
+      ]
+    },
+    {
+      "path": "#/",
+      "wait": 6000,
+      "name": "knock-night",
+      "time": "2026-07-10T20:30",
+      "storage": {
+        "sb.play": "1",
+        "sb-knock": {
+          "day": "",
+          "n": 0,
+          "last": 0,
+          "met": true,
+          "visits": 3
+        }
+      },
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => window.__room && __room.pet && window.__helper && window.__roomStep, 30000)",
+        3000,
+        "(() => {\n  const S = __room, H = __helper;\n  S.petRoam = () => (console.warn('T:roam-blocked'), false);\n  if (S.pet) S.pet.wander = () => (console.warn('T:wander-blocked'), false);\n  if (!window.__ST) { window.__ST = window.setTimeout.bind(window); window.__tscale = 1; window.setTimeout = (f, ms, ...a) => window.__ST(f, (ms || 0) * window.__tscale, ...a); }\n  if (!window.__lt) { window.__lt = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push(Math.round(e.duration)); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-err ' + e.message); } }\n  if (S.__krecOn) return 0;\n  S.__krecOn = 1; window.__KD = []; window.__krec = 0;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  // 裂纹按现在的样子（长出来的进度、每块淡掉多少）画到一张 canvas 上数像素：头区（助手框上 50% 外扩 6 px）、身子（框下 50%）、全部、剩多少（按像素透明度加权，满 = 全长出来、不淡）\n  const opOf = (el, svg) => { let a = 1; for (let e = el; e; e = e.parentNode) { if (e.getAttribute) { const o = e.getAttribute('opacity'); if (o !== null && o !== '') a *= +o; } if (e.style && e.style.opacity !== '') a *= +e.style.opacity; if (e === svg) break; } return a; };\n  const paint = (c, full) => {\n    const svg = c.svg, size = +svg.getAttribute('width'), cv = (window.__cv = window.__cv || document.createElement('canvas'));\n    cv.width = size; cv.height = size; const g = cv.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, size, size);\n    g.save(); g.translate(size / 2, size / 2);\n    const so = svg.style.opacity !== '' ? +svg.style.opacity : 1;\n    for (const el of svg.querySelectorAll('path, circle')) {\n      if (el.closest('defs') || el === c.fog) continue;\n      const a = full ? so : opOf(el, svg);\n      if (a <= 0.001) continue;\n      g.save();\n      const tr = el.getAttribute('transform'); if (tr) { const m = tr.match(/translate\\(([-\\d.]+)[ ,]+([-\\d.]+)\\)/); if (m) g.translate(+m[1], +m[2]); }\n      if (el.tagName === 'circle') { const ci = new Path2D(); ci.arc(+el.getAttribute('cx') || 0, +el.getAttribute('cy') || 0, +el.getAttribute('r'), 0, Math.PI * 2); if (el.getAttribute('fill') && el.getAttribute('fill') !== 'none') { g.globalAlpha = Math.min(1, a * +(el.getAttribute('fill-opacity') || 1)); g.fillStyle = '#000'; g.fill(ci); } const sw = +(el.getAttribute('stroke-width') || 0); if (sw && el.getAttribute('stroke') && el.getAttribute('stroke') !== 'none') { g.globalAlpha = Math.min(1, a * +(el.getAttribute('stroke-opacity') || 1)); g.lineWidth = sw; g.strokeStyle = '#000'; g.stroke(ci); } g.restore(); continue; }\n      const sw = +(el.getAttribute('stroke-width') || 0); if (!sw) { g.restore(); continue; }\n      g.globalAlpha = Math.min(1, a * +(el.getAttribute('stroke-opacity') || 1));\n      g.lineWidth = sw; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#000';\n      const da = el.getAttribute('stroke-dasharray'); if (da && !full) { g.setLineDash([+da, +da]); g.lineDashOffset = +(el.getAttribute('stroke-dashoffset') || 0); }\n      g.stroke(new Path2D(el.getAttribute('d'))); g.restore();\n    }\n    g.restore();\n    return { size, data: g.getImageData(0, 0, size, size).data };\n  };\n  // [头区像素, 身子像素, 身子框面积, 全部像素, 剩多少, 头区最大透明度]（像素 = 透明度 ≥ 0.1；不算后面的雾）\n  window.__cov = (ks) => {\n    const c = ks && ks.crack; if (!c || !c.svg) return null;\n    const pb = S.petBox ? S.petBox() : null; const now = paint(c, false); const sz = now.size, x0 = c.x - sz / 2, y0 = c.y - sz / 2;\n    if (!c.__full) { const f = paint(c, true); let s = 0; for (let i = 3; i < f.data.length; i += 4) s += f.data[i]; c.__full = s; }\n    const hb = pb ? { l: pb.l - 6, r: pb.r + 6, t: pb.t - 6, b: pb.t + (pb.b - pb.t) * 0.5 + 6 } : null;\n    const bb = pb ? { l: pb.l, r: pb.r, t: pb.t + (pb.b - pb.t) * 0.5, b: pb.b } : null;\n    let head = 0, body = 0, all = 0, sum = 0, headMax = 0;\n    const d = now.data;\n    for (let yy = 0; yy < sz; yy++) for (let xx = 0; xx < sz; xx++) { const al = d[(yy * sz + xx) * 4 + 3]; if (!al) continue; sum += al; if (al < 26) continue; all++; const px = x0 + xx + 0.5, py = y0 + yy + 0.5; if (hb && px > hb.l && px < hb.r && py > hb.t && py < hb.b) { head++; headMax = Math.max(headMax, al); } if (bb && px > bb.l && px < bb.r && py > bb.t && py < bb.b) body++; }\n    const bodyArea = bb ? Math.max(1, Math.round((bb.r - bb.l) * (bb.b - bb.t))) : 0;\n    return [head, body, bodyArea, all, c.__full ? Math.round((sum / c.__full) * 1000) / 1000 : null, headMax];\n  };\n  const o = S.frame;\n  S.frame = function (t, dt) {\n    const ks = this.knockShow;\n    if (ks && !ks.__w) {\n      ks.__w = 1;\n      const u = ks.update.bind(ks);\n      ks.update = (d) => { const a = performance.now(); u(d); window.__kLast = performance.now() - a; };\n      const h = ks.hit.bind(ks);\n      ks.hit = () => { const a = performance.now(); h(); const ms = performance.now() - a; const k = S.knockInfo(); const pb = S.petBox(); console.warn('T:hit-ms ' + ms.toFixed(2)); console.warn('T:crack ' + JSON.stringify({ seg: window.__seg || '', crack: k && k.crack, paw: k && k.paw, pb: pb && [pb.l, pb.t, pb.r, pb.b].map((v) => Math.round(v * 10) / 10), vw: innerWidth, vh: innerHeight })); };\n    }\n    window.__kLast = 0;\n    const r = o.apply(this, arguments);\n    if (window.__krec) {\n      try {\n        const k = this.knockInfo(), p = this.pet, lay = document.querySelector('.knock-layer');\n        const rip = ks ? ks.fx.filter((f) => f.kind === 'ripple').map((f) => [q(+f.el.firstChild.getAttribute('r')), q(+f.el.firstChild.getAttribute('opacity'))]) : [];\n        const ff = p ? p.feet() : null;\n        window.__KD.push([q(t), k ? k.state : '', k ? k.step : '', k ? k.stepT : 0, k ? k.paw : null, k ? k.crack : null, k ? k.fx : 0, rip,\n          H.bubble.value || '', this.host ? this.host.style.transform : '', document.querySelectorAll('.knock-layer').length, lay ? lay.querySelectorAll('svg').length : 0,\n          p ? [q(p.pos.x), q(p.pos.y), p.busy ? 1 : 0, p.settled ? 1 : 0, q(ff.heading)] : null,\n          ff ? ff.feet.flatMap((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]) : null, q(window.__kLast || 0), p && p.brain ? p.brain.action || '' : '', window.__cov(ks)]);\n      } catch (e) { if (!window.__recErr) { window.__recErr = 1; console.warn('T:rec-err ' + e.message); } }\n    }\n    return r;\n  };\n  console.warn('T:kcols ' + JSON.stringify(['t', 'state', 'step', 'stepT', 'paw', 'crack', 'fx', 'ripples[r,op]', 'bubble', 'stageTransform', 'layers', 'svgs', 'pet[x,z,busy,settled,heading]', 'feet[Lx,Ly,Lz,Ld,Rx,Ry,Rz,Rd]', 'updateMs', 'petAction', 'cov[head,body,bodyArea,all,remain,headMaxAlpha]']));\n  return 1;\n})()",
+        "window.__until = (pred, maxF) => { let n = 0; while (n < maxF && !pred()) { const k = __room.knockInfo(); const c = k && k.state === 'go' ? 30 : 6; __roomStep(c, 1 / 60); n += c; } console.warn('T:until ' + JSON.stringify({ n, ok: !!pred(), info: __room.knockInfo() })); return n; }; 0",
+        "window.__toStep = (name, at) => { __until(() => { const k = __room.knockInfo(); return !k || k.state === 'show' || k.state === ''; }, 1200); const k = __room.knockInfo(); if (!k || k.state !== 'show') { console.warn('T:tostep-miss ' + JSON.stringify(k)); return -1; } const D = { 'knock-peek': 0.8, 'knock-tap': 0.8, 'knock-hit': 0.6, 'knock-oops': 1.0, 'knock-wipe': 1.4, 'knock-yay': 0.8 }; const L = Object.keys(D); const i = L.indexOf(k.step), j = L.indexOf(name); let rem = 0; if (i < j) { rem = D[k.step] - k.stepT + at; for (let x = i + 1; x < j; x++) rem += D[L[x]]; } else if (i === j) rem = at - k.stepT; const n = Math.max(0, Math.round(rem * 60)); if (n) __roomStep(n, 1 / 60); console.warn('T:tostep ' + JSON.stringify({ want: [name, at], n, info: __room.knockInfo() })); return n; }; 0",
+        "window.__g = (label, expect) => { const H = __helper; if (expect !== 'talking') H.bubble.value = ''; const a = H.knockWhy(), b = H.knockWhy(true); const p = __room.pet; const busy = a === 'pet-busy' ? { held: H.held ? H.held.value : null, flying: !!p.flying, following: !!p.following, inside: !!p.inside, busy: !!p.busy, route: (p.route || []).length, gag: p.gag || '', knocking: !!__room.knocking, balling: !!__room.balling } : undefined; console.warn('T:gate ' + JSON.stringify({ label, expect, why: a, whyForce: b, pass: a === expect, busy })); return a; }; 0",
+        "__room.setInside(true, true)",
+        4000,
+        "(() => { const S = __room; S.petFinish(); S.testPet(1.8, 3.0); S.pet.route = []; S.pet.onArrive = null; console.warn('T:in-room ' + JSON.stringify({ inRoom: S.pet.inRoom, pos: [S.pet.pos.x, S.pet.pos.y] })); return 1; })()",
+        1500,
+        "(() => { const p = __room.pet; if (p.inside) p.comeOut(); return 1; })()",
+        "__w(() => !__room.pet.inside && !__room.pet.busy && !__helper.bubble.value, 30000)",
+        1000,
+        "(() => { const r = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); }; const hud = [...document.querySelectorAll('.hud .actions > *, .menu-dock > *')].map(r).filter((b) => b[2] - b[0] > 1 && b[3] - b[1] > 1); const tags = (__room.tagRects ? __room.tagRects() : []).map((q) => [q.l, q.t, q.r, q.b].map(Math.round)); console.warn('T:hud ' + JSON.stringify({ vw: innerWidth, vh: innerHeight, hud, tags, night: __room.dyn && __room.dyn.night, inRoom: __room.pet && __room.pet.inRoom })); return 1; })()",
+        "__roomPause()",
+        "(() => { window.__seg = 'N'; window.__ki = 0; window.__KD = []; window.__tscale = 100; window.__krec = 1; __helper.bubble.value = ''; const ok = __helper.knock(true); const p = __room.pet; console.warn('T:knock ' + JSON.stringify({ seg: 'N', ok, why: __helper.knockWhy(true), info: __room.knockInfo(), from: [p.pos.x, p.pos.y], route: (p.route || []).map((q) => [+q.x.toFixed(2), +q.z.toFixed(2)]), sb: localStorage.getItem('sb-knock') })); return ok; })()",
+        "__toStep('knock-oops', 0.4)",
+        {
+          "frames": {
+            "name": "N",
+            "n": 1,
+            "every": 1,
+            "dt": 0,
+            "log": "(() => { const a = window.__KD; window.__KD = []; const S = __room; const pb = S.petBox ? S.petBox() : null; const bb = document.querySelector('.bubble-box .bubble'); const br = bb ? bb.getBoundingClientRect() : null; return { i: (window.__ki = (window.__ki || 0) + 1), seg: window.__seg || '', pb: pb && [pb.l, pb.t, pb.r, pb.b].map(Math.round), bub: br && br.width ? [br.left, br.top, br.right, br.bottom].map(Math.round) : null, rows: a }; })()",
             "scale": 2
           }
         },
         "__roomPause()",
-        "__until('to-end', () => !__room.balling && !__room.roll, 2400, 10)",
-        "(() => { console.warn('T:rows ' + JSON.stringify({ seg: window.__seg || '', label: 'end', ev: window.__BEV.splice(0), rows: window.__BD.splice(0) })); window.__brec = 0; console.warn('T:after ' + JSON.stringify({ info: __room.ballInfo(), balling: __room.balling, roll: !!__room.roll, ball: window.__ballAt(), bubble: __helper.bubble.value, menu: __helper.menu.value, pet: [__room.pet.pos.x, __room.pet.pos.y, __room.pet.busy], toy: __room.layout && __room.layout.pos ? __room.layout.pos.toy || null : null, saved: (localStorage.getItem('STUDYBRIDGES_KID_ROOM_guest') || '').slice(0, 400), sb: localStorage.getItem('sb-ball') })); return 1; })()"
+        "(() => { const k = __room.knockInfo(), b = __room.petBox(); const m = k.crack.r + 24; const x0 = Math.max(0, Math.floor(Math.min(k.crack.x - m, b.l - 40))), y0 = Math.max(0, Math.floor(Math.min(k.crack.y - m, b.t - 50))), x1 = Math.min(innerWidth, Math.ceil(Math.max(k.crack.x + m, b.r + 40))), y1 = Math.min(innerHeight, Math.ceil(Math.max(k.crack.y + m, b.b + 20))); window.__cc = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }; console.warn('T:mask ' + JSON.stringify({ seg: window.__seg, clip: window.__cc, info: k, pb: [b.l, b.t, b.r, b.b], cov: window.__cov(__room.knockShow), bg: '#1e6b8f' })); return 1; })()",
+        "(() => { window.__hid = []; for (const el of document.body.children) if (!el.classList.contains('knock-layer')) { window.__hid.push([el, el.style.visibility]); el.style.visibility = 'hidden'; } window.__bg = [document.documentElement.style.background, document.body.style.background]; document.documentElement.style.background = document.body.style.background = '#1e6b8f'; return 1; })()",
+        {
+          "frames": {
+            "name": "N-crack",
+            "n": 1,
+            "every": 1,
+            "dt": 0,
+            "clip": "window.__cc",
+            "scale": 1
+          }
+        },
+        "(() => { for (const [el, v] of window.__hid) el.style.visibility = v; document.documentElement.style.background = window.__bg[0]; document.body.style.background = window.__bg[1]; return 1; })()",
+        "(() => { document.querySelectorAll('.knock-layer').forEach((e) => (e.style.visibility = 'hidden')); return 1; })()",
+        {
+          "frames": {
+            "name": "N-scene",
+            "n": 1,
+            "every": 1,
+            "dt": 0,
+            "clip": "window.__cc",
+            "scale": 1
+          }
+        },
+        "(() => { __room.pet.group.visible = false; return 1; })()",
+        {
+          "frames": {
+            "name": "N-nopet",
+            "n": 1,
+            "every": 1,
+            "dt": 0,
+            "clip": "window.__cc",
+            "scale": 1
+          }
+        },
+        "(() => { __room.pet.group.visible = true; document.querySelectorAll('.knock-layer').forEach((e) => (e.style.visibility = '')); return 1; })()",
+        "__roomPause()",
+        "(() => { window.__krec = 0; window.__tscale = 1; console.warn('T:after ' + JSON.stringify({ info: __room.knockInfo(), layers: document.querySelectorAll('.knock-layer').length, stage: __room.host && __room.host.style.transform, bubble: __helper.bubble.value, sb: localStorage.getItem('sb-knock'), lt: { n: window.__lt.length, max: Math.max(0, ...window.__lt) } })); return 1; })()"
       ]
     },
     {
       "path": "#/",
       "wait": 6000,
+      "name": "knock-portrait",
       "time": "2026-07-10T10:00",
       "storage": {
-        "sb.play": "1"
+        "sb.play": "1",
+        "sb-knock": {
+          "day": "",
+          "n": 0,
+          "last": 0,
+          "met": true,
+          "visits": 3
+        }
       },
-      "name": "ball-pass",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
       "steps": [
         "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
-        "__w(() => window.__room && __room.pet && window.__helper && window.__roomStep && __helper.ballWhy, 30000)",
+        "__w(() => window.__room && __room.pet && window.__helper && window.__roomStep, 30000)",
         3000,
-        "(() => {\n  const S = __room, H = __helper;\n  S.petRoam = () => (console.warn('T:roam-blocked'), false);\n  if (S.pet) S.pet.wander = () => (console.warn('T:wander-blocked'), false);\n  if (!window.__ST) { window.__ST = window.setTimeout.bind(window); window.__tscale = 1; window.setTimeout = (f, ms, ...a) => window.__ST(f, (ms || 0) * window.__tscale, ...a); }\n  if (S.__brecOn) return 0;\n  S.__brecOn = 1; window.__BD = []; window.__BEV = []; window.__brec = 0; window.__bt = 0;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  window.__q = q;\n  const V = S.camera.position.constructor;\n  window.__page = (x, y, z) => { const p = S.toPage(new V(x, y, z)); return [Math.round(p[0]), Math.round(p[1])]; };\n  // 球现在真正在哪（摆着的 = 物体的位置；滚着的 = roll）和 posOf 记的位置\n  window.__ballAt = () => { const n = S.ballNode(); if (!n) return null; const o = n.obj.position; return { obj: [q(o.x), q(o.y), q(o.z)], posOf: (() => { const p = S.posOf(n.slot); return [q(p.x), q(p.z)]; })(), roll: S.roll && S.roll.n === n ? [q(S.roll.x), q(S.roll.z)] : null }; };\n  window.__feetNow = () => { const f = S.pet.feet(); return f.feet.map((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]); };\n  const ev = (a) => window.__BEV.push([q(window.__bt), ...a]);\n  const kd = S.kickDirs.bind(S); S.kickDirs = (from, pass) => { const r = kd(from, pass); ev(['dirs', pass ? 1 : 0, from && [q(from.x), q(from.z)], r.length, r.slice(0, 5).map((d) => [q(Math.atan2(d.dx, d.dz)), q(d.free)])]); return r; };\n  const so = S.ballSpotOk.bind(S); S.ballSpotOk = (to) => { const ok = so(to); ev(['spot', [q(to.x), q(to.z)], ok ? 1 : 0, [q(S.pet.pos.x), q(S.pet.pos.y)]]); return ok; };\n  const rw = S.pet.roomWalk.bind(S.pet); S.pet.roomWalk = (route, then) => { const ok = rw(route, then); ev(['walk', route.map((p) => [q(p.x), q(p.z)]), ok ? 1 : 0]); return ok; };\n  const pk = S.petKick.bind(S); S.petKick = (dx, dz, v) => { ev(['petKick', q(Math.atan2(dx, dz)), q(v), window.__ballAt(), window.__feetNow(), q(S.pet.feet().heading)]); return pk(dx, dz, v); };\n  const ck = S.kick.bind(S); S.kick = (n, at) => { ev(['childKick', n && n.style, [q(at.x), q(at.y), q(at.z)], S.roll ? 1 : 0, window.__ballAt()]); return ck(n, at); };\n  const pb = S.playBall.bind(S); S.playBall = (o) => { const ok = pb(o); console.warn('T:ball-start ' + JSON.stringify({ ok, t: q(window.__bt), pet: [q(S.pet.pos.x), q(S.pet.pos.y)], ball: window.__ballAt() })); return ok; };\n  const LK = 'STUDYBRIDGES_KID_ROOM_guest';\n  const o = S.frame;\n  let wasRoll = null;\n  S.frame = function (t, dt) {\n    window.__bt = t;\n    const r = o.apply(this, arguments);\n    try {\n      // 球停下那一帧：记位置有没有存（助手踢的不该记，孩子踢的该记）\n      if (wasRoll && !this.roll) ev(['stop', wasRoll.byPet ? 1 : 0, window.__ballAt(), this.layout && this.layout.pos ? (this.layout.pos.toy || null) : null, (localStorage.getItem(LK) || '').slice(0, 400)]);\n      wasRoll = this.roll ? { byPet: !!this.roll.byPet } : null;\n      if (window.__brec) {\n        const b = this.ballInfo(), n = this.ballNode(), rl = this.roll, p = this.pet, f = p.feet();\n        const ba = n ? (rl && rl.n === n ? [q(rl.x), q(rl.y), q(rl.z), q(rl.vx), q(rl.vz), 1, rl.byPet ? 1 : 0] : [q(n.obj.position.x), q(n.obj.position.y), q(n.obj.position.z), 0, 0, 0, 0]) : null;\n        const po = f.pose;\n        window.__BD.push([q(t), b ? b.state : '', b ? b.t : 0, b ? b.total : 0, b ? b.kicks : 0, b && b.pass ? 1 : 0, b ? b.passes : 0, b && b.dir ? [q(b.dir.dx), q(b.dir.dz), q(b.dir.free)] : null,\n          ba, n ? (() => { const s = this.posOf(n.slot); return [q(s.x), q(s.z)]; })() : null, H.bubble.value || '',\n          [q(p.pos.x), q(p.pos.y), p.busy ? 1 : 0, p.settled ? 1 : 0, q(f.heading), q(f.v)],\n          f.feet.flatMap((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]),\n          po ? [q(po.rootZ), q(po.lean), q(po.spin), q(po.root), po.action || ''] : null, q(f.faceOff), p.gag || '', H.menu.value ? 1 : 0]);\n      }\n    } catch (e) { if (!window.__recErr) { window.__recErr = 1; console.warn('T:rec-err ' + e.message); } }\n    return r;\n  };\n  console.warn('T:bcols ' + JSON.stringify(['t', 'state', 'stateT', 'total', 'kicks', 'pass', 'passes', 'dir[dx,dz,free]', 'ball[x,y,z,vx,vz,rolling,byPet]', 'posOf[x,z]', 'bubble', 'pet[x,z,busy,settled,heading,v]', 'feet[Lx,Ly,Lz,Ld,Rx,Ry,Rz,Rd]', 'pose[rootZ,lean,spin,root,action]', 'faceOff', 'gag', 'menu']));\n  console.warn('T:scene ' + JSON.stringify({ yaw: q(S.yaw), cam: [q(Math.sin(S.yaw)), q(Math.cos(S.yaw))], petH: q(S.pet.height * S.pet.group.scale.x), blockers: S.blockers().map((b) => [q(b.x0), q(b.z0), q(b.x1), q(b.z1)]), ball: window.__ballAt(), toyStyle: S.layout && S.layout.styles ? S.layout.styles.toy : null, saved: (localStorage.getItem(LK) || '').slice(0, 400) }));\n  return 1;\n})()",
-        "window.__until = (label, pred, maxF, step) => { const c = step || 6; let n = 0; while (n < maxF && !pred()) { __roomStep(c, 1 / 60); n += c; } console.warn('T:rows ' + JSON.stringify({ seg: window.__seg || '', label, ev: window.__BEV.splice(0), rows: window.__BD.splice(0) })); console.warn('T:until ' + JSON.stringify({ label, n, ok: !!pred(), info: __room.ballInfo(), ball: window.__ballAt(), bubble: __helper.bubble.value })); return n; }; 0",
-        "window.__g = (label, expect) => { const H = __helper; const a = H.ballWhy(), b = H.ballWhy(true); const p = __room.pet; const busy = a === 'pet-busy' ? { held: H.held ? H.held.value : null, flying: !!p.flying, following: !!p.following, inside: !!p.inside, route: (p.route || []).length, fly: !!p.fly, gag: p.gag || '', knocking: !!__room.knocking, balling: !!__room.balling } : undefined; console.warn('T:gate ' + JSON.stringify({ label, expect, why: a, whyForce: b, pass: a === expect, busy })); return a; }; 0",
+        "(() => {\n  const S = __room, H = __helper;\n  S.petRoam = () => (console.warn('T:roam-blocked'), false);\n  if (S.pet) S.pet.wander = () => (console.warn('T:wander-blocked'), false);\n  if (!window.__ST) { window.__ST = window.setTimeout.bind(window); window.__tscale = 1; window.setTimeout = (f, ms, ...a) => window.__ST(f, (ms || 0) * window.__tscale, ...a); }\n  if (!window.__lt) { window.__lt = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push(Math.round(e.duration)); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-err ' + e.message); } }\n  if (S.__krecOn) return 0;\n  S.__krecOn = 1; window.__KD = []; window.__krec = 0;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  // 裂纹按现在的样子（长出来的进度、每块淡掉多少）画到一张 canvas 上数像素：头区（助手框上 50% 外扩 6 px）、身子（框下 50%）、全部、剩多少（按像素透明度加权，满 = 全长出来、不淡）\n  const opOf = (el, svg) => { let a = 1; for (let e = el; e; e = e.parentNode) { if (e.getAttribute) { const o = e.getAttribute('opacity'); if (o !== null && o !== '') a *= +o; } if (e.style && e.style.opacity !== '') a *= +e.style.opacity; if (e === svg) break; } return a; };\n  const paint = (c, full) => {\n    const svg = c.svg, size = +svg.getAttribute('width'), cv = (window.__cv = window.__cv || document.createElement('canvas'));\n    cv.width = size; cv.height = size; const g = cv.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, size, size);\n    g.save(); g.translate(size / 2, size / 2);\n    const so = svg.style.opacity !== '' ? +svg.style.opacity : 1;\n    for (const el of svg.querySelectorAll('path, circle')) {\n      if (el.closest('defs') || el === c.fog) continue;\n      const a = full ? so : opOf(el, svg);\n      if (a <= 0.001) continue;\n      g.save();\n      const tr = el.getAttribute('transform'); if (tr) { const m = tr.match(/translate\\(([-\\d.]+)[ ,]+([-\\d.]+)\\)/); if (m) g.translate(+m[1], +m[2]); }\n      if (el.tagName === 'circle') { const ci = new Path2D(); ci.arc(+el.getAttribute('cx') || 0, +el.getAttribute('cy') || 0, +el.getAttribute('r'), 0, Math.PI * 2); if (el.getAttribute('fill') && el.getAttribute('fill') !== 'none') { g.globalAlpha = Math.min(1, a * +(el.getAttribute('fill-opacity') || 1)); g.fillStyle = '#000'; g.fill(ci); } const sw = +(el.getAttribute('stroke-width') || 0); if (sw && el.getAttribute('stroke') && el.getAttribute('stroke') !== 'none') { g.globalAlpha = Math.min(1, a * +(el.getAttribute('stroke-opacity') || 1)); g.lineWidth = sw; g.strokeStyle = '#000'; g.stroke(ci); } g.restore(); continue; }\n      const sw = +(el.getAttribute('stroke-width') || 0); if (!sw) { g.restore(); continue; }\n      g.globalAlpha = Math.min(1, a * +(el.getAttribute('stroke-opacity') || 1));\n      g.lineWidth = sw; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#000';\n      const da = el.getAttribute('stroke-dasharray'); if (da && !full) { g.setLineDash([+da, +da]); g.lineDashOffset = +(el.getAttribute('stroke-dashoffset') || 0); }\n      g.stroke(new Path2D(el.getAttribute('d'))); g.restore();\n    }\n    g.restore();\n    return { size, data: g.getImageData(0, 0, size, size).data };\n  };\n  // [头区像素, 身子像素, 身子框面积, 全部像素, 剩多少, 头区最大透明度]（像素 = 透明度 ≥ 0.1；不算后面的雾）\n  window.__cov = (ks) => {\n    const c = ks && ks.crack; if (!c || !c.svg) return null;\n    const pb = S.petBox ? S.petBox() : null; const now = paint(c, false); const sz = now.size, x0 = c.x - sz / 2, y0 = c.y - sz / 2;\n    if (!c.__full) { const f = paint(c, true); let s = 0; for (let i = 3; i < f.data.length; i += 4) s += f.data[i]; c.__full = s; }\n    const hb = pb ? { l: pb.l - 6, r: pb.r + 6, t: pb.t - 6, b: pb.t + (pb.b - pb.t) * 0.5 + 6 } : null;\n    const bb = pb ? { l: pb.l, r: pb.r, t: pb.t + (pb.b - pb.t) * 0.5, b: pb.b } : null;\n    let head = 0, body = 0, all = 0, sum = 0, headMax = 0;\n    const d = now.data;\n    for (let yy = 0; yy < sz; yy++) for (let xx = 0; xx < sz; xx++) { const al = d[(yy * sz + xx) * 4 + 3]; if (!al) continue; sum += al; if (al < 26) continue; all++; const px = x0 + xx + 0.5, py = y0 + yy + 0.5; if (hb && px > hb.l && px < hb.r && py > hb.t && py < hb.b) { head++; headMax = Math.max(headMax, al); } if (bb && px > bb.l && px < bb.r && py > bb.t && py < bb.b) body++; }\n    const bodyArea = bb ? Math.max(1, Math.round((bb.r - bb.l) * (bb.b - bb.t))) : 0;\n    return [head, body, bodyArea, all, c.__full ? Math.round((sum / c.__full) * 1000) / 1000 : null, headMax];\n  };\n  const o = S.frame;\n  S.frame = function (t, dt) {\n    const ks = this.knockShow;\n    if (ks && !ks.__w) {\n      ks.__w = 1;\n      const u = ks.update.bind(ks);\n      ks.update = (d) => { const a = performance.now(); u(d); window.__kLast = performance.now() - a; };\n      const h = ks.hit.bind(ks);\n      ks.hit = () => { const a = performance.now(); h(); const ms = performance.now() - a; const k = S.knockInfo(); const pb = S.petBox(); console.warn('T:hit-ms ' + ms.toFixed(2)); console.warn('T:crack ' + JSON.stringify({ seg: window.__seg || '', crack: k && k.crack, paw: k && k.paw, pb: pb && [pb.l, pb.t, pb.r, pb.b].map((v) => Math.round(v * 10) / 10), vw: innerWidth, vh: innerHeight })); };\n    }\n    window.__kLast = 0;\n    const r = o.apply(this, arguments);\n    if (window.__krec) {\n      try {\n        const k = this.knockInfo(), p = this.pet, lay = document.querySelector('.knock-layer');\n        const rip = ks ? ks.fx.filter((f) => f.kind === 'ripple').map((f) => [q(+f.el.firstChild.getAttribute('r')), q(+f.el.firstChild.getAttribute('opacity'))]) : [];\n        const ff = p ? p.feet() : null;\n        window.__KD.push([q(t), k ? k.state : '', k ? k.step : '', k ? k.stepT : 0, k ? k.paw : null, k ? k.crack : null, k ? k.fx : 0, rip,\n          H.bubble.value || '', this.host ? this.host.style.transform : '', document.querySelectorAll('.knock-layer').length, lay ? lay.querySelectorAll('svg').length : 0,\n          p ? [q(p.pos.x), q(p.pos.y), p.busy ? 1 : 0, p.settled ? 1 : 0, q(ff.heading)] : null,\n          ff ? ff.feet.flatMap((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]) : null, q(window.__kLast || 0), p && p.brain ? p.brain.action || '' : '', window.__cov(ks)]);\n      } catch (e) { if (!window.__recErr) { window.__recErr = 1; console.warn('T:rec-err ' + e.message); } }\n    }\n    return r;\n  };\n  console.warn('T:kcols ' + JSON.stringify(['t', 'state', 'step', 'stepT', 'paw', 'crack', 'fx', 'ripples[r,op]', 'bubble', 'stageTransform', 'layers', 'svgs', 'pet[x,z,busy,settled,heading]', 'feet[Lx,Ly,Lz,Ld,Rx,Ry,Rz,Rd]', 'updateMs', 'petAction', 'cov[head,body,bodyArea,all,remain,headMaxAlpha]']));\n  return 1;\n})()",
+        "window.__until = (pred, maxF) => { let n = 0; while (n < maxF && !pred()) { const k = __room.knockInfo(); const c = k && k.state === 'go' ? 30 : 6; __roomStep(c, 1 / 60); n += c; } console.warn('T:until ' + JSON.stringify({ n, ok: !!pred(), info: __room.knockInfo() })); return n; }; 0",
+        "window.__toStep = (name, at) => { __until(() => { const k = __room.knockInfo(); return !k || k.state === 'show' || k.state === ''; }, 1200); const k = __room.knockInfo(); if (!k || k.state !== 'show') { console.warn('T:tostep-miss ' + JSON.stringify(k)); return -1; } const D = { 'knock-peek': 0.8, 'knock-tap': 0.8, 'knock-hit': 0.6, 'knock-oops': 1.0, 'knock-wipe': 1.4, 'knock-yay': 0.8 }; const L = Object.keys(D); const i = L.indexOf(k.step), j = L.indexOf(name); let rem = 0; if (i < j) { rem = D[k.step] - k.stepT + at; for (let x = i + 1; x < j; x++) rem += D[L[x]]; } else if (i === j) rem = at - k.stepT; const n = Math.max(0, Math.round(rem * 60)); if (n) __roomStep(n, 1 / 60); console.warn('T:tostep ' + JSON.stringify({ want: [name, at], n, info: __room.knockInfo() })); return n; }; 0",
+        "window.__g = (label, expect) => { const H = __helper; if (expect !== 'talking') H.bubble.value = ''; const a = H.knockWhy(), b = H.knockWhy(true); const p = __room.pet; const busy = a === 'pet-busy' ? { held: H.held ? H.held.value : null, flying: !!p.flying, following: !!p.following, inside: !!p.inside, busy: !!p.busy, route: (p.route || []).length, gag: p.gag || '', knocking: !!__room.knocking, balling: !!__room.balling } : undefined; console.warn('T:gate ' + JSON.stringify({ label, expect, why: a, whyForce: b, pass: a === expect, busy })); return a; }; 0",
         "(() => { const p = __room.pet; if (p.inside) p.comeOut(); return 1; })()",
-        "__w(() => !__room.pet.inside && (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
-        "__room.setInside(true, true)",
-        4000,
-        "(() => { const S = __room; S.petFinish(); S.testPet(1.8, 3.0); S.pet.route = []; S.pet.onArrive = null; console.warn('T:in-room ' + JSON.stringify({ inRoom: S.pet.inRoom, pos: [S.pet.pos.x, S.pet.pos.y], ball: window.__ballAt() })); return 1; })()",
-        1500,
-        "(() => { window.__tscale = 100; __helper.bubble.value = ''; return 1; })()",
-        "__w(() => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
-        500,
+        "__w(() => !__room.pet.inside && !__room.pet.busy && !__helper.bubble.value, 30000)",
+        1000,
+        "(() => { const r = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); }; const hud = [...document.querySelectorAll('.hud .actions > *, .menu-dock > *')].map(r).filter((b) => b[2] - b[0] > 1 && b[3] - b[1] > 1); const tags = (__room.tagRects ? __room.tagRects() : []).map((q) => [q.l, q.t, q.r, q.b].map(Math.round)); console.warn('T:hud ' + JSON.stringify({ vw: innerWidth, vh: innerHeight, hud, tags, night: __room.dyn && __room.dyn.night, inRoom: __room.pet && __room.pet.inRoom })); return 1; })()",
         "__roomPause()",
-        "(() => { window.__seg = 'P'; window.__bi = 0; window.__BD = []; window.__BEV = []; window.__brec = 1; __helper.bubble.value = ''; const why = __helper.ballWhy(true); const ok = __helper.playBall(true); console.warn('T:play ' + JSON.stringify({ seg: 'P', ok, why, info: __room.ballInfo(), pet: [__room.pet.pos.x, __room.pet.pos.y], ball: window.__ballAt(), sb: localStorage.getItem('sb-ball') })); return ok; })()",
-        "__until('first-kick-stopped', () => { const b = __room.ballInfo(); return !b || (b.kicks >= 1 && !__room.roll && b.state !== 'kick'); }, 1800, 6)",
-        "__roomPause()",
-        "(() => { window.__tscale = 1; return 1; })()",
-        {
-          "tap": "(() => { const S = __room, a = window.__ballAt(); const xy = window.__page(a.roll ? a.roll[0] : a.obj[0], 0.32, a.roll ? a.roll[1] : a.obj[2]); const bp = S.ballPlay && S.ballPlay.host ? S.ballPlay.host.ballPage() : null; console.warn('T:tap ball ' + JSON.stringify({ xy, ballPage: bp, gap: bp ? Math.round(Math.hypot(xy[0] - bp[0], xy[1] - bp[1])) : null, info: S.ballInfo(), ball: a })); return xy; })()"
-        },
-        600,
-        "(() => { window.__tscale = 100; console.warn('T:after-tap ball ' + JSON.stringify({ info: __room.ballInfo(), roll: !!__room.roll, ball: window.__ballAt(), menu: __helper.menu.value, bubble: __helper.bubble.value, ev: window.__BEV.slice(-3) })); return 1; })()",
-        "(() => { window.__seg = 'P1'; return 1; })()",
+        "(() => { window.__seg = 'P'; window.__ki = 0; window.__KD = []; window.__tscale = 100; window.__krec = 1; __helper.bubble.value = ''; const ok = __helper.knock(true); const p = __room.pet; console.warn('T:knock ' + JSON.stringify({ seg: 'P', ok, why: __helper.knockWhy(true), info: __room.knockInfo(), from: [p.pos.x, p.pos.y], route: (p.route || []).map((q) => [+q.x.toFixed(2), +q.z.toFixed(2)]), sb: localStorage.getItem('sb-knock') })); return ok; })()",
+        "__toStep('knock-oops', 0.4)",
         {
           "frames": {
-            "name": "P1",
-            "n": 40,
-            "every": 8,
-            "dt": 0.016666666666666666,
-            "log": "(() => { const S = __room; const a = window.__BD; window.__BD = []; const e = window.__BEV; window.__BEV = []; const pb = S.petBox ? S.petBox() : null; const ba = window.__ballAt(); const bp = S.ballPlay && S.ballPlay.host ? S.ballPlay.host.ballPage() : null; return { i: (window.__bi = (window.__bi || 0) + 1), seg: window.__seg || '', pb: pb && [pb.l, pb.t, pb.r, pb.b].map(Math.round), ballXY: ba ? window.__page(ba.roll ? ba.roll[0] : ba.obj[0], 0.32, ba.roll ? ba.roll[1] : ba.obj[2]) : null, ballPage: bp && bp.map(Math.round), ev: e, rows: a }; })()",
+            "name": "P",
+            "n": 1,
+            "every": 1,
+            "dt": 0,
+            "log": "(() => { const a = window.__KD; window.__KD = []; const S = __room; const pb = S.petBox ? S.petBox() : null; const bb = document.querySelector('.bubble-box .bubble'); const br = bb ? bb.getBoundingClientRect() : null; return { i: (window.__ki = (window.__ki || 0) + 1), seg: window.__seg || '', pb: pb && [pb.l, pb.t, pb.r, pb.b].map(Math.round), bub: br && br.width ? [br.left, br.top, br.right, br.bottom].map(Math.round) : null, rows: a }; })()",
             "scale": 1
           }
         },
         "__roomPause()",
-        "(() => { window.__seg = 'P2-4'; return 1; })()",
-        "__until('kid-2', () => { const b = __room.ballInfo(); return !__room.roll && (!b || b.state === 'waitChild' || b.state === ''); }, 1800, 10)",
-        "__roomPause()",
-        "(() => { window.__tscale = 1; return 1; })()",
-        {
-          "tap": "(() => { const S = __room, a = window.__ballAt(); const xy = window.__page(a.roll ? a.roll[0] : a.obj[0], 0.32, a.roll ? a.roll[1] : a.obj[2]); const bp = S.ballPlay && S.ballPlay.host ? S.ballPlay.host.ballPage() : null; console.warn('T:tap ball ' + JSON.stringify({ xy, ballPage: bp, gap: bp ? Math.round(Math.hypot(xy[0] - bp[0], xy[1] - bp[1])) : null, info: S.ballInfo(), ball: a })); return xy; })()"
-        },
-        600,
-        "(() => { window.__tscale = 100; console.warn('T:after-tap ball ' + JSON.stringify({ info: __room.ballInfo(), roll: !!__room.roll, ball: window.__ballAt(), menu: __helper.menu.value, bubble: __helper.bubble.value, ev: window.__BEV.slice(-3) })); return 1; })()",
-        "__until('kid-3', () => { const b = __room.ballInfo(); return !__room.roll && (!b || b.state === 'waitChild' || b.state === ''); }, 1800, 10)",
-        "__roomPause()",
-        "(() => { window.__tscale = 1; return 1; })()",
-        {
-          "tap": "(() => { const S = __room, a = window.__ballAt(); const xy = window.__page(a.roll ? a.roll[0] : a.obj[0], 0.32, a.roll ? a.roll[1] : a.obj[2]); const bp = S.ballPlay && S.ballPlay.host ? S.ballPlay.host.ballPage() : null; console.warn('T:tap ball ' + JSON.stringify({ xy, ballPage: bp, gap: bp ? Math.round(Math.hypot(xy[0] - bp[0], xy[1] - bp[1])) : null, info: S.ballInfo(), ball: a })); return xy; })()"
-        },
-        600,
-        "(() => { window.__tscale = 100; console.warn('T:after-tap ball ' + JSON.stringify({ info: __room.ballInfo(), roll: !!__room.roll, ball: window.__ballAt(), menu: __helper.menu.value, bubble: __helper.bubble.value, ev: window.__BEV.slice(-3) })); return 1; })()",
-        "__until('kid-4', () => { const b = __room.ballInfo(); return !__room.roll && (!b || b.state === 'waitChild' || b.state === ''); }, 1800, 10)",
-        "__roomPause()",
-        "(() => { window.__tscale = 1; return 1; })()",
-        {
-          "tap": "(() => { const S = __room, a = window.__ballAt(); const xy = window.__page(a.roll ? a.roll[0] : a.obj[0], 0.32, a.roll ? a.roll[1] : a.obj[2]); const bp = S.ballPlay && S.ballPlay.host ? S.ballPlay.host.ballPage() : null; console.warn('T:tap ball ' + JSON.stringify({ xy, ballPage: bp, gap: bp ? Math.round(Math.hypot(xy[0] - bp[0], xy[1] - bp[1])) : null, info: S.ballInfo(), ball: a })); return xy; })()"
-        },
-        600,
-        "(() => { window.__tscale = 100; console.warn('T:after-tap ball ' + JSON.stringify({ info: __room.ballInfo(), roll: !!__room.roll, ball: window.__ballAt(), menu: __helper.menu.value, bubble: __helper.bubble.value, ev: window.__BEV.slice(-3) })); return 1; })()",
-        "__until('kid-5', () => { const b = __room.ballInfo(); return !__room.roll && (!b || b.state === 'waitChild' || b.state === ''); }, 1800, 10)",
-        "__roomPause()",
-        "(() => { window.__tscale = 1; return 1; })()",
-        {
-          "tap": "(() => { const S = __room, a = window.__ballAt(); const xy = window.__page(a.roll ? a.roll[0] : a.obj[0], 0.32, a.roll ? a.roll[1] : a.obj[2]); const bp = S.ballPlay && S.ballPlay.host ? S.ballPlay.host.ballPage() : null; console.warn('T:tap ball ' + JSON.stringify({ xy, ballPage: bp, gap: bp ? Math.round(Math.hypot(xy[0] - bp[0], xy[1] - bp[1])) : null, info: S.ballInfo(), ball: a })); return xy; })()"
-        },
-        600,
-        "(() => { window.__tscale = 100; console.warn('T:after-tap ball ' + JSON.stringify({ info: __room.ballInfo(), roll: !!__room.roll, ball: window.__ballAt(), menu: __helper.menu.value, bubble: __helper.bubble.value, ev: window.__BEV.slice(-3) })); return 1; })()",
-        "(() => { window.__seg = 'P5'; return 1; })()",
+        "(() => { const k = __room.knockInfo(), b = __room.petBox(); const m = k.crack.r + 24; const x0 = Math.max(0, Math.floor(Math.min(k.crack.x - m, b.l - 40))), y0 = Math.max(0, Math.floor(Math.min(k.crack.y - m, b.t - 50))), x1 = Math.min(innerWidth, Math.ceil(Math.max(k.crack.x + m, b.r + 40))), y1 = Math.min(innerHeight, Math.ceil(Math.max(k.crack.y + m, b.b + 20))); window.__cc = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }; console.warn('T:mask ' + JSON.stringify({ seg: window.__seg, clip: window.__cc, info: k, pb: [b.l, b.t, b.r, b.b], cov: window.__cov(__room.knockShow), bg: '#1e6b8f' })); return 1; })()",
+        "(() => { window.__hid = []; for (const el of document.body.children) if (!el.classList.contains('knock-layer')) { window.__hid.push([el, el.style.visibility]); el.style.visibility = 'hidden'; } window.__bg = [document.documentElement.style.background, document.body.style.background]; document.documentElement.style.background = document.body.style.background = '#1e6b8f'; return 1; })()",
         {
           "frames": {
-            "name": "P5",
-            "n": 32,
-            "every": 16,
-            "dt": 0.016666666666666666,
-            "log": "(() => { const S = __room; const a = window.__BD; window.__BD = []; const e = window.__BEV; window.__BEV = []; const pb = S.petBox ? S.petBox() : null; const ba = window.__ballAt(); const bp = S.ballPlay && S.ballPlay.host ? S.ballPlay.host.ballPage() : null; return { i: (window.__bi = (window.__bi || 0) + 1), seg: window.__seg || '', pb: pb && [pb.l, pb.t, pb.r, pb.b].map(Math.round), ballXY: ba ? window.__page(ba.roll ? ba.roll[0] : ba.obj[0], 0.32, ba.roll ? ba.roll[1] : ba.obj[2]) : null, ballPage: bp && bp.map(Math.round), ev: e, rows: a }; })()",
+            "name": "P-crack",
+            "n": 1,
+            "every": 1,
+            "dt": 0,
+            "clip": "window.__cc",
             "scale": 1
           }
         },
-        "__roomPause()",
-        "__until('to-end', () => !__room.balling && !__room.roll, 2400, 10)",
-        "(() => { console.warn('T:rows ' + JSON.stringify({ seg: window.__seg || '', label: 'end', ev: window.__BEV.splice(0), rows: window.__BD.splice(0) })); window.__brec = 0; console.warn('T:after ' + JSON.stringify({ info: __room.ballInfo(), balling: __room.balling, roll: !!__room.roll, ball: window.__ballAt(), bubble: __helper.bubble.value, menu: __helper.menu.value, pet: [__room.pet.pos.x, __room.pet.pos.y, __room.pet.busy], toy: __room.layout && __room.layout.pos ? __room.layout.pos.toy || null : null, saved: (localStorage.getItem('STUDYBRIDGES_KID_ROOM_guest') || '').slice(0, 400), sb: localStorage.getItem('sb-ball') })); return 1; })()"
-      ]
-    },
-    {
-      "path": "#/",
-      "wait": 6000,
-      "time": "2026-07-10T10:00",
-      "storage": {
-        "sb.play": "1"
-      },
-      "name": "ball-other",
-      "steps": [
-        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
-        "__w(() => window.__room && __room.pet && window.__helper && window.__roomStep && __helper.ballWhy, 30000)",
-        3000,
-        "(() => {\n  const S = __room, H = __helper;\n  S.petRoam = () => (console.warn('T:roam-blocked'), false);\n  if (S.pet) S.pet.wander = () => (console.warn('T:wander-blocked'), false);\n  if (!window.__ST) { window.__ST = window.setTimeout.bind(window); window.__tscale = 1; window.setTimeout = (f, ms, ...a) => window.__ST(f, (ms || 0) * window.__tscale, ...a); }\n  if (S.__brecOn) return 0;\n  S.__brecOn = 1; window.__BD = []; window.__BEV = []; window.__brec = 0; window.__bt = 0;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  window.__q = q;\n  const V = S.camera.position.constructor;\n  window.__page = (x, y, z) => { const p = S.toPage(new V(x, y, z)); return [Math.round(p[0]), Math.round(p[1])]; };\n  // 球现在真正在哪（摆着的 = 物体的位置；滚着的 = roll）和 posOf 记的位置\n  window.__ballAt = () => { const n = S.ballNode(); if (!n) return null; const o = n.obj.position; return { obj: [q(o.x), q(o.y), q(o.z)], posOf: (() => { const p = S.posOf(n.slot); return [q(p.x), q(p.z)]; })(), roll: S.roll && S.roll.n === n ? [q(S.roll.x), q(S.roll.z)] : null }; };\n  window.__feetNow = () => { const f = S.pet.feet(); return f.feet.map((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]); };\n  const ev = (a) => window.__BEV.push([q(window.__bt), ...a]);\n  const kd = S.kickDirs.bind(S); S.kickDirs = (from, pass) => { const r = kd(from, pass); ev(['dirs', pass ? 1 : 0, from && [q(from.x), q(from.z)], r.length, r.slice(0, 5).map((d) => [q(Math.atan2(d.dx, d.dz)), q(d.free)])]); return r; };\n  const so = S.ballSpotOk.bind(S); S.ballSpotOk = (to) => { const ok = so(to); ev(['spot', [q(to.x), q(to.z)], ok ? 1 : 0, [q(S.pet.pos.x), q(S.pet.pos.y)]]); return ok; };\n  const rw = S.pet.roomWalk.bind(S.pet); S.pet.roomWalk = (route, then) => { const ok = rw(route, then); ev(['walk', route.map((p) => [q(p.x), q(p.z)]), ok ? 1 : 0]); return ok; };\n  const pk = S.petKick.bind(S); S.petKick = (dx, dz, v) => { ev(['petKick', q(Math.atan2(dx, dz)), q(v), window.__ballAt(), window.__feetNow(), q(S.pet.feet().heading)]); return pk(dx, dz, v); };\n  const ck = S.kick.bind(S); S.kick = (n, at) => { ev(['childKick', n && n.style, [q(at.x), q(at.y), q(at.z)], S.roll ? 1 : 0, window.__ballAt()]); return ck(n, at); };\n  const pb = S.playBall.bind(S); S.playBall = (o) => { const ok = pb(o); console.warn('T:ball-start ' + JSON.stringify({ ok, t: q(window.__bt), pet: [q(S.pet.pos.x), q(S.pet.pos.y)], ball: window.__ballAt() })); return ok; };\n  const LK = 'STUDYBRIDGES_KID_ROOM_guest';\n  const o = S.frame;\n  let wasRoll = null;\n  S.frame = function (t, dt) {\n    window.__bt = t;\n    const r = o.apply(this, arguments);\n    try {\n      // 球停下那一帧：记位置有没有存（助手踢的不该记，孩子踢的该记）\n      if (wasRoll && !this.roll) ev(['stop', wasRoll.byPet ? 1 : 0, window.__ballAt(), this.layout && this.layout.pos ? (this.layout.pos.toy || null) : null, (localStorage.getItem(LK) || '').slice(0, 400)]);\n      wasRoll = this.roll ? { byPet: !!this.roll.byPet } : null;\n      if (window.__brec) {\n        const b = this.ballInfo(), n = this.ballNode(), rl = this.roll, p = this.pet, f = p.feet();\n        const ba = n ? (rl && rl.n === n ? [q(rl.x), q(rl.y), q(rl.z), q(rl.vx), q(rl.vz), 1, rl.byPet ? 1 : 0] : [q(n.obj.position.x), q(n.obj.position.y), q(n.obj.position.z), 0, 0, 0, 0]) : null;\n        const po = f.pose;\n        window.__BD.push([q(t), b ? b.state : '', b ? b.t : 0, b ? b.total : 0, b ? b.kicks : 0, b && b.pass ? 1 : 0, b ? b.passes : 0, b && b.dir ? [q(b.dir.dx), q(b.dir.dz), q(b.dir.free)] : null,\n          ba, n ? (() => { const s = this.posOf(n.slot); return [q(s.x), q(s.z)]; })() : null, H.bubble.value || '',\n          [q(p.pos.x), q(p.pos.y), p.busy ? 1 : 0, p.settled ? 1 : 0, q(f.heading), q(f.v)],\n          f.feet.flatMap((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]),\n          po ? [q(po.rootZ), q(po.lean), q(po.spin), q(po.root), po.action || ''] : null, q(f.faceOff), p.gag || '', H.menu.value ? 1 : 0]);\n      }\n    } catch (e) { if (!window.__recErr) { window.__recErr = 1; console.warn('T:rec-err ' + e.message); } }\n    return r;\n  };\n  console.warn('T:bcols ' + JSON.stringify(['t', 'state', 'stateT', 'total', 'kicks', 'pass', 'passes', 'dir[dx,dz,free]', 'ball[x,y,z,vx,vz,rolling,byPet]', 'posOf[x,z]', 'bubble', 'pet[x,z,busy,settled,heading,v]', 'feet[Lx,Ly,Lz,Ld,Rx,Ry,Rz,Rd]', 'pose[rootZ,lean,spin,root,action]', 'faceOff', 'gag', 'menu']));\n  console.warn('T:scene ' + JSON.stringify({ yaw: q(S.yaw), cam: [q(Math.sin(S.yaw)), q(Math.cos(S.yaw))], petH: q(S.pet.height * S.pet.group.scale.x), blockers: S.blockers().map((b) => [q(b.x0), q(b.z0), q(b.x1), q(b.z1)]), ball: window.__ballAt(), toyStyle: S.layout && S.layout.styles ? S.layout.styles.toy : null, saved: (localStorage.getItem(LK) || '').slice(0, 400) }));\n  return 1;\n})()",
-        "window.__until = (label, pred, maxF, step) => { const c = step || 6; let n = 0; while (n < maxF && !pred()) { __roomStep(c, 1 / 60); n += c; } console.warn('T:rows ' + JSON.stringify({ seg: window.__seg || '', label, ev: window.__BEV.splice(0), rows: window.__BD.splice(0) })); console.warn('T:until ' + JSON.stringify({ label, n, ok: !!pred(), info: __room.ballInfo(), ball: window.__ballAt(), bubble: __helper.bubble.value })); return n; }; 0",
-        "window.__g = (label, expect) => { const H = __helper; const a = H.ballWhy(), b = H.ballWhy(true); const p = __room.pet; const busy = a === 'pet-busy' ? { held: H.held ? H.held.value : null, flying: !!p.flying, following: !!p.following, inside: !!p.inside, route: (p.route || []).length, fly: !!p.fly, gag: p.gag || '', knocking: !!__room.knocking, balling: !!__room.balling } : undefined; console.warn('T:gate ' + JSON.stringify({ label, expect, why: a, whyForce: b, pass: a === expect, busy })); return a; }; 0",
-        "(() => { const p = __room.pet; if (p.inside) p.comeOut(); return 1; })()",
-        "__w(() => !__room.pet.inside && (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
-        "__room.setInside(true, true)",
-        4000,
-        "(() => { const S = __room; S.petFinish(); S.testPet(1.8, 3.0); S.pet.route = []; S.pet.onArrive = null; console.warn('T:in-room ' + JSON.stringify({ inRoom: S.pet.inRoom, pos: [S.pet.pos.x, S.pet.pos.y], ball: window.__ballAt() })); return 1; })()",
-        1500,
-        "(() => { window.__tscale = 100; __helper.bubble.value = ''; return 1; })()",
-        "__w(() => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
-        500,
-        "__roomPause()",
-        "(() => { window.__seg = 'O'; window.__bi = 0; window.__BD = []; window.__BEV = []; window.__brec = 1; __helper.bubble.value = ''; const why = __helper.ballWhy(true); const ok = __helper.playBall(true); console.warn('T:play ' + JSON.stringify({ seg: 'O', ok, why, info: __room.ballInfo(), pet: [__room.pet.pos.x, __room.pet.pos.y], ball: window.__ballAt(), sb: localStorage.getItem('sb-ball') })); return ok; })()",
-        "__until('rolling', () => { const b = __room.ballInfo(); return !b || (b.kicks >= 1 && !!__room.roll); }, 1800, 2)",
-        "__roomPause()",
-        "(() => { window.__tscale = 1; return 1; })()",
-        {
-          "tap": "(() => { const S = __room, b = S.petBox(), a = window.__ballAt(), W = innerWidth, H = innerHeight; const bx = window.__page(a.roll ? a.roll[0] : a.obj[0], 0.32, a.roll ? a.roll[1] : a.obj[2]); let best = null, bd = -1; for (const [x, y] of [[W * 0.05, H * 0.55], [W * 0.95, H * 0.55], [W * 0.06, H * 0.92], [W * 0.94, H * 0.92]]) { const d = Math.min(Math.hypot(x - bx[0], y - bx[1]), Math.max(b.l - x, 0, x - b.r) + Math.max(b.t - y, 0, y - b.b)); if (d > bd) { bd = d; best = [Math.round(x), Math.round(y)]; } } console.warn('T:tap other ' + JSON.stringify({ best, bd, ball: bx, box: b, info: S.ballInfo() })); return best; })()"
-        },
-        600,
-        "(() => { window.__tscale = 100; console.warn('T:after-tap other ' + JSON.stringify({ info: __room.ballInfo(), roll: !!__room.roll, ball: window.__ballAt(), menu: __helper.menu.value, bubble: __helper.bubble.value, ev: window.__BEV.slice(-3) })); return 1; })()",
+        "(() => { for (const [el, v] of window.__hid) el.style.visibility = v; document.documentElement.style.background = window.__bg[0]; document.body.style.background = window.__bg[1]; return 1; })()",
+        "(() => { document.querySelectorAll('.knock-layer').forEach((e) => (e.style.visibility = 'hidden')); return 1; })()",
         {
           "frames": {
-            "name": "O",
-            "n": 20,
-            "every": 6,
-            "dt": 0.016666666666666666,
-            "log": "(() => { const S = __room; const a = window.__BD; window.__BD = []; const e = window.__BEV; window.__BEV = []; const pb = S.petBox ? S.petBox() : null; const ba = window.__ballAt(); const bp = S.ballPlay && S.ballPlay.host ? S.ballPlay.host.ballPage() : null; return { i: (window.__bi = (window.__bi || 0) + 1), seg: window.__seg || '', pb: pb && [pb.l, pb.t, pb.r, pb.b].map(Math.round), ballXY: ba ? window.__page(ba.roll ? ba.roll[0] : ba.obj[0], 0.32, ba.roll ? ba.roll[1] : ba.obj[2]) : null, ballPage: bp && bp.map(Math.round), ev: e, rows: a }; })()",
+            "name": "P-scene",
+            "n": 1,
+            "every": 1,
+            "dt": 0,
+            "clip": "window.__cc",
             "scale": 1
           }
         },
-        "__roomPause()",
-        "__until('to-end', () => !__room.roll, 1200, 10)",
-        "(() => { console.warn('T:rows ' + JSON.stringify({ seg: window.__seg || '', label: 'end', ev: window.__BEV.splice(0), rows: window.__BD.splice(0) })); window.__brec = 0; console.warn('T:after ' + JSON.stringify({ info: __room.ballInfo(), balling: __room.balling, roll: !!__room.roll, ball: window.__ballAt(), bubble: __helper.bubble.value, menu: __helper.menu.value, pet: [__room.pet.pos.x, __room.pet.pos.y, __room.pet.busy], toy: __room.layout && __room.layout.pos ? __room.layout.pos.toy || null : null, saved: (localStorage.getItem('STUDYBRIDGES_KID_ROOM_guest') || '').slice(0, 400), sb: localStorage.getItem('sb-ball') })); return 1; })()"
-      ]
-    },
-    {
-      "path": "#/",
-      "wait": 6000,
-      "time": "2026-07-10T10:00",
-      "storage": {
-        "sb.play": "1"
-      },
-      "name": "ball-pettap",
-      "steps": [
-        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
-        "__w(() => window.__room && __room.pet && window.__helper && window.__roomStep && __helper.ballWhy, 30000)",
-        3000,
-        "(() => {\n  const S = __room, H = __helper;\n  S.petRoam = () => (console.warn('T:roam-blocked'), false);\n  if (S.pet) S.pet.wander = () => (console.warn('T:wander-blocked'), false);\n  if (!window.__ST) { window.__ST = window.setTimeout.bind(window); window.__tscale = 1; window.setTimeout = (f, ms, ...a) => window.__ST(f, (ms || 0) * window.__tscale, ...a); }\n  if (S.__brecOn) return 0;\n  S.__brecOn = 1; window.__BD = []; window.__BEV = []; window.__brec = 0; window.__bt = 0;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  window.__q = q;\n  const V = S.camera.position.constructor;\n  window.__page = (x, y, z) => { const p = S.toPage(new V(x, y, z)); return [Math.round(p[0]), Math.round(p[1])]; };\n  // 球现在真正在哪（摆着的 = 物体的位置；滚着的 = roll）和 posOf 记的位置\n  window.__ballAt = () => { const n = S.ballNode(); if (!n) return null; const o = n.obj.position; return { obj: [q(o.x), q(o.y), q(o.z)], posOf: (() => { const p = S.posOf(n.slot); return [q(p.x), q(p.z)]; })(), roll: S.roll && S.roll.n === n ? [q(S.roll.x), q(S.roll.z)] : null }; };\n  window.__feetNow = () => { const f = S.pet.feet(); return f.feet.map((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]); };\n  const ev = (a) => window.__BEV.push([q(window.__bt), ...a]);\n  const kd = S.kickDirs.bind(S); S.kickDirs = (from, pass) => { const r = kd(from, pass); ev(['dirs', pass ? 1 : 0, from && [q(from.x), q(from.z)], r.length, r.slice(0, 5).map((d) => [q(Math.atan2(d.dx, d.dz)), q(d.free)])]); return r; };\n  const so = S.ballSpotOk.bind(S); S.ballSpotOk = (to) => { const ok = so(to); ev(['spot', [q(to.x), q(to.z)], ok ? 1 : 0, [q(S.pet.pos.x), q(S.pet.pos.y)]]); return ok; };\n  const rw = S.pet.roomWalk.bind(S.pet); S.pet.roomWalk = (route, then) => { const ok = rw(route, then); ev(['walk', route.map((p) => [q(p.x), q(p.z)]), ok ? 1 : 0]); return ok; };\n  const pk = S.petKick.bind(S); S.petKick = (dx, dz, v) => { ev(['petKick', q(Math.atan2(dx, dz)), q(v), window.__ballAt(), window.__feetNow(), q(S.pet.feet().heading)]); return pk(dx, dz, v); };\n  const ck = S.kick.bind(S); S.kick = (n, at) => { ev(['childKick', n && n.style, [q(at.x), q(at.y), q(at.z)], S.roll ? 1 : 0, window.__ballAt()]); return ck(n, at); };\n  const pb = S.playBall.bind(S); S.playBall = (o) => { const ok = pb(o); console.warn('T:ball-start ' + JSON.stringify({ ok, t: q(window.__bt), pet: [q(S.pet.pos.x), q(S.pet.pos.y)], ball: window.__ballAt() })); return ok; };\n  const LK = 'STUDYBRIDGES_KID_ROOM_guest';\n  const o = S.frame;\n  let wasRoll = null;\n  S.frame = function (t, dt) {\n    window.__bt = t;\n    const r = o.apply(this, arguments);\n    try {\n      // 球停下那一帧：记位置有没有存（助手踢的不该记，孩子踢的该记）\n      if (wasRoll && !this.roll) ev(['stop', wasRoll.byPet ? 1 : 0, window.__ballAt(), this.layout && this.layout.pos ? (this.layout.pos.toy || null) : null, (localStorage.getItem(LK) || '').slice(0, 400)]);\n      wasRoll = this.roll ? { byPet: !!this.roll.byPet } : null;\n      if (window.__brec) {\n        const b = this.ballInfo(), n = this.ballNode(), rl = this.roll, p = this.pet, f = p.feet();\n        const ba = n ? (rl && rl.n === n ? [q(rl.x), q(rl.y), q(rl.z), q(rl.vx), q(rl.vz), 1, rl.byPet ? 1 : 0] : [q(n.obj.position.x), q(n.obj.position.y), q(n.obj.position.z), 0, 0, 0, 0]) : null;\n        const po = f.pose;\n        window.__BD.push([q(t), b ? b.state : '', b ? b.t : 0, b ? b.total : 0, b ? b.kicks : 0, b && b.pass ? 1 : 0, b ? b.passes : 0, b && b.dir ? [q(b.dir.dx), q(b.dir.dz), q(b.dir.free)] : null,\n          ba, n ? (() => { const s = this.posOf(n.slot); return [q(s.x), q(s.z)]; })() : null, H.bubble.value || '',\n          [q(p.pos.x), q(p.pos.y), p.busy ? 1 : 0, p.settled ? 1 : 0, q(f.heading), q(f.v)],\n          f.feet.flatMap((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]),\n          po ? [q(po.rootZ), q(po.lean), q(po.spin), q(po.root), po.action || ''] : null, q(f.faceOff), p.gag || '', H.menu.value ? 1 : 0]);\n      }\n    } catch (e) { if (!window.__recErr) { window.__recErr = 1; console.warn('T:rec-err ' + e.message); } }\n    return r;\n  };\n  console.warn('T:bcols ' + JSON.stringify(['t', 'state', 'stateT', 'total', 'kicks', 'pass', 'passes', 'dir[dx,dz,free]', 'ball[x,y,z,vx,vz,rolling,byPet]', 'posOf[x,z]', 'bubble', 'pet[x,z,busy,settled,heading,v]', 'feet[Lx,Ly,Lz,Ld,Rx,Ry,Rz,Rd]', 'pose[rootZ,lean,spin,root,action]', 'faceOff', 'gag', 'menu']));\n  console.warn('T:scene ' + JSON.stringify({ yaw: q(S.yaw), cam: [q(Math.sin(S.yaw)), q(Math.cos(S.yaw))], petH: q(S.pet.height * S.pet.group.scale.x), blockers: S.blockers().map((b) => [q(b.x0), q(b.z0), q(b.x1), q(b.z1)]), ball: window.__ballAt(), toyStyle: S.layout && S.layout.styles ? S.layout.styles.toy : null, saved: (localStorage.getItem(LK) || '').slice(0, 400) }));\n  return 1;\n})()",
-        "window.__until = (label, pred, maxF, step) => { const c = step || 6; let n = 0; while (n < maxF && !pred()) { __roomStep(c, 1 / 60); n += c; } console.warn('T:rows ' + JSON.stringify({ seg: window.__seg || '', label, ev: window.__BEV.splice(0), rows: window.__BD.splice(0) })); console.warn('T:until ' + JSON.stringify({ label, n, ok: !!pred(), info: __room.ballInfo(), ball: window.__ballAt(), bubble: __helper.bubble.value })); return n; }; 0",
-        "window.__g = (label, expect) => { const H = __helper; const a = H.ballWhy(), b = H.ballWhy(true); const p = __room.pet; const busy = a === 'pet-busy' ? { held: H.held ? H.held.value : null, flying: !!p.flying, following: !!p.following, inside: !!p.inside, route: (p.route || []).length, fly: !!p.fly, gag: p.gag || '', knocking: !!__room.knocking, balling: !!__room.balling } : undefined; console.warn('T:gate ' + JSON.stringify({ label, expect, why: a, whyForce: b, pass: a === expect, busy })); return a; }; 0",
-        "(() => { const p = __room.pet; if (p.inside) p.comeOut(); return 1; })()",
-        "__w(() => !__room.pet.inside && (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
-        "__room.setInside(true, true)",
-        4000,
-        "(() => { const S = __room; S.petFinish(); S.testPet(1.8, 3.0); S.pet.route = []; S.pet.onArrive = null; console.warn('T:in-room ' + JSON.stringify({ inRoom: S.pet.inRoom, pos: [S.pet.pos.x, S.pet.pos.y], ball: window.__ballAt() })); return 1; })()",
-        1500,
-        "(() => { window.__tscale = 100; __helper.bubble.value = ''; return 1; })()",
-        "__w(() => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
-        500,
-        "__roomPause()",
-        "(() => { window.__seg = 'T'; window.__bi = 0; window.__BD = []; window.__BEV = []; window.__brec = 1; __helper.bubble.value = ''; const why = __helper.ballWhy(true); const ok = __helper.playBall(true); console.warn('T:play ' + JSON.stringify({ seg: 'T', ok, why, info: __room.ballInfo(), pet: [__room.pet.pos.x, __room.pet.pos.y], ball: window.__ballAt(), sb: localStorage.getItem('sb-ball') })); return ok; })()",
-        "__until('going', () => { const b = __room.ballInfo(); return !b || (b.state === 'go' && __room.pet.feet().v > 0.5); }, 600, 2)",
-        "__roomPause()",
-        "(() => { window.__tscale = 1; return 1; })()",
-        {
-          "tap": "(() => { const S = __room, b = S.petBox(); const xy = [Math.round((b.l + b.r) / 2), Math.round(b.t + (b.b - b.t) * 0.55)]; console.warn('T:tap pet ' + JSON.stringify({ xy, box: b, info: S.ballInfo() })); return xy; })()"
-        },
-        1500,
-        "(() => { window.__tscale = 100; console.warn('T:after-tap pet ' + JSON.stringify({ info: __room.ballInfo(), roll: !!__room.roll, ball: window.__ballAt(), menu: __helper.menu.value, bubble: __helper.bubble.value, ev: window.__BEV.slice(-3) })); return 1; })()",
+        "(() => { __room.pet.group.visible = false; return 1; })()",
         {
           "frames": {
-            "name": "T",
-            "n": 8,
-            "every": 6,
-            "dt": 0.016666666666666666,
-            "log": "(() => { const S = __room; const a = window.__BD; window.__BD = []; const e = window.__BEV; window.__BEV = []; const pb = S.petBox ? S.petBox() : null; const ba = window.__ballAt(); const bp = S.ballPlay && S.ballPlay.host ? S.ballPlay.host.ballPage() : null; return { i: (window.__bi = (window.__bi || 0) + 1), seg: window.__seg || '', pb: pb && [pb.l, pb.t, pb.r, pb.b].map(Math.round), ballXY: ba ? window.__page(ba.roll ? ba.roll[0] : ba.obj[0], 0.32, ba.roll ? ba.roll[1] : ba.obj[2]) : null, ballPage: bp && bp.map(Math.round), ev: e, rows: a }; })()",
+            "name": "P-nopet",
+            "n": 1,
+            "every": 1,
+            "dt": 0,
+            "clip": "window.__cc",
             "scale": 1
           }
         },
+        "(() => { __room.pet.group.visible = true; document.querySelectorAll('.knock-layer').forEach((e) => (e.style.visibility = '')); return 1; })()",
         "__roomPause()",
-        "(() => { console.warn('T:rows ' + JSON.stringify({ seg: window.__seg || '', label: 'end', ev: window.__BEV.splice(0), rows: window.__BD.splice(0) })); window.__brec = 0; console.warn('T:after ' + JSON.stringify({ info: __room.ballInfo(), balling: __room.balling, roll: !!__room.roll, ball: window.__ballAt(), bubble: __helper.bubble.value, menu: __helper.menu.value, pet: [__room.pet.pos.x, __room.pet.pos.y, __room.pet.busy], toy: __room.layout && __room.layout.pos ? __room.layout.pos.toy || null : null, saved: (localStorage.getItem('STUDYBRIDGES_KID_ROOM_guest') || '').slice(0, 400), sb: localStorage.getItem('sb-ball') })); return 1; })()",
-        "(() => { __helper.menu.value = false; return 1; })()"
+        "(() => { window.__krec = 0; window.__tscale = 1; console.warn('T:after ' + JSON.stringify({ info: __room.knockInfo(), layers: document.querySelectorAll('.knock-layer').length, stage: __room.host && __room.host.style.transform, bubble: __helper.bubble.value, sb: localStorage.getItem('sb-knock'), lt: { n: window.__lt.length, max: Math.max(0, ...window.__lt) } })); return 1; })()"
       ]
     }
   ]
