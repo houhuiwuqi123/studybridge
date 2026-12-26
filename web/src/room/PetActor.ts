@@ -101,7 +101,7 @@ export class PetActor {
   private wasWalking = false;
   private turning = false;
   private turnWait = 0;
-  private gait = { phase: 0.1, dx: 0, dz: 0, len: 0.5, k: 0, turn: 0, cx: 0, cz: 0, floor: 0 };
+  private gait = { phase: 0.1, dx: 0, dz: 0, len: 0.5, k: 0, turn: 0, cx: 0, cz: 0, floor: 0, ahead: 0 };
   private _gw = new THREE.Vector3();
   private kind: string;
   private outfitOn = false;
@@ -805,6 +805,7 @@ export class PetActor {
         this.pos.set(c.x, c.z);
       }
     } else if (this.route.length && !this.held) {
+      this.gait.ahead = 0;
       let moving = this.newWalk ? this.routeStep(dt) : this.stepTo(this.route[0], dt, 0.06);
       // 新走法：到了中间的路点接着走下一段，不在这一帧停住（停住会把速度清零）
       while (!moving && this.newWalk && this.route.length > 1) {
@@ -1010,6 +1011,8 @@ export class PetActor {
     g.dz = hz;
     g.k = this.v / SPEED;
     g.turn = diff;
+    // 脚尖先转进弯里：落下到抬起身子转 1.1 步 / R，落脚时先转一半，再补上脚尖跟着转慢的那一截
+    g.ahead = Math.sign(diff) * Math.min(0.5, (0.9 * g.len) / plan.R);
     return true;
   }
   /** 新走法沿路线走一帧：能走弧的拐角走弧，弧前按弧上速度减速、0.3 s 前头先看过去 */

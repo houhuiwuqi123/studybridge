@@ -221,15 +221,16 @@ export class KnockShow {
   private pointer(e: PointerEvent) {
     if (this.state !== 'show') return;
     const c = this.crack;
+    // 先看点没点到助手：裂纹中心在爪子上，整只助手都在裂纹那一圈里（测试敲屏幕第 1 轮：点助手全被当成点裂纹）
+    const b = this.host.petBox();
+    if (b && e.clientX >= b.l && e.clientX <= b.r && e.clientY >= b.t && e.clientY <= b.b) return;
     if (c && Math.hypot(e.clientX - c.x, e.clientY - c.y) <= c.r * 0.8) {
       // 点裂纹：这一下给裂纹，不往下传给场景
       e.stopPropagation();
       e.preventDefault();
       return this.beginFix('crack');
     }
-    const b = this.host.petBox();
-    // 点助手：交给场景（它会发 tap 事件，useHelper 调 touchPet）；点别的：收掉
-    if (b && e.clientX >= b.l && e.clientX <= b.r && e.clientY >= b.t && e.clientY <= b.b) return;
+    // 点别的：收掉（点助手上面已经交给场景：它发 tap 事件，useHelper 调 touchPet）
     this.beginFix('other');
   }
 

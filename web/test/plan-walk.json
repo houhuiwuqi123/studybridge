@@ -24,6 +24,7 @@
         "__w(() => window.__room && __room.pet && __room.pet.feet && window.__roomStep, 30000)",
         3000,
         "(() => { __room.pet.wander = () => (console.warn('T:wander-blocked'), false); console.warn('T:wander-patched ' + (typeof __room.pet.wander)); return 1; })()",
+        "(() => { const h = window.__helper; if (h && h.ballTest) Object.assign(h.ballTest, { room: 0, day: 0 }); if (h && h.tutor) h.tutor.config.antics = false; console.warn('T:ball-off ' + JSON.stringify({ ball: h && h.ballTest, antics: h && h.tutor && h.tutor.config.antics })); return 1; })()",
         "__room.setInside(true, true)",
         5000,
         "(() => { const S = __room; S.petFinish(); S.testPet(1.8, 3.0); S.pet.route = []; S.pet.onArrive = null; S.pet.testDots(true); console.warn('T:walk-start ' + JSON.stringify({ newWalk: S.pet.feet().newWalk, inRoom: S.pet.inRoom, pos: [S.pet.pos.x, S.pet.pos.y] })); return 1; })()",

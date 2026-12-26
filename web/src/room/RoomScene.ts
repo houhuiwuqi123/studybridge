@@ -999,7 +999,8 @@ export class RoomScene {
   /** 踢皮球：从点的那一边往外踢，边滚边弹，碰到墙、家具弹回来，停下的地方记下来 */
   private kick(n: Node, at: THREE.Vector3) {
     if (this.roll || this.moving) return;
-    const p = this.posOf(n.slot);
+    // 从球现在真在的地方踢（助手踢过的球不记位置，摆的位置和球不在一起）
+    const p = { x: n.obj.position.x, z: n.obj.position.z };
     let dx = p.x - at.x;
     let dz = p.z - at.z;
     let d = Math.hypot(dx, dz);
@@ -1208,6 +1209,14 @@ export class RoomScene {
     // 开发服务器：记下开门前有哪些着色器程序，开完门打 T:prog-diff 列出新编的（测试 12-25：warm 后开门还多 12 个，要找出是哪些）
     if (import.meta.env.DEV) this.progBefore = new Set(this.progNames());
     this.openTarget = t;
+    // 出屋 / 进屋：助手踢走的球回到孩子放的地方（不记位置的那种）
+    if (!this.roll) {
+      const b = this.ballNode();
+      if (b) {
+        const p = this.posOf(b.slot);
+        if (Math.hypot(b.obj.position.x - p.x, b.obj.position.z - p.z) > 0.01) this.place(b, p);
+      }
+    }
     // 助手跟着进出（可以在助手菜单里关掉）
     if (this.petFollows && this.pet) {
       if (on) this.pet.enterRoom();
@@ -1856,11 +1865,12 @@ export class RoomScene {
       get pet() {
         return self.pet;
       },
+      // 球真在哪（滚着按滚的位置，停着按物体位置；助手踢过的不记位置，posOf 还是孩子放的地方）
       ball: () => {
         const n = this.ballNode();
         if (!n) return null;
         if (this.roll?.n === n) return { x: this.roll.x, z: this.roll.z };
-        return this.posOf(n.slot);
+        return { x: n.obj.position.x, z: n.obj.position.z };
       },
       rolling: () => !!this.roll,
       kick: (dx, dz, v) => this.petKick(dx, dz, v),
@@ -1870,7 +1880,7 @@ export class RoomScene {
       ballPage: () => {
         const n = this.ballNode();
         if (!n) return null;
-        const p = this.roll?.n === n ? { x: this.roll.x, z: this.roll.z } : this.posOf(n.slot);
+        const p = this.roll?.n === n ? { x: this.roll.x, z: this.roll.z } : { x: n.obj.position.x, z: n.obj.position.z };
         return this.toPage(new THREE.Vector3(p.x, 0.32, p.z));
       },
     });
@@ -1886,7 +1896,7 @@ export class RoomScene {
   private petKick(dx: number, dz: number, v: number) {
     const n = this.ballNode();
     if (!n || this.roll || this.moving) return;
-    const p = this.posOf(n.slot);
+    const p = { x: n.obj.position.x, z: n.obj.position.z };
     if (!n.obj.userData.pivot) {
       const pivot = new THREE.Group();
       pivot.position.y = 0.32;
@@ -1910,7 +1920,7 @@ export class RoomScene {
     if (!this.roomFree(to.x, to.z, rects)) return false;
     const from = pet.where();
     if (!this.roomPath(from, to, rects)) return false;
-    const b = this.roll?.n === n ? { x: this.roll.x, z: this.roll.z } : this.posOf(n.slot);
+    const b = this.roll?.n === n ? { x: this.roll.x, z: this.roll.z } : { x: n.obj.position.x, z: n.obj.position.z };
     const sx = to.x - from.x;
     const sz = to.z - from.z;
     const L2 = sx * sx + sz * sz;
@@ -1933,7 +1943,8 @@ export class RoomScene {
       const dx = Math.cos(a);
       const dz = Math.sin(a);
       const toCam = dx * cam.x + dz * cam.z;
-      if (pass ? toCam < Math.cos(0.96) : toCam > Math.cos(1.22)) continue;
+      // 自己玩：和朝镜头的方向夹角 > 60°（测试 G1：原来 > 70° 加上要空 1.2，常一个方向都找不到）
+      if (pass ? toCam < Math.cos(0.96) : toCam > 0.5) continue;
       let free = 0;
       for (let d = 0.2; d <= 6; d += 0.2) {
         const x = from.x + dx * d;
@@ -1941,7 +1952,7 @@ export class RoomScene {
         if (Math.abs(x) > m || Math.abs(z) > m || rects.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1)) break;
         free = d;
       }
-      if (free < 1.2) continue;
+      if (free < 0.9) continue;
       const s = pass ? toCam * 2 + Math.min(free, 3) * 0.3 : Math.min(free, 4) - Math.abs(toCam) * 0.5 + Math.random() * 0.4;
       out.push({ dx, dz, free, s });
     }

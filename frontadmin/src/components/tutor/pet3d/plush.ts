@@ -31,7 +31,7 @@ export interface PetPose {
    * phase 走了几步（整数 = 一只脚刚着地）；dx / dz 世界里往哪走（单位向量，原地转身为 0）；len 一步多长（世界单位）；k 现在多快（0～1，摆幅跟着变）。
    * 着地的脚按这一步走过的距离往后挪，正好抵消身体往前，在地上不滑（设计总监 STYLE 15）
    */
-  gait?: { phase: number; dx: number; dz: number; len: number; k: number; turn?: number; cx?: number; cz?: number; floor?: number };
+  gait?: { phase: number; dx: number; dz: number; len: number; k: number; turn?: number; cx?: number; cz?: number; floor?: number; ahead?: number };
   /** 踢球那只脚往哪踢（相对身子朝前的角，弧度；孩子端书屋玩皮球） */
   kickYaw?: number;
 }
@@ -1000,7 +1000,8 @@ export class PlushPet {
       // （测试走路第 17 轮：按相对身子算、限 ±108°，弧上身子换边那一下两只脚 2 帧转 244°，着地的也跟着转）
       const fw = this._w2.setFromMatrixColumn(M, 2).setY(0);
       const bodyYaw = Math.atan2(fw.x, fw.z);
-      const goYaw = moving && sl > 1e-3 ? Math.atan2(g.dx, g.dz) : bodyYaw;
+      // 弧上落脚时脚尖先转进弯里半步（g.ahead）：钉在地上时身子还在转，落下 +、抬起 −，差得平均（测试 G 第 19 轮：落下 −12°、抬起时 −39°）
+      const goYaw = moving && sl > 1e-3 ? Math.atan2(g.dx, g.dz) + (g.ahead ?? 0) : bodyYaw;
       for (let i = 0; i < 2; i++) {
         if (!this.hasPrevM) this.footYawW[i] = bodyYaw + this.footYaw[i];
         if (!this.plant[i]) {
@@ -1421,7 +1422,8 @@ export class PlushPet {
         break;
     }
     // 转圈：跟着跳的时间转，跳起来时开始、落地时正好转完
-    if (a === 'spin') this.spin = Math.PI * 2 * THREE.MathUtils.smoothstep(at, 0.04, SPIN_DUR - 0.06);
+    // 走着不转圈（测试 G：全速走着转了一圈；小动作在走路时本来就不做）
+    if (a === 'spin' && !g) this.spin = Math.PI * 2 * THREE.MathUtils.smoothstep(at, 0.04, SPIN_DUR - 0.06);
     else this.spin = this.spin > Math.PI * 1.9 ? 0 : damp(this.spin, 0, 8, dt);
     if (this.landT < 0.5) squash *= 1 - Math.sin((this.landT / 0.5) * Math.PI) * 0.16 * Math.cos((this.landT / 0.5) * 5);
 

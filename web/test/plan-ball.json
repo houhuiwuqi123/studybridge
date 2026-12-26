@@ -1,0 +1,327 @@
+{
+  "base": "http://127.0.0.1:5190/",
+  "viewport": {
+    "width": 1180,
+    "height": 820,
+    "dpr": 2
+  },
+  "timezone": "Asia/Shanghai",
+  "shots": [
+    {
+      "path": "#/",
+      "wait": 6000,
+      "time": "2026-07-10T10:00",
+      "storage": {
+        "sb.play": "1"
+      },
+      "name": "ball-gate",
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => window.__room && __room.pet && window.__helper && window.__roomStep && __helper.ballWhy, 30000)",
+        3000,
+        "(() => {\n  const S = __room, H = __helper;\n  S.petRoam = () => (console.warn('T:roam-blocked'), false);\n  if (S.pet) S.pet.wander = () => (console.warn('T:wander-blocked'), false);\n  if (!window.__ST) { window.__ST = window.setTimeout.bind(window); window.__tscale = 1; window.setTimeout = (f, ms, ...a) => window.__ST(f, (ms || 0) * window.__tscale, ...a); }\n  if (S.__brecOn) return 0;\n  S.__brecOn = 1; window.__BD = []; window.__BEV = []; window.__brec = 0; window.__bt = 0;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  window.__q = q;\n  const V = S.camera.position.constructor;\n  window.__page = (x, y, z) => { const p = S.toPage(new V(x, y, z)); return [Math.round(p[0]), Math.round(p[1])]; };\n  // 球现在真正在哪（摆着的 = 物体的位置；滚着的 = roll）和 posOf 记的位置\n  window.__ballAt = () => { const n = S.ballNode(); if (!n) return null; const o = n.obj.position; return { obj: [q(o.x), q(o.y), q(o.z)], posOf: (() => { const p = S.posOf(n.slot); return [q(p.x), q(p.z)]; })(), roll: S.roll && S.roll.n === n ? [q(S.roll.x), q(S.roll.z)] : null }; };\n  window.__feetNow = () => { const f = S.pet.feet(); return f.feet.map((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]); };\n  const ev = (a) => window.__BEV.push([q(window.__bt), ...a]);\n  const kd = S.kickDirs.bind(S); S.kickDirs = (from, pass) => { const r = kd(from, pass); ev(['dirs', pass ? 1 : 0, from && [q(from.x), q(from.z)], r.length, r.slice(0, 5).map((d) => [q(Math.atan2(d.dx, d.dz)), q(d.free)])]); return r; };\n  const so = S.ballSpotOk.bind(S); S.ballSpotOk = (to) => { const ok = so(to); ev(['spot', [q(to.x), q(to.z)], ok ? 1 : 0, [q(S.pet.pos.x), q(S.pet.pos.y)]]); return ok; };\n  const rw = S.pet.roomWalk.bind(S.pet); S.pet.roomWalk = (route, then) => { const ok = rw(route, then); ev(['walk', route.map((p) => [q(p.x), q(p.z)]), ok ? 1 : 0]); return ok; };\n  const pk = S.petKick.bind(S); S.petKick = (dx, dz, v) => { ev(['petKick', q(Math.atan2(dx, dz)), q(v), window.__ballAt(), window.__feetNow(), q(S.pet.feet().heading)]); return pk(dx, dz, v); };\n  const ck = S.kick.bind(S); S.kick = (n, at) => { ev(['childKick', n && n.style, [q(at.x), q(at.y), q(at.z)], S.roll ? 1 : 0, window.__ballAt()]); return ck(n, at); };\n  const pb = S.playBall.bind(S); S.playBall = (o) => { const ok = pb(o); console.warn('T:ball-start ' + JSON.stringify({ ok, t: q(window.__bt), pet: [q(S.pet.pos.x), q(S.pet.pos.y)], ball: window.__ballAt() })); return ok; };\n  const LK = 'STUDYBRIDGES_KID_ROOM_guest';\n  const o = S.frame;\n  let wasRoll = null;\n  S.frame = function (t, dt) {\n    window.__bt = t;\n    const r = o.apply(this, arguments);\n    try {\n      // 球停下那一帧：记位置有没有存（助手踢的不该记，孩子踢的该记）\n      if (wasRoll && !this.roll) ev(['stop', wasRoll.byPet ? 1 : 0, window.__ballAt(), this.layout && this.layout.pos ? (this.layout.pos.toy || null) : null, (localStorage.getItem(LK) || '').slice(0, 400)]);\n      wasRoll = this.roll ? { byPet: !!this.roll.byPet } : null;\n      if (window.__brec) {\n        const b = this.ballInfo(), n = this.ballNode(), rl = this.roll, p = this.pet, f = p.feet();\n        const ba = n ? (rl && rl.n === n ? [q(rl.x), q(rl.y), q(rl.z), q(rl.vx), q(rl.vz), 1, rl.byPet ? 1 : 0] : [q(n.obj.position.x), q(n.obj.position.y), q(n.obj.position.z), 0, 0, 0, 0]) : null;\n        const po = f.pose;\n        window.__BD.push([q(t), b ? b.state : '', b ? b.t : 0, b ? b.total : 0, b ? b.kicks : 0, b && b.pass ? 1 : 0, b ? b.passes : 0, b && b.dir ? [q(b.dir.dx), q(b.dir.dz), q(b.dir.free)] : null,\n          ba, n ? (() => { const s = this.posOf(n.slot); return [q(s.x), q(s.z)]; })() : null, H.bubble.value || '',\n          [q(p.pos.x), q(p.pos.y), p.busy ? 1 : 0, p.settled ? 1 : 0, q(f.heading), q(f.v)],\n          f.feet.flatMap((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]),\n          po ? [q(po.rootZ), q(po.lean), q(po.spin), q(po.root), po.action || ''] : null, q(f.faceOff), p.gag || '', H.menu.value ? 1 : 0]);\n      }\n    } catch (e) { if (!window.__recErr) { window.__recErr = 1; console.warn('T:rec-err ' + e.message); } }\n    return r;\n  };\n  console.warn('T:bcols ' + JSON.stringify(['t', 'state', 'stateT', 'total', 'kicks', 'pass', 'passes', 'dir[dx,dz,free]', 'ball[x,y,z,vx,vz,rolling,byPet]', 'posOf[x,z]', 'bubble', 'pet[x,z,busy,settled,heading,v]', 'feet[Lx,Ly,Lz,Ld,Rx,Ry,Rz,Rd]', 'pose[rootZ,lean,spin,root,action]', 'faceOff', 'gag', 'menu']));\n  console.warn('T:scene ' + JSON.stringify({ yaw: q(S.yaw), cam: [q(Math.sin(S.yaw)), q(Math.cos(S.yaw))], petH: q(S.pet.height * S.pet.group.scale.x), blockers: S.blockers().map((b) => [q(b.x0), q(b.z0), q(b.x1), q(b.z1)]), ball: window.__ballAt(), toyStyle: S.layout && S.layout.styles ? S.layout.styles.toy : null, saved: (localStorage.getItem(LK) || '').slice(0, 400) }));\n  return 1;\n})()",
+        "window.__until = (label, pred, maxF, step) => { const c = step || 6; let n = 0; while (n < maxF && !pred()) { __roomStep(c, 1 / 60); n += c; } console.warn('T:rows ' + JSON.stringify({ seg: window.__seg || '', label, ev: window.__BEV.splice(0), rows: window.__BD.splice(0) })); console.warn('T:until ' + JSON.stringify({ label, n, ok: !!pred(), info: __room.ballInfo(), ball: window.__ballAt(), bubble: __helper.bubble.value })); return n; }; 0",
+        "window.__g = (label, expect) => { const H = __helper; const a = H.ballWhy(), b = H.ballWhy(true); const p = __room.pet; const busy = a === 'pet-busy' ? { held: H.held ? H.held.value : null, flying: !!p.flying, following: !!p.following, inside: !!p.inside, route: (p.route || []).length, fly: !!p.fly, gag: p.gag || '', knocking: !!__room.knocking, balling: !!__room.balling } : undefined; console.warn('T:gate ' + JSON.stringify({ label, expect, why: a, whyForce: b, pass: a === expect, busy })); return a; }; 0",
+        "(() => { const p = __room.pet; if (p.inside) p.comeOut(); return 1; })()",
+        "__w(() => !__room.pet.inside && (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
+        "(() => { window.__tscale = 100; __helper.bubble.value = ''; return 1; })()",
+        "__w(() => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
+        500,
+        "__w(() => { __helper.bubble.value = ''; return __helper.ballWhy(true) === 'not-room'; }, 30000)",
+        "(() => { __helper.bubble.value = ''; __g('not-room（在院子里）', 'not-room'); console.warn('T:yard-play ' + JSON.stringify({ ok: __helper.playBall(true) })); return 1; })()",
+        "__room.setInside(true, true)",
+        4000,
+        "(() => { const S = __room; S.petFinish(); S.testPet(1.8, 3.0); S.pet.route = []; S.pet.onArrive = null; window.__tscale = 100; __helper.bubble.value = ''; return 1; })()",
+        "__w(() => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })() && __helper.ballWhy(true) === '', 30000)",
+        "(() => { Object.assign(__helper.ballTest, { enter: 600, idle: 600, gap: 600, room: 2, day: 4 }); localStorage.removeItem('sb-ball'); return 1; })()",
+        "__g('just-entered（进来不到 enter 秒）', 'just-entered')",
+        "__helper.ballTest.enter = 0",
+        "__g('touched（idle 秒内点过）', 'touched')",
+        "__helper.ballTest.idle = 0",
+        "__g('全部满足（还没玩过）', '')",
+        "(() => { const ok = __helper.playBall(true); __room.stopBall(); console.warn('T:play-for-gap ' + JSON.stringify({ ok, sb: localStorage.getItem('sb-ball') })); return ok; })()",
+        "__roomPause()",
+        "__until('free', () => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 1800, 10)",
+        "__roomResume()",
+        "__g('big-gap（离上次大动作不到 gap 秒）', 'big-gap')",
+        "(() => { __helper.ballTest.gap = 2; return 1; })()",
+        2500,
+        "(() => { localStorage.setItem('sb-ball', JSON.stringify(Object.assign({ day: '', n: 0, last: 0 }, { day: new Date().toLocaleDateString('sv'), n: 1, last: Date.now() }))); return 1; })()",
+        "__g('gap（离上次玩不到 gap 秒）', 'gap')",
+        "(() => { localStorage.setItem('sb-ball', JSON.stringify(Object.assign({ day: '', n: 0, last: 0 }, { day: new Date().toLocaleDateString('sv'), n: 4, last: 0 }))); return 1; })()",
+        "__g('day-max（今天已 4 次）', 'day-max')",
+        "(() => { localStorage.setItem('sb-ball', JSON.stringify(Object.assign({ day: '', n: 0, last: 0 }, { day: new Date().toLocaleDateString('sv'), n: 1, last: 0 }))); return 1; })()",
+        "__g('全部满足（玩过 1 次）', '')",
+        "(() => { const ok = __helper.playBall(); console.warn('T:play-natural ' + JSON.stringify({ ok, info: __room.ballInfo(), sb: localStorage.getItem('sb-ball') })); __g('pet-busy（正在玩）', 'pet-busy'); console.warn('T:knock-while-ball ' + JSON.stringify({ why: __helper.knockWhy(true), ok: __helper.knock(true) })); __room.stopBall(); return ok; })()",
+        "__roomPause()",
+        "__until('free', () => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 1800, 10)",
+        "__roomResume()",
+        2500,
+        "__g('room-max（这一趟屋里已 2 次）', 'room-max')",
+        "__helper.ballTest.room = 9",
+        "(() => { localStorage.removeItem('sb.play'); __g('play-off（试玩开关关）', 'play-off'); localStorage.setItem('sb.play', '1'); __helper.menu.value = true; __g('ui（助手菜单开着）', 'ui'); __helper.menu.value = false; __helper.say('测试一句话', 8000); __g('talking（在说话）', 'talking'); __helper.bubble.value = ''; return 1; })()",
+        "(() => { const p = __room.pet; const ok = p.roomWalk([{ x: 1.8, z: 2.0 }]); __g('pet-busy（在走 ' + ok + '）', 'pet-busy'); return 1; })()",
+        "__roomPause()",
+        "__until('free', () => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 1800, 10)",
+        "__roomResume()",
+        "(() => { const S = __room; window.__lay0 = JSON.parse(JSON.stringify(S.layout)); const l = JSON.parse(JSON.stringify(S.layout)); l.styles = { ...(l.styles || {}), toy: 'teddy' }; S.setLayout(l); return 1; })()",
+        1500,
+        "(() => { __g('no-ball（玩具是泰迪熊）', 'no-ball'); console.warn('T:teddy-play ' + JSON.stringify({ ok: __helper.playBall(true), hasBall: __room.hasBall })); __room.setLayout(window.__lay0); return 1; })()",
+        1500,
+        "(() => { __g('全部满足（换回皮球）', ''); console.warn('T:gate-end ' + JSON.stringify({ hasBall: __room.hasBall, ball: window.__ballAt(), sb: localStorage.getItem('sb-ball') })); return 1; })()"
+      ]
+    },
+    {
+      "path": "#/",
+      "wait": 6000,
+      "time": "2026-07-10T10:00",
+      "storage": {
+        "sb.play": "1"
+      },
+      "name": "ball-self",
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => window.__room && __room.pet && window.__helper && window.__roomStep && __helper.ballWhy, 30000)",
+        3000,
+        "(() => {\n  const S = __room, H = __helper;\n  S.petRoam = () => (console.warn('T:roam-blocked'), false);\n  if (S.pet) S.pet.wander = () => (console.warn('T:wander-blocked'), false);\n  if (!window.__ST) { window.__ST = window.setTimeout.bind(window); window.__tscale = 1; window.setTimeout = (f, ms, ...a) => window.__ST(f, (ms || 0) * window.__tscale, ...a); }\n  if (S.__brecOn) return 0;\n  S.__brecOn = 1; window.__BD = []; window.__BEV = []; window.__brec = 0; window.__bt = 0;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  window.__q = q;\n  const V = S.camera.position.constructor;\n  window.__page = (x, y, z) => { const p = S.toPage(new V(x, y, z)); return [Math.round(p[0]), Math.round(p[1])]; };\n  // 球现在真正在哪（摆着的 = 物体的位置；滚着的 = roll）和 posOf 记的位置\n  window.__ballAt = () => { const n = S.ballNode(); if (!n) return null; const o = n.obj.position; return { obj: [q(o.x), q(o.y), q(o.z)], posOf: (() => { const p = S.posOf(n.slot); return [q(p.x), q(p.z)]; })(), roll: S.roll && S.roll.n === n ? [q(S.roll.x), q(S.roll.z)] : null }; };\n  window.__feetNow = () => { const f = S.pet.feet(); return f.feet.map((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]); };\n  const ev = (a) => window.__BEV.push([q(window.__bt), ...a]);\n  const kd = S.kickDirs.bind(S); S.kickDirs = (from, pass) => { const r = kd(from, pass); ev(['dirs', pass ? 1 : 0, from && [q(from.x), q(from.z)], r.length, r.slice(0, 5).map((d) => [q(Math.atan2(d.dx, d.dz)), q(d.free)])]); return r; };\n  const so = S.ballSpotOk.bind(S); S.ballSpotOk = (to) => { const ok = so(to); ev(['spot', [q(to.x), q(to.z)], ok ? 1 : 0, [q(S.pet.pos.x), q(S.pet.pos.y)]]); return ok; };\n  const rw = S.pet.roomWalk.bind(S.pet); S.pet.roomWalk = (route, then) => { const ok = rw(route, then); ev(['walk', route.map((p) => [q(p.x), q(p.z)]), ok ? 1 : 0]); return ok; };\n  const pk = S.petKick.bind(S); S.petKick = (dx, dz, v) => { ev(['petKick', q(Math.atan2(dx, dz)), q(v), window.__ballAt(), window.__feetNow(), q(S.pet.feet().heading)]); return pk(dx, dz, v); };\n  const ck = S.kick.bind(S); S.kick = (n, at) => { ev(['childKick', n && n.style, [q(at.x), q(at.y), q(at.z)], S.roll ? 1 : 0, window.__ballAt()]); return ck(n, at); };\n  const pb = S.playBall.bind(S); S.playBall = (o) => { const ok = pb(o); console.warn('T:ball-start ' + JSON.stringify({ ok, t: q(window.__bt), pet: [q(S.pet.pos.x), q(S.pet.pos.y)], ball: window.__ballAt() })); return ok; };\n  const LK = 'STUDYBRIDGES_KID_ROOM_guest';\n  const o = S.frame;\n  let wasRoll = null;\n  S.frame = function (t, dt) {\n    window.__bt = t;\n    const r = o.apply(this, arguments);\n    try {\n      // 球停下那一帧：记位置有没有存（助手踢的不该记，孩子踢的该记）\n      if (wasRoll && !this.roll) ev(['stop', wasRoll.byPet ? 1 : 0, window.__ballAt(), this.layout && this.layout.pos ? (this.layout.pos.toy || null) : null, (localStorage.getItem(LK) || '').slice(0, 400)]);\n      wasRoll = this.roll ? { byPet: !!this.roll.byPet } : null;\n      if (window.__brec) {\n        const b = this.ballInfo(), n = this.ballNode(), rl = this.roll, p = this.pet, f = p.feet();\n        const ba = n ? (rl && rl.n === n ? [q(rl.x), q(rl.y), q(rl.z), q(rl.vx), q(rl.vz), 1, rl.byPet ? 1 : 0] : [q(n.obj.position.x), q(n.obj.position.y), q(n.obj.position.z), 0, 0, 0, 0]) : null;\n        const po = f.pose;\n        window.__BD.push([q(t), b ? b.state : '', b ? b.t : 0, b ? b.total : 0, b ? b.kicks : 0, b && b.pass ? 1 : 0, b ? b.passes : 0, b && b.dir ? [q(b.dir.dx), q(b.dir.dz), q(b.dir.free)] : null,\n          ba, n ? (() => { const s = this.posOf(n.slot); return [q(s.x), q(s.z)]; })() : null, H.bubble.value || '',\n          [q(p.pos.x), q(p.pos.y), p.busy ? 1 : 0, p.settled ? 1 : 0, q(f.heading), q(f.v)],\n          f.feet.flatMap((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]),\n          po ? [q(po.rootZ), q(po.lean), q(po.spin), q(po.root), po.action || ''] : null, q(f.faceOff), p.gag || '', H.menu.value ? 1 : 0]);\n      }\n    } catch (e) { if (!window.__recErr) { window.__recErr = 1; console.warn('T:rec-err ' + e.message); } }\n    return r;\n  };\n  console.warn('T:bcols ' + JSON.stringify(['t', 'state', 'stateT', 'total', 'kicks', 'pass', 'passes', 'dir[dx,dz,free]', 'ball[x,y,z,vx,vz,rolling,byPet]', 'posOf[x,z]', 'bubble', 'pet[x,z,busy,settled,heading,v]', 'feet[Lx,Ly,Lz,Ld,Rx,Ry,Rz,Rd]', 'pose[rootZ,lean,spin,root,action]', 'faceOff', 'gag', 'menu']));\n  console.warn('T:scene ' + JSON.stringify({ yaw: q(S.yaw), cam: [q(Math.sin(S.yaw)), q(Math.cos(S.yaw))], petH: q(S.pet.height * S.pet.group.scale.x), blockers: S.blockers().map((b) => [q(b.x0), q(b.z0), q(b.x1), q(b.z1)]), ball: window.__ballAt(), toyStyle: S.layout && S.layout.styles ? S.layout.styles.toy : null, saved: (localStorage.getItem(LK) || '').slice(0, 400) }));\n  return 1;\n})()",
+        "window.__until = (label, pred, maxF, step) => { const c = step || 6; let n = 0; while (n < maxF && !pred()) { __roomStep(c, 1 / 60); n += c; } console.warn('T:rows ' + JSON.stringify({ seg: window.__seg || '', label, ev: window.__BEV.splice(0), rows: window.__BD.splice(0) })); console.warn('T:until ' + JSON.stringify({ label, n, ok: !!pred(), info: __room.ballInfo(), ball: window.__ballAt(), bubble: __helper.bubble.value })); return n; }; 0",
+        "window.__g = (label, expect) => { const H = __helper; const a = H.ballWhy(), b = H.ballWhy(true); const p = __room.pet; const busy = a === 'pet-busy' ? { held: H.held ? H.held.value : null, flying: !!p.flying, following: !!p.following, inside: !!p.inside, route: (p.route || []).length, fly: !!p.fly, gag: p.gag || '', knocking: !!__room.knocking, balling: !!__room.balling } : undefined; console.warn('T:gate ' + JSON.stringify({ label, expect, why: a, whyForce: b, pass: a === expect, busy })); return a; }; 0",
+        "(() => { const p = __room.pet; if (p.inside) p.comeOut(); return 1; })()",
+        "__w(() => !__room.pet.inside && (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
+        "__room.setInside(true, true)",
+        4000,
+        "(() => { const S = __room; S.petFinish(); S.testPet(1.8, 3.0); S.pet.route = []; S.pet.onArrive = null; console.warn('T:in-room ' + JSON.stringify({ inRoom: S.pet.inRoom, pos: [S.pet.pos.x, S.pet.pos.y], ball: window.__ballAt() })); return 1; })()",
+        1500,
+        "(() => { window.__tscale = 100; __helper.bubble.value = ''; return 1; })()",
+        "__w(() => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
+        500,
+        "__roomPause()",
+        "(() => { window.__seg = 'S1'; window.__bi = 0; window.__BD = []; window.__BEV = []; window.__brec = 1; __helper.bubble.value = ''; const why = __helper.ballWhy(true); const ok = __helper.playBall(true); console.warn('T:play ' + JSON.stringify({ seg: 'S1', ok, why, info: __room.ballInfo(), pet: [__room.pet.pos.x, __room.pet.pos.y], ball: window.__ballAt(), sb: localStorage.getItem('sb-ball') })); return ok; })()",
+        {
+          "frames": {
+            "name": "S1",
+            "n": 140,
+            "every": 6,
+            "dt": 0.016666666666666666,
+            "log": "(() => { const S = __room; const a = window.__BD; window.__BD = []; const e = window.__BEV; window.__BEV = []; const pb = S.petBox ? S.petBox() : null; const ba = window.__ballAt(); const bp = S.ballPlay && S.ballPlay.host ? S.ballPlay.host.ballPage() : null; return { i: (window.__bi = (window.__bi || 0) + 1), seg: window.__seg || '', pb: pb && [pb.l, pb.t, pb.r, pb.b].map(Math.round), ballXY: ba ? window.__page(ba.roll ? ba.roll[0] : ba.obj[0], 0.32, ba.roll ? ba.roll[1] : ba.obj[2]) : null, ballPage: bp && bp.map(Math.round), ev: e, rows: a }; })()",
+            "scale": 1
+          }
+        },
+        "__roomPause()",
+        "__until('to-end', () => !__room.balling && !__room.roll, 1800, 10)",
+        "(() => { console.warn('T:rows ' + JSON.stringify({ seg: window.__seg || '', label: 'end', ev: window.__BEV.splice(0), rows: window.__BD.splice(0) })); window.__brec = 0; console.warn('T:after ' + JSON.stringify({ info: __room.ballInfo(), balling: __room.balling, roll: !!__room.roll, ball: window.__ballAt(), bubble: __helper.bubble.value, menu: __helper.menu.value, pet: [__room.pet.pos.x, __room.pet.pos.y, __room.pet.busy], toy: __room.layout && __room.layout.pos ? __room.layout.pos.toy || null : null, saved: (localStorage.getItem('STUDYBRIDGES_KID_ROOM_guest') || '').slice(0, 400), sb: localStorage.getItem('sb-ball') })); return 1; })()",
+        "__until('free', () => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 1800, 10)",
+        "(() => { window.__seg = 'Z'; window.__bi = 0; window.__BD = []; window.__BEV = []; window.__brec = 1; __helper.bubble.value = ''; const why = __helper.ballWhy(true); const ok = __helper.playBall(true); console.warn('T:play ' + JSON.stringify({ seg: 'Z', ok, why, info: __room.ballInfo(), pet: [__room.pet.pos.x, __room.pet.pos.y], ball: window.__ballAt(), sb: localStorage.getItem('sb-ball') })); return ok; })()",
+        "__until('to-face', () => { const b = __room.ballInfo(); return !b || b.state === 'face' || b.state === 'ready'; }, 1800, 2)",
+        "(() => { const a = window.__ballAt(); const xy = window.__page(a.obj[0], 0.32, a.obj[2]); const b = __room.petBox(); const cx = (xy[0] + (b.l + b.r) / 2) / 2, cy = (xy[1] + (b.t + b.b) / 2) / 2; const s = 440; window.__zc = { x: Math.round(Math.max(0, Math.min(innerWidth - s, cx - s / 2))), y: Math.round(Math.max(0, Math.min(innerHeight - s, cy - s / 2))), width: s, height: s }; console.warn('T:zclip ' + JSON.stringify({ zc: window.__zc, xy, info: __room.ballInfo() })); return 1; })()",
+        {
+          "frames": {
+            "name": "Z",
+            "n": 36,
+            "every": 2,
+            "dt": 0.016666666666666666,
+            "clip": "window.__zc",
+            "log": "(() => { const S = __room; const a = window.__BD; window.__BD = []; const e = window.__BEV; window.__BEV = []; const pb = S.petBox ? S.petBox() : null; const ba = window.__ballAt(); const bp = S.ballPlay && S.ballPlay.host ? S.ballPlay.host.ballPage() : null; return { i: (window.__bi = (window.__bi || 0) + 1), seg: window.__seg || '', pb: pb && [pb.l, pb.t, pb.r, pb.b].map(Math.round), ballXY: ba ? window.__page(ba.roll ? ba.roll[0] : ba.obj[0], 0.32, ba.roll ? ba.roll[1] : ba.obj[2]) : null, ballPage: bp && bp.map(Math.round), ev: e, rows: a }; })()",
+            "scale": 2
+          }
+        },
+        "__roomPause()",
+        "__until('to-end', () => !__room.balling && !__room.roll, 2400, 10)",
+        "(() => { console.warn('T:rows ' + JSON.stringify({ seg: window.__seg || '', label: 'end', ev: window.__BEV.splice(0), rows: window.__BD.splice(0) })); window.__brec = 0; console.warn('T:after ' + JSON.stringify({ info: __room.ballInfo(), balling: __room.balling, roll: !!__room.roll, ball: window.__ballAt(), bubble: __helper.bubble.value, menu: __helper.menu.value, pet: [__room.pet.pos.x, __room.pet.pos.y, __room.pet.busy], toy: __room.layout && __room.layout.pos ? __room.layout.pos.toy || null : null, saved: (localStorage.getItem('STUDYBRIDGES_KID_ROOM_guest') || '').slice(0, 400), sb: localStorage.getItem('sb-ball') })); return 1; })()"
+      ]
+    },
+    {
+      "path": "#/",
+      "wait": 6000,
+      "time": "2026-07-10T10:00",
+      "storage": {
+        "sb.play": "1"
+      },
+      "name": "ball-pass",
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => window.__room && __room.pet && window.__helper && window.__roomStep && __helper.ballWhy, 30000)",
+        3000,
+        "(() => {\n  const S = __room, H = __helper;\n  S.petRoam = () => (console.warn('T:roam-blocked'), false);\n  if (S.pet) S.pet.wander = () => (console.warn('T:wander-blocked'), false);\n  if (!window.__ST) { window.__ST = window.setTimeout.bind(window); window.__tscale = 1; window.setTimeout = (f, ms, ...a) => window.__ST(f, (ms || 0) * window.__tscale, ...a); }\n  if (S.__brecOn) return 0;\n  S.__brecOn = 1; window.__BD = []; window.__BEV = []; window.__brec = 0; window.__bt = 0;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  window.__q = q;\n  const V = S.camera.position.constructor;\n  window.__page = (x, y, z) => { const p = S.toPage(new V(x, y, z)); return [Math.round(p[0]), Math.round(p[1])]; };\n  // 球现在真正在哪（摆着的 = 物体的位置；滚着的 = roll）和 posOf 记的位置\n  window.__ballAt = () => { const n = S.ballNode(); if (!n) return null; const o = n.obj.position; return { obj: [q(o.x), q(o.y), q(o.z)], posOf: (() => { const p = S.posOf(n.slot); return [q(p.x), q(p.z)]; })(), roll: S.roll && S.roll.n === n ? [q(S.roll.x), q(S.roll.z)] : null }; };\n  window.__feetNow = () => { const f = S.pet.feet(); return f.feet.map((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]); };\n  const ev = (a) => window.__BEV.push([q(window.__bt), ...a]);\n  const kd = S.kickDirs.bind(S); S.kickDirs = (from, pass) => { const r = kd(from, pass); ev(['dirs', pass ? 1 : 0, from && [q(from.x), q(from.z)], r.length, r.slice(0, 5).map((d) => [q(Math.atan2(d.dx, d.dz)), q(d.free)])]); return r; };\n  const so = S.ballSpotOk.bind(S); S.ballSpotOk = (to) => { const ok = so(to); ev(['spot', [q(to.x), q(to.z)], ok ? 1 : 0, [q(S.pet.pos.x), q(S.pet.pos.y)]]); return ok; };\n  const rw = S.pet.roomWalk.bind(S.pet); S.pet.roomWalk = (route, then) => { const ok = rw(route, then); ev(['walk', route.map((p) => [q(p.x), q(p.z)]), ok ? 1 : 0]); return ok; };\n  const pk = S.petKick.bind(S); S.petKick = (dx, dz, v) => { ev(['petKick', q(Math.atan2(dx, dz)), q(v), window.__ballAt(), window.__feetNow(), q(S.pet.feet().heading)]); return pk(dx, dz, v); };\n  const ck = S.kick.bind(S); S.kick = (n, at) => { ev(['childKick', n && n.style, [q(at.x), q(at.y), q(at.z)], S.roll ? 1 : 0, window.__ballAt()]); return ck(n, at); };\n  const pb = S.playBall.bind(S); S.playBall = (o) => { const ok = pb(o); console.warn('T:ball-start ' + JSON.stringify({ ok, t: q(window.__bt), pet: [q(S.pet.pos.x), q(S.pet.pos.y)], ball: window.__ballAt() })); return ok; };\n  const LK = 'STUDYBRIDGES_KID_ROOM_guest';\n  const o = S.frame;\n  let wasRoll = null;\n  S.frame = function (t, dt) {\n    window.__bt = t;\n    const r = o.apply(this, arguments);\n    try {\n      // 球停下那一帧：记位置有没有存（助手踢的不该记，孩子踢的该记）\n      if (wasRoll && !this.roll) ev(['stop', wasRoll.byPet ? 1 : 0, window.__ballAt(), this.layout && this.layout.pos ? (this.layout.pos.toy || null) : null, (localStorage.getItem(LK) || '').slice(0, 400)]);\n      wasRoll = this.roll ? { byPet: !!this.roll.byPet } : null;\n      if (window.__brec) {\n        const b = this.ballInfo(), n = this.ballNode(), rl = this.roll, p = this.pet, f = p.feet();\n        const ba = n ? (rl && rl.n === n ? [q(rl.x), q(rl.y), q(rl.z), q(rl.vx), q(rl.vz), 1, rl.byPet ? 1 : 0] : [q(n.obj.position.x), q(n.obj.position.y), q(n.obj.position.z), 0, 0, 0, 0]) : null;\n        const po = f.pose;\n        window.__BD.push([q(t), b ? b.state : '', b ? b.t : 0, b ? b.total : 0, b ? b.kicks : 0, b && b.pass ? 1 : 0, b ? b.passes : 0, b && b.dir ? [q(b.dir.dx), q(b.dir.dz), q(b.dir.free)] : null,\n          ba, n ? (() => { const s = this.posOf(n.slot); return [q(s.x), q(s.z)]; })() : null, H.bubble.value || '',\n          [q(p.pos.x), q(p.pos.y), p.busy ? 1 : 0, p.settled ? 1 : 0, q(f.heading), q(f.v)],\n          f.feet.flatMap((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]),\n          po ? [q(po.rootZ), q(po.lean), q(po.spin), q(po.root), po.action || ''] : null, q(f.faceOff), p.gag || '', H.menu.value ? 1 : 0]);\n      }\n    } catch (e) { if (!window.__recErr) { window.__recErr = 1; console.warn('T:rec-err ' + e.message); } }\n    return r;\n  };\n  console.warn('T:bcols ' + JSON.stringify(['t', 'state', 'stateT', 'total', 'kicks', 'pass', 'passes', 'dir[dx,dz,free]', 'ball[x,y,z,vx,vz,rolling,byPet]', 'posOf[x,z]', 'bubble', 'pet[x,z,busy,settled,heading,v]', 'feet[Lx,Ly,Lz,Ld,Rx,Ry,Rz,Rd]', 'pose[rootZ,lean,spin,root,action]', 'faceOff', 'gag', 'menu']));\n  console.warn('T:scene ' + JSON.stringify({ yaw: q(S.yaw), cam: [q(Math.sin(S.yaw)), q(Math.cos(S.yaw))], petH: q(S.pet.height * S.pet.group.scale.x), blockers: S.blockers().map((b) => [q(b.x0), q(b.z0), q(b.x1), q(b.z1)]), ball: window.__ballAt(), toyStyle: S.layout && S.layout.styles ? S.layout.styles.toy : null, saved: (localStorage.getItem(LK) || '').slice(0, 400) }));\n  return 1;\n})()",
+        "window.__until = (label, pred, maxF, step) => { const c = step || 6; let n = 0; while (n < maxF && !pred()) { __roomStep(c, 1 / 60); n += c; } console.warn('T:rows ' + JSON.stringify({ seg: window.__seg || '', label, ev: window.__BEV.splice(0), rows: window.__BD.splice(0) })); console.warn('T:until ' + JSON.stringify({ label, n, ok: !!pred(), info: __room.ballInfo(), ball: window.__ballAt(), bubble: __helper.bubble.value })); return n; }; 0",
+        "window.__g = (label, expect) => { const H = __helper; const a = H.ballWhy(), b = H.ballWhy(true); const p = __room.pet; const busy = a === 'pet-busy' ? { held: H.held ? H.held.value : null, flying: !!p.flying, following: !!p.following, inside: !!p.inside, route: (p.route || []).length, fly: !!p.fly, gag: p.gag || '', knocking: !!__room.knocking, balling: !!__room.balling } : undefined; console.warn('T:gate ' + JSON.stringify({ label, expect, why: a, whyForce: b, pass: a === expect, busy })); return a; }; 0",
+        "(() => { const p = __room.pet; if (p.inside) p.comeOut(); return 1; })()",
+        "__w(() => !__room.pet.inside && (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
+        "__room.setInside(true, true)",
+        4000,
+        "(() => { const S = __room; S.petFinish(); S.testPet(1.8, 3.0); S.pet.route = []; S.pet.onArrive = null; console.warn('T:in-room ' + JSON.stringify({ inRoom: S.pet.inRoom, pos: [S.pet.pos.x, S.pet.pos.y], ball: window.__ballAt() })); return 1; })()",
+        1500,
+        "(() => { window.__tscale = 100; __helper.bubble.value = ''; return 1; })()",
+        "__w(() => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
+        500,
+        "__roomPause()",
+        "(() => { window.__seg = 'P'; window.__bi = 0; window.__BD = []; window.__BEV = []; window.__brec = 1; __helper.bubble.value = ''; const why = __helper.ballWhy(true); const ok = __helper.playBall(true); console.warn('T:play ' + JSON.stringify({ seg: 'P', ok, why, info: __room.ballInfo(), pet: [__room.pet.pos.x, __room.pet.pos.y], ball: window.__ballAt(), sb: localStorage.getItem('sb-ball') })); return ok; })()",
+        "__until('first-kick-stopped', () => { const b = __room.ballInfo(); return !b || (b.kicks >= 1 && !__room.roll && b.state !== 'kick'); }, 1800, 6)",
+        "__roomPause()",
+        "(() => { window.__tscale = 1; return 1; })()",
+        {
+          "tap": "(() => { const S = __room, a = window.__ballAt(); const xy = window.__page(a.roll ? a.roll[0] : a.obj[0], 0.32, a.roll ? a.roll[1] : a.obj[2]); const bp = S.ballPlay && S.ballPlay.host ? S.ballPlay.host.ballPage() : null; console.warn('T:tap ball ' + JSON.stringify({ xy, ballPage: bp, gap: bp ? Math.round(Math.hypot(xy[0] - bp[0], xy[1] - bp[1])) : null, info: S.ballInfo(), ball: a })); return xy; })()"
+        },
+        600,
+        "(() => { window.__tscale = 100; console.warn('T:after-tap ball ' + JSON.stringify({ info: __room.ballInfo(), roll: !!__room.roll, ball: window.__ballAt(), menu: __helper.menu.value, bubble: __helper.bubble.value, ev: window.__BEV.slice(-3) })); return 1; })()",
+        "(() => { window.__seg = 'P1'; return 1; })()",
+        {
+          "frames": {
+            "name": "P1",
+            "n": 40,
+            "every": 8,
+            "dt": 0.016666666666666666,
+            "log": "(() => { const S = __room; const a = window.__BD; window.__BD = []; const e = window.__BEV; window.__BEV = []; const pb = S.petBox ? S.petBox() : null; const ba = window.__ballAt(); const bp = S.ballPlay && S.ballPlay.host ? S.ballPlay.host.ballPage() : null; return { i: (window.__bi = (window.__bi || 0) + 1), seg: window.__seg || '', pb: pb && [pb.l, pb.t, pb.r, pb.b].map(Math.round), ballXY: ba ? window.__page(ba.roll ? ba.roll[0] : ba.obj[0], 0.32, ba.roll ? ba.roll[1] : ba.obj[2]) : null, ballPage: bp && bp.map(Math.round), ev: e, rows: a }; })()",
+            "scale": 1
+          }
+        },
+        "__roomPause()",
+        "(() => { window.__seg = 'P2-4'; return 1; })()",
+        "__until('kid-2', () => { const b = __room.ballInfo(); return !__room.roll && (!b || b.state === 'waitChild' || b.state === ''); }, 1800, 10)",
+        "__roomPause()",
+        "(() => { window.__tscale = 1; return 1; })()",
+        {
+          "tap": "(() => { const S = __room, a = window.__ballAt(); const xy = window.__page(a.roll ? a.roll[0] : a.obj[0], 0.32, a.roll ? a.roll[1] : a.obj[2]); const bp = S.ballPlay && S.ballPlay.host ? S.ballPlay.host.ballPage() : null; console.warn('T:tap ball ' + JSON.stringify({ xy, ballPage: bp, gap: bp ? Math.round(Math.hypot(xy[0] - bp[0], xy[1] - bp[1])) : null, info: S.ballInfo(), ball: a })); return xy; })()"
+        },
+        600,
+        "(() => { window.__tscale = 100; console.warn('T:after-tap ball ' + JSON.stringify({ info: __room.ballInfo(), roll: !!__room.roll, ball: window.__ballAt(), menu: __helper.menu.value, bubble: __helper.bubble.value, ev: window.__BEV.slice(-3) })); return 1; })()",
+        "__until('kid-3', () => { const b = __room.ballInfo(); return !__room.roll && (!b || b.state === 'waitChild' || b.state === ''); }, 1800, 10)",
+        "__roomPause()",
+        "(() => { window.__tscale = 1; return 1; })()",
+        {
+          "tap": "(() => { const S = __room, a = window.__ballAt(); const xy = window.__page(a.roll ? a.roll[0] : a.obj[0], 0.32, a.roll ? a.roll[1] : a.obj[2]); const bp = S.ballPlay && S.ballPlay.host ? S.ballPlay.host.ballPage() : null; console.warn('T:tap ball ' + JSON.stringify({ xy, ballPage: bp, gap: bp ? Math.round(Math.hypot(xy[0] - bp[0], xy[1] - bp[1])) : null, info: S.ballInfo(), ball: a })); return xy; })()"
+        },
+        600,
+        "(() => { window.__tscale = 100; console.warn('T:after-tap ball ' + JSON.stringify({ info: __room.ballInfo(), roll: !!__room.roll, ball: window.__ballAt(), menu: __helper.menu.value, bubble: __helper.bubble.value, ev: window.__BEV.slice(-3) })); return 1; })()",
+        "__until('kid-4', () => { const b = __room.ballInfo(); return !__room.roll && (!b || b.state === 'waitChild' || b.state === ''); }, 1800, 10)",
+        "__roomPause()",
+        "(() => { window.__tscale = 1; return 1; })()",
+        {
+          "tap": "(() => { const S = __room, a = window.__ballAt(); const xy = window.__page(a.roll ? a.roll[0] : a.obj[0], 0.32, a.roll ? a.roll[1] : a.obj[2]); const bp = S.ballPlay && S.ballPlay.host ? S.ballPlay.host.ballPage() : null; console.warn('T:tap ball ' + JSON.stringify({ xy, ballPage: bp, gap: bp ? Math.round(Math.hypot(xy[0] - bp[0], xy[1] - bp[1])) : null, info: S.ballInfo(), ball: a })); return xy; })()"
+        },
+        600,
+        "(() => { window.__tscale = 100; console.warn('T:after-tap ball ' + JSON.stringify({ info: __room.ballInfo(), roll: !!__room.roll, ball: window.__ballAt(), menu: __helper.menu.value, bubble: __helper.bubble.value, ev: window.__BEV.slice(-3) })); return 1; })()",
+        "__until('kid-5', () => { const b = __room.ballInfo(); return !__room.roll && (!b || b.state === 'waitChild' || b.state === ''); }, 1800, 10)",
+        "__roomPause()",
+        "(() => { window.__tscale = 1; return 1; })()",
+        {
+          "tap": "(() => { const S = __room, a = window.__ballAt(); const xy = window.__page(a.roll ? a.roll[0] : a.obj[0], 0.32, a.roll ? a.roll[1] : a.obj[2]); const bp = S.ballPlay && S.ballPlay.host ? S.ballPlay.host.ballPage() : null; console.warn('T:tap ball ' + JSON.stringify({ xy, ballPage: bp, gap: bp ? Math.round(Math.hypot(xy[0] - bp[0], xy[1] - bp[1])) : null, info: S.ballInfo(), ball: a })); return xy; })()"
+        },
+        600,
+        "(() => { window.__tscale = 100; console.warn('T:after-tap ball ' + JSON.stringify({ info: __room.ballInfo(), roll: !!__room.roll, ball: window.__ballAt(), menu: __helper.menu.value, bubble: __helper.bubble.value, ev: window.__BEV.slice(-3) })); return 1; })()",
+        "(() => { window.__seg = 'P5'; return 1; })()",
+        {
+          "frames": {
+            "name": "P5",
+            "n": 32,
+            "every": 16,
+            "dt": 0.016666666666666666,
+            "log": "(() => { const S = __room; const a = window.__BD; window.__BD = []; const e = window.__BEV; window.__BEV = []; const pb = S.petBox ? S.petBox() : null; const ba = window.__ballAt(); const bp = S.ballPlay && S.ballPlay.host ? S.ballPlay.host.ballPage() : null; return { i: (window.__bi = (window.__bi || 0) + 1), seg: window.__seg || '', pb: pb && [pb.l, pb.t, pb.r, pb.b].map(Math.round), ballXY: ba ? window.__page(ba.roll ? ba.roll[0] : ba.obj[0], 0.32, ba.roll ? ba.roll[1] : ba.obj[2]) : null, ballPage: bp && bp.map(Math.round), ev: e, rows: a }; })()",
+            "scale": 1
+          }
+        },
+        "__roomPause()",
+        "__until('to-end', () => !__room.balling && !__room.roll, 2400, 10)",
+        "(() => { console.warn('T:rows ' + JSON.stringify({ seg: window.__seg || '', label: 'end', ev: window.__BEV.splice(0), rows: window.__BD.splice(0) })); window.__brec = 0; console.warn('T:after ' + JSON.stringify({ info: __room.ballInfo(), balling: __room.balling, roll: !!__room.roll, ball: window.__ballAt(), bubble: __helper.bubble.value, menu: __helper.menu.value, pet: [__room.pet.pos.x, __room.pet.pos.y, __room.pet.busy], toy: __room.layout && __room.layout.pos ? __room.layout.pos.toy || null : null, saved: (localStorage.getItem('STUDYBRIDGES_KID_ROOM_guest') || '').slice(0, 400), sb: localStorage.getItem('sb-ball') })); return 1; })()"
+      ]
+    },
+    {
+      "path": "#/",
+      "wait": 6000,
+      "time": "2026-07-10T10:00",
+      "storage": {
+        "sb.play": "1"
+      },
+      "name": "ball-other",
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => window.__room && __room.pet && window.__helper && window.__roomStep && __helper.ballWhy, 30000)",
+        3000,
+        "(() => {\n  const S = __room, H = __helper;\n  S.petRoam = () => (console.warn('T:roam-blocked'), false);\n  if (S.pet) S.pet.wander = () => (console.warn('T:wander-blocked'), false);\n  if (!window.__ST) { window.__ST = window.setTimeout.bind(window); window.__tscale = 1; window.setTimeout = (f, ms, ...a) => window.__ST(f, (ms || 0) * window.__tscale, ...a); }\n  if (S.__brecOn) return 0;\n  S.__brecOn = 1; window.__BD = []; window.__BEV = []; window.__brec = 0; window.__bt = 0;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  window.__q = q;\n  const V = S.camera.position.constructor;\n  window.__page = (x, y, z) => { const p = S.toPage(new V(x, y, z)); return [Math.round(p[0]), Math.round(p[1])]; };\n  // 球现在真正在哪（摆着的 = 物体的位置；滚着的 = roll）和 posOf 记的位置\n  window.__ballAt = () => { const n = S.ballNode(); if (!n) return null; const o = n.obj.position; return { obj: [q(o.x), q(o.y), q(o.z)], posOf: (() => { const p = S.posOf(n.slot); return [q(p.x), q(p.z)]; })(), roll: S.roll && S.roll.n === n ? [q(S.roll.x), q(S.roll.z)] : null }; };\n  window.__feetNow = () => { const f = S.pet.feet(); return f.feet.map((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]); };\n  const ev = (a) => window.__BEV.push([q(window.__bt), ...a]);\n  const kd = S.kickDirs.bind(S); S.kickDirs = (from, pass) => { const r = kd(from, pass); ev(['dirs', pass ? 1 : 0, from && [q(from.x), q(from.z)], r.length, r.slice(0, 5).map((d) => [q(Math.atan2(d.dx, d.dz)), q(d.free)])]); return r; };\n  const so = S.ballSpotOk.bind(S); S.ballSpotOk = (to) => { const ok = so(to); ev(['spot', [q(to.x), q(to.z)], ok ? 1 : 0, [q(S.pet.pos.x), q(S.pet.pos.y)]]); return ok; };\n  const rw = S.pet.roomWalk.bind(S.pet); S.pet.roomWalk = (route, then) => { const ok = rw(route, then); ev(['walk', route.map((p) => [q(p.x), q(p.z)]), ok ? 1 : 0]); return ok; };\n  const pk = S.petKick.bind(S); S.petKick = (dx, dz, v) => { ev(['petKick', q(Math.atan2(dx, dz)), q(v), window.__ballAt(), window.__feetNow(), q(S.pet.feet().heading)]); return pk(dx, dz, v); };\n  const ck = S.kick.bind(S); S.kick = (n, at) => { ev(['childKick', n && n.style, [q(at.x), q(at.y), q(at.z)], S.roll ? 1 : 0, window.__ballAt()]); return ck(n, at); };\n  const pb = S.playBall.bind(S); S.playBall = (o) => { const ok = pb(o); console.warn('T:ball-start ' + JSON.stringify({ ok, t: q(window.__bt), pet: [q(S.pet.pos.x), q(S.pet.pos.y)], ball: window.__ballAt() })); return ok; };\n  const LK = 'STUDYBRIDGES_KID_ROOM_guest';\n  const o = S.frame;\n  let wasRoll = null;\n  S.frame = function (t, dt) {\n    window.__bt = t;\n    const r = o.apply(this, arguments);\n    try {\n      // 球停下那一帧：记位置有没有存（助手踢的不该记，孩子踢的该记）\n      if (wasRoll && !this.roll) ev(['stop', wasRoll.byPet ? 1 : 0, window.__ballAt(), this.layout && this.layout.pos ? (this.layout.pos.toy || null) : null, (localStorage.getItem(LK) || '').slice(0, 400)]);\n      wasRoll = this.roll ? { byPet: !!this.roll.byPet } : null;\n      if (window.__brec) {\n        const b = this.ballInfo(), n = this.ballNode(), rl = this.roll, p = this.pet, f = p.feet();\n        const ba = n ? (rl && rl.n === n ? [q(rl.x), q(rl.y), q(rl.z), q(rl.vx), q(rl.vz), 1, rl.byPet ? 1 : 0] : [q(n.obj.position.x), q(n.obj.position.y), q(n.obj.position.z), 0, 0, 0, 0]) : null;\n        const po = f.pose;\n        window.__BD.push([q(t), b ? b.state : '', b ? b.t : 0, b ? b.total : 0, b ? b.kicks : 0, b && b.pass ? 1 : 0, b ? b.passes : 0, b && b.dir ? [q(b.dir.dx), q(b.dir.dz), q(b.dir.free)] : null,\n          ba, n ? (() => { const s = this.posOf(n.slot); return [q(s.x), q(s.z)]; })() : null, H.bubble.value || '',\n          [q(p.pos.x), q(p.pos.y), p.busy ? 1 : 0, p.settled ? 1 : 0, q(f.heading), q(f.v)],\n          f.feet.flatMap((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]),\n          po ? [q(po.rootZ), q(po.lean), q(po.spin), q(po.root), po.action || ''] : null, q(f.faceOff), p.gag || '', H.menu.value ? 1 : 0]);\n      }\n    } catch (e) { if (!window.__recErr) { window.__recErr = 1; console.warn('T:rec-err ' + e.message); } }\n    return r;\n  };\n  console.warn('T:bcols ' + JSON.stringify(['t', 'state', 'stateT', 'total', 'kicks', 'pass', 'passes', 'dir[dx,dz,free]', 'ball[x,y,z,vx,vz,rolling,byPet]', 'posOf[x,z]', 'bubble', 'pet[x,z,busy,settled,heading,v]', 'feet[Lx,Ly,Lz,Ld,Rx,Ry,Rz,Rd]', 'pose[rootZ,lean,spin,root,action]', 'faceOff', 'gag', 'menu']));\n  console.warn('T:scene ' + JSON.stringify({ yaw: q(S.yaw), cam: [q(Math.sin(S.yaw)), q(Math.cos(S.yaw))], petH: q(S.pet.height * S.pet.group.scale.x), blockers: S.blockers().map((b) => [q(b.x0), q(b.z0), q(b.x1), q(b.z1)]), ball: window.__ballAt(), toyStyle: S.layout && S.layout.styles ? S.layout.styles.toy : null, saved: (localStorage.getItem(LK) || '').slice(0, 400) }));\n  return 1;\n})()",
+        "window.__until = (label, pred, maxF, step) => { const c = step || 6; let n = 0; while (n < maxF && !pred()) { __roomStep(c, 1 / 60); n += c; } console.warn('T:rows ' + JSON.stringify({ seg: window.__seg || '', label, ev: window.__BEV.splice(0), rows: window.__BD.splice(0) })); console.warn('T:until ' + JSON.stringify({ label, n, ok: !!pred(), info: __room.ballInfo(), ball: window.__ballAt(), bubble: __helper.bubble.value })); return n; }; 0",
+        "window.__g = (label, expect) => { const H = __helper; const a = H.ballWhy(), b = H.ballWhy(true); const p = __room.pet; const busy = a === 'pet-busy' ? { held: H.held ? H.held.value : null, flying: !!p.flying, following: !!p.following, inside: !!p.inside, route: (p.route || []).length, fly: !!p.fly, gag: p.gag || '', knocking: !!__room.knocking, balling: !!__room.balling } : undefined; console.warn('T:gate ' + JSON.stringify({ label, expect, why: a, whyForce: b, pass: a === expect, busy })); return a; }; 0",
+        "(() => { const p = __room.pet; if (p.inside) p.comeOut(); return 1; })()",
+        "__w(() => !__room.pet.inside && (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
+        "__room.setInside(true, true)",
+        4000,
+        "(() => { const S = __room; S.petFinish(); S.testPet(1.8, 3.0); S.pet.route = []; S.pet.onArrive = null; console.warn('T:in-room ' + JSON.stringify({ inRoom: S.pet.inRoom, pos: [S.pet.pos.x, S.pet.pos.y], ball: window.__ballAt() })); return 1; })()",
+        1500,
+        "(() => { window.__tscale = 100; __helper.bubble.value = ''; return 1; })()",
+        "__w(() => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
+        500,
+        "__roomPause()",
+        "(() => { window.__seg = 'O'; window.__bi = 0; window.__BD = []; window.__BEV = []; window.__brec = 1; __helper.bubble.value = ''; const why = __helper.ballWhy(true); const ok = __helper.playBall(true); console.warn('T:play ' + JSON.stringify({ seg: 'O', ok, why, info: __room.ballInfo(), pet: [__room.pet.pos.x, __room.pet.pos.y], ball: window.__ballAt(), sb: localStorage.getItem('sb-ball') })); return ok; })()",
+        "__until('rolling', () => { const b = __room.ballInfo(); return !b || (b.kicks >= 1 && !!__room.roll); }, 1800, 2)",
+        "__roomPause()",
+        "(() => { window.__tscale = 1; return 1; })()",
+        {
+          "tap": "(() => { const S = __room, b = S.petBox(), a = window.__ballAt(), W = innerWidth, H = innerHeight; const bx = window.__page(a.roll ? a.roll[0] : a.obj[0], 0.32, a.roll ? a.roll[1] : a.obj[2]); let best = null, bd = -1; for (const [x, y] of [[W * 0.05, H * 0.55], [W * 0.95, H * 0.55], [W * 0.06, H * 0.92], [W * 0.94, H * 0.92]]) { const d = Math.min(Math.hypot(x - bx[0], y - bx[1]), Math.max(b.l - x, 0, x - b.r) + Math.max(b.t - y, 0, y - b.b)); if (d > bd) { bd = d; best = [Math.round(x), Math.round(y)]; } } console.warn('T:tap other ' + JSON.stringify({ best, bd, ball: bx, box: b, info: S.ballInfo() })); return best; })()"
+        },
+        600,
+        "(() => { window.__tscale = 100; console.warn('T:after-tap other ' + JSON.stringify({ info: __room.ballInfo(), roll: !!__room.roll, ball: window.__ballAt(), menu: __helper.menu.value, bubble: __helper.bubble.value, ev: window.__BEV.slice(-3) })); return 1; })()",
+        {
+          "frames": {
+            "name": "O",
+            "n": 20,
+            "every": 6,
+            "dt": 0.016666666666666666,
+            "log": "(() => { const S = __room; const a = window.__BD; window.__BD = []; const e = window.__BEV; window.__BEV = []; const pb = S.petBox ? S.petBox() : null; const ba = window.__ballAt(); const bp = S.ballPlay && S.ballPlay.host ? S.ballPlay.host.ballPage() : null; return { i: (window.__bi = (window.__bi || 0) + 1), seg: window.__seg || '', pb: pb && [pb.l, pb.t, pb.r, pb.b].map(Math.round), ballXY: ba ? window.__page(ba.roll ? ba.roll[0] : ba.obj[0], 0.32, ba.roll ? ba.roll[1] : ba.obj[2]) : null, ballPage: bp && bp.map(Math.round), ev: e, rows: a }; })()",
+            "scale": 1
+          }
+        },
+        "__roomPause()",
+        "__until('to-end', () => !__room.roll, 1200, 10)",
+        "(() => { console.warn('T:rows ' + JSON.stringify({ seg: window.__seg || '', label: 'end', ev: window.__BEV.splice(0), rows: window.__BD.splice(0) })); window.__brec = 0; console.warn('T:after ' + JSON.stringify({ info: __room.ballInfo(), balling: __room.balling, roll: !!__room.roll, ball: window.__ballAt(), bubble: __helper.bubble.value, menu: __helper.menu.value, pet: [__room.pet.pos.x, __room.pet.pos.y, __room.pet.busy], toy: __room.layout && __room.layout.pos ? __room.layout.pos.toy || null : null, saved: (localStorage.getItem('STUDYBRIDGES_KID_ROOM_guest') || '').slice(0, 400), sb: localStorage.getItem('sb-ball') })); return 1; })()"
+      ]
+    },
+    {
+      "path": "#/",
+      "wait": 6000,
+      "time": "2026-07-10T10:00",
+      "storage": {
+        "sb.play": "1"
+      },
+      "name": "ball-pettap",
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => window.__room && __room.pet && window.__helper && window.__roomStep && __helper.ballWhy, 30000)",
+        3000,
+        "(() => {\n  const S = __room, H = __helper;\n  S.petRoam = () => (console.warn('T:roam-blocked'), false);\n  if (S.pet) S.pet.wander = () => (console.warn('T:wander-blocked'), false);\n  if (!window.__ST) { window.__ST = window.setTimeout.bind(window); window.__tscale = 1; window.setTimeout = (f, ms, ...a) => window.__ST(f, (ms || 0) * window.__tscale, ...a); }\n  if (S.__brecOn) return 0;\n  S.__brecOn = 1; window.__BD = []; window.__BEV = []; window.__brec = 0; window.__bt = 0;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  window.__q = q;\n  const V = S.camera.position.constructor;\n  window.__page = (x, y, z) => { const p = S.toPage(new V(x, y, z)); return [Math.round(p[0]), Math.round(p[1])]; };\n  // 球现在真正在哪（摆着的 = 物体的位置；滚着的 = roll）和 posOf 记的位置\n  window.__ballAt = () => { const n = S.ballNode(); if (!n) return null; const o = n.obj.position; return { obj: [q(o.x), q(o.y), q(o.z)], posOf: (() => { const p = S.posOf(n.slot); return [q(p.x), q(p.z)]; })(), roll: S.roll && S.roll.n === n ? [q(S.roll.x), q(S.roll.z)] : null }; };\n  window.__feetNow = () => { const f = S.pet.feet(); return f.feet.map((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]); };\n  const ev = (a) => window.__BEV.push([q(window.__bt), ...a]);\n  const kd = S.kickDirs.bind(S); S.kickDirs = (from, pass) => { const r = kd(from, pass); ev(['dirs', pass ? 1 : 0, from && [q(from.x), q(from.z)], r.length, r.slice(0, 5).map((d) => [q(Math.atan2(d.dx, d.dz)), q(d.free)])]); return r; };\n  const so = S.ballSpotOk.bind(S); S.ballSpotOk = (to) => { const ok = so(to); ev(['spot', [q(to.x), q(to.z)], ok ? 1 : 0, [q(S.pet.pos.x), q(S.pet.pos.y)]]); return ok; };\n  const rw = S.pet.roomWalk.bind(S.pet); S.pet.roomWalk = (route, then) => { const ok = rw(route, then); ev(['walk', route.map((p) => [q(p.x), q(p.z)]), ok ? 1 : 0]); return ok; };\n  const pk = S.petKick.bind(S); S.petKick = (dx, dz, v) => { ev(['petKick', q(Math.atan2(dx, dz)), q(v), window.__ballAt(), window.__feetNow(), q(S.pet.feet().heading)]); return pk(dx, dz, v); };\n  const ck = S.kick.bind(S); S.kick = (n, at) => { ev(['childKick', n && n.style, [q(at.x), q(at.y), q(at.z)], S.roll ? 1 : 0, window.__ballAt()]); return ck(n, at); };\n  const pb = S.playBall.bind(S); S.playBall = (o) => { const ok = pb(o); console.warn('T:ball-start ' + JSON.stringify({ ok, t: q(window.__bt), pet: [q(S.pet.pos.x), q(S.pet.pos.y)], ball: window.__ballAt() })); return ok; };\n  const LK = 'STUDYBRIDGES_KID_ROOM_guest';\n  const o = S.frame;\n  let wasRoll = null;\n  S.frame = function (t, dt) {\n    window.__bt = t;\n    const r = o.apply(this, arguments);\n    try {\n      // 球停下那一帧：记位置有没有存（助手踢的不该记，孩子踢的该记）\n      if (wasRoll && !this.roll) ev(['stop', wasRoll.byPet ? 1 : 0, window.__ballAt(), this.layout && this.layout.pos ? (this.layout.pos.toy || null) : null, (localStorage.getItem(LK) || '').slice(0, 400)]);\n      wasRoll = this.roll ? { byPet: !!this.roll.byPet } : null;\n      if (window.__brec) {\n        const b = this.ballInfo(), n = this.ballNode(), rl = this.roll, p = this.pet, f = p.feet();\n        const ba = n ? (rl && rl.n === n ? [q(rl.x), q(rl.y), q(rl.z), q(rl.vx), q(rl.vz), 1, rl.byPet ? 1 : 0] : [q(n.obj.position.x), q(n.obj.position.y), q(n.obj.position.z), 0, 0, 0, 0]) : null;\n        const po = f.pose;\n        window.__BD.push([q(t), b ? b.state : '', b ? b.t : 0, b ? b.total : 0, b ? b.kicks : 0, b && b.pass ? 1 : 0, b ? b.passes : 0, b && b.dir ? [q(b.dir.dx), q(b.dir.dz), q(b.dir.free)] : null,\n          ba, n ? (() => { const s = this.posOf(n.slot); return [q(s.x), q(s.z)]; })() : null, H.bubble.value || '',\n          [q(p.pos.x), q(p.pos.y), p.busy ? 1 : 0, p.settled ? 1 : 0, q(f.heading), q(f.v)],\n          f.feet.flatMap((e) => [q(e.at.x), q(e.at.y), q(e.at.z), e.down ? 1 : 0]),\n          po ? [q(po.rootZ), q(po.lean), q(po.spin), q(po.root), po.action || ''] : null, q(f.faceOff), p.gag || '', H.menu.value ? 1 : 0]);\n      }\n    } catch (e) { if (!window.__recErr) { window.__recErr = 1; console.warn('T:rec-err ' + e.message); } }\n    return r;\n  };\n  console.warn('T:bcols ' + JSON.stringify(['t', 'state', 'stateT', 'total', 'kicks', 'pass', 'passes', 'dir[dx,dz,free]', 'ball[x,y,z,vx,vz,rolling,byPet]', 'posOf[x,z]', 'bubble', 'pet[x,z,busy,settled,heading,v]', 'feet[Lx,Ly,Lz,Ld,Rx,Ry,Rz,Rd]', 'pose[rootZ,lean,spin,root,action]', 'faceOff', 'gag', 'menu']));\n  console.warn('T:scene ' + JSON.stringify({ yaw: q(S.yaw), cam: [q(Math.sin(S.yaw)), q(Math.cos(S.yaw))], petH: q(S.pet.height * S.pet.group.scale.x), blockers: S.blockers().map((b) => [q(b.x0), q(b.z0), q(b.x1), q(b.z1)]), ball: window.__ballAt(), toyStyle: S.layout && S.layout.styles ? S.layout.styles.toy : null, saved: (localStorage.getItem(LK) || '').slice(0, 400) }));\n  return 1;\n})()",
+        "window.__until = (label, pred, maxF, step) => { const c = step || 6; let n = 0; while (n < maxF && !pred()) { __roomStep(c, 1 / 60); n += c; } console.warn('T:rows ' + JSON.stringify({ seg: window.__seg || '', label, ev: window.__BEV.splice(0), rows: window.__BD.splice(0) })); console.warn('T:until ' + JSON.stringify({ label, n, ok: !!pred(), info: __room.ballInfo(), ball: window.__ballAt(), bubble: __helper.bubble.value })); return n; }; 0",
+        "window.__g = (label, expect) => { const H = __helper; const a = H.ballWhy(), b = H.ballWhy(true); const p = __room.pet; const busy = a === 'pet-busy' ? { held: H.held ? H.held.value : null, flying: !!p.flying, following: !!p.following, inside: !!p.inside, route: (p.route || []).length, fly: !!p.fly, gag: p.gag || '', knocking: !!__room.knocking, balling: !!__room.balling } : undefined; console.warn('T:gate ' + JSON.stringify({ label, expect, why: a, whyForce: b, pass: a === expect, busy })); return a; }; 0",
+        "(() => { const p = __room.pet; if (p.inside) p.comeOut(); return 1; })()",
+        "__w(() => !__room.pet.inside && (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
+        "__room.setInside(true, true)",
+        4000,
+        "(() => { const S = __room; S.petFinish(); S.testPet(1.8, 3.0); S.pet.route = []; S.pet.onArrive = null; console.warn('T:in-room ' + JSON.stringify({ inRoom: S.pet.inRoom, pos: [S.pet.pos.x, S.pet.pos.y], ball: window.__ballAt() })); return 1; })()",
+        1500,
+        "(() => { window.__tscale = 100; __helper.bubble.value = ''; return 1; })()",
+        "__w(() => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
+        500,
+        "__roomPause()",
+        "(() => { window.__seg = 'T'; window.__bi = 0; window.__BD = []; window.__BEV = []; window.__brec = 1; __helper.bubble.value = ''; const why = __helper.ballWhy(true); const ok = __helper.playBall(true); console.warn('T:play ' + JSON.stringify({ seg: 'T', ok, why, info: __room.ballInfo(), pet: [__room.pet.pos.x, __room.pet.pos.y], ball: window.__ballAt(), sb: localStorage.getItem('sb-ball') })); return ok; })()",
+        "__until('going', () => { const b = __room.ballInfo(); return !b || (b.state === 'go' && __room.pet.feet().v > 0.5); }, 600, 2)",
+        "__roomPause()",
+        "(() => { window.__tscale = 1; return 1; })()",
+        {
+          "tap": "(() => { const S = __room, b = S.petBox(); const xy = [Math.round((b.l + b.r) / 2), Math.round(b.t + (b.b - b.t) * 0.55)]; console.warn('T:tap pet ' + JSON.stringify({ xy, box: b, info: S.ballInfo() })); return xy; })()"
+        },
+        1500,
+        "(() => { window.__tscale = 100; console.warn('T:after-tap pet ' + JSON.stringify({ info: __room.ballInfo(), roll: !!__room.roll, ball: window.__ballAt(), menu: __helper.menu.value, bubble: __helper.bubble.value, ev: window.__BEV.slice(-3) })); return 1; })()",
+        {
+          "frames": {
+            "name": "T",
+            "n": 8,
+            "every": 6,
+            "dt": 0.016666666666666666,
+            "log": "(() => { const S = __room; const a = window.__BD; window.__BD = []; const e = window.__BEV; window.__BEV = []; const pb = S.petBox ? S.petBox() : null; const ba = window.__ballAt(); const bp = S.ballPlay && S.ballPlay.host ? S.ballPlay.host.ballPage() : null; return { i: (window.__bi = (window.__bi || 0) + 1), seg: window.__seg || '', pb: pb && [pb.l, pb.t, pb.r, pb.b].map(Math.round), ballXY: ba ? window.__page(ba.roll ? ba.roll[0] : ba.obj[0], 0.32, ba.roll ? ba.roll[1] : ba.obj[2]) : null, ballPage: bp && bp.map(Math.round), ev: e, rows: a }; })()",
+            "scale": 1
+          }
+        },
+        "__roomPause()",
+        "(() => { console.warn('T:rows ' + JSON.stringify({ seg: window.__seg || '', label: 'end', ev: window.__BEV.splice(0), rows: window.__BD.splice(0) })); window.__brec = 0; console.warn('T:after ' + JSON.stringify({ info: __room.ballInfo(), balling: __room.balling, roll: !!__room.roll, ball: window.__ballAt(), bubble: __helper.bubble.value, menu: __helper.menu.value, pet: [__room.pet.pos.x, __room.pet.pos.y, __room.pet.busy], toy: __room.layout && __room.layout.pos ? __room.layout.pos.toy || null : null, saved: (localStorage.getItem('STUDYBRIDGES_KID_ROOM_guest') || '').slice(0, 400), sb: localStorage.getItem('sb-ball') })); return 1; })()",
+        "(() => { __helper.menu.value = false; return 1; })()"
+      ]
+    }
+  ]
+}

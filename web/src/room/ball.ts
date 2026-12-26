@@ -201,7 +201,8 @@ export class BallPlay {
       if (!pet.roomWalk([to], () => this.state === 'go' && this.begin('face', 'ball-face'))) continue;
       return;
     }
-    // 哪里都踢不了：就地歇一歇
+    // 哪里都踢不了：一脚都没踢过就不演了（不说“踢累啦”，测试 G1：没动一步就说歇一歇）；踢过就就地歇
+    if (this.kicks === 0 && !this.pass) return this.end('other');
     this.trapPlan(true);
   }
 
