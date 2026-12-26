@@ -741,7 +741,8 @@ export class RoomScene {
     this.nodes.forEach((n) => {
       const s = n.slot;
       if (s.place !== 'floor' || s.id === skip) return;
-      const p = this.posOf(s);
+      // 皮球按它真在的地方挡（助手踢过的不记位置，posOf 还是孩子放的地方：测试员皮球第 1 轮，原处留了个看不见的挡板）
+      const p = n.style === 'ball' ? { x: n.obj.position.x, z: n.obj.position.z } : this.posOf(s);
       const odd = (s.rot ?? 0) % 2 === 1;
       const hw = (odd ? s.d : s.w) / 2 + R;
       const hd = (odd ? s.w : s.d) / 2 + R;
@@ -1916,7 +1917,8 @@ export class RoomScene {
     const pet = this.pet;
     const n = this.ballNode();
     if (!pet || !n) return false;
-    const rects = this.blockers();
+    // 不算皮球自己的挡板（它往外 0.9，站的地方离球才 0.35 H：测试员皮球第 1 轮，11 个方向全站不上去）；路上不穿过球下面单独量
+    const rects = this.blockers(0.45, n.slot.id);
     if (!this.roomFree(to.x, to.z, rects)) return false;
     const from = pet.where();
     if (!this.roomPath(from, to, rects)) return false;
