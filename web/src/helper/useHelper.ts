@@ -11,6 +11,7 @@ import { CATCH_LINES, DIZZY_LINES, FACTS, FLING_LINES, FOLLOW_END_LINES, FOLLOW_
 import type { RoomScene, PetEvent } from '@/room/RoomScene';
 import type { KnockLine, Rect as KnockRect } from '@/room/knock';
 import type { BallLine } from '@/room/ball';
+import type { NapLine } from '@/room/nap';
 import { playOn } from '@/room/trial';
 
 /**
@@ -350,7 +351,7 @@ export function useHelper(getScene: () => RoomScene | null) {
     const a = actor();
     if (chat.value || menu.value || held.value || a?.following || a?.inside || document.visibilityState !== 'visible') return;
     // 敲屏幕演着的时候不插小动作、不插话（测试员读代码：一段 8 s 约 20～35% 会撞上）
-    if (artSaying() || getScene()?.knocking || getScene()?.balling) return;
+    if (artSaying() || getScene()?.knocking || getScene()?.balling || getScene()?.napping) return;
     // 走着不做、停步 1 s 内也不做（测试员屋里 G：全速走着转了一圈；设计总监：停步后 1 s 内不做小动作）
     if (!force && playOn() && a && (a.busy || a.stillFor < 1)) return;
     if (!tutor.config.antics && !force) return;
@@ -368,7 +369,7 @@ export function useHelper(getScene: () => RoomScene | null) {
     loopTimer = window.setTimeout(() => {
       now.value = new Date();
       const a = actor();
-      if (a && !menu.value && !chat.value && !held.value && !a.following && !getScene()?.knocking && !getScene()?.balling) {
+      if (a && !menu.value && !chat.value && !held.value && !a.following && !getScene()?.knocking && !getScene()?.balling && !getScene()?.napping) {
         if (mood.value === 'sleepy') {
           // 屋里犯困：回不了小屋，就打哈欠、说犯困的话（不乱跑）
           if (a.inRoom) act();
@@ -468,7 +469,7 @@ export function useHelper(getScene: () => RoomScene | null) {
     // 竖着拿、盖着“把平板横过来吧”（App.vue 同一条媒体查询）：不演（测试员敲屏幕第 2 轮：盖着还在演、“叮”照响）
     if (matchMedia('(orientation: portrait) and (pointer: coarse)').matches) return 'portrait';
     if (menu.value || chat.value || uiBusy()) return 'ui';
-    if (held.value || a.flying || a.following || a.inside || a.busy || sc.knocking || sc.balling) return 'pet-busy';
+    if (held.value || a.flying || a.following || a.inside || a.busy || sc.knocking || sc.balling || sc.napping) return 'pet-busy';
     if (bubble.value || artSaying()) return 'talking';
     if (mood.value === 'sleepy') return 'sleepy';
     if (mode.value !== 'playful') return 'not-playful';
@@ -525,6 +526,91 @@ export function useHelper(getScene: () => RoomScene | null) {
     getScene()?.stopKnock();
     getScene()?.stopBall();
   });
+
+  // ---------------------------------------------------------------- 睡懒觉（第 2 块 ③，试玩开关后面；产品第二节）
+  const NAP_KEY = 'sb-nap';
+  type NapLog = { day: string; open: string };
+  const napLog = (): NapLog => {
+    const empty = { day: '', open: '' };
+    try {
+      return { ...empty, ...(JSON.parse(localStorage.getItem(NAP_KEY) || '{}') as Partial<NapLog>) };
+    } catch {
+      return empty;
+    }
+  };
+  const dayOf = (d: Date) => d.toLocaleDateString('sv');
+  /** 测试用（__helper.napTest）：抽中的比例 */
+  const napTestCfg = { chance: 1 / 3 };
+  /**
+   * 能不能睡（第一个不满足的原因）：当天第一次打开书屋、6:30～17:00、约 1/3 的日子、不连着两天、在院子里；
+   * 减少动态也睡（只留静态睡姿和 Zzz）。force 只看助手在不在、开关、在不在院子
+   */
+  const napWhy = (force = false) => {
+    const a = actor();
+    const sc = getScene();
+    if (!a || !sc) return 'no-pet';
+    if (!playOn()) return 'play-off';
+    if (!tutor.config.antics) return 'antics-off';
+    if (a.inRoom || held.value || a.flying || a.following) return 'not-yard';
+    if (sc.napping) return 'napping';
+    if (force) return '';
+    const now = new Date();
+    const k = napLog();
+    if (k.open === dayOf(now)) return 'not-first';
+    const m = now.getHours() * 60 + now.getMinutes();
+    if (m < 6 * 60 + 30 || m >= 17 * 60) return 'time';
+    const y = new Date(now);
+    y.setDate(y.getDate() - 1);
+    if (k.day === dayOf(y)) return 'yesterday';
+    return '';
+  };
+  const NAP_LINES: Record<NapLine, () => string> = {
+    more: () => '唔……再睡一会儿……',
+    wake: () => (new Date().getHours() < 12 ? rand(['啊！我睡过头啦～早上好！', '哈——欠，谢谢你叫醒我！']) : '嘿嘿，午觉睡得好香！'),
+    self: () => '咦，你来啦？我刚醒～',
+    enter: () => '等等我！我也要进去！',
+  };
+  /** 打开书屋时调一次（Room.vue，欢迎语之前）：抽中就在院子里睡着，欢迎语换成“呼……噜……” */
+  const napOnOpen = (force = false) => {
+    const why = napWhy(force);
+    const k = napLog();
+    const today = dayOf(new Date());
+    // 当天第一次打开：记下来（抽没抽中都算打开过）
+    const first = k.open !== today;
+    if (why === '' || why === 'time' || why === 'yesterday') k.open = today;
+    const go = !why && (force || (first && Math.random() < napTestCfg.chance));
+    if (go) {
+      const ok = getScene()!.startNap({
+        reduced,
+        say: (l) => {
+          if (l === 'more') {
+            // 顶掉“呼……噜……”，1.5 s 后收起
+            say(NAP_LINES.more(), 1500);
+            return;
+          }
+          if (l === 'enter') return say(NAP_LINES.enter(), 2400);
+          // 起床那句配招手（助手招手的动作在 nap.ts 里）
+          say(NAP_LINES[l](), 3000);
+        },
+        done: () => undefined,
+      });
+      if (ok) {
+        k.day = today;
+        lastBig = Date.now();
+        // “呼……噜……”只出气泡、不读（睡着这段一直挂着）
+        bubbleSleepy = true;
+        bubble.value = '呼……噜……';
+        window.clearTimeout(bubbleTimer);
+        bubbleTimer = window.setTimeout(() => getScene()?.napping && bubble.value === '呼……噜……' && (bubble.value = ''), 65000);
+      }
+    }
+    try {
+      localStorage.setItem(NAP_KEY, JSON.stringify(k));
+    } catch {
+      /* 存不了就算了 */
+    }
+    return go;
+  };
 
   // ---------------------------------------------------------------- 自己玩皮球（第 2 块 ②，试玩开关后面；产品第三节）
   const BALL_KEY = 'sb-ball';
@@ -648,6 +734,15 @@ export function useHelper(getScene: () => RoomScene | null) {
     const a = actor();
     // 敲屏幕演着的时候点助手：算帮着修（被你发现啦～），不开菜单
     if ((e.type === 'tap' || e.type === 'poke') && getScene()?.knockTouchPet()) return;
+    // 睡懒觉：点、戳（双击）、摸都算一下，不弹菜单、不算转晕；拎起来直接醒，下面照常说被拎的话
+    if (getScene()?.napping) {
+      if (e.type === 'grab') getScene()?.napHeld();
+      else if (e.type === 'tap' || e.type === 'poke' || e.type === 'pat') {
+        menu.value = false;
+        getScene()?.napTap();
+        return;
+      }
+    }
     if (e.type === 'grab') {
       held.value = true;
       menu.value = false;
@@ -810,6 +905,9 @@ export function useHelper(getScene: () => RoomScene | null) {
     playBall,
     ballWhy,
     ballTest,
+    napOnOpen,
+    napWhy,
+    napTest: napTestCfg,
     setUiBusy,
     setKnockAvoid,
     onPet,

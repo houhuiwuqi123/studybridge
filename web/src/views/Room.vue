@@ -737,6 +737,8 @@ onMounted(async () => {
         const go = () => !disposed && !h.playBall(true) && ++tries < 30 && window.setTimeout(go, 500);
         window.setTimeout(go, 1500);
     }
+    // 睡懒觉（试玩开关后面）：当天第一次打开、在院子里，约 1/3 的日子还在睡；开发地址 ?antic=nap 直接睡
+    if (!inside.value) h.napOnOpen(import.meta.env.DEV && route.query.antic === 'nap');
     void loadDyn();
     const name = kid.child?.nickname || kid.child?.name || '';
     // 已经在屋里（从别的页面回来）就不说“点房子进屋”（测试 12-22）

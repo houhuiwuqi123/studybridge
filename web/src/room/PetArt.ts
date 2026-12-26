@@ -190,8 +190,8 @@ function topRow(img: HTMLImageElement): number | undefined {
 }
 
 const FOODS = ['🍎', '🍪', '🍓', '🍌', '🥕', '🍰'];
-const CHEER = new Set(['jump', 'play', 'wave', 'dance']);
-const SLEEP = new Set(['doze', 'yawn']);
+const CHEER = new Set(['jump', 'play', 'wave', 'dance', 'nap-stretch']);
+const SLEEP = new Set(['doze', 'yawn', 'nap', 'nap-roll', 'nap-rub']);
 
 export class PetArt {
   /** 放进 PetActor.group（跟着站的地方走，不跟着身体转） */

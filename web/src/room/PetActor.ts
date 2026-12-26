@@ -600,6 +600,68 @@ export class PetActor {
     this.zzz.visible = on && this.inside;
   }
 
+  // ---------------------------------------------------------------- 睡懒觉（nap.ts）：院子里看得见的地方坐着睡
+  private napping = false;
+  private napStatic = false;
+  private napSide = 1;
+  private zzzT = 0;
+  private zzzHide = 0;
+  get isNapping() {
+    return this.napping;
+  }
+  /** 直接坐在 p 睡着（从小屋里出来、不走过去：打开书屋那一刻它就在那儿睡） */
+  napAt(p: Point, reduced: boolean) {
+    this.following = false;
+    this.fly = null;
+    this.held = false;
+    this.liftTarget = this.lift = 0;
+    this.inside = false;
+    this.group.visible = true;
+    this.route = [];
+    this.onArrive = null;
+    this.v = 0;
+    this.pos.set(p.x, p.z);
+    this.heading = Math.PI / 4;
+    this.napping = true;
+    this.napStatic = reduced;
+    this.zzzT = 0;
+    this.zzzHide = 0;
+  }
+  napEnd() {
+    if (!this.napping) return;
+    this.napping = false;
+    // Zzz 放回小屋顶上（夜里回小屋睡用的那个）
+    this.zzz.visible = false;
+    this.zzz.material.opacity = 1;
+    this.zzz.scale.set(0.9, 0.6, 1);
+    this.zzz.position.set(PET_HOUSE.x + 0.6, GROUND + 3.0, PET_HOUSE.z + 0.4);
+  }
+  setNapSide(s: number) {
+    this.napSide = s;
+  }
+  /** Zzz 当场“噗”掉，0.5 s 后重新冒 */
+  zzzPoof() {
+    this.zzzHide = 0.5;
+    this.zzzT = 0;
+  }
+  /** Zzz 每 4 秒从头顶右上飘出一个、2.5 s 淡出（减少动态：静止的一个） */
+  private stepZzz(dt: number) {
+    if (!this.napping) return;
+    const z = this.zzz;
+    if (this.zzzHide > 0) {
+      this.zzzHide -= dt;
+      z.visible = false;
+      return;
+    }
+    this.zzzT += dt;
+    const u = this.napStatic ? 0.6 : this.zzzT % 4;
+    const h = this.headWorld();
+    z.visible = u < 2.5;
+    z.position.set(h.x + 0.45, h.y - 0.1 + u * 0.22, h.z);
+    z.scale.set(0.6, 0.4, 1);
+    z.material.opacity = this.napStatic ? 1 : u < 0.3 ? u / 0.3 : Math.max(0, 1 - (u - 0.3) / 2.2);
+  }
+
   // ---------------------------------------------------------------- 跟着进出大房子
   /** 跟孩子进屋：在院子里先走到大房子门口，进门后站到屋里门边（在小屋里就先出来） */
   enterRoom(then?: () => void) {
@@ -810,6 +872,7 @@ export class PetActor {
   update(dt: number, camera?: THREE.Camera) {
     if (camera) this.camera = camera;
     this.stepTint(dt);
+    this.stepZzz(dt);
     if (this.route.length > 0 || this.v > 0.01) this.movedAt = performance.now();
     let walking = false;
     const now = performance.now();
@@ -877,6 +940,7 @@ export class PetActor {
       ...(this.gag ? { action: this.gag } : {}),
       kickYaw: this.heading - this.faced(),
       ...(this.kickReach !== null ? { kickReach: this.kickReach } : {}),
+      napSide: this.napSide,
       walking: walking || stepTurn,
       held: this.held,
       flying: !!this.fly,

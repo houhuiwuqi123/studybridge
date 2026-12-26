@@ -7,10 +7,11 @@ import { FLOORS, HALF, HOUSES, WALLS, YARDS, type Layout, type Pos, type Theme }
 import { Ambience } from './ambience';
 import { prof } from '@/utils/frameProf';
 import { PetActor, ROOM_SPOT } from './PetActor';
-import { buildFacade, buildHouse, buildPetHouse, buildYard, GROUND } from './yard';
+import { buildFacade, buildHouse, buildPetHouse, buildYard, GROUND, PET_DOOR } from './yard';
 import { brace, vine, woodTex } from './cozy';
 import { KnockShow, type KnockOpts, type Rect as KnockRect } from './knock';
 import { BallPlay, type BallOpts } from './ball';
+import { NapShow, napTest, type NapOpts } from './nap';
 
 /**
  * 3D 书屋场景（three.js），铺满整个屏幕：左边是房子，右边是院子，院子里有学习助手的小屋。
@@ -1221,8 +1222,14 @@ export class RoomScene {
     }
     // 助手跟着进出（可以在助手菜单里关掉）
     if (this.petFollows && this.pet) {
-      if (on) this.pet.enterRoom();
-      else this.pet.leaveRoom();
+      // 还在睡：2 秒后自己醒、喊一句再跟进屋（产品：睡着不挡孩子做任何事）
+      if (on && this.napShow?.enter(() => this.openTarget === 1 && this.pet?.enterRoom())) {
+        /* 等它醒 */
+      } else if (on) this.pet.enterRoom();
+      else {
+        this.napShow?.stop();
+        this.pet.leaveRoom();
+      }
     }
     if (this.reduced || instant) {
       this.open = t;
@@ -1403,6 +1410,7 @@ export class RoomScene {
     if (this.pet) this.pet.update(dt, this.camera);
     this.knockShow?.update(dt);
     this.ballPlay?.update(dt);
+    this.napShow?.update(dt);
     if (D) m = prof.lap('pet', m);
     if (this.wobbles.length) this.stepWobbles(dt);
     if (this.roll) this.stepRoll(dt);
@@ -1846,6 +1854,40 @@ export class RoomScene {
     this.knockShow?.stop('other');
   }
   // ---------------------------------------------------------------- 自己玩皮球（第 2 块 ②，ball.ts）
+  // ---------------------------------------------------------------- 睡懒觉（第 2 块 ③，nap.ts）
+  private napShow: NapShow | null = null;
+  /** 睡着或正在醒：点它不弹菜单 */
+  get napping() {
+    return !!this.napShow?.active;
+  }
+  /** 打开书屋那一刻在院子小屋门口的垫子上坐着睡（不在屋里才睡） */
+  startNap(opts: NapOpts) {
+    const pet = this.pet;
+    if (!pet || pet.inRoom || this.inside || this.openTarget !== 0) return false;
+    const self = this;
+    this.napShow ??= new NapShow({
+      get pet() {
+        return self.pet;
+      },
+    });
+    // 门口往院子这边一点（小屋门口的小垫子），看得见、不在小屋里
+    return this.napShow.start({ x: PET_DOOR.x, z: PET_DOOR.z + 0.5 }, opts);
+  }
+  /** 点 / 戳 / 摸它：算一下；睡着或正在醒返回 true（不弹菜单） */
+  napTap() {
+    return !!this.napShow?.tap();
+  }
+  napHeld() {
+    this.napShow?.held();
+  }
+  napInfo() {
+    return this.napShow?.info() ?? null;
+  }
+  /** 测试用：缩短 8 s 重来 / 60 s 自己醒 / 进屋 2 s */
+  get napTest() {
+    return napTest;
+  }
+
   private ballPlay: BallPlay | null = null;
   get balling() {
     return !!this.ballPlay?.active;
@@ -2442,6 +2484,7 @@ export class RoomScene {
   dispose() {
     this.knockShow?.dispose();
     this.ballPlay?.dispose();
+    this.napShow?.dispose();
     this.gone = true;
     clearTimeout(this.warmTimer);
     cancelAnimationFrame(this.raf);

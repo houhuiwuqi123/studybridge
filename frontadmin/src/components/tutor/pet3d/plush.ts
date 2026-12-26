@@ -36,6 +36,8 @@ export interface PetPose {
   kickYaw?: number;
   /** 踢球那只脚最远往前伸多少（inner 单位，按球在哪量；默认 0.85） */
   kickReach?: number;
+  /** 睡懒觉往哪边歪（1 / −1；翻身时是翻过去的那一边） */
+  napSide?: number;
 }
 
 interface Spec {
@@ -801,6 +803,8 @@ export class PlushPet {
   private kickNow = 0;
   private kickUpNow = 0;
   private kickYaw = 0;
+  /** 坐着：两只脚往前伸了多少 */
+  private sitNow = 0;
   /** 脚尖在世界里的朝向（新走法） */
   private footYawW = [0, 0];
   private footHome: THREE.Vector3[] | null = null;
@@ -1064,8 +1068,9 @@ export class PlushPet {
       const h = this.footHome[i];
       f.rotation.y = this.footYaw[i];
       // 踢球：右脚顺着要踢的方向挪（站着才有）
+      // 坐着：两只脚都往身子前面伸（身子朝前是 +z）
       const kx = i === 1 && !g ? Math.sin(this.kickYaw) * this.kickNow : 0;
-      const kz = i === 1 && !g ? Math.cos(this.kickYaw) * this.kickNow : 0;
+      const kz = (i === 1 && !g ? Math.cos(this.kickYaw) * this.kickNow : 0) + (!g ? this.sitNow : 0);
       if (i === 1 && !g) f.position.y += this.kickUpNow * 0.3;
       if (!g && this.footOff[i].lengthSq() < 1e-6 && !this.footLift[i]) {
         f.position.x = h.x + kx;
@@ -1164,6 +1169,8 @@ export class PlushPet {
     /** 踢球：右脚顺着 kickYaw 往前（+）/ 往后（−）挪多少、抬多高（inner 单位） */
     let kick = 0;
     let kickUp = 0;
+    /** 坐在地上：两只脚往前伸多少（inner 单位） */
+    let sit = 0;
     let squash = 1 + breathe * 0.012;
     let eyeOpen = 1;
     let mouth = 0;
@@ -1300,6 +1307,65 @@ export class PlushPet {
         armRx = -1.5;
         headX -= 0.15;
         break;
+      // 睡懒觉（孩子端书屋院子，设计总监 helper-look 3.1）：坐在地上往一边歪睡 → 被点翻个身 → 伸懒腰 → 揉眼睛 → 站起来
+      case 'nap':
+      case 'nap-roll': {
+        const side = p.napSide ?? 1;
+        // 翻身：耳朵抖一下（0～0.2）、眯开眼看一眼（0.2～0.5）又闭上，再从另一边歪过来（0.5～1.2）
+        let sd = side;
+        if (a === 'nap-roll') {
+          ear += at < 0.2 ? Math.sin(at * 60) * 0.25 : 0;
+          eyeOpen = at > 0.2 && at < 0.5 ? 0.4 : 0;
+          sd = at < 0.5 ? -side : -side + 2 * side * THREE.MathUtils.smoothstep(at, 0.5, 1.2);
+        } else eyeOpen = 0;
+        sit = 0.32;
+        rootY = -0.3;
+        headZ += 0.26 * sd;
+        headX += 0.17;
+        rootZ = 0.07 * sd;
+        armLz = 0.45;
+        armRz = -0.45;
+        armLx = armRx = -0.8;
+        // 呼吸比醒着慢一倍：4 s 一次、±0.02；整只缩一点
+        squash = 0.96 + Math.sin((t * Math.PI * 2) / 4) * 0.02;
+        tail = 0;
+        break;
+      }
+      case 'nap-stretch': {
+        // 坐直、两手举过头顶伸直、拉长 1.06、大哈欠、眼睛闭紧
+        const u = THREE.MathUtils.smoothstep(at, 0, 0.4) * (1 - THREE.MathUtils.smoothstep(at, 1.0, 1.2));
+        sit = 0.32;
+        rootY = -0.3 + 0.12 * u;
+        armLz = 0.45 + 2.35 * u;
+        armRz = -armLz;
+        squash = 0.96 + 0.1 * u;
+        mouth = 1.3 * u;
+        eyeOpen = 0;
+        headX -= 0.12 * u;
+        break;
+      }
+      case 'nap-rub':
+        // 一只手揉眼睛两下，另一只手撑地；头左右轻晃
+        sit = 0.32;
+        rootY = -0.24;
+        armRz = -2.1 + Math.sin(at * 16) * 0.18;
+        armRx = -1.3;
+        armLz = 0.75;
+        armLx = 0.3;
+        headZ += Math.sin(at * 8) * 0.08;
+        eyeOpen = 0.35;
+        break;
+      case 'nap-up': {
+        // 手撑地屁股抬起（0～0.25）、小跳一下站直（0.25～0.5）、落地压扁 0.95 回弹
+        const u = THREE.MathUtils.smoothstep(at, 0, 0.25);
+        sit = 0.32 * (1 - u);
+        rootY = -0.24 * (1 - u) + (at > 0.25 && at < 0.5 ? Math.sin(((at - 0.25) / 0.25) * Math.PI) * 0.18 : 0);
+        armLz = 0.75 * (1 - u) + 0.35;
+        armRz = -armLz;
+        if (at >= 0.5) squash = 0.95 + (at - 0.5) * 0.5;
+        eyeOpen = 0.6 + 0.4 * u;
+        break;
+      }
       case 'doze':
         eyeOpen = 0;
         headX += 0.3;
@@ -1478,6 +1544,7 @@ export class PlushPet {
     this.kickNow = a === 'ball-kick' ? kick : damp(this.kickNow, kick, 18, dt);
     this.kickUpNow = damp(this.kickUpNow, kickUp, 25, dt);
     this.kickYaw = p.kickYaw ?? 0;
+    this.sitNow = damp(this.sitNow, sit, 10, dt);
     this.flipG.rotation.z = p.flying ? t * 11 : damp(this.flipG.rotation.z % (Math.PI * 2), 0, 14, dt);
     this.bodyG.position.y = c.rootY;
     this.bodyG.rotation.z = c.rootZ;
