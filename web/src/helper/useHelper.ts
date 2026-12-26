@@ -465,6 +465,8 @@ export function useHelper(getScene: () => RoomScene | null) {
     if (!tutor.config.antics) return 'antics-off';
     if (reduced) return 'reduced';
     if (document.visibilityState !== 'visible') return 'hidden';
+    // 竖着拿、盖着“把平板横过来吧”（App.vue 同一条媒体查询）：不演（测试员敲屏幕第 2 轮：盖着还在演、“叮”照响）
+    if (matchMedia('(orientation: portrait) and (pointer: coarse)').matches) return 'portrait';
     if (menu.value || chat.value || uiBusy()) return 'ui';
     if (held.value || a.flying || a.following || a.inside || a.busy || sc.knocking || sc.balling) return 'pet-busy';
     if (bubble.value || artSaying()) return 'talking';

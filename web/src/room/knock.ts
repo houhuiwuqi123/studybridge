@@ -448,9 +448,10 @@ export class KnockShow {
     const fan0 = away - fan / 2;
 
     const fog = document.createElementNS(SVG, 'circle');
-    fog.setAttribute('cx', (Math.cos(away) * r * 0.3).toFixed(1));
-    fog.setAttribute('cy', (Math.sin(away) * r * 0.3).toFixed(1));
-    fog.setAttribute('r', String(r * 0.7));
+    // 雾往扇形那边挪：盖在头上的那部分不透明度 ≤ 0.03（设计总监第 2 轮）
+    fog.setAttribute('cx', (Math.cos(away) * r * 0.45).toFixed(1));
+    fog.setAttribute('cy', (Math.sin(away) * r * 0.45).toFixed(1));
+    fog.setAttribute('r', String(r * 0.55));
     fog.setAttribute('fill', `url(#${id}f)`);
     svg.appendChild(fog);
     const groups: Group[] = [0, 1, 2].map(() => {
@@ -550,7 +551,10 @@ export class KnockShow {
     const rays: { a: number; pts: [number, number][]; L: number }[] = [];
     for (const a of angs) {
       const L = r * rnd(0.5, 1.0);
-      const pts = bent([Math.cos(a) * 7, Math.sin(a) * 7], a, L, 2 + Math.floor(Math.random() * 2));
+      // 从敲击点外沿起头；起头就在头区里的不画（头轮廓外扩 6 px 以内一根线都不进）
+      const p0: [number, number] = [Math.cos(a) * 9, Math.sin(a) * 9];
+      if (inHead(p0)) continue;
+      const pts = bent(p0, a, L, 2 + Math.floor(Math.random() * 2));
       const len = Math.hypot(pts[pts.length - 1][0], pts[pts.length - 1][1]);
       if (len < r * 0.3) continue;
       rays.push({ a, pts, L: len });
@@ -592,13 +596,14 @@ export class KnockShow {
       el.setAttribute('opacity', '0');
       rings.push(el);
     }
-    // 中心磨砂敲击点 + 4～6 条很短的碎纹
+    // 中心磨砂敲击点 + 4～6 条很短的碎纹；挨着头时点缩到半径 8、靠头那半边不画碎纹（设计总监第 2 轮）
     const dot = document.createElementNS(SVG, 'g');
-    const dr = rnd(10, 14);
+    const nearHead = !!head && Math.max(head.l, Math.min(0, head.r)) ** 2 + Math.max(head.t, Math.min(0, head.b)) ** 2 < 30 * 30;
+    const dr = nearHead ? 8 : rnd(10, 14);
     let micro = '';
     const nm = 4 + Math.floor(Math.random() * 3);
     for (let i = 0; i < nm; i++) {
-      const a = Math.random() * Math.PI * 2;
+      const a = head ? away + rnd(-0.5, 0.5) * Math.PI : Math.random() * Math.PI * 2;
       const r0 = rnd(2, dr * 0.5);
       const r1 = dr + rnd(1, 5);
       const p: [number, number] = [Math.cos(a) * r1, Math.sin(a) * r1];

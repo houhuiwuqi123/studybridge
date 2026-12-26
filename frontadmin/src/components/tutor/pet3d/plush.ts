@@ -1313,15 +1313,15 @@ export class PlushPet {
         };
         const push = Math.max(tap(0), tap(0.35));
         lean = 0.12 + push * 0.05;
-        // 手往身子外侧伸、肩那么高（离头边 ≥ 0.6 个头宽，裂纹不划过脸：设计总监敲屏幕第 1 轮）
-        armRz = -1.15;
+        // 手往身子外侧伸、肩那么高、胳膊平伸（离头边 ≥ 0.25 个头宽：设计总监敲屏幕第 2 轮，STYLE 15.4）
+        armRz = -1.5;
         armRx = -1.6 - push * 0.3;
         headZ += 0.12;
         break;
       }
       case 'knock-hit': {
         // 往后收 0.25 s 蓄力，往前 80 ms（0.33 碰到、出裂纹），被弹回来小跳一下：眼睛睁圆、嘴成小圆
-        armRz = -1.15;
+        armRz = -1.5;
         if (at < 0.25) {
           armRx = -1.6 + (at / 0.25) * 0.5;
           lean = 0.12 - at * 0.3;
@@ -1356,11 +1356,11 @@ export class PlushPet {
         if (at < 0.3) {
           mouth = Math.sin((at / 0.3) * Math.PI) * 0.9;
           headX -= 0.05;
-          armRz = -1.1;
+          armRz = -1.45;
           armRx = -1.4;
         } else {
           const w = ((at - 0.3) / 0.35) * Math.PI * 2;
-          armRz = -1.15 + Math.cos(w) * 0.2;
+          armRz = -1.45 + Math.cos(w) * 0.12;
           armRx = -1.6 + Math.sin(w) * 0.2;
         }
         break;
