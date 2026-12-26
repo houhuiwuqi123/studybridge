@@ -344,7 +344,11 @@ const REMAIN = 0.5;
 const LIFT_UP = 4;
 /** 停下并脚：每只脚收回用多久、第二只晚多久 */
 const SETTLE_DUR = 0.22;
-const SETTLE_GAP = 0.24; // 等先迈的那只落地再抬（第 6 轮：0.16 时两脚同时离地 4 帧）
+const SETTLE_GAP = 0.24;
+// 并脚：离原位多远才迈（inner 单位，1 约 0.24 H）。远的那只 ≥ 0.12（约 0.03 H），另一只 ≥ 0.25（约 0.06 H）；
+// 差得少就留在原地不动（测试走路第 14 轮 A 段：转身落在离站姿差 0.04 H 处，又补了 2 步）
+const SETTLE_MIN1 = 0.12;
+const SETTLE_MIN2 = 0.25; // 等先迈的那只落地再抬（第 6 轮：0.16 时两脚同时离地 4 帧）
 const SWING_TO = 1.95;
 
 export class PlushPet {
@@ -974,7 +978,14 @@ export class PlushPet {
         this.settleFirst = this.settleFrom[0].lengthSq() >= this.settleFrom[1].lengthSq() ? 0 : 1;
       }
       this.hasPrevM = false;
-      this.settleT += dt;
+      // 有只脚还在空中（转身最后一步正落着）就先等它落地再开始并脚，不两脚同时离地（测试走路第 14 轮 C 段 0.13 s）
+      let waiting = false;
+      for (let i = 0; i < 2; i++) {
+        const d = this.settleFrom[i].length();
+        const steps = i === this.settleFirst ? d >= SETTLE_MIN1 : d >= SETTLE_MIN2;
+        if (!steps && this.footLift[i] > 0.002) waiting = true;
+      }
+      if (!waiting) this.settleT += dt;
       for (let i = 0; i < 2; i++) {
         this.plant[i] = this.swing[i] = false;
         const from = this.settleFrom[i];
@@ -986,9 +997,9 @@ export class PlushPet {
         if (d < 1e-4) {
           o.set(0, 0, 0);
           this.footLift[i] = 0;
-        } else if (d < 0.03 || (!first && d < 0.12)) {
+        } else if (first ? d < SETTLE_MIN1 : d < SETTLE_MIN2) {
           if (this.footLift[i] > 0.002) {
-            const k = 1 - Math.exp(-25 * dt);
+            const k = 1 - Math.exp(-40 * dt);
             o.multiplyScalar(d < 0.03 ? 1 - k : 1);
             this.footLift[i] *= 1 - k;
           } else this.footLift[i] = 0;
