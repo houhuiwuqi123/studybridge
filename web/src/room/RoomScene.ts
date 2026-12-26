@@ -10,6 +10,7 @@ import { PetActor, ROOM_SPOT } from './PetActor';
 import { buildFacade, buildHouse, buildPetHouse, buildYard, GROUND } from './yard';
 import { brace, vine, woodTex } from './cozy';
 import { KnockShow, type KnockOpts, type Rect as KnockRect } from './knock';
+import { BallPlay, type BallOpts } from './ball';
 
 /**
  * 3D 书屋场景（three.js），铺满整个屏幕：左边是房子，右边是院子，院子里有学习助手的小屋。
@@ -131,7 +132,8 @@ export class RoomScene {
   /** 能不能换款式、挪家具（右上角的锁；默认锁着，免得随便一碰就弹出款式框） */
   private editable = false;
   /** 被踢的皮球：在地上滚、弹 */
-  private roll: { n: Node; vx: number; vz: number; vy: number; y: number; x: number; z: number; bumped: boolean } | null = null;
+  /** byPet：助手踢的（停下不记位置）；skipPet：刚踢出去还挨着助手，离开前不算撞到它 */
+  private roll: { n: Node; vx: number; vz: number; vy: number; y: number; x: number; z: number; bumped: boolean; byPet?: boolean; skipPet?: boolean } | null = null;
   private facadeShadow = true;
   /** 关着门（在院子里）：地上的插画家具藏起来。卡片按最近的角放，靠墙的（床）会伸出外墙，院子里看得见（测试 12-22 第 3 轮） */
   private artShut = false;
@@ -1023,6 +1025,8 @@ export class RoomScene {
     }
     this.wobbles = this.wobbles.filter((w) => w.n !== n);
     this.roll = { n, x: p.x, z: p.z, y: 0, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 3.5, bumped: false };
+    // 助手在玩、或刚玩完 10 s 内：孩子踢了就是传球
+    this.ballPlay?.childKick();
   }
   private stepRoll(dt: number) {
     const r = this.roll!;
@@ -1039,7 +1043,9 @@ export class RoomScene {
     const mz = HALF - ((odd ? s.w : s.d) / 2 + 0.05);
     // 助手：在屋里站着的话它也挡球（碰到弹回来，它会“哎哟”一下）
     const pet = this.pet?.inRoom ? this.pet.where() : null;
-    const hitsPet = (x: number, z: number) => !!pet && Math.hypot(x - pet.x, z - pet.z) < 0.7;
+    // 助手刚踢出去的球还挨着它：离开 0.9 以前不算撞
+    if (r.skipPet && (!pet || Math.hypot(r.x - pet.x, r.z - pet.z) > 0.9)) r.skipPet = false;
+    const hitsPet = (x: number, z: number) => !!pet && !r.skipPet && Math.hypot(x - pet.x, z - pet.z) < 0.7;
     // 助手进屋站的地方也当挡板（和 clampPos 的“空出来”一样），停下时不会被推走
     const hw = (odd ? s.d : s.w) / 2 + 0.05;
     const hd = (odd ? s.w : s.d) / 2 + 0.05;
@@ -1051,7 +1057,8 @@ export class RoomScene {
       const h = dt / steps;
       const nx = r.x + r.vx * h;
       const nz = r.z + r.vz * h;
-      if (!r.bumped && hitsPet(nx, nz) && !hitsPet(r.x, r.z) && Math.hypot(r.vx, r.vz) > 1) {
+      // 玩皮球时撞到它不“哎哟”
+      if (!r.bumped && !this.ballPlay?.active && hitsPet(nx, nz) && !hitsPet(r.x, r.z) && Math.hypot(r.vx, r.vz) > 1) {
         r.bumped = true;
         this.ev.onPet?.({ type: 'poke', part: 'foot' });
       }
@@ -1093,8 +1100,10 @@ export class RoomScene {
       this.roll = null;
       // 存的和摆的一样：按 clampPos 收一次（助手站的地方要空着）
       const pos = this.clampPos(n, new THREE.Vector3(r.x, 0, r.z));
-      if (this.layout) this.layout.pos = { ...this.layout.pos, [n.slot.id]: pos };
       this.place(n, pos);
+      // 助手踢的不记位置（PRODUCT 12-22：尊重孩子摆的位置），下次进屋还在孩子放的地方
+      if (r.byPet) return;
+      if (this.layout) this.layout.pos = { ...this.layout.pos, [n.slot.id]: pos };
       this.ev.onMoved?.(n.slot.id, pos);
     }
   }
@@ -1382,6 +1391,7 @@ export class RoomScene {
     if (D) m = prof.lap('camNodes', m);
     if (this.pet) this.pet.update(dt, this.camera);
     this.knockShow?.update(dt);
+    this.ballPlay?.update(dt);
     if (D) m = prof.lap('pet', m);
     if (this.wobbles.length) this.stepWobbles(dt);
     if (this.roll) this.stepRoll(dt);
@@ -1824,6 +1834,120 @@ export class RoomScene {
   stopKnock() {
     this.knockShow?.stop('other');
   }
+  // ---------------------------------------------------------------- 自己玩皮球（第 2 块 ②，ball.ts）
+  private ballPlay: BallPlay | null = null;
+  get balling() {
+    return !!this.ballPlay?.active;
+  }
+  /** 屋里摆着的皮球（玩具那一格是皮球、看得见） */
+  private ballNode() {
+    for (const n of this.nodes.values()) if (n.style === 'ball' && n.obj.visible) return n;
+    return null;
+  }
+  get hasBall() {
+    return !!this.ballNode();
+  }
+  /** 开始自己玩皮球：只在屋里、有皮球、助手站着、没在挪家具 */
+  playBall(opts: BallOpts) {
+    const pet = this.pet;
+    if (!pet || !pet.inRoom || pet.busy || this.moving || this.roll || this.open < 0.95 || this.open !== this.openTarget || !this.ballNode()) return false;
+    const self = this;
+    this.ballPlay ??= new BallPlay({
+      get pet() {
+        return self.pet;
+      },
+      ball: () => {
+        const n = this.ballNode();
+        if (!n) return null;
+        if (this.roll?.n === n) return { x: this.roll.x, z: this.roll.z };
+        return this.posOf(n.slot);
+      },
+      rolling: () => !!this.roll,
+      kick: (dx, dz, v) => this.petKick(dx, dz, v),
+      spotOk: (to) => this.ballSpotOk(to),
+      kickDirs: (from, pass) => this.kickDirs(from, pass),
+      height: () => (this.pet ? this.pet.height * this.pet.group.scale.x : 1.9),
+      ballPage: () => {
+        const n = this.ballNode();
+        if (!n) return null;
+        const p = this.roll?.n === n ? { x: this.roll.x, z: this.roll.z } : this.posOf(n.slot);
+        return this.toPage(new THREE.Vector3(p.x, 0.32, p.z));
+      },
+    });
+    return this.ballPlay.start(opts);
+  }
+  stopBall() {
+    this.ballPlay?.stop('other');
+  }
+  ballInfo() {
+    return this.ballPlay?.info() ?? null;
+  }
+  /** 助手踢一脚：贴地滚（不怎么弹），不记位置 */
+  private petKick(dx: number, dz: number, v: number) {
+    const n = this.ballNode();
+    if (!n || this.roll || this.moving) return;
+    const p = this.posOf(n.slot);
+    if (!n.obj.userData.pivot) {
+      const pivot = new THREE.Group();
+      pivot.position.y = 0.32;
+      [...n.obj.children].forEach((c) => {
+        c.position.y -= 0.32;
+        pivot.add(c);
+      });
+      pivot.userData.slot = n.slot.id;
+      n.obj.add(pivot);
+      n.obj.userData.pivot = pivot;
+    }
+    this.wobbles = this.wobbles.filter((w) => w.n !== n);
+    this.roll = { n, x: p.x, z: p.z, y: 0, vx: dx * v, vz: dz * v, vy: 1.2, bumped: false, byPet: true, skipPet: true };
+  }
+  /** 站到 to 踢球：身体离家具 ≥ 身体半径、在屋里；从现在的地方直着走得过去，路上不穿过球 */
+  private ballSpotOk(to: { x: number; z: number }) {
+    const pet = this.pet;
+    const n = this.ballNode();
+    if (!pet || !n) return false;
+    const rects = this.blockers();
+    if (!this.roomFree(to.x, to.z, rects)) return false;
+    const from = pet.where();
+    if (!this.roomPath(from, to, rects)) return false;
+    const b = this.roll?.n === n ? { x: this.roll.x, z: this.roll.z } : this.posOf(n.slot);
+    const sx = to.x - from.x;
+    const sz = to.z - from.z;
+    const L2 = sx * sx + sz * sz;
+    const k = L2 > 1e-6 ? Math.max(0, Math.min(1, ((b.x - from.x) * sx + (b.z - from.z) * sz) / L2)) : 0;
+    // 走到球后面那一点本身离球 0.35 H；路上别的地方离球 ≥ 0.6
+    return k > 0.92 || Math.hypot(from.x + sx * k - b.x, from.z + sz * k - b.z) >= 0.6;
+  }
+  /**
+   * 从 from（球）往哪踢有空地：16 个方向各往外量能滚多远（不出屋、不碰家具）。
+   * 自己玩：不朝镜头（和朝镜头的方向夹角 > 70°）、越空越好；传球：朝镜头这边（夹角 ≤ 55°），停在孩子够得着的前面
+   */
+  private kickDirs(from: { x: number; z: number }, pass: boolean) {
+    const n = this.ballNode();
+    const rects = this.blockers(0.34, n?.slot.id ?? '');
+    const m = HALF - 0.4;
+    const cam = { x: Math.sin(this.yaw), z: Math.cos(this.yaw) };
+    const out: { dx: number; dz: number; free: number; s: number }[] = [];
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + (Math.random() - 0.5) * 0.2;
+      const dx = Math.cos(a);
+      const dz = Math.sin(a);
+      const toCam = dx * cam.x + dz * cam.z;
+      if (pass ? toCam < Math.cos(0.96) : toCam > Math.cos(1.22)) continue;
+      let free = 0;
+      for (let d = 0.2; d <= 6; d += 0.2) {
+        const x = from.x + dx * d;
+        const z = from.z + dz * d;
+        if (Math.abs(x) > m || Math.abs(z) > m || rects.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1)) break;
+        free = d;
+      }
+      if (free < 1.2) continue;
+      const s = pass ? toCam * 2 + Math.min(free, 3) * 0.3 : Math.min(free, 4) - Math.abs(toCam) * 0.5 + Math.random() * 0.4;
+      out.push({ dx, dz, free, s });
+    }
+    return out.sort((p, q) => q.s - p.s).map(({ dx, dz, free }) => ({ dx, dz, free }));
+  }
+
   /** 测试用：敲屏幕现在演到哪（knock.ts info） */
   knockInfo() {
     return this.knockShow?.info() ?? null;
@@ -2265,6 +2389,7 @@ export class RoomScene {
 
   dispose() {
     this.knockShow?.dispose();
+    this.ballPlay?.dispose();
     this.gone = true;
     clearTimeout(this.warmTimer);
     cancelAnimationFrame(this.raf);

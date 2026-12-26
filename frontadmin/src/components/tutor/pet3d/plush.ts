@@ -32,6 +32,8 @@ export interface PetPose {
    * 着地的脚按这一步走过的距离往后挪，正好抵消身体往前，在地上不滑（设计总监 STYLE 15）
    */
   gait?: { phase: number; dx: number; dz: number; len: number; k: number; turn?: number; cx?: number; cz?: number; floor?: number };
+  /** 踢球那只脚往哪踢（相对身子朝前的角，弧度；孩子端书屋玩皮球） */
+  kickYaw?: number;
 }
 
 interface Spec {
@@ -793,6 +795,10 @@ export class PlushPet {
   private footOff = [new THREE.Vector3(), new THREE.Vector3()];
   private footLift = [0, 0];
   private footYaw = [0, 0];
+  /** 踢球那只脚（右脚）现在挪了多少、抬多高、往哪个方向（placeFeet 加在右脚上） */
+  private kickNow = 0;
+  private kickUpNow = 0;
+  private kickYaw = 0;
   /** 脚尖在世界里的朝向（新走法） */
   private footYawW = [0, 0];
   private footHome: THREE.Vector3[] | null = null;
@@ -1054,13 +1060,17 @@ export class PlushPet {
       const f = feet[i];
       const h = this.footHome[i];
       f.rotation.y = this.footYaw[i];
+      // 踢球：右脚顺着要踢的方向挪（站着才有）
+      const kx = i === 1 && !g ? Math.sin(this.kickYaw) * this.kickNow : 0;
+      const kz = i === 1 && !g ? Math.cos(this.kickYaw) * this.kickNow : 0;
+      if (i === 1 && !g) f.position.y += this.kickUpNow * 0.3;
       if (!g && this.footOff[i].lengthSq() < 1e-6 && !this.footLift[i]) {
-        f.position.x = h.x;
-        f.position.z = h.z;
+        f.position.x = h.x + kx;
+        f.position.z = h.z + kz;
         continue;
       }
-      f.position.x = h.x + this.footOff[i].x;
-      f.position.z = h.z + this.footOff[i].z;
+      f.position.x = h.x + this.footOff[i].x + kx;
+      f.position.z = h.z + this.footOff[i].z + kz;
       f.position.y += this.footOff[i].y + this.footLift[i] * 0.3;
       f.rotation.x += this.footLift[i] * 0.25;
     }
@@ -1144,6 +1154,9 @@ export class PlushPet {
     let lean = 0;
     /** 整只跳离地（连脚，转圈时） */
     let hop = 0;
+    /** 踢球：右脚顺着 kickYaw 往前（+）/ 往后（−）挪多少、抬多高（inner 单位） */
+    let kick = 0;
+    let kickUp = 0;
     let squash = 1 + breathe * 0.012;
     let eyeOpen = 1;
     let mouth = 0;
@@ -1353,6 +1366,51 @@ export class PlushPet {
         armRz = -2.5;
         mouth = 0.7;
         break;
+      // 玩皮球（孩子端书屋，设计总监 helper-look 3.2）：发现球 → 预备 → 踢 → 看球滚（颠两下、拍手）→ 用脚停住
+      case 'ball-notice':
+        ear += 0.15;
+        headX -= 0.06;
+        break;
+      case 'ball-ready': {
+        // 身子后仰 5°，踢的那只脚往后摆，两只手张开保持平衡
+        const u = THREE.MathUtils.smoothstep(at, 0, 0.3);
+        lean = -0.09 * u;
+        kick = -0.35 * u;
+        kickUp = 0.12 * u;
+        armLz = 1.0;
+        armRz = -1.0;
+        break;
+      }
+      case 'ball-kick':
+        // 脚 0.12 s 快速往前，最快那一帧碰到球；身子跟着前倾 6°
+        if (at < 0.12) {
+          const u = at / 0.12;
+          kick = -0.35 + 0.95 * (1 - (1 - u) ** 2);
+          kickUp = 0.15;
+        } else {
+          const u = Math.min(1, (at - 0.12) / 0.28);
+          kick = 0.6 * (1 - u);
+          kickUp = 0.15 * (1 - u);
+        }
+        lean = 0.1;
+        armLz = 1.0;
+        armRz = -1.0;
+        mouth = 0.4;
+        break;
+      case 'ball-watch':
+        // 踮脚颠 2 下、拍拍手
+        rootY = at < 1.2 ? Math.abs(Math.sin((at * Math.PI) / 0.6)) * 0.07 : 0;
+        armLx = armRx = -1.1;
+        armLz = 0.55 + Math.max(0, Math.sin(at * 13)) * 0.3;
+        armRz = -armLz;
+        mouth = 0.5;
+        break;
+      case 'ball-trap':
+        // 一只脚踩在球上停住
+        kick = 0.45;
+        kickUp = 0.28;
+        lean = 0.04;
+        break;
       case 'eat':
         armLz = 1.5;
         armRz = -1.5;
@@ -1402,6 +1460,9 @@ export class PlushPet {
     // ---- 写回关节
     this.root.rotation.set(0, this.facing + this.spin, 0);
     this.root.position.y = hop;
+    this.kickNow = damp(this.kickNow, kick, a === 'ball-kick' ? 40 : 18, dt);
+    this.kickUpNow = damp(this.kickUpNow, kickUp, 25, dt);
+    this.kickYaw = p.kickYaw ?? 0;
     this.flipG.rotation.z = p.flying ? t * 11 : damp(this.flipG.rotation.z % (Math.PI * 2), 0, 14, dt);
     this.bodyG.position.y = c.rootY;
     this.bodyG.rotation.z = c.rootZ;

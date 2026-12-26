@@ -10,6 +10,7 @@ import { FOODS, OUTFITS, TOYS, feedPet, flushPets, gamePet, levelOf, loadPet, pa
 import { CATCH_LINES, DIZZY_LINES, FACTS, FLING_LINES, FOLLOW_END_LINES, FOLLOW_LINES, LOCKED_LINES, OUTFIT_LINES, OUTFIT_OFF_LINES, POKE_BELLY_LINES, POKE_FOOT_LINES, POKE_HEAD_LINES, POKE_MUCH_LINES, RIDDLE_RIGHT_LINES, RIDDLE_WRONG_LINES, RPS, RPS_DRAW_LINES, RPS_LOSE_LINES, RPS_WIN_LINES, makeRiddle, rpsResult, type RpsKey } from '@/utils/petFun';
 import type { RoomScene, PetEvent } from '@/room/RoomScene';
 import type { KnockLine, Rect as KnockRect } from '@/room/knock';
+import type { BallLine } from '@/room/ball';
 import { playOn } from '@/room/trial';
 
 /**
@@ -349,7 +350,7 @@ export function useHelper(getScene: () => RoomScene | null) {
     const a = actor();
     if (chat.value || menu.value || held.value || a?.following || a?.inside || document.visibilityState !== 'visible') return;
     // 敲屏幕演着的时候不插小动作、不插话（测试员读代码：一段 8 s 约 20～35% 会撞上）
-    if (artSaying() || getScene()?.knocking) return;
+    if (artSaying() || getScene()?.knocking || getScene()?.balling) return;
     if (!tutor.config.antics && !force) return;
     doAction(pickAction(mood.value));
     count++;
@@ -365,7 +366,7 @@ export function useHelper(getScene: () => RoomScene | null) {
     loopTimer = window.setTimeout(() => {
       now.value = new Date();
       const a = actor();
-      if (a && !menu.value && !chat.value && !held.value && !a.following && !getScene()?.knocking) {
+      if (a && !menu.value && !chat.value && !held.value && !a.following && !getScene()?.knocking && !getScene()?.balling) {
         if (mood.value === 'sleepy') {
           // 屋里犯困：回不了小屋，就打哈欠、说犯困的话（不乱跑）
           if (a.inRoom) act();
@@ -392,6 +393,8 @@ export function useHelper(getScene: () => RoomScene | null) {
     if (artSaying()) return;
     if (!a || !sc || a.busy || !tutor.config.antics || reduced || mode.value !== 'playful') return act();
     const idle = (Date.now() - lastActive) / 1000;
+    // 试玩开关打开：轮到“屋里玩”时约 1/4 自己玩皮球
+    if (playOn() && Math.random() < 0.25 && playBall()) return;
     const r = Math.random();
     // 越无聊越想捣蛋：半分钟没人理就有机会，两分钟以上一半的时候都在捣蛋
     // 试玩开关打开时，捣蛋和敲屏幕之间也隔 ≥ 3 分钟（产品第一节“节奏”）
@@ -451,7 +454,8 @@ export function useHelper(getScene: () => RoomScene | null) {
   /** 测试用（开发服务器上 __helper.knockTest）：把 60 秒没点、30 秒刚进来、3 / 10 分钟间隔、一天 2 次缩短 */
   const knockTest = { idle: 60, enter: 30, big: 180, gap: 600, day: 2 };
   /** 门槛：第一个不满足的原因，'' = 可以演（测试员按产品第一节的单子逐条验） */
-  const knockWhy = (force = false) => {
+  /** 三样互动共用的门槛（产品第一节）：第一个不满足的原因 */
+  const gagCommon = () => {
     const a = actor();
     const sc = getScene();
     if (!a || !sc) return 'no-pet';
@@ -460,10 +464,15 @@ export function useHelper(getScene: () => RoomScene | null) {
     if (reduced) return 'reduced';
     if (document.visibilityState !== 'visible') return 'hidden';
     if (menu.value || chat.value || uiBusy()) return 'ui';
-    if (held.value || a.flying || a.following || a.inside || a.busy || sc.knocking) return 'pet-busy';
+    if (held.value || a.flying || a.following || a.inside || a.busy || sc.knocking || sc.balling) return 'pet-busy';
     if (bubble.value || artSaying()) return 'talking';
     if (mood.value === 'sleepy') return 'sleepy';
     if (mode.value !== 'playful') return 'not-playful';
+    return '';
+  };
+  const knockWhy = (force = false) => {
+    const common = gagCommon();
+    if (common) return common;
     if (force) return '';
     const now = Date.now();
     const k = knockLog();
@@ -506,8 +515,81 @@ export function useHelper(getScene: () => RoomScene | null) {
     saveKnock(k);
     return true;
   };
-  // 菜单、聊天打开：正在演的敲屏幕收掉
-  watch([menu, chat], ([m, c]) => (m || c) && getScene()?.stopKnock());
+  // 菜单、聊天打开：正在演的敲屏幕、玩皮球收掉
+  watch([menu, chat], ([m, c]) => {
+    if (!m && !c) return;
+    getScene()?.stopKnock();
+    getScene()?.stopBall();
+  });
+
+  // ---------------------------------------------------------------- 自己玩皮球（第 2 块 ②，试玩开关后面；产品第三节）
+  const BALL_KEY = 'sb-ball';
+  type BallLog = { day: string; n: number; last: number };
+  const ballLog = (): BallLog => {
+    const empty = { day: '', n: 0, last: 0 };
+    try {
+      return { ...empty, ...(JSON.parse(localStorage.getItem(BALL_KEY) || '{}') as Partial<BallLog>) };
+    } catch {
+      return empty;
+    }
+  };
+  /** 这一次在屋里玩了几次（出屋再进来重新数） */
+  let ballInRoom = 0;
+  let wasInRoom = false;
+  /** 测试用（__helper.ballTest）：20 秒没点、30 秒刚进来、3 分钟间隔、一次在屋里 2 次、一天 4 次 */
+  const ballTest = { idle: 20, enter: 30, gap: 180, room: 2, day: 4 };
+  const ballWhy = (force = false) => {
+    const a = actor();
+    const sc = getScene();
+    if (a && a.inRoom !== wasInRoom) {
+      wasInRoom = a.inRoom;
+      ballInRoom = 0;
+    }
+    const common = gagCommon();
+    if (common) return common;
+    if (!a!.inRoom) return 'not-room';
+    if (!sc!.hasBall) return 'no-ball';
+    if (force) return '';
+    const now = Date.now();
+    const k = ballLog();
+    const T = ballTest;
+    if (now - enteredAt < T.enter * 1000) return 'just-entered';
+    if (now - lastActive < T.idle * 1000) return 'touched';
+    if (now - lastBig < T.gap * 1000) return 'big-gap';
+    if (ballInRoom >= T.room) return 'room-max';
+    if (k.day === new Date().toLocaleDateString('sv') && k.n >= T.day) return 'day-max';
+    if (now - k.last < T.gap * 1000) return 'gap';
+    return '';
+  };
+  const BALL_LINES: Record<BallLine, string> = {
+    tired: '踢累啦，歇一歇～',
+    pass: '传给我！',
+    pass3: '我们传了 3 次啦！',
+    pass5: '5 次！你踢得真准！',
+  };
+  /** 试着自己玩一次皮球 */
+  const playBall = (force = false) => {
+    if (ballWhy(force)) return false;
+    const ok = getScene()!.playBall({
+      say: (l) => say(BALL_LINES[l], 2400),
+      sfx: (n) => sfx(n),
+      done: () => undefined,
+    });
+    if (!ok) return false;
+    lastBig = Date.now();
+    ballInRoom++;
+    const k = ballLog();
+    const today = new Date().toLocaleDateString('sv');
+    if (k.day !== today) Object.assign(k, { day: today, n: 0 });
+    k.n++;
+    k.last = Date.now();
+    try {
+      localStorage.setItem(BALL_KEY, JSON.stringify(k));
+    } catch {
+      /* 存不了就算了 */
+    }
+    return true;
+  };
 
   // ---------------------------------------------------------------- 第一次以插画出现（试用开关后面，产品决定 4 条件 3）
   /** 说过“还是我”的形象：本机记一份，养成数据（跟着同步到服务器）也记一份，哪边有就不再说 */
@@ -721,6 +803,9 @@ export function useHelper(getScene: () => RoomScene | null) {
     knock,
     knockWhy,
     knockTest,
+    playBall,
+    ballWhy,
+    ballTest,
     setUiBusy,
     setKnockAvoid,
     onPet,

@@ -520,6 +520,11 @@ export class PetActor {
   setGag(key: string) {
     this.gag = key;
   }
+  /** 演的时候站着要朝哪（玩皮球：朝球、朝要踢的方向）；null = 照常转向镜头 */
+  private gagFace: number | null = null;
+  setGagFace(a: number | null) {
+    this.gagFace = a;
+  }
   /** 站定了：没在走、没在原地转身、速度 0（敲屏幕走到前面以后等它站好再开始） */
   get settled() {
     return !this.route.length && !this.idleTurn && !this.turning && this.v === 0 && !this.held && !this.following && !this.fly && !this.inside;
@@ -827,7 +832,8 @@ export class PetActor {
     let stepTurn = false;
     if (!walking && !this.held && !this.fly) {
       // 停下来就慢慢转向镜头；新走法迈小步转、头先转（测试走路第 2 轮：原来两脚贴地跟着转，滑 0.02～0.08 H）
-      if (this.newWalk) stepTurn = this.turnToward(Math.PI / 4, dt);
+      // 玩皮球时朝球 / 要踢的方向（差 7° 以上就迈步转），平时转向镜头
+      if (this.newWalk) stepTurn = this.gagFace === null ? this.turnToward(Math.PI / 4, dt) : this.turnToward(this.gagFace, dt, 0.12);
       else this.heading = turn(this.heading, Math.PI / 4, dt * 3);
     }
     if (!stepTurn) this.idleTurn = false;
@@ -847,6 +853,7 @@ export class PetActor {
       ...this.brain,
       // 敲屏幕这一段的动作盖过大脑那边的小动作
       ...(this.gag ? { action: this.gag } : {}),
+      kickYaw: this.heading - this.faced(),
       walking: walking || stepTurn,
       held: this.held,
       flying: !!this.fly,
@@ -1143,11 +1150,11 @@ export class PetActor {
   /** 站着转到某个朝向：差得多才迈小步转（头先转 0.1 s），差一点点直接收掉；转着返回 true */
   private idleTurn = false;
   private wasStepTurn = false;
-  private turnToward(want: number, dt: number) {
+  private turnToward(want: number, dt: number, min = IDLE_TURN_MIN) {
     let diff = want - this.heading;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     if (!this.idleTurn) {
-      if (Math.abs(diff) < IDLE_TURN_MIN) return false;
+      if (Math.abs(diff) < min) return false;
       this.idleTurn = true;
       this.turnWait = HEAD_LEAD;
     }

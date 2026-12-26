@@ -1,0 +1,266 @@
+/**
+ * 自己玩皮球（新主线第 2 块 ②，试玩开关后面）。
+ *   玩法：产品 art-work/product/helper-play-1226.md 第三节；分镜：设计总监 art-work/review/helper-look-1226.md 3.2。
+ * 时间跟场景时钟走（RoomScene 每帧调 update）。助手踢的球不记位置（PRODUCT 12-22：尊重孩子摆的位置），孩子踢的照旧记。
+ *
+ * 流程：发现球 0.6 → 走到球后面（踢出去朝空地，不朝镜头、不朝家具）→ 转向要踢的方向 → 预备 0.3 → 踢 0.4（0.12 碰球）
+ *       → 看球滚 1～4 s → 再追着踢 1～2 次 → 走过去用脚停住球、“踢累啦，歇一歇～”、欢呼
+ * 传球：助手在玩、或玩完 10 s 内孩子踢球 → “传给我！”，追到球往镜头这边踢回去；第 3 次、第 5 次各说一句，最多 5 次
+ */
+
+export type BallLine = 'tired' | 'pass' | 'pass3' | 'pass5';
+type P = { x: number; z: number };
+export type BallHost = {
+  pet: {
+    setGag(k: string): void;
+    setGagFace(a: number | null): void;
+    readonly settled: boolean;
+    readonly held: boolean;
+    readonly flying: boolean;
+    readonly following: boolean;
+    readonly inRoom: boolean;
+    where(): P;
+    roomWalk(route: P[], then?: () => void): boolean;
+  } | null;
+  /** 球现在在哪（滚着也算）；没有球 null */
+  ball(): P | null;
+  rolling(): boolean;
+  /** 助手踢一脚（不记位置） */
+  kick(dx: number, dz: number, v: number): void;
+  /** 能不能站到 to、从助手现在的地方走得过去 */
+  spotOk(to: P): boolean;
+  /** 从球那里往哪些方向踢出去有空地（好的在前，单位向量 + 空出来多远） */
+  kickDirs(from: P, pass: boolean): { dx: number; dz: number; free: number }[];
+  /** 助手身高（世界单位） */
+  height(): number;
+  /** 球在屏幕上的点（孩子点到它算踢球，不算点别的） */
+  ballPage(): [number, number] | null;
+};
+export type BallOpts = {
+  say: (line: BallLine) => void;
+  sfx: (name: 'thump') => void;
+  done: (how: 'self' | 'pass' | 'other' | 'lost') => void;
+};
+
+const FRICTION = 1.6;
+
+export class BallPlay {
+  private opts: BallOpts | null = null;
+  private state: '' | 'notice' | 'go' | 'face' | 'ready' | 'kick' | 'watch' | 'waitChild' | 'trapGo' | 'trap' | 'yay' = '';
+  private t = 0;
+  private total = 0;
+  private kicks = 0;
+  private maxKicks = 2;
+  private pass = false;
+  private passes = 0;
+  private dir = { dx: 1, dz: 0, free: 3 };
+  private kicked = false;
+  /** 玩完的时间（场景时钟）：10 s 内孩子踢球还能接着传 */
+  private doneAt = -1e9;
+  private clock = 0;
+  private lastOpts: BallOpts | null = null;
+  private onDown = (e: PointerEvent) => this.pointer(e);
+
+  constructor(private host: BallHost) {}
+
+  get active() {
+    return this.state !== '';
+  }
+
+  start(opts: BallOpts) {
+    if (this.state || !this.host.ball() || !this.host.pet?.inRoom) return false;
+    this.opts = opts;
+    this.lastOpts = opts;
+    this.pass = false;
+    this.passes = 0;
+    this.kicks = 0;
+    this.maxKicks = 2 + (Math.random() < 0.5 ? 1 : 0);
+    this.total = 0;
+    this.begin('notice', 'ball-notice');
+    window.addEventListener('pointerdown', this.onDown, true);
+    return true;
+  }
+
+  /** 孩子踢了球（RoomScene.kick 调）：在玩或刚玩完 10 s 内 → 传球 */
+  childKick() {
+    if (!this.state) {
+      if (this.clock - this.doneAt > 10 || !this.lastOpts || !this.host.pet?.inRoom) return;
+      this.opts = this.lastOpts;
+      this.passes = 0;
+      this.total = 0;
+      window.addEventListener('pointerdown', this.onDown, true);
+    }
+    if (!this.pass || this.passes === 0) this.opts?.say('pass');
+    this.pass = true;
+    this.kicks = 0;
+    this.begin('watch', 'ball-watch');
+  }
+
+  /** 中途收掉（菜单、聊天、拎起来、离开屋里）：助手停下，球照物理滚完 */
+  stop(how: 'other' | 'lost' = 'other') {
+    if (this.state) this.end(how);
+  }
+
+  update(dt: number) {
+    this.clock += dt;
+    if (!this.state) return;
+    const pet = this.host.pet;
+    if (!pet || pet.held || pet.flying || pet.following || !pet.inRoom || !this.host.ball()) return this.end('lost');
+    this.t += dt;
+    this.total += dt;
+    const ball = this.host.ball()!;
+    switch (this.state) {
+      case 'notice':
+        // 头先转向球，身体跟着转一半（站着转向 = 迈小步转）
+        pet.setGagFace(this.yawTo(ball));
+        if (this.t >= 0.6) this.plan();
+        return;
+      case 'go':
+      case 'trapGo':
+        // 走着的时候球又被踢走了：重新找
+        if (this.host.rolling() && this.t > 0.2) {
+          this.begin('watch', 'ball-watch');
+        }
+        return;
+      case 'face':
+        pet.setGagFace(Math.atan2(this.dir.dx, this.dir.dz));
+        if (pet.settled && this.t > 0.15) this.begin('ready', 'ball-ready');
+        else if (this.t > 2) this.begin('ready', 'ball-ready');
+        return;
+      case 'ready':
+        if (this.t >= 0.3) {
+          this.kicked = false;
+          this.begin('kick', 'ball-kick');
+        }
+        return;
+      case 'kick':
+        if (!this.kicked && this.t >= 0.12) {
+          this.kicked = true;
+          this.kickNow();
+        }
+        if (this.t >= 0.4) this.begin('watch', 'ball-watch');
+        return;
+      case 'watch':
+        pet.setGagFace(this.yawTo(ball));
+        if (this.host.rolling() && this.t < 4) return;
+        if (this.t < (this.pass ? 0.3 : 1)) return;
+        if (this.pass) {
+          // 孩子踢过来的球停了：追过去传回去；助手刚传过去：等孩子
+          if (this.kicks > 0) return this.begin('waitChild', 'ball-watch');
+          return this.plan();
+        }
+        if (this.kicks < this.maxKicks && this.total < 10) return this.plan();
+        return this.trapPlan();
+      case 'waitChild':
+        pet.setGagFace(this.yawTo(ball));
+        if (this.t >= 10) this.trapPlan();
+        return;
+      case 'trap':
+        if (this.t >= 0.6) {
+          this.opts?.say('tired');
+          this.begin('yay', 'knock-yay');
+        }
+        return;
+      case 'yay':
+        if (this.t >= 0.8) this.end(this.pass ? 'pass' : 'self');
+        return;
+    }
+  }
+
+  dispose() {
+    this.end('lost');
+  }
+
+  info() {
+    return { state: this.state, t: +this.t.toFixed(3), total: +this.total.toFixed(2), kicks: this.kicks, pass: this.pass, passes: this.passes, dir: this.state ? { ...this.dir } : null };
+  }
+
+  // ------------------------------------------------------------
+  private begin(s: BallPlay['state'], gag = '') {
+    this.state = s;
+    this.t = 0;
+    this.host.pet?.setGag(gag);
+  }
+
+  private yawTo(b: P) {
+    const p = this.host.pet!.where();
+    return Math.atan2(b.x - p.x, b.z - p.z);
+  }
+
+  /** 找要踢的方向和站的地方（球后面 0.35 H），走过去 */
+  private plan() {
+    const pet = this.host.pet!;
+    const ball = this.host.ball()!;
+    const back = this.host.height() * 0.35;
+    for (const d of this.host.kickDirs(ball, this.pass)) {
+      const to = { x: ball.x - d.dx * back, z: ball.z - d.dz * back };
+      if (!this.host.spotOk(to)) continue;
+      this.dir = d;
+      this.begin('go');
+      pet.setGagFace(null);
+      if (!pet.roomWalk([to], () => this.state === 'go' && this.begin('face', 'ball-face'))) continue;
+      return;
+    }
+    // 哪里都踢不了：就地歇一歇
+    this.trapPlan(true);
+  }
+
+  /** 最后走过去用脚停住球（停不了就地说一句歇一歇） */
+  private trapPlan(here = false) {
+    const pet = this.host.pet!;
+    const ball = this.host.ball()!;
+    const p = pet.where();
+    const d = Math.hypot(ball.x - p.x, ball.z - p.z);
+    const back = this.host.height() * 0.3;
+    if (!here && d > back + 0.15) {
+      const to = { x: ball.x - ((ball.x - p.x) / d) * back, z: ball.z - ((ball.z - p.z) / d) * back };
+      if (this.host.spotOk(to)) {
+        this.begin('trapGo');
+        pet.setGagFace(null);
+        if (pet.roomWalk([to], () => this.state === 'trapGo' && (pet.setGagFace(this.yawTo(ball)), this.begin('trap', 'ball-trap')))) return;
+      }
+    }
+    pet.setGagFace(this.yawTo(ball));
+    this.begin('trap', 'ball-trap');
+  }
+
+  /** 踢：自己玩滚 1.5～3 H（屋里小，按空出来多远收）；传球往镜头这边滚约 1.4 H，停在孩子够得着的地方 */
+  private kickNow() {
+    const H = this.host.height();
+    const want = this.pass ? H * 1.4 : H * (1.5 + Math.random() * 1.0);
+    const dist = Math.max(H * 0.8, Math.min(want, this.dir.free - 0.4));
+    this.host.kick(this.dir.dx, this.dir.dz, dist * FRICTION);
+    this.opts?.sfx('thump');
+    this.kicks++;
+    if (this.pass) {
+      this.passes++;
+      if (this.passes === 3) this.opts?.say('pass3');
+      if (this.passes >= 5) {
+        this.opts?.say('pass5');
+        // 第 5 次传完就歇（看完这一脚滚停）
+        this.pass = false;
+        this.kicks = this.maxKicks;
+      }
+    }
+  }
+
+  private pointer(e: PointerEvent) {
+    if (!this.state) return;
+    // 点球：交给场景（它会踢、调 childKick）；点别的：助手停下，球照滚
+    const b = this.host.ballPage();
+    if (b && Math.hypot(e.clientX - b[0], e.clientY - b[1]) < 70) return;
+    this.end('other');
+  }
+
+  private end(how: 'self' | 'pass' | 'other' | 'lost') {
+    const opts = this.opts;
+    this.state = '';
+    this.opts = null;
+    window.removeEventListener('pointerdown', this.onDown, true);
+    this.host.pet?.setGag('');
+    this.host.pet?.setGagFace(null);
+    this.doneAt = how === 'self' || how === 'pass' ? this.clock : -1e9;
+    if (how === 'other' || how === 'lost') this.lastOpts = null;
+    opts?.done(how);
+  }
+}
