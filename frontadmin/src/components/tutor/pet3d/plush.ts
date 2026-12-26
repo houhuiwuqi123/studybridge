@@ -338,6 +338,10 @@ const NARROW = 0.62;
 const SWING_FROM = 1.05;
 /** 落点往前多少步（第 5 轮：0.45 时斜着走量到往前 0.177 H，标准 ≤ 0.15） */
 const FWD = 0.56;
+/** 换动作时留在地上的那只脚还撑几步（步长 ≤ 0.26 H 时离地在身后 ≤ 0.13 H） */
+const REMAIN = 0.5;
+/** 抬脚最快多少（inner 单位 / 秒）：正常一步峰值约 0.48、0.15 s 抬到 */
+const LIFT_UP = 4;
 /** 停下并脚：每只脚收回用多久、第二只晚多久 */
 const SETTLE_DUR = 0.22;
 const SETTLE_GAP = 0.24; // 等先迈的那只落地再抬（第 6 轮：0.16 时两脚同时离地 4 帧）
@@ -804,6 +808,10 @@ export class PlushPet {
   private _w1 = new THREE.Vector3();
   private _w2 = new THREE.Vector3();
   private _w3 = new THREE.Vector3();
+  private _w4 = new THREE.Vector3();
+  private fwdS = new THREE.Vector3();
+  private latS = new THREE.Vector3(1, 0, 0);
+  private wasMoving = false;
   private latSign = 1;
   private hasPrevM = false;
   private placeFeet(g: PetPose['gait'] | null, dt: number) {
@@ -833,24 +841,49 @@ export class PlushPet {
         if (Math.abs(dp) > 0.3) this.latSign = Math.sign(dp);
         P.multiplyScalar(this.latSign);
       } else P.copy(X);
+      // 落点的“往前那段”和左右轴都平滑地换过去（约 0.1 s）：原地转身 ↔ 走、停下 → 转向镜头那一帧落点一下变了，
+      // 空中的脚跟着一帧跳 0.09～0.15 H（测试走路第 10、11 轮）
+      const moving = g.dx * g.dx + g.dz * g.dz > 1e-6;
+      const fwT = this._w4.set(g.dx, 0, g.dz).multiplyScalar(g.len * FWD);
+      const sm = this.hasPrevM ? 1 - Math.exp(-14 * dt) : 1;
+      this.fwdS.lerp(fwT, sm);
+      this.latS.lerp(P, sm);
+      if (this.latS.lengthSq() < 1e-6) this.latS.copy(P);
+      this.latS.normalize();
       // 地面 = 站着时脚原位的高度：holder 往后仰，脚原位（在身前 0.2）比 holder 原点高一点；只按 holder 的仰角和缩放算，不随身子朝向变
       // （测试走路第 6 轮：站着 −0.258、走着贴 −0.300，起步那一帧两脚落 0.022 H）
       const hh = this.footHome[0];
       const rx = this.holder.rotation.x;
       const ground =
         g.floor !== undefined ? g.floor + this.holder.scale.y * (hh.y * Math.cos(rx) - hh.z * Math.sin(rx)) : this._w2.copy(hh).applyMatrix4(M).y;
-      // 刚开始走（或并脚那一步被新路线打断）时有只脚还在空中：把相位挪到它迈步的半中间接着迈，不一帧落地（测试走路第 9 轮：落 0.012～0.025 H）
-      if (!this.hasPrevM) {
-        const i = this.footLift[0] >= this.footLift[1] ? 0 : 1;
-        const lift = this.footLift[i];
-        if (lift > 0.005) {
-          const w = THREE.MathUtils.clamp(Math.asin(Math.min(1, lift / (0.18 + 0.3 * g.k))) / Math.PI, 0.1, 0.5);
-          g.phase = SWING_FROM + w * (SWING_TO - SWING_FROM) - i;
-          this.swing[i] = true;
-          this.resume[i] = true;
-          this.liftFrom[i].copy(this.footHome[i]).add(this.footOff[i]).applyMatrix4(M).setY(ground);
+      // 换动作（刚开始走 / 原地转身 → 走）时重排步子：一只脚留在地上、只再撑半步（离地时在身后 ≤ 0.14 H），另一只从现在的位置接着迈
+      // （测试走路第 9～11 轮：空中的脚一帧落 0.012～0.025 H；转身留下的那只脚拖到身后 0.279 H 才抬）
+      // 留下的：只有一只着地就是它；都着地取顺着走的方向更靠前的那只；都在空中取低的那只
+      if (!this.hasPrevM || (moving && !this.wasMoving)) {
+        const a0 = this.footLift[0] > 0.005;
+        const a1 = this.footLift[1] > 0.005;
+        let st = 0;
+        if (a0 !== a1) st = a0 ? 1 : 0;
+        else if (a0) st = this.footLift[0] <= this.footLift[1] ? 0 : 1;
+        else if (moving) {
+          const f0 = this._w2.copy(this.footHome[0]).add(this.footOff[0]).applyMatrix4(M);
+          const d0 = f0.x * g.dx + f0.z * g.dz;
+          const f1 = this._w2.copy(this.footHome[1]).add(this.footOff[1]).applyMatrix4(M);
+          st = d0 >= f1.x * g.dx + f1.z * g.dz ? 0 : 1;
         }
+        const o = 1 - st;
+        g.phase = SWING_FROM - REMAIN - st;
+        if (!this.plant[st]) {
+          this.anchor[st].copy(this.footHome[st]).add(this.footOff[st]).applyMatrix4(M).setY(ground);
+          this.plant[st] = true;
+        }
+        this.swing[st] = false;
+        this.swing[o] = true;
+        this.resume[o] = true;
+        this.plant[o] = false;
+        this.liftFrom[o].copy(this.footHome[o]).add(this.footOff[o]).applyMatrix4(M).setY(ground);
       }
+      this.wasMoving = moving;
       for (let i = 0; i < 2; i++) {
         const h = this.footHome[i];
         const off = this.footOff[i];
@@ -882,8 +915,7 @@ export class PlushPet {
           // 落点以身体中心为准（世界里）：顺着走的方向往前 0.45 步，左右收到原位的 0.62，高度贴地
           // （设计总监样片第 1 轮：脚在肚子底下走，横向 ≤ 0.08 H、往前 ≤ 0.15 H，合起来 ≤ 0.18 H；身子朝镜头、斜着走时也按走的方向算）
           const lat = this._w2.copy(h).applyMatrix4(M).sub(O).dot(X) * NARROW;
-          const fw = g.len * FWD;
-          const t = this._v3.set(O.x + g.dx * fw + P.x * lat, ground, O.z + g.dz * fw + P.z * lat);
+          const t = this._v3.set(O.x + this.fwdS.x + this.latS.x * lat, ground, O.z + this.fwdS.z + this.latS.z * lat);
           const w = (u - SWING_FROM) / (SWING_TO - SWING_FROM);
           const e = w * w * (3 - 2 * w);
           // 从半中间接着迈：反推起点，让这一帧正好在脚现在的位置
@@ -893,7 +925,8 @@ export class PlushPet {
           }
           off.copy(this.liftFrom[i]).lerp(t, e).applyMatrix4(this._inv).sub(h);
           // 抬脚高 0.03～0.05 H（1 个 inner 单位约 0.24 H：第 2 轮 0.3 量到 0.07 H，第 5 轮 E 段 0.55 量到 0.056 H）
-          this.footLift[i] = Math.sin(Math.PI * w) * (0.18 + 0.3 * g.k);
+          // 抬得再快也有个上限：接着迈的那一步从地上起，不一帧抬到半空
+          this.footLift[i] = Math.min(Math.sin(Math.PI * w) * (0.18 + 0.3 * g.k), this.footLift[i] + LIFT_UP * dt);
         }
       }
       // 脚尖朝走的方向（设计总监 c5：横着走、往里走时不能身子朝前脚也朝镜头）；最多转 108°，原地转身慢慢回正
@@ -902,6 +935,7 @@ export class PlushPet {
       this.prevM.copy(M);
       this.hasPrevM = true;
     } else {
+      this.wasMoving = false;
       // 停下来并脚：离得远的那只先迈一小步收回来（0.22 s），另一只晚 0.16 s 再收；不在地上拖
       // （第 5 轮：原来两只一起一帧抬 0.03 H、悬空 5～16 帧慢慢落）
       if (this.hasPrevM) {
