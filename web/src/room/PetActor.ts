@@ -44,6 +44,8 @@ const IDLE_TURN = 2.4;
 const START_TURN = 0.26;
 /** 收步收到这么慢才停（第 5 轮：0.1 时最后一帧 0.15 → 0 占 10.1%） */
 const COAST_MIN = 0.05;
+/** 小拐角提前多远开始拐 */
+const CORNER_R = 0.22;
 /** 身体半径：离篱笆、小屋墙至少这么远，免得身体嵌进去 */
 const BODY = 0.55;
 const GRAVITY = 22;
@@ -774,11 +776,11 @@ export class PetActor {
         this.pos.set(c.x, c.z);
       }
     } else if (this.route.length && !this.held) {
-      let moving = this.newWalk ? this.stride(this.route[0], dt, 0.06, this.stopDist()) : this.stepTo(this.route[0], dt, 0.06);
+      let moving = this.newWalk ? this.stride(this.route[0], dt, this.cornerNear(), this.stopDist(), this.route[1]) : this.stepTo(this.route[0], dt, 0.06);
       // 新走法：到了中间的路点接着走下一段，不在这一帧停住（停住会把速度清零）
       while (!moving && this.newWalk && this.route.length > 1) {
         this.route.shift();
-        moving = this.stride(this.route[0], dt, 0.06, this.stopDist());
+        moving = this.stride(this.route[0], dt, this.cornerNear(), this.stopDist(), this.route[1]);
       }
       walking = moving;
       if (!moving) {
@@ -897,7 +899,20 @@ export class PetActor {
    * 新走法的一帧（设计总监 STYLE 15 / 架构师 ARCH 8）：方向差大先原地迈小步转过去；走的时候缓起缓停，
    * 步子相位按走过的距离推（一步 0.22～0.30 个身高，越快越大），毛绒那边着地的脚就钉在地上不滑
    */
-  private stride(t: Point, dt: number, near: number, stopAt: number) {
+  /** 中间路点的到点半径：拐角 < 60° 的提前 CORNER_R 拐过去（走成弧，不侧着滑）；大拐角、终点照旧走到 0.06 再原地转 */
+  private cornerNear() {
+    const [a, b] = this.route;
+    if (!b) return 0.06;
+    const ax = a.x - this.pos.x;
+    const az = a.z - this.pos.y;
+    const bx = b.x - a.x;
+    const bz = b.z - a.z;
+    const la = Math.hypot(ax, az);
+    const lb = Math.hypot(bx, bz);
+    if (la < 1e-4 || lb < 1e-4) return 0.06;
+    return (ax * bx + az * bz) / (la * lb) > Math.cos(TURN_IN_PLACE) ? Math.min(CORNER_R, lb * 0.5) : 0.06;
+  }
+  private stride(t: Point, dt: number, near: number, stopAt: number, next?: Point) {
     const dx = t.x - this.pos.x;
     const dz = t.z - this.pos.y;
     const d = Math.hypot(dx, dz);
@@ -949,8 +964,21 @@ export class PetActor {
       }
     }
     // 按“到停点还剩多远”减速，到点时正好收到最低速（测试 c5-r24：停下最后一帧 0.51 → 0）
-    const vMax = Math.min(SPEED, Math.sqrt(2 * DEC * Math.max(0, stopAt - near)));
+    let vMax = Math.min(SPEED, Math.sqrt(2 * DEC * Math.max(0, stopAt - near)));
     // 快到了也留一点速度走完最后一点（0.12 不到全速的 10%，停下那一帧不算急停）
+    // 拐角前按拐角大小先慢下来：30° 约 0.65 倍、60° 0.35 倍（测试走路第 9 轮：57° 的拐角 0.83 倍速冲过去、侧着滑 55°）
+    if (next) {
+      const ax = next.x - t.x;
+      const az = next.z - t.z;
+      const L = Math.hypot(ax, az);
+      if (L > 1e-4) {
+        const th = Math.acos(THREE.MathUtils.clamp((dx * ax + dz * az) / (d * L), -1, 1));
+        if (th > 0.2) {
+          const vc = SPEED * Math.max(0.35, 1 - (th / TURN_IN_PLACE) * 0.65);
+          vMax = Math.min(vMax, Math.sqrt(vc * vc + 2 * DEC * Math.max(0, d - near)));
+        }
+      }
+    }
     // 朝向还差 > 15° 就放慢，等身子转过来（15.2：朝向和走的方向差 ≤ 15°）
     const ad = Math.abs(diff);
     const goal = Math.max(0.12, ad > START_TURN ? Math.min(vMax, SPEED * Math.max(0.25, 1 - (ad - START_TURN) / 0.5)) : vMax);

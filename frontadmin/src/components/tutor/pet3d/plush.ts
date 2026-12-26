@@ -792,6 +792,7 @@ export class PlushPet {
   private anchor = [new THREE.Vector3(), new THREE.Vector3()];
   /** 迈步从哪儿起（抬脚那一刻的偏移） */
   private swing = [false, false];
+  private resume = [false, false];
   private liftFrom = [new THREE.Vector3(), new THREE.Vector3()];
   private _v3 = new THREE.Vector3();
   /** 上一帧 inner 的世界矩阵：落地那一帧按它钉（按这一帧钉会把这一帧身体走的那段算进去，脚往前挪 0.014 H，测试走路第 2 轮） */
@@ -838,6 +839,18 @@ export class PlushPet {
       const rx = this.holder.rotation.x;
       const ground =
         g.floor !== undefined ? g.floor + this.holder.scale.y * (hh.y * Math.cos(rx) - hh.z * Math.sin(rx)) : this._w2.copy(hh).applyMatrix4(M).y;
+      // 刚开始走（或并脚那一步被新路线打断）时有只脚还在空中：把相位挪到它迈步的半中间接着迈，不一帧落地（测试走路第 9 轮：落 0.012～0.025 H）
+      if (!this.hasPrevM) {
+        const i = this.footLift[0] >= this.footLift[1] ? 0 : 1;
+        const lift = this.footLift[i];
+        if (lift > 0.005) {
+          const w = THREE.MathUtils.clamp(Math.asin(Math.min(1, lift / (0.18 + 0.3 * g.k))) / Math.PI, 0.1, 0.5);
+          g.phase = SWING_FROM + w * (SWING_TO - SWING_FROM) - i;
+          this.swing[i] = true;
+          this.resume[i] = true;
+          this.liftFrom[i].copy(this.footHome[i]).add(this.footOff[i]).applyMatrix4(M).setY(ground);
+        }
+      }
       for (let i = 0; i < 2; i++) {
         const h = this.footHome[i];
         const off = this.footOff[i];
@@ -873,6 +886,11 @@ export class PlushPet {
           const t = this._v3.set(O.x + g.dx * fw + P.x * lat, ground, O.z + g.dz * fw + P.z * lat);
           const w = (u - SWING_FROM) / (SWING_TO - SWING_FROM);
           const e = w * w * (3 - 2 * w);
+          // 从半中间接着迈：反推起点，让这一帧正好在脚现在的位置
+          if (this.resume[i]) {
+            this.resume[i] = false;
+            if (e < 0.95) this.liftFrom[i].addScaledVector(t, -e).multiplyScalar(1 / (1 - e));
+          }
           off.copy(this.liftFrom[i]).lerp(t, e).applyMatrix4(this._inv).sub(h);
           // 抬脚高 0.03～0.05 H（1 个 inner 单位约 0.24 H：第 2 轮 0.3 量到 0.07 H，第 5 轮 E 段 0.55 量到 0.056 H）
           this.footLift[i] = Math.sin(Math.PI * w) * (0.18 + 0.3 * g.k);
