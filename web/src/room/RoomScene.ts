@@ -9,6 +9,7 @@ import { prof } from '@/utils/frameProf';
 import { PetActor, ROOM_SPOT } from './PetActor';
 import { buildFacade, buildHouse, buildPetHouse, buildYard, GROUND } from './yard';
 import { brace, vine, woodTex } from './cozy';
+import { KnockShow, type KnockOpts, type Rect as KnockRect } from './knock';
 
 /**
  * 3D 书屋场景（three.js），铺满整个屏幕：左边是房子，右边是院子，院子里有学习助手的小屋。
@@ -1380,6 +1381,7 @@ export class RoomScene {
     });
     if (D) m = prof.lap('camNodes', m);
     if (this.pet) this.pet.update(dt, this.camera);
+    this.knockShow?.update(dt);
     if (D) m = prof.lap('pet', m);
     if (this.wobbles.length) this.stepWobbles(dt);
     if (this.roll) this.stepRoll(dt);
@@ -1789,6 +1791,102 @@ export class RoomScene {
     this.ev.onMoved?.(m.n.slot.id, m.pos);
   }
 
+  // ---------------------------------------------------------------- 敲屏幕（第 2 块 ①，knock.ts）
+  private knockShow: KnockShow | null = null;
+  get knocking() {
+    return !!this.knockShow?.active;
+  }
+  /**
+   * 走到离镜头近的地方敲屏幕（设计总监 3.3 第 1 格：地板最靠近孩子的那一带、屏幕下半、离边 ≥ 16、不压名字牌和 hud）：
+   * avoid 是 hud 的字和按钮（Room.vue 量），裂纹中心离它们 ≥ 半径 + 12。找不到地方就不演，返回 false
+   */
+  knock(avoid: KnockRect[], opts: KnockOpts) {
+    const pet = this.pet;
+    if (!pet || pet.busy || pet.inside || (pet.roomBound && !pet.inRoom) || this.moving) return false;
+    // 进门、出门的动画还没走完不演
+    if ((pet.inRoom && this.open < 0.95) || this.open !== this.openTarget) return false;
+    const to = this.knockSpot(avoid);
+    if (!to) return false;
+    // 换了形象 pet 会换：按现在的取
+    const self = this;
+    this.knockShow ??= new KnockShow({
+      get pet() {
+        return self.pet;
+      },
+      toPage: (v) => this.toPage(v),
+      petBox: () => this.petBox(),
+      night: () => this.dyn.night,
+      stage: () => this.host,
+    });
+    return this.knockShow.start((arrive) => (pet.inRoom ? pet.roomWalk([to], arrive) : pet.yardWalk(to, arrive)), opts);
+  }
+  /** 收掉正在演的敲屏幕（菜单打开、聊天、拖家具……）：裂纹 0.6 s 内淡掉 */
+  stopKnock() {
+    this.knockShow?.stop('other');
+  }
+  /** 测试用：敲屏幕现在演到哪（knock.ts info） */
+  knockInfo() {
+    return this.knockShow?.info() ?? null;
+  }
+  /** 孩子点了助手：演着的时候算帮着修，返回 true（这一下不开菜单） */
+  knockTouchPet() {
+    return !!this.knockShow?.touchPet();
+  }
+  /** 助手身体在屏幕上的框（和 stopOk 一样按身高估） */
+  private petBox(): KnockRect | null {
+    const pet = this.pet;
+    if (!pet || pet.inside) return null;
+    const cam = this.camera;
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const ppu = r.height / ((cam.top - cam.bottom) / cam.zoom);
+    const p = pet.where();
+    const y0 = pet.group.position.y;
+    const [fx, fy] = this.toPage(new THREE.Vector3(p.x, y0, p.z));
+    const [, hy] = this.toPage(new THREE.Vector3(p.x, y0 + pet.height, p.z));
+    const half = (pet.height * ppu * 0.75) / 2;
+    return { l: fx - half, r: fx + half, t: hy, b: fy };
+  }
+  /** 敲屏幕的停点：脚在屏幕下半（55%～85%）、左右在中间一带，整只在画面里，裂纹（爪子在脸边）离 hud ≥ 半径 + 12；越靠近镜头、越近越好 */
+  private knockSpot(avoid: KnockRect[]) {
+    const pet = this.pet;
+    if (!pet) return null;
+    const from = pet.where();
+    const scene = this.stopScene();
+    const r = scene.r;
+    const rects = pet.inRoom ? this.blockers() : [];
+    const away = pet.inRoom ? this.blockers(0.6) : [];
+    const short = Math.min(window.innerWidth, window.innerHeight);
+    const R = Math.min(150, short * 0.18, Math.max(80, short * 0.16));
+    const y0 = pet.group.position.y;
+    let best: { x: number; z: number } | null = null;
+    let score = -Infinity;
+    const span = pet.inRoom ? HALF - 0.8 : 7;
+    const cx = pet.inRoom ? 0 : from.x;
+    const cz = pet.inRoom ? 0 : from.z;
+    for (let i = -8; i <= 8; i++) {
+      for (let j = -8; j <= 8; j++) {
+        const to = { x: cx + (i / 8) * span, z: cz + (j / 8) * span };
+        const [fx, fy] = this.toPage(new THREE.Vector3(to.x, y0, to.z));
+        const v = (fy - r.top) / r.height;
+        const u = (fx - r.left) / r.width;
+        if (v < 0.55 || v > 0.85 || u < 0.2 || u > 0.8) continue;
+        if (pet.inRoom ? !this.roomFree(to.x, to.z, away) || !this.roomPath(from, to, rects) : !pet.yardOk(to)) continue;
+        if (!this.stopOk(to, null, scene)) continue;
+        // 裂纹大约在脸的高度、身子右边一点
+        const [, py] = this.toPage(new THREE.Vector3(to.x, y0 + pet.height * 0.6, to.z));
+        const px = fx + R * 0.25;
+        if (py - R * 0.5 < r.top || px - R * 0.5 < r.left || px + R * 0.5 > r.right) continue;
+        if (avoid.some((q) => Math.max(q.l - px, 0, px - q.r) ** 2 + Math.max(q.t - py, 0, py - q.b) ** 2 < (R + 12) ** 2)) continue;
+        const s = v - Math.hypot(to.x - from.x, to.z - from.z) * 0.03;
+        if (s > score) {
+          score = s;
+          best = to;
+        }
+      }
+    }
+    return best;
+  }
+
   /** 只给测试用（开发服务器上 window.__room）：让助手站到屋里的 (x, z) */
   testPet(x: number, z: number, settle = false) {
     // 测试员故意摆的站位（书架前看前后关系等）：默认不自动挪开；要测“挪开”传 settle = true
@@ -2166,6 +2264,7 @@ export class RoomScene {
   }
 
   dispose() {
+    this.knockShow?.dispose();
     this.gone = true;
     clearTimeout(this.warmTimer);
     cancelAnimationFrame(this.raf);

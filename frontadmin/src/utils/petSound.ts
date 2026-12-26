@@ -2,7 +2,7 @@
  * 学习助手的小音效：用 Web Audio 现场合成（不需要音频文件），每个音不到半秒
  *   声音只在孩子点了、拖了、喂了之后才响；浏览器要求先有一次点击才能出声，所以第一次用到时才创建
  */
-export type PetSound = 'pop' | 'squeak' | 'giggle' | 'purr' | 'munch' | 'boing' | 'whee' | 'dizzy' | 'win' | 'no' | 'yawn' | 'msg';
+export type PetSound = 'pop' | 'squeak' | 'giggle' | 'purr' | 'munch' | 'boing' | 'whee' | 'dizzy' | 'win' | 'no' | 'yawn' | 'msg' | 'tap' | 'ding';
 
 /** 不同形象的嗓音高低：个头小的尖一点，机器人和恐龙低一点 */
 const VOICE: Record<string, number> = { owl: 0.9, fox: 1.05, cat: 1.25, rabbit: 1.35, panda: 0.85, dino: 0.75, robot: 0.7 };
@@ -59,6 +59,9 @@ const SOUNDS: Record<PetSound, Note[]> = {
   yawn: [N(0, 420, 620, 0.25), N(0.25, 620, 260, 0.4)],
   // 收到消息：清脆的“叮咚”两声
   msg: [N(0, 1046, 1046, 0.12), N(0.13, 784, 784, 0.22)],
+  // 敲屏幕（孩子端书屋，设计总监 STYLE 15）：“咚”轻得像敲玻璃杯；碎那一下是一声清脆短的“叮”，不是哗啦声
+  tap: [N(0, 1700, 1600, 0.06, 'sine', 0.6), N(0, 3400, 3200, 0.035, 'sine', 0.2)],
+  ding: [N(0, 2100, 2080, 0.24, 'sine', 0.7), N(0, 4200, 4160, 0.12, 'sine', 0.25)],
 };
 
 /**

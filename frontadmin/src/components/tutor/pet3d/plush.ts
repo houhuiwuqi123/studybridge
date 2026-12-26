@@ -407,7 +407,7 @@ export class PlushPet {
   private wasAir = false;
   private facing = 0;
   private spin = 0;
-  private cur = { armLz: 0.35, armRz: -0.35, armLx: 0, armRx: 0, headX: 0, headY: 0, headZ: 0, rootY: 0, rootZ: 0, squash: 1, eyeOpen: 1, mouth: 0, blush: 0, footL: 0, footR: 0, tail: 0, ear: 0 };
+  private cur = { armLz: 0.35, armRz: -0.35, armLx: 0, armRx: 0, headX: 0, headY: 0, headZ: 0, rootY: 0, rootZ: 0, lean: 0, squash: 1, eyeOpen: 1, mouth: 0, blush: 0, footL: 0, footR: 0, tail: 0, ear: 0 };
 
   /** canvas 传 null：不自己画，只搭模型（holder）给别的场景用，动画靠外面每帧调 tick */
   constructor(
@@ -1048,6 +1048,12 @@ export class PlushPet {
     }
   }
   /** 只给测试用：两只脚在世界里的位置、是不是着地（量脚打滑，测试员方案第 2 节） */
+  /** 右手爪子尖在世界里的位置（敲屏幕：裂纹长在这一点） */
+  pawWorld(out = new THREE.Vector3()) {
+    this.armR.updateWorldMatrix(true, false);
+    return this.armR.localToWorld(out.set(0, -0.9, 0));
+  }
+
   /** 有只脚还在空中（起步前等它落地） */
   airborne() {
     return this.footLift[0] > 0.005 || this.footLift[1] > 0.005;
@@ -1111,6 +1117,8 @@ export class PlushPet {
     let headZ = Math.sin(t * 0.9) * 0.03;
     let rootY = 0;
     let rootZ = 0;
+    /** 身子往前探（敲屏幕） */
+    let lean = 0;
     let squash = 1 + breathe * 0.012;
     let eyeOpen = 1;
     let mouth = 0;
@@ -1249,6 +1257,77 @@ export class PlushPet {
         headX += 0.3;
         headZ += 0.2;
         break;
+      // 敲屏幕（孩子端书屋，设计总监 helper-look 3.3）：好奇地看 → 轻敲两下 → 用力一下 → 糟了 → 哈气擦三圈 → 好啦
+      case 'knock-peek':
+        lean = 0.14;
+        headZ += 0.26;
+        headX -= 0.05;
+        break;
+      case 'knock-tap': {
+        // 手抬到脸那么高、手心朝镜头；前推 80 ms、收回 120 ms，两下隔 0.35 s（碰到在 0.08、0.43）
+        const tap = (t0: number) => {
+          const u = at - t0;
+          return u < 0 ? 0 : u < 0.08 ? u / 0.08 : u < 0.2 ? 1 - (u - 0.08) / 0.12 : 0;
+        };
+        const push = Math.max(tap(0), tap(0.35));
+        lean = 0.12 + push * 0.05;
+        armRz = -0.55;
+        armRx = -1.75 - push * 0.35;
+        headZ += 0.12;
+        break;
+      }
+      case 'knock-hit': {
+        // 往后收 0.25 s 蓄力，往前 80 ms（0.33 碰到、出裂纹），被弹回来小跳一下：眼睛睁圆、嘴成小圆
+        armRz = -0.55;
+        if (at < 0.25) {
+          armRx = -1.75 + (at / 0.25) * 0.55;
+          lean = 0.12 - at * 0.3;
+        } else if (at < 0.33) {
+          armRx = -1.2 - ((at - 0.25) / 0.08) * 0.9;
+          lean = 0.2;
+        } else {
+          const u = Math.min(1, (at - 0.33) / 0.27);
+          armRx = -2.1 + u * 0.6;
+          lean = 0.2 - u * 0.28;
+          rootY = Math.sin(Math.PI * u) * 0.22;
+          footL = footR = rootY * 0.8;
+          eyeOpen = 1.25;
+          mouth = 0.55;
+        }
+        break;
+      }
+      case 'knock-oops':
+        // 一只手捂嘴、另一只挠头（惊讶、不好意思，不是害怕）
+        armLz = 1.9;
+        armLx = -1.3;
+        armRz = -2.7 + Math.sin(at * 18) * 0.12;
+        armRx = -0.4;
+        headZ -= 0.1;
+        headX += 0.06;
+        eyeOpen = 1.15;
+        blush = 0.6;
+        break;
+      case 'knock-wipe':
+        // 先朝裂纹哈一口气 0.3 s，再用手掌画三圈（每圈 0.35 s）
+        lean = 0.12;
+        if (at < 0.3) {
+          mouth = Math.sin((at / 0.3) * Math.PI) * 0.9;
+          headX -= 0.05;
+          armRz = -0.5;
+          armRx = -1.4;
+        } else {
+          const w = ((at - 0.3) / 0.35) * Math.PI * 2;
+          armRz = -0.6 + Math.cos(w) * 0.22;
+          armRx = -1.85 + Math.sin(w) * 0.22;
+        }
+        break;
+      case 'knock-yay':
+        rootY = at < 0.8 ? jump(0.4, 0.28) : 0;
+        footL = footR = rootY * 0.8;
+        armLz = 2.5;
+        armRz = -2.5;
+        mouth = 0.7;
+        break;
       case 'eat':
         armLz = 1.5;
         armRz = -1.5;
@@ -1272,7 +1351,8 @@ export class PlushPet {
     if (this.blinkT < 0.14) eyeOpen = Math.min(eyeOpen, Math.abs(this.blinkT - 0.07) / 0.07);
 
     // ---- 平滑过渡
-    const k = 14;
+    // 敲屏幕的手要跟得上 80 ms 的前推
+    const k = a.startsWith('knock-') ? 40 : 14;
     c.armLz = damp(c.armLz, armLz, k, dt);
     c.armRz = damp(c.armRz, armRz, k, dt);
     c.armLx = damp(c.armLx, armLx, k, dt);
@@ -1282,6 +1362,7 @@ export class PlushPet {
     c.headZ = damp(c.headZ, headZ, 10, dt);
     c.rootY = damp(c.rootY, rootY, 22, dt);
     c.rootZ = damp(c.rootZ, rootZ, 12, dt);
+    c.lean = damp(c.lean, lean, 12, dt);
     c.squash = damp(c.squash, squash, 20, dt);
     c.eyeOpen = damp(c.eyeOpen, eyeOpen, 30, dt);
     c.mouth = damp(c.mouth, mouth, 18, dt);
@@ -1297,6 +1378,7 @@ export class PlushPet {
     this.flipG.rotation.z = p.flying ? t * 11 : damp(this.flipG.rotation.z % (Math.PI * 2), 0, 14, dt);
     this.bodyG.position.y = c.rootY;
     this.bodyG.rotation.z = c.rootZ;
+    this.bodyG.rotation.x = c.lean;
     // 以脚为支点压扁 / 拉长
     this.bodyG.scale.set(1 / Math.sqrt(c.squash), c.squash, 1 / Math.sqrt(c.squash));
     this.headG.rotation.set(c.headX, c.headY, c.headZ);

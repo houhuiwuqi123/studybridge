@@ -513,7 +513,27 @@ export class PetActor {
 
   // ---------------------------------------------------------------- 走动
   get busy() {
-    return this.route.length > 0 || this.held || this.following || !!this.fly;
+    return this.route.length > 0 || this.held || this.following || !!this.fly || !!this.gag;
+  }
+  /** 敲屏幕（knock.ts）这一段在演的动作：knock-peek / knock-tap …；'' 不演 */
+  private gag = '';
+  setGag(key: string) {
+    this.gag = key;
+  }
+  /** 站定了：没在走、没在原地转身、速度 0（敲屏幕走到前面以后等它站好再开始） */
+  get settled() {
+    return !this.route.length && !this.idleTurn && !this.turning && this.v === 0 && !this.held && !this.following && !this.fly && !this.inside;
+  }
+  /** 敲屏幕的那只爪子尖在世界里（插画助手没有爪子，按头往下一点） */
+  pawWorld() {
+    if (this.art?.ready) return this.headWorld().add(new THREE.Vector3(0, -0.9, 0));
+    return this.pet.pawWorld();
+  }
+  /** 院子里能不能直着走到 to（不出院子、不穿过小屋）：只判断不走 */
+  yardOk(to: Point) {
+    if (this.inRoom || this.inside || this.roomBound) return false;
+    const p = clampYard(to.x, to.z, this.where());
+    return Math.abs(p.x - to.x) < 1e-6 && Math.abs(p.z - to.z) < 1e-6 && !crossesHouse(this.where(), p);
   }
   get flying() {
     return !!this.fly;
@@ -824,6 +844,8 @@ export class PetActor {
     }
     this.pet.setPose({
       ...this.brain,
+      // 敲屏幕这一段的动作盖过大脑那边的小动作
+      ...(this.gag ? { action: this.gag } : {}),
       walking: walking || stepTurn,
       held: this.held,
       flying: !!this.fly,

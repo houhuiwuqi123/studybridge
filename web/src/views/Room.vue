@@ -721,6 +721,11 @@ onMounted(async () => {
     await tutorReady;
     if (disposed) return;
     setupPet();
+    // 敲屏幕的门槛：书屋里开着卡片、任务条、款式、装扮锁就不演；裂纹不盖 hud 和名字牌
+    h.setUiBusy(() => !!card.value || !!strip.value || !!picker.value || editable.value);
+    h.setKnockAvoid(() => (scene.value ? blocksFor(scene.value) : []));
+    // 开发地址 ?antic=knock：马上敲一次（测试员拼小片看）
+    if (import.meta.env.DEV && route.query.antic === 'knock') window.setTimeout(() => h.knock(true), 1500);
     void loadDyn();
     const name = kid.child?.nickname || kid.child?.name || '';
     // 已经在屋里（从别的页面回来）就不说“点房子进屋”（测试 12-22）

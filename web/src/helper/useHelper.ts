@@ -9,6 +9,8 @@ import { DRAG_LINES, FEED_LINES, FULL_LINES, HUNGRY_LINES, LAND_LINES, MOODS, NO
 import { FOODS, OUTFITS, TOYS, feedPet, flushPets, gamePet, levelOf, loadPet, patPet, petTitle, playPet, rewardPet, savePet, syncPet, tickPet, unlockedAt, wearPet, type OutfitItem, type OutfitSlot } from '@/utils/pet';
 import { CATCH_LINES, DIZZY_LINES, FACTS, FLING_LINES, FOLLOW_END_LINES, FOLLOW_LINES, LOCKED_LINES, OUTFIT_LINES, OUTFIT_OFF_LINES, POKE_BELLY_LINES, POKE_FOOT_LINES, POKE_HEAD_LINES, POKE_MUCH_LINES, RIDDLE_RIGHT_LINES, RIDDLE_WRONG_LINES, RPS, RPS_DRAW_LINES, RPS_LOSE_LINES, RPS_WIN_LINES, makeRiddle, rpsResult, type RpsKey } from '@/utils/petFun';
 import type { RoomScene, PetEvent } from '@/room/RoomScene';
+import type { KnockLine, Rect as KnockRect } from '@/room/knock';
+import { playOn } from '@/room/trial';
 
 /**
  * 学习助手的“大脑”：从 frontadmin/src/components/tutor/TutorWidget.vue 搬来（心情、养成、互动、小游戏、自己做动作和说话），
@@ -368,7 +370,9 @@ export function useHelper(getScene: () => RoomScene | null) {
           if (a.inRoom) act();
           else if (!a.inside && !a.busy) a.goHome(() => a.setSleeping(true));
         } else if (a.inside) a.comeOut();
-        else if (a.inRoom) roomPlay();
+        else if (knock()) {
+          /* 敲屏幕（试玩开关后面） */
+        } else if (a.inRoom) roomPlay();
         else if (tutor.config.antics && !reduced && mode.value === 'playful' && Math.random() < 0.45 && !a.busy) a.wander();
         else act();
       }
@@ -389,7 +393,8 @@ export function useHelper(getScene: () => RoomScene | null) {
     const idle = (Date.now() - lastActive) / 1000;
     const r = Math.random();
     // 越无聊越想捣蛋：半分钟没人理就有机会，两分钟以上一半的时候都在捣蛋
-    const naughty = idle > 30 && r < Math.min(0.5, 0.15 + idle / 300);
+    // 试玩开关打开时，捣蛋和敲屏幕之间也隔 ≥ 3 分钟（产品第一节“节奏”）
+    const naughty = idle > 30 && r < Math.min(0.5, 0.15 + idle / 300) && (!playOn() || Date.now() - lastBig >= 180000);
     if (naughty) {
       const ok = sc.petRoam('mischief', (slot) => {
         if (!slot) return;
@@ -397,7 +402,7 @@ export function useHelper(getScene: () => RoomScene | null) {
         doAction({ key: 'wiggle', prop: '😜' });
         say(rand(MISCHIEF_LINES).replace('{x}', slot.name), 3200);
       });
-      if (ok) return;
+      if (ok) return void (lastBig = Date.now());
     }
     if (r < 0.75) {
       const play = r < 0.45;
@@ -411,6 +416,97 @@ export function useHelper(getScene: () => RoomScene | null) {
     act();
   };
   watch(mood, (m, old) => old && m !== old && act(m === 'worried' || m === 'proud'));
+
+  // ---------------------------------------------------------------- 敲屏幕碎玻璃（第 2 块 ①，试玩开关后面；产品 helper-play-1226 第一、四节）
+  /** 这次进书屋的时间（头 30 秒不出） */
+  const enteredAt = Date.now();
+  /** 上一次“大动作”（敲屏幕、捣蛋）：之间隔 ≥ 3 分钟 */
+  let lastBig = 0;
+  const KNOCK_KEY = 'sb-knock';
+  type KnockLog = { day: string; n: number; last: number; met: boolean; visits: number };
+  const knockLog = (): KnockLog => {
+    const empty = { day: '', n: 0, last: 0, met: false, visits: 0 };
+    try {
+      return { ...empty, ...(JSON.parse(localStorage.getItem(KNOCK_KEY) || '{}') as Partial<KnockLog>) };
+    } catch {
+      return empty;
+    }
+  };
+  const saveKnock = (k: KnockLog) => {
+    try {
+      localStorage.setItem(KNOCK_KEY, JSON.stringify(k));
+    } catch {
+      /* 存不了就算了 */
+    }
+  };
+  // 第一次进书屋那一趟不出（先让孩子熟悉）：记进了几趟
+  saveKnock({ ...knockLog(), visits: knockLog().visits + 1 });
+  /** Room.vue 告诉这边：书屋里开着东西（卡片、任务条、款式选择、装扮锁打开） */
+  let uiBusy = () => false;
+  const setUiBusy = (f: () => boolean) => (uiBusy = f);
+  /** Room.vue 量的 hud 字和按钮、名字牌（裂纹不盖它们） */
+  let knockAvoid = (): KnockRect[] => [];
+  const setKnockAvoid = (f: () => KnockRect[]) => (knockAvoid = f);
+  /** 测试用（开发服务器上 __helper.knockTest）：把 60 秒没点、30 秒刚进来、3 / 10 分钟间隔、一天 2 次缩短 */
+  const knockTest = { idle: 60, enter: 30, big: 180, gap: 600, day: 2 };
+  /** 门槛：第一个不满足的原因，'' = 可以演（测试员按产品第一节的单子逐条验） */
+  const knockWhy = (force = false) => {
+    const a = actor();
+    const sc = getScene();
+    if (!a || !sc) return 'no-pet';
+    if (!playOn()) return 'play-off';
+    if (!tutor.config.antics) return 'antics-off';
+    if (reduced) return 'reduced';
+    if (document.visibilityState !== 'visible') return 'hidden';
+    if (menu.value || chat.value || uiBusy()) return 'ui';
+    if (held.value || a.flying || a.following || a.inside || a.busy || sc.knocking) return 'pet-busy';
+    if (bubble.value || artSaying()) return 'talking';
+    if (mood.value === 'sleepy') return 'sleepy';
+    if (mode.value !== 'playful') return 'not-playful';
+    if (force) return '';
+    const now = Date.now();
+    const k = knockLog();
+    const T = knockTest;
+    if (k.visits <= 1) return 'first-visit';
+    if (now - enteredAt < T.enter * 1000) return 'just-entered';
+    if (now - lastActive < T.idle * 1000) return 'touched';
+    if (now - lastBig < T.big * 1000) return 'big-gap';
+    if (k.day === new Date().toLocaleDateString('sv') && k.n >= T.day) return 'day-max';
+    if (now - k.last < T.gap * 1000) return 'gap';
+    return '';
+  };
+  const KNOCK_LINES: Record<KnockLine, string> = {
+    oops: '哎呀！',
+    fixed: '别怕，我修好啦！',
+    gentle: '真的 iPad 可要轻轻点哦。',
+    thanks: '谢谢你帮我修好！',
+    found: '被你发现啦～',
+  };
+  /** 试着敲一次屏幕：门槛不过、找不到站的地方就不演（force：测试用，只看助手和界面忙不忙） */
+  const knock = (force = false) => {
+    if (knockWhy(force)) return false;
+    const sc = getScene();
+    if (!sc) return false;
+    const ok = sc.knock(knockAvoid(), {
+      say: (l) => say(KNOCK_LINES[l], l === 'gentle' ? 3200 : 2200),
+      sfx: (n) => sfx(n),
+      first: !knockLog().met,
+      done: (how) => {
+        if (how === 'self' || how === 'crack' || how === 'pet') saveKnock({ ...knockLog(), met: true });
+      },
+    });
+    if (!ok) return false;
+    lastBig = Date.now();
+    const k = knockLog();
+    const today = new Date().toLocaleDateString('sv');
+    if (k.day !== today) Object.assign(k, { day: today, n: 0 });
+    k.n++;
+    k.last = Date.now();
+    saveKnock(k);
+    return true;
+  };
+  // 菜单、聊天打开：正在演的敲屏幕收掉
+  watch([menu, chat], ([m, c]) => (m || c) && getScene()?.stopKnock());
 
   // ---------------------------------------------------------------- 第一次以插画出现（试用开关后面，产品决定 4 条件 3）
   /** 说过“还是我”的形象：本机记一份，养成数据（跟着同步到服务器）也记一份，哪边有就不再说 */
@@ -463,6 +559,8 @@ export function useHelper(getScene: () => RoomScene | null) {
     if (e.type === 'art') return metArt(e.kind);
     markActive();
     const a = actor();
+    // 敲屏幕演着的时候点助手：算帮着修（被你发现啦～），不开菜单
+    if ((e.type === 'tap' || e.type === 'poke') && getScene()?.knockTouchPet()) return;
     if (e.type === 'grab') {
       held.value = true;
       menu.value = false;
@@ -619,6 +717,11 @@ export function useHelper(getScene: () => RoomScene | null) {
     tell,
     say,
     react,
+    knock,
+    knockWhy,
+    knockTest,
+    setUiBusy,
+    setKnockAvoid,
     onPet,
     attach,
     celebrate,
