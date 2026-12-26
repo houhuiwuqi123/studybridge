@@ -592,7 +592,10 @@ export function useHelper(getScene: () => RoomScene | null) {
           // 起床那句配招手（助手招手的动作在 nap.ts 里）
           say(NAP_LINES[l](), 3000);
         },
-        done: () => undefined,
+        // 不管怎么结束（叫醒、拎起来、出门收掉），还挂着的“呼……噜……”都收掉（测试员读代码：stop 收掉时会一直挂着）
+        done: () => {
+          if (bubble.value === '呼……噜……') bubble.value = '';
+        },
       });
       if (ok) {
         k.day = today;
