@@ -879,7 +879,15 @@ export class PlushPet {
           st = d0 >= f1.x * g.dx + f1.z * g.dz ? 0 : 1;
         }
         const o = 1 - st;
-        g.phase = SWING_FROM - REMAIN - st;
+        // 留下的脚还能撑多久按它现在离身体中心多远算：原地转身落在站姿原位，换了方向以后它可能已经在身侧 / 身后，
+        // 再撑固定半步会拖到身后 0.18～0.20 H（测试走路第 13 轮 G2 开头）。离地时在身后 ≤ 0.55 步（约 0.13 H）
+        let remain = REMAIN;
+        if (moving) {
+          const fs = this._w2.copy(this.footHome[st]).add(this.footOff[st]).applyMatrix4(M);
+          const behind = (O.x - fs.x) * g.dx + (O.z - fs.z) * g.dz;
+          remain = THREE.MathUtils.clamp((g.len * 0.55 - behind) / g.len, 0.15, REMAIN);
+        }
+        g.phase = SWING_FROM - remain - st;
         if (!this.plant[st]) {
           this.anchor[st].copy(this.footHome[st]).add(this.footOff[st]).applyMatrix4(M).setY(ground);
           this.plant[st] = true;

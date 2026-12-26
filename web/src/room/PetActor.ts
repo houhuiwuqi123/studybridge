@@ -45,8 +45,8 @@ const IDLE_TURN = 3.2;
 const START_TURN = 0.26;
 /** 收步收到这么慢才停（第 5 轮：0.1 时最后一帧 0.15 → 0 占 10.1%） */
 const COAST_MIN = 0.05;
-/** 小拐角提前多远开始拐 */
-const CORNER_R = 0.22;
+/** 拐角弧的半径（身高的倍数；设计总监 ≥ 0.5 H） */
+const ARC_R = 0.55;
 /** 身体半径：离篱笆、小屋墙至少这么远，免得身体嵌进去 */
 const BODY = 0.55;
 const GRAVITY = 22;
@@ -671,6 +671,8 @@ export class PetActor {
 
   private walk(route: Point[], then?: () => void) {
     this.route = route.map((p) => ({ ...p }));
+    this.arc = null;
+    this.onArc = false;
     this.onArrive = then ?? null;
   }
 
@@ -777,11 +779,13 @@ export class PetActor {
         this.pos.set(c.x, c.z);
       }
     } else if (this.route.length && !this.held) {
-      let moving = this.newWalk ? this.stride(this.route[0], dt, this.cornerNear(), this.stopDist(), this.route[1]) : this.stepTo(this.route[0], dt, 0.06);
+      let moving = this.newWalk ? this.routeStep(dt) : this.stepTo(this.route[0], dt, 0.06);
       // 新走法：到了中间的路点接着走下一段，不在这一帧停住（停住会把速度清零）
       while (!moving && this.newWalk && this.route.length > 1) {
         this.route.shift();
-        moving = this.stride(this.route[0], dt, this.cornerNear(), this.stopDist(), this.route[1]);
+        this.arc = null;
+        this.onArc = false;
+        moving = this.routeStep(dt);
       }
       walking = moving;
       if (!moving) {
@@ -888,7 +892,11 @@ export class PetActor {
       const sx = q.x - px;
       const sz = q.z - pz;
       const L = Math.hypot(sx, sz);
-      if (i > 0 && L > 1e-4 && hx * sx + hz * sz < Math.cos(TURN_IN_PLACE) * L) break;
+      // 拐角要停：走不成弧的（第一个拐角按 arcPlan 算，后面的按 ≤ 90° 估）
+      if (i > 0 && L > 1e-4) {
+        const flows = i === 1 ? !!this.arcPlan()?.ok : hx * sx + hz * sz >= 0;
+        if (!flows) break;
+      }
       d += L;
       if (L > 1e-4) [hx, hz] = [sx / L, sz / L];
       px = q.x;
@@ -900,20 +908,102 @@ export class PetActor {
    * 新走法的一帧（设计总监 STYLE 15 / 架构师 ARCH 8）：方向差大先原地迈小步转过去；走的时候缓起缓停，
    * 步子相位按走过的距离推（一步 0.22～0.30 个身高，越快越大），毛绒那边着地的脚就钉在地上不滑
    */
-  /** 中间路点的到点半径：拐角 < 60° 的提前 CORNER_R 拐过去（走成弧，不侧着滑）；大拐角、终点照旧走到 0.06 再原地转 */
-  private cornerNear() {
+  /**
+   * 下一个拐角能不能走成弧（设计总监走路第 13 轮：≤ 90° 的拐角边走边拐，不停下；半径 ≥ 0.5 H，弧上 70～85% 速，
+   * 离家具 ≥ 0.1 H 按弧线本身检查）。弧和两段直线相切：离拐角 T = R·tan(θ/2) 处上弧。放不下、太急、会碰家具 / 小屋就照旧停下原地转
+   */
+  private arcPlan() {
     const [a, b] = this.route;
-    if (!b) return 0.06;
-    const ax = a.x - this.pos.x;
-    const az = a.z - this.pos.y;
-    const bx = b.x - a.x;
-    const bz = b.z - a.z;
-    const la = Math.hypot(ax, az);
-    const lb = Math.hypot(bx, bz);
-    if (la < 1e-4 || lb < 1e-4) return 0.06;
-    return (ax * bx + az * bz) / (la * lb) > Math.cos(TURN_IN_PLACE) ? Math.min(CORNER_R, lb * 0.5) : 0.06;
+    if (!b) return null;
+    if (this.arc && this.arc.a === a) return this.arc;
+    const ux0 = a.x - this.pos.x;
+    const uz0 = a.z - this.pos.y;
+    const wx0 = b.x - a.x;
+    const wz0 = b.z - a.z;
+    const La = Math.hypot(ux0, uz0);
+    const Lb = Math.hypot(wx0, wz0);
+    const plan = { a, ok: false, T: 0, R: 0, th: 0, v: SPEED, outH: 0, sign: 1 };
+    this.arc = plan;
+    if (La < 1e-3 || Lb < 1e-3) return plan;
+    const [ux, uz, wx, wz] = [ux0 / La, uz0 / La, wx0 / Lb, wz0 / Lb];
+    const th = Math.acos(THREE.MathUtils.clamp(ux * wx + uz * wz, -1, 1));
+    const H = this.height * this.group.scale.x;
+    const R = ARC_R * H;
+    const T = R * Math.tan(th / 2);
+    plan.th = th;
+    plan.R = R;
+    plan.T = T;
+    plan.outH = Math.atan2(wx, wz);
+    plan.sign = Math.sign(Math.sin(plan.outH - Math.atan2(ux, uz))) || 1;
+    plan.v = SPEED * (0.85 - (0.15 * th) / (Math.PI / 2));
+    if (th < 0.12 || th > Math.PI / 2 + 1e-3 || T > La - 0.05 || T > Lb * 0.6) return plan;
+    // 弧上取 9 个点：圆心在上弧点往转弯那一侧 R 处
+    const sx = a.x - ux * T;
+    const sz = a.z - uz * T;
+    const cx = sx + plan.sign * uz * R;
+    const cz = sz - plan.sign * ux * R;
+    const pts: Point[] = [];
+    const a0 = Math.atan2(sx - cx, sz - cz);
+    for (let k = 0; k <= 8; k++) {
+      const ang = a0 + (plan.sign * th * k) / 8;
+      pts.push({ x: cx + Math.sin(ang) * R, z: cz + Math.cos(ang) * R });
+    }
+    if (this.inRoom) plan.ok = this.arcFree ? this.arcFree(pts) : true;
+    else plan.ok = pts.every((p, k) => k === 0 || !crossesHouse(pts[k - 1], p));
+    return plan;
   }
-  private stride(t: Point, dt: number, near: number, stopAt: number, next?: Point) {
+  /** 弧上的一帧：顺着身子走，朝向按 v / R 转，转到下一段的方向就下弧 */
+  private arcStep(plan: NonNullable<PetActor['arc']>, dt: number) {
+    let diff = plan.outH - this.heading;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    if (Math.abs(diff) < 0.01) {
+      this.heading = plan.outH;
+      return false;
+    }
+    const g = this.gait;
+    this.v = this.v < plan.v ? Math.min(plan.v, this.v + ACC * dt) : Math.max(plan.v, this.v - DEC * dt);
+    const s = this.v * dt;
+    this.heading += Math.sign(diff) * Math.min(Math.abs(diff), s / plan.R);
+    const hx = Math.sin(this.heading);
+    const hz = Math.cos(this.heading);
+    this.pos.x += hx * s;
+    this.pos.y += hz * s;
+    const H = this.height * this.group.scale.x;
+    g.len = H * (0.22 + 0.04 * (this.v / SPEED));
+    g.phase += s / g.len;
+    g.dx = hx;
+    g.dz = hz;
+    g.k = this.v / SPEED;
+    g.turn = diff;
+    return true;
+  }
+  /** 新走法沿路线走一帧：能走弧的拐角走弧，弧前按弧上速度减速、0.3 s 前头先看过去 */
+  private routeStep(dt: number): boolean {
+    const plan = this.arcPlan();
+    if (plan?.ok) {
+      const da = Math.hypot(plan.a.x - this.pos.x, plan.a.z - this.pos.y);
+      if (this.onArc || da <= plan.T + 0.005) {
+        this.onArc = true;
+        if (this.arcStep(plan, dt)) return true;
+        this.onArc = false;
+        this.route.shift();
+        this.arc = null;
+        return this.route.length ? this.routeStep(dt) : false;
+      }
+      const r = this.stride(this.route[0], dt, 0.06, this.stopDist(), { v: plan.v, at: plan.T });
+      if (r && !this.turning && da - plan.T < Math.max(this.v, 0.3) * 0.3) {
+        const d = plan.outH - this.heading;
+        this.gait.turn = Math.atan2(Math.sin(d), Math.cos(d));
+      }
+      return r;
+    }
+    return this.stride(this.route[0], dt, 0.06, this.stopDist());
+  }
+  /** 屋里：弧上这些点离家具够不够远（RoomScene 给） */
+  arcFree: ((pts: Point[]) => boolean) | null = null;
+  private arc: { a: Point; ok: boolean; T: number; R: number; th: number; v: number; outH: number; sign: number } | null = null;
+  private onArc = false;
+  private stride(t: Point, dt: number, near: number, stopAt: number, cap?: { v: number; at: number }) {
     const dx = t.x - this.pos.x;
     const dz = t.z - this.pos.y;
     const d = Math.hypot(dx, dz);
@@ -967,19 +1057,8 @@ export class PetActor {
     // 按“到停点还剩多远”减速，到点时正好收到最低速（测试 c5-r24：停下最后一帧 0.51 → 0）
     let vMax = Math.min(SPEED, Math.sqrt(2 * DEC * Math.max(0, stopAt - near)));
     // 快到了也留一点速度走完最后一点（0.12 不到全速的 10%，停下那一帧不算急停）
-    // 拐角前按拐角大小先慢下来：30° 约 0.65 倍、60° 0.35 倍（测试走路第 9 轮：57° 的拐角 0.83 倍速冲过去、侧着滑 55°）
-    if (next) {
-      const ax = next.x - t.x;
-      const az = next.z - t.z;
-      const L = Math.hypot(ax, az);
-      if (L > 1e-4) {
-        const th = Math.acos(THREE.MathUtils.clamp((dx * ax + dz * az) / (d * L), -1, 1));
-        if (th > 0.2) {
-          const vc = SPEED * Math.max(0.35, 1 - (th / TURN_IN_PLACE) * 0.65);
-          vMax = Math.min(vMax, Math.sqrt(vc * vc + 2 * DEC * Math.max(0, d - near)));
-        }
-      }
-    }
+    // 弧前按弧上的速度先慢下来（上弧点离路点 cap.at）
+    if (cap) vMax = Math.min(vMax, Math.sqrt(cap.v * cap.v + 2 * DEC * Math.max(0, d - cap.at)));
     // 朝向还差 > 15° 就放慢，等身子转过来（15.2：朝向和走的方向差 ≤ 15°）
     const ad = Math.abs(diff);
     const goal = Math.max(0.12, ad > START_TURN ? Math.min(vMax, SPEED * Math.max(0.25, 1 - (ad - START_TURN) / 0.5)) : vMax);
