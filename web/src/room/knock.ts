@@ -413,11 +413,17 @@ export class KnockShow {
   }
 
   /**
-   * 一朵局部的星形裂纹（STYLE 15.4）：中心小白点 + 柔光；5～7 条放射线，每条软折 2～3 下、长短不一；
-   * 35%、70% 处断开的环；线奶油白 0.85、2.5～3 px 往线头收到 1 px、两头圆头，下面偏 (1, 1) 垫 1 px 暖棕；后面一块很淡的雾。
-   * 分成 3 块（按角度），擦一圈抹掉一块
+   * 一朵局部的玻璃裂纹（STYLE 15.4，设计总监第 1 轮：别像蜘蛛网）：
+   * - 放射线不均：相邻夹角 30～90°、长 0.5～1.0 r、每条软折 2～3 下，一大半在后段分个小叉（Y 形）；
+   * - 不画闭合的环：相邻两条之间随机搭 2～4 段短“桥”（30～75% 处，各不相同）；
+   * - 线中心 3 px 往外收到 1 px、圆头，下面偏 (1, 1) 垫 1 px 暖棕；线上 2～3 处短亮光；
+   * - 中心一个磨砂敲击点（半径 10～14、奶油 0.5）配 4～6 条很短的碎纹；后面一块很淡的雾；
+   * - 只往远离头的那边扇形长（开口约 220°），头（助手框上半、外扩 6 px）里一根线都不进；
+   * - 所有颜色封顶奶油色，亮度只靠不透明度叠。分成 3 块（按角度），擦一圈抹掉一块
    */
   private makeCrack(x: number, y: number, r: number) {
+    const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+    const deg = Math.PI / 180;
     const size = Math.ceil(r * 2 + 16);
     const svg = document.createElementNS(SVG, 'svg');
     svg.setAttribute('width', String(size));
@@ -426,10 +432,25 @@ export class KnockShow {
     Object.assign(svg.style, { position: 'absolute', left: `${x - size / 2}px`, top: `${y - size / 2}px`, opacity: this.host.night() ? '0.75' : '1', overflow: 'visible' });
     const defs = document.createElementNS(SVG, 'defs');
     const id = `kg${Math.floor(Math.random() * 1e6)}`;
-    defs.innerHTML = `<radialGradient id="${id}f"><stop offset="0" stop-color="${CREAM}" stop-opacity="0.10"/><stop offset="1" stop-color="${CREAM}" stop-opacity="0"/></radialGradient><radialGradient id="${id}d"><stop offset="0" stop-color="${CREAM}" stop-opacity="0.9"/><stop offset="1" stop-color="${CREAM}" stop-opacity="0"/></radialGradient>`;
+    defs.innerHTML = `<radialGradient id="${id}f"><stop offset="0" stop-color="${CREAM}" stop-opacity="0.10"/><stop offset="1" stop-color="${CREAM}" stop-opacity="0"/></radialGradient>`;
     svg.appendChild(defs);
+
+    // 头在哪（相对裂纹中心）：助手框上半、外扩 6 px
+    const pb = this.host.petBox();
+    const head = pb ? { l: pb.l - 6 - x, r: pb.r + 6 - x, t: pb.t - 6 - y, b: pb.t + (pb.b - pb.t) * 0.5 + 6 - y } : null;
+    const inHead = (p: [number, number]) => !!head && p[0] > head.l && p[0] < head.r && p[1] > head.t && p[1] < head.b;
+    let away = Math.random() * Math.PI * 2;
+    let fan = Math.PI * 2;
+    if (head) {
+      away = Math.atan2(-(head.t + head.b) / 2, -(head.l + head.r) / 2);
+      fan = 220 * deg;
+    }
+    const fan0 = away - fan / 2;
+
     const fog = document.createElementNS(SVG, 'circle');
-    fog.setAttribute('r', String(r * 0.9));
+    fog.setAttribute('cx', (Math.cos(away) * r * 0.3).toFixed(1));
+    fog.setAttribute('cy', (Math.sin(away) * r * 0.3).toFixed(1));
+    fog.setAttribute('r', String(r * 0.7));
     fog.setAttribute('fill', `url(#${id}f)`);
     svg.appendChild(fog);
     const groups: Group[] = [0, 1, 2].map(() => {
@@ -437,108 +458,157 @@ export class KnockShow {
       svg.appendChild(g);
       return { el: g, fadeAt: -1 };
     });
-    const n = 5 + Math.floor(Math.random() * 3);
-    const a0 = Math.random() * Math.PI * 2;
-    const rays: { a: number; pts: [number, number][]; at: (f: number) => [number, number] }[] = [];
-    for (let i = 0; i < n; i++) {
-      const a = a0 + ((i + (Math.random() - 0.5) * 0.5) / n) * Math.PI * 2;
-      const L = r * (0.6 + Math.random() * 0.4);
-      const bends = 2 + Math.floor(Math.random() * 2);
-      const pts: [number, number][] = [[Math.cos(a) * 4, Math.sin(a) * 4]];
+    const groupOf = (a: number) => {
+      const u = ((((a - fan0) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / fan;
+      return Math.max(0, Math.min(2, Math.floor(u * 3)));
+    };
+
+    /** 从 p0 沿 a 方向走 L、软折几下的折线；进了头就截在进头前那一点 */
+    const bent = (p0: [number, number], a: number, L: number, bends: number) => {
+      const pts: [number, number][] = [p0];
       for (let k = 1; k <= bends + 1; k++) {
         const f = k / (bends + 1);
-        const off = k <= bends ? (Math.random() - 0.5) * 0.16 * L : 0;
-        pts.push([Math.cos(a) * L * f - Math.sin(a) * off, Math.sin(a) * L * f + Math.cos(a) * off]);
+        const off = k <= bends ? rnd(-0.08, 0.08) * L : rnd(-0.04, 0.04) * L;
+        pts.push([p0[0] + Math.cos(a) * L * f - Math.sin(a) * off, p0[1] + Math.sin(a) * L * f + Math.cos(a) * off]);
       }
-      // 沿着这条线、离中心 f 倍半径的一点（连环用）
-      const at = (f: number): [number, number] => {
-        const want = f * r;
-        for (let k = 1; k < pts.length; k++) {
-          const d0 = Math.hypot(...pts[k - 1]);
-          const d1 = Math.hypot(...pts[k]);
-          if (d1 >= want) {
-            const u = (want - d0) / Math.max(1e-6, d1 - d0);
-            return [pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * u, pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * u];
-          }
+      const out: [number, number][] = [pts[0]];
+      for (let k = 1; k < pts.length; k++) {
+        const [p, q] = [pts[k - 1], pts[k]];
+        let last: [number, number] | null = null;
+        for (let u = 0.1; u <= 1.001; u += 0.1) {
+          const m: [number, number] = [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u];
+          if (inHead(m)) break;
+          last = m;
         }
-        return pts[pts.length - 1];
-      };
-      rays.push({ a, pts, at });
-    }
-    const groupOf = (a: number) => Math.floor((((a - a0) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / ((Math.PI * 2) / 3)) % 3;
-    const line = (g: SVGGElement, d: string, w: number) => {
-      const under = document.createElementNS(SVG, 'path');
-      under.setAttribute('d', d);
-      under.setAttribute('transform', 'translate(1 1)');
-      under.setAttribute('fill', 'none');
-      under.setAttribute('stroke', BROWN);
-      under.setAttribute('stroke-width', '1');
-      under.setAttribute('stroke-linecap', 'round');
-      under.setAttribute('stroke-linejoin', 'round');
+        if (!last) break;
+        out.push(last);
+        if (last !== null && Math.hypot(last[0] - q[0], last[1] - q[1]) > 0.5) break;
+      }
+      return out;
+    };
+
+    const line = (g: SVGGElement, d: string, w: number, opacity = 0.85, under = true) => {
+      const u = document.createElementNS(SVG, 'path');
+      u.setAttribute('d', d);
+      u.setAttribute('transform', 'translate(1 1)');
+      u.setAttribute('fill', 'none');
+      u.setAttribute('stroke', BROWN);
+      u.setAttribute('stroke-width', under ? '1' : '0');
+      u.setAttribute('stroke-linecap', 'round');
+      u.setAttribute('stroke-linejoin', 'round');
       const el = document.createElementNS(SVG, 'path');
       el.setAttribute('d', d);
       el.setAttribute('fill', 'none');
       el.setAttribute('stroke', CREAM);
-      el.setAttribute('stroke-opacity', '0.85');
+      el.setAttribute('stroke-opacity', String(opacity));
       el.setAttribute('stroke-width', String(w));
       el.setAttribute('stroke-linecap', 'round');
       el.setAttribute('stroke-linejoin', 'round');
-      g.appendChild(under);
+      if (under) g.appendChild(u);
       g.appendChild(el);
-      return { el, under };
+      return { el, under: u };
     };
     const segs: Seg[] = [];
-    for (const ray of rays) {
-      const g = groups[groupOf(ray.a)].el;
-      const m = ray.pts.length - 1;
-      const total = ray.pts.reduce((s, p, k) => (k ? s + Math.hypot(p[0] - ray.pts[k - 1][0], p[1] - ray.pts[k - 1][1]) : 0), 0);
+    /** 一条折线画成一段一段（好按长出来的进度露出来），粗细从 w0 收到 w1 */
+    const draw = (g: SVGGElement, pts: [number, number][], w0: number, w1: number, from: number, to: number) => {
+      const m = pts.length - 1;
+      const total = pts.reduce((s, p, k) => (k ? s + Math.hypot(p[0] - pts[k - 1][0], p[1] - pts[k - 1][1]) : 0), 0);
+      if (total < 1) return;
       let acc = 0;
       for (let k = 1; k <= m; k++) {
-        const [p, q] = [ray.pts[k - 1], ray.pts[k]];
+        const [p, q] = [pts[k - 1], pts[k]];
         const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
-        // 往线头收细：3 → 1 px
-        const w = 3 - (2 * (k - 1)) / Math.max(1, m - 1);
+        const w = w0 + (w1 - w0) * (acc / total);
         const { el, under } = line(g, `M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${q[0].toFixed(1)} ${q[1].toFixed(1)}`, w);
         for (const e of [el, under]) {
           e.setAttribute('stroke-dasharray', String(len + 1));
           e.setAttribute('stroke-dashoffset', String(len + 1));
         }
-        segs.push({ el, under, len: len + 1, from: acc / total, to: (acc + len) / total });
+        segs.push({ el, under, len: len + 1, from: from + (to - from) * (acc / total), to: from + (to - from) * ((acc + len) / total) });
         acc += len;
       }
-    }
-    // 断开的环：35%、70% 处，相邻两条放射线之间用短直线连上（不是每格都连）
-    const rings: SVGPathElement[] = [];
-    for (const f of [0.35, 0.7]) {
-      for (let i = 0; i < n; i++) {
-        if (Math.random() < 0.4) continue;
-        const A = rays[i];
-        const B = rays[(i + 1) % n];
-        const [p, q] = [A.at(f), B.at(f)];
-        const mid: [number, number] = [(p[0] + q[0]) / 2 * 0.96, (p[1] + q[1]) / 2 * 0.96];
-        const { el, under } = line(groups[groupOf(A.a)].el, `M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${mid[0].toFixed(1)} ${mid[1].toFixed(1)}L${q[0].toFixed(1)} ${q[1].toFixed(1)}`, f < 0.5 ? 2.2 : 1.6);
-        el.setAttribute('opacity', '0');
-        under.setAttribute('opacity', '0');
-        rings.push(el, under);
+    };
+    /** 折线上离起点 f（按长度比例）那一点和那里的方向 */
+    const along = (pts: [number, number][], f: number): { p: [number, number]; a: number } => {
+      const total = pts.reduce((s, p, k) => (k ? s + Math.hypot(p[0] - pts[k - 1][0], p[1] - pts[k - 1][1]) : 0), 0);
+      let want = f * total;
+      for (let k = 1; k < pts.length; k++) {
+        const [p, q] = [pts[k - 1], pts[k]];
+        const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        if (want <= len || k === pts.length - 1) {
+          const u = Math.min(1, want / Math.max(1e-6, len));
+          return { p: [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u], a: Math.atan2(q[1] - p[1], q[0] - p[0]) };
+        }
+        want -= len;
+      }
+      return { p: pts[pts.length - 1], a: 0 };
+    };
+
+    // 放射线：扇形里按 30～90° 不等的间隔取角
+    const angs: number[] = [];
+    for (let a = fan0 + rnd(0.05, 0.3); a < fan0 + fan - (fan < 6 ? 0.08 : 0.5) && angs.length < 7; a += rnd(30, 90) * deg) angs.push(a);
+    const rays: { a: number; pts: [number, number][]; L: number }[] = [];
+    for (const a of angs) {
+      const L = r * rnd(0.5, 1.0);
+      const pts = bent([Math.cos(a) * 7, Math.sin(a) * 7], a, L, 2 + Math.floor(Math.random() * 2));
+      const len = Math.hypot(pts[pts.length - 1][0], pts[pts.length - 1][1]);
+      if (len < r * 0.3) continue;
+      rays.push({ a, pts, L: len });
+      const g = groups[groupOf(a)].el;
+      draw(g, pts, 3, 1, 0, 1);
+      // Y 形小叉：后段（55～75%）分出去 25～40°、长 0.25～0.4 L
+      if (Math.random() < 0.65) {
+        const at = along(pts, rnd(0.55, 0.75));
+        const side = Math.random() < 0.5 ? -1 : 1;
+        const br = bent(at.p, at.a + side * rnd(25, 40) * deg, len * rnd(0.25, 0.4), 1);
+        if (br.length > 1) draw(g, br, 1.6, 1, 0.55, 1);
       }
     }
-    // 线上 2～3 个小亮点
-    for (let i = 0; i < 2 + Math.floor(Math.random() * 2); i++) {
-      const ray = rays[(i * 2) % n];
-      const [px, py] = ray.at(0.45 + i * 0.12);
-      const s = document.createElementNS(SVG, 'circle');
-      s.setAttribute('cx', px.toFixed(1));
-      s.setAttribute('cy', py.toFixed(1));
-      s.setAttribute('r', '2.2');
-      s.setAttribute('fill', CREAM);
-      groups[groupOf(ray.a)].el.appendChild(s);
+    // 桥：相邻两条之间 2～4 段，各在 30～75% 的不同地方（不连成圈）
+    const rings: SVGPathElement[] = [];
+    const pairs = rays.slice(0, -1).map((_, i) => i).sort(() => Math.random() - 0.5);
+    const nb = Math.min(pairs.length, 2 + Math.floor(Math.random() * 3));
+    for (let k = 0; k < nb; k++) {
+      const [A, B] = [rays[pairs[k]], rays[pairs[k] + 1]];
+      const fa = rnd(0.3, 0.75);
+      const fb = Math.min(0.95, fa + rnd(-0.12, 0.12));
+      const p = along(A.pts, fa).p;
+      const q = along(B.pts, fb).p;
+      const mid: [number, number] = [((p[0] + q[0]) / 2) * rnd(0.9, 1.02), ((p[1] + q[1]) / 2) * rnd(0.9, 1.02)];
+      if (inHead(mid)) continue;
+      const { el, under } = line(groups[groupOf(A.a)].el, `M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${mid[0].toFixed(1)} ${mid[1].toFixed(1)}L${q[0].toFixed(1)} ${q[1].toFixed(1)}`, fa < 0.5 ? 1.8 : 1.3);
+      el.setAttribute('opacity', '0');
+      under.setAttribute('opacity', '0');
+      rings.push(el, under);
     }
-    // 中心小白点 + 柔光
+    // 线上 2～3 处短亮光（顺着线的一小截，奶油色不透明）
+    const nh = Math.min(rays.length, 2 + Math.floor(Math.random() * 2));
+    for (let i = 0; i < nh; i++) {
+      const ray = rays[(i * 2) % rays.length];
+      const f = rnd(0.25, 0.55);
+      const p = along(ray.pts, f).p;
+      const q = along(ray.pts, Math.min(1, f + 7 / ray.L)).p;
+      const { el } = line(groups[groupOf(ray.a)].el, `M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${q[0].toFixed(1)} ${q[1].toFixed(1)}`, 2.2, 1, false);
+      el.setAttribute('opacity', '0');
+      rings.push(el);
+    }
+    // 中心磨砂敲击点 + 4～6 条很短的碎纹
     const dot = document.createElementNS(SVG, 'g');
-    dot.innerHTML = `<circle r="10" fill="url(#${id}d)"/><circle r="3.5" fill="${CREAM}" stroke="${BROWN}" stroke-width="1"/>`;
+    const dr = rnd(10, 14);
+    let micro = '';
+    const nm = 4 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < nm; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r0 = rnd(2, dr * 0.5);
+      const r1 = dr + rnd(1, 5);
+      const p: [number, number] = [Math.cos(a) * r1, Math.sin(a) * r1];
+      if (inHead(p)) continue;
+      micro += `<path d="M${(Math.cos(a) * r0).toFixed(1)} ${(Math.sin(a) * r0).toFixed(1)}L${p[0].toFixed(1)} ${p[1].toFixed(1)}" stroke="${CREAM}" stroke-opacity="0.85" stroke-width="1" stroke-linecap="round" fill="none"/>`;
+    }
+    dot.innerHTML = `<circle r="${dr.toFixed(1)}" fill="${CREAM}" fill-opacity="0.5"/><circle r="${dr.toFixed(1)}" fill="none" stroke="${BROWN}" stroke-opacity="0.35" stroke-width="1"/>${micro}`;
     dot.setAttribute('opacity', '0');
     svg.appendChild(dot);
-    // 整层不接收点击；点没点到裂纹按离中心 ≤ 0.8 倍半径算（pointer 里）
+    // 整层不接收点击；点没点到裂纹按离中心 ≤ 0.8 倍半径算（pointer 里，先排除点到助手）
     this.ensureLayer().appendChild(svg);
     return { svg, segs, rings, dot, fog, groups, x, y, r, born: this.t };
   }
