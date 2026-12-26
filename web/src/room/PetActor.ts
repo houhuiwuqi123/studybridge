@@ -38,8 +38,9 @@ const TURN_DONE = 0.12;
 /** 原地转身前头先转多久（设计总监 15.2：头早 80～120 ms） */
 const HEAD_LEAD = 0.1;
 /** 停下后转向镜头：差 ≥ 这么多才迈步转（小于它不转，免得原地扭），转的速度 */
-const IDLE_TURN_MIN = 0.15;
-const IDLE_TURN = 2.4;
+// 设计总监走路第 12 轮：≤ 30° 不迈步（只转上身和头）；每 60° 一步；从走着停下到站定合计 ≤ 1 s
+const IDLE_TURN_MIN = 0.52;
+const IDLE_TURN = 3.2;
 /** 起步 / 慢速时方向差超过这么多先原地转 */
 const START_TURN = 0.26;
 /** 收步收到这么慢才停（第 5 轮：0.1 时最后一帧 0.15 → 0 占 10.1%） */
@@ -1040,7 +1041,7 @@ export class PetActor {
     }
     const da = Math.min(Math.abs(diff), IDLE_TURN * dt);
     this.heading += Math.sign(diff) * da;
-    g.phase += da / (Math.PI / 3.5);
+    g.phase += da / (Math.PI / 3);
     return true;
   }
   /** 只给测试用：每只脚的着地点画个小点（着地实心、抬起空心；设计总监 c5：不打滑的话实心点一步里不动） */
