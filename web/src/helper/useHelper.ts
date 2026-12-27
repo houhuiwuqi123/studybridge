@@ -335,8 +335,9 @@ export function useHelper(getScene: () => RoomScene | null) {
     action.value = a;
     prop.value = a.prop ?? '';
     window.clearTimeout(actTimer);
-    // 试玩：小跳只跳 2 下（每下 0.5 s），落地那一刻收，不在半空收掉（测试员小动作补测：1.8 s 连跳 3.5 下、半空收掉）
-    const ms = playOn() && a.key === 'jump' ? 1000 : 1800;
+    // 试玩：小跳只跳 2 下（每下 0.5 s），第 2 下落地回弹完（约 1.0 s）再收；转圈 0.55 s + 落地到回平常 0.75 s
+    // （测试员小动作补测：1.8 s 连跳 3.5 下、半空收掉；设计总监小动作第 1 轮：转完张着手站 1.1 s）
+    const ms = playOn() && a.key === 'jump' ? 1100 : playOn() && a.key === 'spin' ? 1300 : 1800;
     actTimer = window.setTimeout(() => {
       action.value = null;
       prop.value = '';

@@ -407,6 +407,8 @@ export class PlushPet {
   // 动画状态
   private actionKey = '';
   private actionT = 0;
+  /** 这一次小跳跳几下（每次换成小跳时随机 2～3 下；试玩时外面 1.1 s 收，只跳 2 下） */
+  private jumpHops = 2;
   private blinkAt = 2;
   private blinkT = 1;
   private vel = new THREE.Vector2();
@@ -1173,6 +1175,7 @@ export class PlushPet {
     if (p.action !== this.actionKey) {
       this.actionKey = p.action;
       this.actionT = 0;
+      if (p.action === 'jump' || p.action === 'play') this.jumpHops = Math.random() < 0.5 ? 2 : 3;
     }
     this.actionT += dt;
     const a = p.action;
@@ -1287,13 +1290,25 @@ export class PlushPet {
         mouth = 0.5;
         break;
       case 'jump':
-      case 'play':
-        rootY = jump(0.5, 0.42);
+      case 'play': {
+        // 小跳（设计总监小动作第 1 轮：原来身子往上拔、脚贴地，像弹簧）：每下 0.5 s——
+        // 0～0.08 预备蹲压到 0.95；0.08～0.40 整只（连脚）离地 0.32 s，脚最高约 0.07 H、身子多拔 ≤ 0.02 H；
+        // 0.40 两脚同一帧落地压扁 0.95，约 90 ms 回弹；跳完 N 下就站着（不在半空收）
+        const q = at % 0.5;
+        if (Math.floor(at / 0.5) < this.jumpHops) {
+          if (q < 0.08) squash = 1 - 0.05 * THREE.MathUtils.smoothstep(q, 0, 0.08);
+          else if (q < 0.4) {
+            const s = Math.sin((Math.PI * (q - 0.08)) / 0.32);
+            hop = s * 0.3;
+            rootY = s * 0.08;
+            squash = 1 + 0.03 * s;
+          } else squash = 0.95 + 0.05 * THREE.MathUtils.smoothstep(q, 0.4, 0.49);
+        }
         armLz = 2.2;
         armRz = -2.2;
-        footL = footR = rootY * 0.8;
         mouth = 0.7;
         break;
+      }
       case 'spin': {
         // 转圈是跳起来转，整只（连脚）跳离地 0.55 s、跳在空中转完一圈（root 往上抬，影子留在地上）：
         // 转的是模型里面那一层，脚贴地就跟着在地上滑、陷进地里（测试走路第 16 轮 3 帧滑 0.35 H；第 18 轮跳 0.03 H 不够离地）
@@ -1302,6 +1317,20 @@ export class PlushPet {
         armLz = 1.2;
         armRz = -1.2;
         mouth = 0.6;
+        // 转完（设计总监小动作第 1 轮：张着手一动不动站 1.1 s 像卡住）：落地压扁 0.95 约 90 ms 回弹 →
+        // 亮相 0.35 s（手张开、头歪 5° 一下）→ 0.3 s 先快后慢收手、嘴合上；落地到回平常 ≤ 0.8 s
+        if (at >= SPIN_DUR) {
+          const t2 = at - SPIN_DUR;
+          squash = t2 < 0.09 ? 0.95 + 0.05 * (t2 / 0.09) : 1;
+          if (t2 < 0.45) headZ += Math.sin((Math.PI * Math.max(0, t2 - 0.1)) / 0.35) * 0.09;
+          else {
+            const u = Math.min(1, (t2 - 0.45) / 0.3);
+            const e = 1 - (1 - u) * (1 - u);
+            armLz = 1.2 - 0.85 * e;
+            armRz = -armLz;
+            mouth = 0.6 * (1 - e);
+          }
+        }
         break;
       }
       case 'wiggle':
@@ -1622,7 +1651,8 @@ export class PlushPet {
     c.rootZ = damp(c.rootZ, rootZ, 12, dt);
     c.lean = damp(c.lean, lean, 12, dt);
     // 站起来落地的压扁 0.95、约 100 ms 回弹是个短脉冲，平滑会抹平（测试员睡懒觉第 3 轮：只压到 0.98）
-    c.squash = a === 'nap-up' && at >= 0.5 ? squash : damp(c.squash, squash, 20, dt);
+    // 落地压扁、回弹都是短脉冲，平滑会抹平：站起来落地、小跳、转圈落地不平滑
+    c.squash = (a === 'nap-up' && at >= 0.5) || a === 'jump' || a === 'play' || (a === 'spin' && at >= SPIN_DUR) ? squash : damp(c.squash, squash, 20, dt);
     c.eyeOpen = damp(c.eyeOpen, eyeOpen, 30, dt);
     c.mouth = damp(c.mouth, mouth, 18, dt);
     c.blush = damp(c.blush, blush, 6, dt);
