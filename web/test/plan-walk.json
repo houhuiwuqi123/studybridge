@@ -13,7 +13,8 @@
       "time": "2026-07-10T10:00",
       "wait": 6000,
       "storage": {
-        "sb.play": "1"
+        "sb.play": "1",
+        "sb-nap": "{\"day\":\"\",\"open\":\"2026-07-10\"}"
       },
       "steps": [
         "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",

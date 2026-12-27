@@ -13,7 +13,8 @@
       "time": "2026-07-10T10:00",
       "wait": 6000,
       "storage": {
-        "sb.play": "1"
+        "sb.play": "1",
+        "sb-nap": "{\"day\":\"\",\"open\":\"2026-07-10\"}"
       },
       "steps": [
         "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
@@ -39,7 +40,20 @@
         {
           "frames": {
             "name": "B",
-            "n": 90,
+            "n": 50,
+            "every": 4,
+            "dt": 0.016666666666666666,
+            "clip": "window.__cb",
+            "log": "(() => { const i = (window.__fi = (window.__fi || 0) + 1); const fi = document.getElementById('fi'); if (fi) fi.textContent = (window.__seg || '') + ' ' + String(i).padStart(3, '0'); const R0 = __room.renderer, cv = R0.domElement; const gl = { w: cv.width, h: cv.height, calls: R0.info.render.calls, frame: R0.info.render.frame, lost: R0.getContext().isContextLost() }; const a = window.__FD; window.__FD = []; for (const x of (window.__acts || [])) if (x.at === i) { try { x.f(); console.warn('T:act ' + (window.__seg || '') + ' ' + i + ' ' + x.k); } catch (e) { console.warn('T:act-err ' + x.k + ' ' + e.message); } } return { i, gl, f: a }; })()",
+            "scale": 2
+          }
+        },
+        "window.__recording = false; 0",
+        "(() => { window.__seg = 'S'; window.__fi = 0; window.__FD = []; 0; window.__acts = [{ at: 4, k: 'spin-on', f: () => __room.pet.setPose({ action: 'spin' }) }, { at: 30, k: 'spin-off', f: () => __room.pet.setPose({ action: '' }) }]; window.__recording = true; console.warn('T:seg ' + JSON.stringify({ k: 'S', pos: [__room.pet.pos.x, __room.pet.pos.y], heading: __room.pet.feet().heading })); return 1; })()",
+        {
+          "frames": {
+            "name": "S",
+            "n": 40,
             "every": 4,
             "dt": 0.016666666666666666,
             "clip": "window.__cb",
@@ -57,7 +71,8 @@
       "time": "2026-07-10T10:00",
       "wait": 6000,
       "storage": {
-        "sb.play": "1"
+        "sb.play": "1",
+        "sb-nap": "{\"day\":\"\",\"open\":\"2026-07-10\"}"
       },
       "steps": [
         "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
@@ -77,7 +92,7 @@
         "(() => { const p = __room.pet; window.__seg = 'X-face'; window.__FD = []; console.warn('T:seg ' + JSON.stringify({ k: 'X-face', pos: [p.pos.x, p.pos.y], heading: p.feet().heading })); window.__recording = true; __roomStep(30, 1 / 60); p.setPose({ action: 'face' }); __roomStep(108, 1 / 60); p.setPose({ action: '' }); __roomStep(72, 1 / 60); window.__recording = false; console.warn('T:frame 1 ' + JSON.stringify({ f: window.__FD.splice(0) })); return 1; })()",
         "(() => { const p = __room.pet; window.__seg = 'X-spin'; window.__FD = []; console.warn('T:seg ' + JSON.stringify({ k: 'X-spin', pos: [p.pos.x, p.pos.y], heading: p.feet().heading })); window.__recording = true; __roomStep(30, 1 / 60); p.setPose({ action: 'spin' }); __roomStep(108, 1 / 60); p.setPose({ action: '' }); __roomStep(72, 1 / 60); window.__recording = false; console.warn('T:frame 1 ' + JSON.stringify({ f: window.__FD.splice(0) })); return 1; })()",
         "(() => { const p = __room.pet; window.__seg = 'X-peek'; window.__FD = []; console.warn('T:seg ' + JSON.stringify({ k: 'X-peek', pos: [p.pos.x, p.pos.y], heading: p.feet().heading })); window.__recording = true; __roomStep(30, 1 / 60); p.setPose({ action: 'peek' }); __roomStep(108, 1 / 60); p.setPose({ action: '' }); __roomStep(72, 1 / 60); window.__recording = false; console.warn('T:frame 1 ' + JSON.stringify({ f: window.__FD.splice(0) })); return 1; })()",
-        "(() => { const p = __room.pet; window.__seg = 'X-jump'; window.__FD = []; console.warn('T:seg ' + JSON.stringify({ k: 'X-jump', pos: [p.pos.x, p.pos.y], heading: p.feet().heading })); window.__recording = true; __roomStep(30, 1 / 60); p.setPose({ action: 'jump' }); __roomStep(108, 1 / 60); p.setPose({ action: '' }); __roomStep(72, 1 / 60); window.__recording = false; console.warn('T:frame 1 ' + JSON.stringify({ f: window.__FD.splice(0) })); return 1; })()",
+        "(() => { const p = __room.pet; window.__seg = 'X-jump'; window.__FD = []; console.warn('T:seg ' + JSON.stringify({ k: 'X-jump', pos: [p.pos.x, p.pos.y], heading: p.feet().heading })); window.__recording = true; __roomStep(30, 1 / 60); p.setPose({ action: 'jump' }); __roomStep(60, 1 / 60); p.setPose({ action: '' }); __roomStep(120, 1 / 60); window.__recording = false; console.warn('T:frame 1 ' + JSON.stringify({ f: window.__FD.splice(0) })); return 1; })()",
         "(() => { const p = __room.pet; window.__seg = 'X-wave'; window.__FD = []; console.warn('T:seg ' + JSON.stringify({ k: 'X-wave', pos: [p.pos.x, p.pos.y], heading: p.feet().heading })); window.__recording = true; __roomStep(30, 1 / 60); p.setPose({ action: 'wave' }); __roomStep(108, 1 / 60); p.setPose({ action: '' }); __roomStep(72, 1 / 60); window.__recording = false; console.warn('T:frame 1 ' + JSON.stringify({ f: window.__FD.splice(0) })); return 1; })()",
         "(() => { const p = __room.pet; window.__seg = 'X-heart'; window.__FD = []; console.warn('T:seg ' + JSON.stringify({ k: 'X-heart', pos: [p.pos.x, p.pos.y], heading: p.feet().heading })); window.__recording = true; __roomStep(30, 1 / 60); p.setPose({ action: 'heart' }); __roomStep(108, 1 / 60); p.setPose({ action: '' }); __roomStep(72, 1 / 60); window.__recording = false; console.warn('T:frame 1 ' + JSON.stringify({ f: window.__FD.splice(0) })); return 1; })()",
         "(() => { window.__seg = 'W'; window.__fi = 0; window.__FD = []; 0; window.__acts = [{ at: 1, k: 'wiggle-on', f: () => __room.pet.setPose({ action: 'wiggle' }) }, { at: 28, k: 'wiggle-off', f: () => __room.pet.setPose({ action: '' }) }]; window.__recording = true; console.warn('T:seg ' + JSON.stringify({ k: 'W', pos: [__room.pet.pos.x, __room.pet.pos.y], heading: __room.pet.feet().heading })); return 1; })()",
@@ -85,6 +100,19 @@
           "frames": {
             "name": "W",
             "n": 40,
+            "every": 4,
+            "dt": 0.016666666666666666,
+            "clip": "window.__cb",
+            "log": "(() => { const i = (window.__fi = (window.__fi || 0) + 1); const fi = document.getElementById('fi'); if (fi) fi.textContent = (window.__seg || '') + ' ' + String(i).padStart(3, '0'); const R0 = __room.renderer, cv = R0.domElement; const gl = { w: cv.width, h: cv.height, calls: R0.info.render.calls, frame: R0.info.render.frame, lost: R0.getContext().isContextLost() }; const a = window.__FD; window.__FD = []; for (const x of (window.__acts || [])) if (x.at === i) { try { x.f(); console.warn('T:act ' + (window.__seg || '') + ' ' + i + ' ' + x.k); } catch (e) { console.warn('T:act-err ' + x.k + ' ' + e.message); } } return { i, gl, f: a }; })()",
+            "scale": 2
+          }
+        },
+        "window.__recording = false; 0",
+        "(() => { window.__seg = 'J'; window.__fi = 0; window.__FD = []; 0; window.__acts = [{ at: 4, k: 'jump-on', f: () => __room.pet.setPose({ action: 'jump' }) }, { at: 19, k: 'jump-off', f: () => __room.pet.setPose({ action: '' }) }]; window.__recording = true; console.warn('T:seg ' + JSON.stringify({ k: 'J', pos: [__room.pet.pos.x, __room.pet.pos.y], heading: __room.pet.feet().heading })); return 1; })()",
+        {
+          "frames": {
+            "name": "J",
+            "n": 30,
             "every": 4,
             "dt": 0.016666666666666666,
             "clip": "window.__cb",
