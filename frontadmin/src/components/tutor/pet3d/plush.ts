@@ -1365,7 +1365,7 @@ export class PlushPet {
         // 小跳最高比站着高 0.03～0.05 H（再高像蹦起来），脚离地 0.25 s，往回收全在离地时（设计总监睡懒觉第 1 轮）
         sit = at < 0.25 ? 0.32 : 0.32 * (1 - THREE.MathUtils.smoothstep(at, 0.27, 0.45));
         rootY = -0.24 * (1 - u);
-        hop = air * 0.2;
+        hop = air * 0.16;
         footL = footR = air * 0.15;
         armLz = 0.75 * (1 - u) + 0.35;
         armRz = -armLz;
@@ -1378,7 +1378,7 @@ export class PlushPet {
         const u = THREE.MathUtils.smoothstep(at, 0, 0.4);
         sit = 0.32 * (1 - u);
         rootY = -0.3 * (1 - u);
-        footL = footR = Math.sin(Math.PI * u) * 0.33;
+        footL = footR = Math.sin(Math.PI * u) * 0.22;
         armLz = 0.45 + (0.35 - 0.45) * u;
         armRz = -armLz;
         eyeOpen = 1;
