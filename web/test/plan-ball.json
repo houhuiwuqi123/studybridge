@@ -61,7 +61,7 @@
         "__until('free', () => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 1800, 10)",
         "__roomResume()",
         2500,
-        "__g('room-max（这一趟屋里已 2 次）', 'room-max')",
+        "(() => { console.warn('T:before-room-max ' + JSON.stringify({ bubble: __helper.bubble.value })); __helper.bubble.value = ''; return __g('room-max（这一趟屋里已 2 次）', 'room-max'); })()",
         "__helper.ballTest.room = 9",
         "(() => { localStorage.removeItem('sb.play'); __g('play-off（试玩开关关）', 'play-off'); localStorage.setItem('sb.play', '1'); __helper.menu.value = true; __g('ui（助手菜单开着）', 'ui'); __helper.menu.value = false; __helper.say('测试一句话', 8000); __g('talking（在说话）', 'talking'); __helper.bubble.value = ''; return 1; })()",
         "(() => { const p = __room.pet; const ok = p.roomWalk([{ x: 1.8, z: 2.0 }]); __g('pet-busy（在走 ' + ok + '）', 'pet-busy'); return 1; })()",

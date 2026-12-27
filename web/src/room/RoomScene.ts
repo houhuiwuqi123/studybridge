@@ -2072,7 +2072,9 @@ export class RoomScene {
       const sz = c.z - a.z;
       const L2 = sx * sx + sz * sz;
       const k = L2 > 1e-6 ? Math.max(0, Math.min(1, ((b.x - a.x) * sx + (b.z - a.z) * sz) / L2)) : 0;
-      return k > 0.92 || Math.hypot(a.x + sx * k - b.x, a.z + sz * k - b.z) >= 0.6;
+      const dd = Math.hypot(a.x + sx * k - b.x, a.z + sz * k - b.z);
+      // 走到球边那一段（离终点 ≤ 0.9）离球 ≥ 0.45 就行：站位在球侧面时最近点常在 0.8～0.9（测试员方案 C 第 2 轮）
+      return k > 0.92 || dd >= 0.6 || ((1 - k) * Math.sqrt(L2) <= 0.9 && dd >= 0.45);
     };
     // 绕的点离球 1.0 / 1.3 / 0.8，左右都试（测试员皮球第 12 轮：一边进了家具、一边第二段离球 0.53）
     for (const [side, r] of [[1, 1.0], [-1, 1.0], [1, 1.3], [-1, 1.3], [1, 0.8], [-1, 0.8]]) {
@@ -2151,7 +2153,8 @@ export class RoomScene {
     const L2 = sx * sx + sz * sz;
     const k = L2 > 1e-6 ? Math.max(0, Math.min(1, ((b.x - from.x) * sx + (b.z - from.z) * sz) / L2)) : 0;
     // 走到球后面那一点本身离球 0.35 H；路上别的地方离球 ≥ 0.6
-    return k > 0.92 || Math.hypot(from.x + sx * k - b.x, from.z + sz * k - b.z) >= 0.6;
+    const dd = Math.hypot(from.x + sx * k - b.x, from.z + sz * k - b.z);
+    return k > 0.92 || dd >= 0.6 || ((1 - k) * Math.sqrt(L2) <= 0.9 && dd >= 0.45);
   }
   /**
    * 离球远时先溜达到的“靠近点”P（产品 12-26）：平常溜达能直着走到、停下不挡家具和名字牌，离球 ≥ 0.6，

@@ -471,14 +471,21 @@ export class BallPlay {
         pet.setGagFace(this.yawTo(ball));
         if (this.t >= 10) this.trapPlan();
         return;
-      case 'trap':
-        if (this.t >= 0.6) {
+      case 'trap': {
+        // 脚踩在球上：伸多远按球量（测试员方案 C 第 2 轮：固定伸 0.45，脚伸进球里 0.15～0.31）；球不在脚边就站着看
+        const p = pet.where();
+        const near = Math.hypot(ball.x - p.x, ball.z - p.z) <= this.host.height() * 0.3 + 0.4;
+        if (near) pet.setKickReach(this.host.kickReach(0, 0, 0.28));
+        // 踩住停 1.0 s、开心 1.2 s：正戏 5～8 s（测试员方案 C 第 2 轮：S1 4.50 s、FS1 4.85 s）
+        if (this.t >= 1.0) {
+          pet.setKickReach(null);
           this.opts?.say('tired');
           this.begin('yay', 'knock-yay');
         }
         return;
+      }
       case 'yay':
-        if (this.t >= 0.8) this.end(this.pass ? 'pass' : 'self');
+        if (this.t >= 1.2) this.end(this.pass ? 'pass' : 'self');
         return;
     }
   }
@@ -686,9 +693,17 @@ export class BallPlay {
         const to = { x: b.x + w.x * 0.675, z: b.z + w.z * 0.675 };
         // 站的地方在球和镜头之间（往镜头那边 > 0.3）就挡住球
         if (w.x * cam.x + w.z * cam.z > 0.3) continue;
-        if (Math.hypot(to.x - p.x, to.z - p.z) > 3) continue;
+        // 按路程限 4（不按直线 3：测试员方案 C 第 2 轮，球卡在左后角离助手 3.0～3.5 就不拉）
+        if (Math.hypot(to.x - p.x, to.z - p.z) > 4) continue;
         const route = this.host.spotRoute(to);
         if (!route) continue;
+        let len = 0;
+        let a0 = p;
+        for (const q of route) {
+          len += Math.hypot(q.x - a0.x, q.z - a0.z);
+          a0 = q;
+        }
+        if (len > 4) continue;
         this.pullDir = u;
         this.begin('pullGo');
         pet.setGagFace(null);
@@ -739,7 +754,8 @@ export class BallPlay {
         why?.push('stand');
         continue;
       }
-      const route = from ? this.host.spotRoute(to, from, ball) : this.host.spotRoute(to);
+      // 往前查和真走都按球停的地方算（测试员方案 C 第 2 轮：真走时球还在滚，按滚着的位置量，和往前查对不上）
+      const route = this.host.spotRoute(to, from, ball);
       if (!route) {
         why?.push('route');
         continue;

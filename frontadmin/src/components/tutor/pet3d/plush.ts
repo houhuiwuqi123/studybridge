@@ -1629,8 +1629,8 @@ export class PlushPet {
         mouth = 0.3;
         break;
       case 'ball-trap':
-        // 一只脚踩在球上停住
-        kick = 0.45;
+        // 一只脚踩在球上停住：伸多远外面按球量
+        kick = p.kickReach ?? 0.45;
         kickUp = 0.28;
         lean = 0.04;
         break;
