@@ -1382,7 +1382,8 @@ export class PlushPet {
       // 减少动态时醒（设计总监睡懒觉第 1 轮）：眼睛直接睁开，0.4 s 先慢后快再慢从坐姿插到站姿，不跳、不压扁；脚离地 0.02 H 收回；耳朵尾巴不甩
       case 'nap-calm': {
         const u = THREE.MathUtils.smoothstep(at, 0, 0.4);
-        sit = 0.32 * (1 - u);
+        // 脚往回收比抬脚晚开始、早结束：贴地那几帧不横移（测试员睡懒觉第 3 轮：0.012 H）
+        sit = 0.32 * (1 - THREE.MathUtils.smoothstep(at, 0.07, 0.33));
         rootY = -0.3 * (1 - u);
         footL = footR = Math.sin(Math.PI * u) * 0.22;
         armLz = 0.45 + (0.35 - 0.45) * u;
@@ -1394,7 +1395,13 @@ export class PlushPet {
       }
       // 减少动态时招手：只挥 1 个来回、幅度减半（约 0.6 s），然后手放下
       case 'wave-calm':
-        armRz = at < 0.6 ? -2.6 + Math.sin((at / 0.6) * Math.PI * 2) * 0.17 : -0.35;
+        // 0～0.15 s 抬到位，0.15～0.6 s 挥 1 个来回（±0.17），0.6～0.8 s 放下
+        armRz =
+          at < 0.15
+            ? -0.35 - 2.25 * THREE.MathUtils.smoothstep(at, 0, 0.15)
+            : at < 0.6
+              ? -2.6 + Math.sin(((at - 0.15) / 0.45) * Math.PI * 2) * 0.17
+              : -2.6 + 2.25 * THREE.MathUtils.smoothstep(at, 0.6, 0.8);
         mouth = 0.5;
         tail = 0;
         break;
@@ -1548,7 +1555,8 @@ export class PlushPet {
 
     // ---- 平滑过渡
     // 敲屏幕的手要跟得上 80 ms 的前推
-    const k = a.startsWith('knock-') ? 40 : 14;
+    // 减少动态招手只挥 1 个来回、幅度小：要跟得上（测试员睡懒觉第 3 轮：来回被平滑吃掉，只回摆 0.04）
+    const k = a.startsWith('knock-') || a === 'wave-calm' ? 40 : 14;
     c.armLz = damp(c.armLz, armLz, k, dt);
     c.armRz = damp(c.armRz, armRz, k, dt);
     c.armLx = damp(c.armLx, armLx, k, dt);
@@ -1559,7 +1567,8 @@ export class PlushPet {
     c.rootY = damp(c.rootY, rootY, 22, dt);
     c.rootZ = damp(c.rootZ, rootZ, 12, dt);
     c.lean = damp(c.lean, lean, 12, dt);
-    c.squash = damp(c.squash, squash, 20, dt);
+    // 站起来落地的压扁 0.95、约 100 ms 回弹是个短脉冲，平滑会抹平（测试员睡懒觉第 3 轮：只压到 0.98）
+    c.squash = a === 'nap-up' && at >= 0.5 ? squash : damp(c.squash, squash, 20, dt);
     c.eyeOpen = damp(c.eyeOpen, eyeOpen, 30, dt);
     c.mouth = damp(c.mouth, mouth, 18, dt);
     c.blush = damp(c.blush, blush, 6, dt);
