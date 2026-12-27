@@ -335,10 +335,12 @@ export function useHelper(getScene: () => RoomScene | null) {
     action.value = a;
     prop.value = a.prop ?? '';
     window.clearTimeout(actTimer);
+    // 试玩：小跳只跳 2 下（每下 0.5 s），落地那一刻收，不在半空收掉（测试员小动作补测：1.8 s 连跳 3.5 下、半空收掉）
+    const ms = playOn() && a.key === 'jump' ? 1000 : 1800;
     actTimer = window.setTimeout(() => {
       action.value = null;
       prop.value = '';
-    }, 1800);
+    }, ms);
   };
   const react = (a: Action, text: string, ms = 2800) => {
     actor()?.inside && actor()?.comeOut();
@@ -415,8 +417,16 @@ export function useHelper(getScene: () => RoomScene | null) {
       const play = r < 0.45;
       const ok = sc.petRoam(play ? 'play' : 'walk', () => {
         if (!play) return;
-        doAction({ key: Math.random() < 0.5 ? 'spin' : 'jump', prop: '✨' });
-        if (Math.random() < 0.5) say(rand(ROOM_PLAY_LINES), 2600);
+        const go = () => {
+          doAction({ key: Math.random() < 0.5 ? 'spin' : 'jump', prop: '✨' });
+          if (Math.random() < 0.5) say(rand(ROOM_PLAY_LINES), 2600);
+        };
+        // 试玩：走到地方先站稳 1 s 再转圈 / 小跳（和 act() 一样；测试员小动作补测：一到地方就转）
+        if (!playOn()) return go();
+        window.setTimeout(() => {
+          const a = actor();
+          if (a && !a.busy && a.stillFor >= 0.9 && !sc.balling && !sc.napping) go();
+        }, 1000);
       });
       if (ok) return;
     }

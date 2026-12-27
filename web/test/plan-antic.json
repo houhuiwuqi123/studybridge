@@ -30,6 +30,10 @@
         "(() => { const S = __room, p = S.pet; if (p.inside) p.comeOut(); S.petFinish(); p.route = []; p.onArrive = null; S.settleOff = true; p.pos.set(6.8, 2.2); p.testDots(true); console.warn('T:walk-start ' + JSON.stringify({ newWalk: p.feet().newWalk, inRoom: p.inRoom, inside: p.inside, H: p.height, scale: p.group.scale.x, pos: [p.pos.x, p.pos.y] })); return 1; })()",
         "__roomPause()",
         "__goto(12.6, 1.0, 1, 0)",
+        "(() => { const p = __room.pet; window.__seg = 'X-foxturn'; window.__FD = []; console.warn('T:seg ' + JSON.stringify({ k: 'X-foxturn', pos: [p.pos.x, p.pos.y], heading: p.feet().heading })); window.__recording = true; __roomStep(30, 1 / 60); p.walk([{ x: 11.9, z: 1.0 }]); __roomStep(150, 1 / 60); window.__recording = false; console.warn('T:frame 1 ' + JSON.stringify({ f: window.__FD.splice(0) })); return 1; })()",
+        "__goto(12.6, 1.0, 1, 0)",
+        "(() => { const p = __room.pet; window.__seg = 'X-foxspin'; window.__FD = []; console.warn('T:seg ' + JSON.stringify({ k: 'X-foxspin', pos: [p.pos.x, p.pos.y], heading: p.feet().heading })); window.__recording = true; __roomStep(30, 1 / 60); p.setPose({ action: 'spin' }); __roomStep(108, 1 / 60); p.setPose({ action: '' }); __roomStep(72, 1 / 60); window.__recording = false; console.warn('T:frame 1 ' + JSON.stringify({ f: window.__FD.splice(0) })); return 1; })()",
+        "__goto(12.6, 1.0, 1, 0)",
         "__fit([[11.6, 1.0], [12.8, 1.0]], 4.5, 1.0, [12.6, 1.0])",
         "(() => { window.__seg = 'B'; window.__fi = 0; window.__FD = []; 0; window.__acts = [{ at: 4, k: 'turn180', f: () => __room.pet.walk([{ x: 11.9, z: 1.0 }]) }]; window.__recording = true; console.warn('T:seg ' + JSON.stringify({ k: 'B', pos: [__room.pet.pos.x, __room.pet.pos.y], heading: __room.pet.feet().heading })); return 1; })()",
         {
