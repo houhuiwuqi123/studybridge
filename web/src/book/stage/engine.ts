@@ -640,7 +640,7 @@ export class StageEngine {
       this.rings.set(id, m);
       const vb = p.figure ? null : this.visibleBase(p);
       this.ringHW.set(id, vb ? vb.hw : this.baseHalfWidth(p));
-      if (vb) this.ringC.set(id, { dx: vb.cx - p.x, dz: vb.cz - p.z });
+      if (vb) this.ringC.set(id, { dx: vb.cx - p.x, dz: vb.cz - p.z, ux: vb.ux, uz: vb.uz });
       else this.ringC.delete(id);
     }
   }
@@ -649,8 +649,8 @@ export class StageEngine {
   /** 光圈的椭圆：左右半径 rx、前后半径 rz（世界单位），px = 每像素多少世界单位，at = 上次量的时间（0.25 s 量一次，镜头还在挪） */
   private ringShape = new Map<string, { rx: number; rz: number; px: number; at: number }>();
   /** 光圈中心相对纸片位置的偏移（卡片看得见的底边中点：透明边一边宽一边窄时不居中，测试员光圈第 1 轮 k1 偏 7.3 px） */
-  private ringC = new Map<string, { dx: number; dz: number }>();
-  /** 贴图最下面看得见的那几行（最低一行往上 1.5%，不透明 ≥ 0.5）的左右范围（0～1），每张图量一次；读不了像素返回 null
+  private ringC = new Map<string, { dx: number; dz: number; ux: number; uz: number }>();
+  /** 贴图最下面看得见的那几行（最低一行往上约 4%，不透明 ≥ 0.5）的左右范围（0～1），每张图量一次；读不了像素返回 null
    * （测试员光圈第 2 轮：按最下面 4%、阈值 40 量，圆角和软边算进去，宽了 2～7 px、两边对称，圈心没跟着看得见的底边走） */
   private spanMemo = new WeakMap<object, [number, number] | null>();
   private texSpan(img: CanvasImageSource & { width: number; height: number }): [number, number] | null {
@@ -680,7 +680,8 @@ export class StageEngine {
       let low = -1;
       for (let y = R - 1; y >= 0 && low < 0; y--) if (rowSpan(y)) low = y;
       if (low >= 0) {
-        const rows = Math.max(1, Math.round(R * 0.1));
+        // 最低一行往上约 4% 高（R 是 15%）：屏幕上底边约 6 px（测试员光圈第 3 轮：只取 1.5% 被圆角吃掉一截）
+        const rows = Math.max(1, Math.round(R * 0.27));
         let x0 = W;
         let x1 = -1;
         for (let y = low; y > low - rows && y >= 0; y--) {
@@ -701,7 +702,7 @@ export class StageEngine {
    * 卡片、道具立好合上时看得见的底边（世界）：贴近地面的那几块网格，按贴图底边不透明的范围取左右端点
    * （测试员光圈第 1 轮：按网格算，透明边和圆角让圈每边多露 2～18 px）。没贴图的网格按整块算
    */
-  private visibleBase(p: Piece): { hw: number; cx: number; cz: number } | null {
+  private visibleBase(p: Piece): { hw: number; cx: number; cz: number; ux: number; uz: number } | null {
     const piv = p.h.pivot;
     const rx = piv.rotation.x;
     piv.rotation.x = p.h.rest;
@@ -710,35 +711,55 @@ export class StageEngine {
     this.visibleBox(p.node);
     const floor = this._bb.min.y;
     const tol = Math.max(0.05, (this._bb.max.y - this._bb.min.y) * 0.05);
-    let x0 = Infinity;
-    let x1 = -Infinity;
-    let zs = 0;
-    let n = 0;
-    const v = new THREE.Vector3();
+    // 只量朝着镜头的那几层（背面那层左右是镜像的，合起来就对称了：测试员光圈第 2、3 轮圈心不跟着看得见的底边走）
+    const ends: THREE.Vector3[] = [];
+    let axis: THREE.Vector3 | null = null;
+    const nrm = new THREE.Vector3();
+    const at = new THREE.Vector3();
     p.node.traverseVisible((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh || !m.geometry) return;
       if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
       this._bb2.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld);
       if (this._bb2.min.y > floor + tol) return;
-      const gb = m.geometry.boundingBox!;
       const mat = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshBasicMaterial | undefined;
       const img = mat?.map?.image as (CanvasImageSource & { width: number; height: number }) | undefined;
-      const span = img && img.width && img.height ? this.texSpan(img) : null;
-      const [u0, u1] = span ?? [0, 1];
-      for (const u of [u0, u1]) {
-        v.set(gb.min.x + u * (gb.max.x - gb.min.x), gb.min.y, (gb.min.z + gb.max.z) / 2).applyMatrix4(m.matrixWorld);
-        x0 = Math.min(x0, v.x);
-        x1 = Math.max(x1, v.x);
-        zs += v.z;
-        n++;
+      if (!img || !img.width || !img.height) return;
+      m.getWorldPosition(at);
+      nrm.set(0, 0, 1).transformDirection(m.matrixWorld);
+      if (nrm.dot(at.sub(this.camera.position).negate().normalize()) < 0.2) return;
+      const gb = m.geometry.boundingBox!;
+      const [u0, u1] = this.texSpan(img) ?? [0, 1];
+      const zc = (gb.min.z + gb.max.z) / 2;
+      const a = new THREE.Vector3(gb.min.x + u0 * (gb.max.x - gb.min.x), gb.min.y, zc).applyMatrix4(m.matrixWorld);
+      const b = new THREE.Vector3(gb.min.x + u1 * (gb.max.x - gb.min.x), gb.min.y, zc).applyMatrix4(m.matrixWorld);
+      if (!axis) {
+        axis = new THREE.Vector3(1, 0, 0).transformDirection(m.matrixWorld).setY(0);
+        if (axis.lengthSq() < 1e-6) axis = null;
+        else axis.normalize();
       }
+      ends.push(a, b);
     });
     if (p.open) p.open(p.openK);
     piv.rotation.x = rx;
     p.h.group.updateWorldMatrix(true, true);
-    if (!n || x1 <= x0) return null;
-    return { hw: (x1 - x0) / 2, cx: (x0 + x1) / 2, cz: zs / n };
+    const ax = axis as THREE.Vector3 | null;
+    if (!ends.length || !ax) return null;
+    // 底边沿着卡片自己的左右方向量（镜头斜着看时按世界 x 量会窄、圈心往画面中间偏：测试员光圈第 3 轮）
+    const o0 = ends[0];
+    let t0 = Infinity;
+    let t1 = -Infinity;
+    let zs = 0;
+    for (const e of ends) {
+      const tt = (e.x - o0.x) * ax.x + (e.z - o0.z) * ax.z;
+      t0 = Math.min(t0, tt);
+      t1 = Math.max(t1, tt);
+      zs += e.z - o0.z - tt * ax.z;
+    }
+    if (t1 <= t0) return null;
+    const tm = (t0 + t1) / 2;
+    const off = zs / ends.length;
+    return { hw: (t1 - t0) / 2, cx: o0.x + ax.x * tm, cz: o0.z + ax.z * tm + off, ux: ax.x, uz: ax.z };
   }
   /** 世界里地面上的点 → 画布上的 CSS 像素 */
   private groundPx(x: number, z: number) {
@@ -753,14 +774,21 @@ export class StageEngine {
     const old = this.ringShape.get(id);
     if (old && t - old.at < 0.25) return old;
     const hw = Math.max(0.05, this.ringHW.get(id) ?? p.halfW);
-    const a = this.groundPx(p.x - 1, p.z);
-    const b = this.groundPx(p.x + 1, p.z);
+    // 圈的长轴顺着卡片底边（人物按世界 x），中心在看得见的底边中点
+    const oc = this.ringC.get(id);
+    const cx = p.x + (oc?.dx ?? 0);
+    const cz = p.z + (oc?.dz ?? 0);
+    const ux = oc?.ux ?? 1;
+    const uz = oc?.uz ?? 0;
+    const at = (a: number, b: number) => this.groundPx(cx + ux * a - uz * b, cz + uz * a + ux * b);
+    const a = at(-1, 0);
+    const b = at(1, 0);
     const px = 2 / Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
     let rx = hw + 14 * px;
     let rz = rx * 0.6;
     const tall = () => {
-      const f = this.groundPx(p.x, p.z + rz);
-      const k = this.groundPx(p.x, p.z - rz);
+      const f = at(0, rz);
+      const k = at(0, -rz);
       return Math.abs(f.y - k.y) / Math.max(1e-6, (2 * rx) / px);
     };
     if (tall() > 0.45) rz *= 0.45 / tall();
@@ -773,8 +801,9 @@ export class StageEngine {
       this.visibleBox(q.node);
       if (this._bb.isEmpty()) continue;
       if (qb) {
-        this._bb.min.x = Math.max(this._bb.min.x, qb.cx - qb.hw);
-        this._bb.max.x = Math.min(this._bb.max.x, qb.cx + qb.hw);
+        const w = qb.hw * Math.abs(qb.ux) + 0.05;
+        this._bb.min.x = Math.max(this._bb.min.x, qb.cx - w);
+        this._bb.max.x = Math.min(this._bb.max.x, qb.cx + w);
       }
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       for (let i = 0; i < 8; i++) {
@@ -791,7 +820,7 @@ export class StageEngine {
       for (let i = 0; i < 24; i++) {
         const an = (i / 24) * Math.PI * 2;
         // 一闪一闪最大时（+4 px）也不碰
-        const q = this.groundPx(p.x + Math.cos(an) * (rx + 4 * px), p.z + Math.sin(an) * (rz + 4 * px * 0.6));
+        const q = at(Math.cos(an) * (rx + 4 * px), Math.sin(an) * (rz + 4 * px * 0.6));
         if (boxes.some((r) => q.x > r.x0 && q.x < r.x1 && q.y > r.y0 && q.y < r.y1)) return true;
       }
       return false;
@@ -1291,6 +1320,8 @@ export class StageEngine {
       m.scale.set(f.rx + d, f.rz + d * 0.6, 1);
       const oc = this.ringC.get(id);
       m.position.set(p.x + (oc?.dx ?? 0), 0.05, p.z + (oc?.dz ?? 0));
+      // 长轴顺着卡片底边：躺平以后几何的 x 轴落在 (cos θ, 0, −sin θ)
+      m.rotation.set(-Math.PI / 2, 0, Math.atan2(-(oc?.uz ?? 0), oc?.ux ?? 1));
       (m.material as THREE.MeshBasicMaterial).opacity = 0.72 + Math.sin(t * 5) * 0.22;
       m.visible = p.h.group.visible;
     }
