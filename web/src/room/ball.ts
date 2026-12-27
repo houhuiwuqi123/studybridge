@@ -102,7 +102,7 @@ const PULL_DRAG_T = 0.3;
 // 走过去 4 s 里还有发现 0.6、转向约 0.55，走路实测 1.0～1.22 单位/s（测试员皮球第 2、4 轮）→ 最多 2.8。
 // 站的地方要直着走得过去（spotOk 里 roomPath），所以直线距离就是路线长度
 const WALK_MAX = 2.8;
-const TRAP_MAX = 2.2;
+const SELF_KICKS = 1;
 const PLAY_MAX = 12;
 const SECOND_BY = 6;
 // 看球最多 1.5 s，还有脚就走过去（设计总监皮球第 1 轮）
@@ -149,7 +149,8 @@ export class BallPlay {
   private t = 0;
   private total = 0;
   private kicks = 0;
-  private maxKicks = 2;
+  /** 自己玩踢几脚：项目经理 12-27 按 C 缩范围（皮球第 18 轮两段还是只能踢 1 脚）——一脚 + 追过去 + 用脚停住，5～8 s */
+  private maxKicks = SELF_KICKS;
   private pass = false;
   private passes = 0;
   private dir = { dx: 1, dz: 0, free: 3 };
@@ -199,7 +200,7 @@ export class BallPlay {
     this.pass = false;
     this.passes = 0;
     this.kicks = 0;
-    this.maxKicks = 2;
+    this.maxKicks = SELF_KICKS;
     this.total = 0;
     this.playT0 = -1;
     if (P) {
@@ -548,7 +549,21 @@ export class BallPlay {
     // 后面还要再踢（自己玩不是最后一脚 / 拨出来以后要传回）：按这一脚停的地方查一遍，下一脚得有站得进去、空地够滚的方向；
     // 这个方向踢远了下一脚站不进去就试短一点（不短于 1.5 H）（测试员皮球第 9 轮：只能往左前踢，停点都贴着左墙）
     const next = mode === 'any' ? 'pass' : mode === 'self' && this.kicks + 1 < this.maxKicks ? 'self' : null;
-    if (!next) return out;
+    if (!next) {
+      if (mode !== 'self') return out;
+      // 自己玩只踢一脚：挑停下后追得过去、站得到球边停住它的方向（走 ≤ 3.0，可以绕球）；踢远了追不到就踢短一点
+      const ok: typeof out = [];
+      for (const c of out) {
+        for (const dist of [c.dist, c.dist * 0.8, H * 1.0]) {
+          if (dist > c.dist + 1e-6) continue;
+          if (!this.trapRoute({ x: ball.x + c.d.dx * dist, z: ball.z + c.d.dz * dist }, c.to)) continue;
+          ok.push({ ...c, dist });
+          break;
+        }
+        if (ok.length >= 3) break;
+      }
+      return ok.length ? ok : out;
+    }
     const ok: typeof out = [];
     for (const c of out) {
       // 不是最后一脚只踢 1.0～1.3 H，查不过再试短到 0.8 H（设计总监 12-27；测试员皮球第 16 轮：踢 1.5 H 以后第二脚要走 4）
@@ -688,6 +703,35 @@ export class BallPlay {
     return along > 0.3 && side <= 0.6;
   }
 
+  /**
+   * 追过去停球的路：站到球远离镜头那一边，或者左右两边（不挡在球和镜头之间：测试员皮球第 3 轮）；
+   * 直着走或绕球，路程 ≤ 3.0（约 2.5 s）、绕路 ≤ 直线 1.6 倍。from / 球位不给就按现在
+   */
+  private trapRoute(ball: P, from?: P): P[] | null {
+    const p = from ?? this.host.pet!.where();
+    const back = this.host.height() * 0.3;
+    const c = this.host.camDir();
+    const sides: P[] = [
+      { x: -c.x, z: -c.z },
+      { x: c.z, z: -c.x },
+      { x: -c.z, z: c.x },
+    ];
+    for (const s of sides) {
+      const to = { x: ball.x + s.x * back, z: ball.z + s.z * back };
+      const straight = Math.hypot(to.x - p.x, to.z - p.z);
+      if (straight > ROUTE_MAX) continue;
+      const route = from ? this.host.spotRoute(to, from, ball) : this.host.spotRoute(to);
+      if (!route) continue;
+      let len = 0;
+      let a0 = p;
+      for (const q of route) {
+        len += Math.hypot(q.x - a0.x, q.z - a0.z);
+        a0 = q;
+      }
+      if (len <= ROUTE_MAX && (route.length === 1 || len <= straight * 1.6)) return route;
+    }
+    return null;
+  }
   /** 最后走过去用脚停住球（停不了就地说一句歇一歇） */
   private trapPlan(here = false) {
     const pet = this.host.pet!;
@@ -695,21 +739,14 @@ export class BallPlay {
     const p = pet.where();
     const d = Math.hypot(ball.x - p.x, ball.z - p.z);
     const back = this.host.height() * 0.3;
-    // 停球最多走 2 s：远了就原地转过去说。站到球远离镜头那一边，或者左右两边，不挡在球和镜头之间（测试员皮球第 3 轮）
+    // 追过去停球（项目经理 12-27 方案 C：一脚 + 追 + 停球）；追不到就原地转过去说
     if (!here && d > back + 0.15) {
-      const c = this.host.camDir();
-      const sides: P[] = [
-        { x: -c.x, z: -c.z },
-        { x: c.z, z: -c.x },
-        { x: -c.z, z: c.x },
-      ];
-      for (const s of sides) {
-        const to = { x: ball.x + s.x * back, z: ball.z + s.z * back };
-        if (Math.hypot(to.x - p.x, to.z - p.z) > TRAP_MAX || !this.host.spotOk(to)) continue;
+      const route = this.trapRoute(ball);
+      if (route) {
         this.begin('trapGo');
         this.goV = this.host.rollSpeed();
         pet.setGagFace(null);
-        if (pet.roomWalk([to], () => this.state === 'trapGo' && (pet.setGagFace(this.yawTo(ball)), this.begin('trap', 'ball-trap')))) return;
+        if (pet.roomWalk(route, () => this.state === 'trapGo' && (pet.setGagFace(this.yawTo(ball)), this.begin('trap', 'ball-trap')))) return;
       }
     }
     pet.setGagFace(this.yawTo(ball));
