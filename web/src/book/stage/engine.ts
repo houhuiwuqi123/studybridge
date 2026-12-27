@@ -640,7 +640,7 @@ export class StageEngine {
       this.rings.set(id, m);
       const vb = p.figure ? null : this.visibleBase(p);
       this.ringHW.set(id, vb ? vb.hw : this.baseHalfWidth(p));
-      if (vb) this.ringC.set(id, { dx: vb.cx - p.x, dz: vb.cz - p.z, ux: vb.ux, uz: vb.uz });
+      if (vb) this.ringC.set(id, { dx: vb.cx - p.x, dz: vb.cz - p.z, ux: vb.ux, uz: vb.uz, e0: vb.e0.clone().sub(this.v.set(p.x, 0, p.z)), e1: vb.e1.clone().sub(this.v.set(p.x, 0, p.z)) });
       else this.ringC.delete(id);
     }
   }
@@ -649,7 +649,7 @@ export class StageEngine {
   /** 光圈的椭圆：左右半径 rx、前后半径 rz（世界单位），px = 每像素多少世界单位，at = 上次量的时间（0.25 s 量一次，镜头还在挪） */
   private ringShape = new Map<string, { rx: number; rz: number; px: number; at: number }>();
   /** 光圈中心相对纸片位置的偏移（卡片看得见的底边中点：透明边一边宽一边窄时不居中，测试员光圈第 1 轮 k1 偏 7.3 px） */
-  private ringC = new Map<string, { dx: number; dz: number; ux: number; uz: number }>();
+  private ringC = new Map<string, { dx: number; dz: number; ux: number; uz: number; e0: THREE.Vector3; e1: THREE.Vector3 }>();
   /** 贴图最下面看得见的那几行（最低一行往上约 4%，不透明 ≥ 0.5）的左右范围（0～1），每张图量一次；读不了像素返回 null
    * （测试员光圈第 2 轮：按最下面 4%、阈值 40 量，圆角和软边算进去，宽了 2～7 px、两边对称，圈心没跟着看得见的底边走） */
   private spanMemo = new WeakMap<object, [number, number] | null>();
@@ -702,7 +702,7 @@ export class StageEngine {
    * 卡片、道具立好合上时看得见的底边（世界）：贴近地面的那几块网格，按贴图底边不透明的范围取左右端点
    * （测试员光圈第 1 轮：按网格算，透明边和圆角让圈每边多露 2～18 px）。没贴图的网格按整块算
    */
-  private visibleBase(p: Piece): { hw: number; cx: number; cz: number; ux: number; uz: number } | null {
+  private visibleBase(p: Piece): { hw: number; cx: number; cz: number; ux: number; uz: number; e0: THREE.Vector3; e1: THREE.Vector3 } | null {
     const piv = p.h.pivot;
     const rx = piv.rotation.x;
     piv.rotation.x = p.h.rest;
@@ -750,16 +750,24 @@ export class StageEngine {
     let t0 = Infinity;
     let t1 = -Infinity;
     let zs = 0;
+    let e0 = o0;
+    let e1 = o0;
     for (const e of ends) {
       const tt = (e.x - o0.x) * ax.x + (e.z - o0.z) * ax.z;
-      t0 = Math.min(t0, tt);
-      t1 = Math.max(t1, tt);
+      if (tt < t0) {
+        t0 = tt;
+        e0 = e;
+      }
+      if (tt > t1) {
+        t1 = tt;
+        e1 = e;
+      }
       zs += e.z - o0.z - tt * ax.z;
     }
     if (t1 <= t0) return null;
     const tm = (t0 + t1) / 2;
     const off = zs / ends.length;
-    return { hw: (t1 - t0) / 2, cx: o0.x + ax.x * tm, cz: o0.z + ax.z * tm + off, ux: ax.x, uz: ax.z };
+    return { hw: (t1 - t0) / 2, cx: o0.x + ax.x * tm, cz: o0.z + ax.z * tm + off, ux: ax.x, uz: ax.z, e0: e0.clone(), e1: e1.clone() };
   }
   /** 世界里地面上的点 → 画布上的 CSS 像素 */
   private groundPx(x: number, z: number) {
@@ -776,15 +784,33 @@ export class StageEngine {
     const hw = Math.max(0.05, this.ringHW.get(id) ?? p.halfW);
     // 圈的长轴顺着卡片底边（人物按世界 x），中心在看得见的底边中点
     const oc = this.ringC.get(id);
-    const cx = p.x + (oc?.dx ?? 0);
-    const cz = p.z + (oc?.dz ?? 0);
+    let cx = p.x + (oc?.dx ?? 0);
+    let cz = p.z + (oc?.dz ?? 0);
     const ux = oc?.ux ?? 1;
     const uz = oc?.uz ?? 0;
     const at = (a: number, b: number) => this.groundPx(cx + ux * a - uz * b, cz + uz * a + ux * b);
     const a = at(-1, 0);
     const b = at(1, 0);
     const px = 2 / Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
+    // 卡片：按屏幕像素对——正面底边两头投到屏幕上，圈心在地上左右挪到对准两头的中点，两头各露 16 px
+    // （测试员光圈第 4 轮：卡片有厚度，圈心在厚度正中、看得见的是最前面那一面，透视下偏向画面中间 2～7 px；按世界单位留，1024 上少）
     let rx = hw + 14 * px;
+    let half = -1;
+    if (oc) {
+      const s0 = this.groundPx(p.x + oc.e0.x, p.z + oc.e0.z);
+      const s1 = this.groundPx(p.x + oc.e1.x, p.z + oc.e1.z);
+      const mx = (s0.x + s1.x) / 2;
+      for (let i = 0; i < 2; i++) {
+        const c = this.groundPx(cx, cz);
+        const k = (mx - c.x) * px * (Math.sign(b.x - a.x) || 1);
+        cx += ux * k;
+        cz += uz * k;
+      }
+      half = Math.hypot(s1.x - s0.x, s1.y - s0.y) / 2;
+      rx = (half + 16) * px;
+      oc.dx = cx - p.x;
+      oc.dz = cz - p.z;
+    }
     let rz = rx * 0.6;
     const tall = () => {
       const f = at(0, rz);
@@ -828,7 +854,7 @@ export class StageEngine {
     // 最扁压到前后 0.35（再扁像一条线）；还碰到前排就让前排人物挡住那一段（设计总监 12-28 STYLE 13.10）
     for (let i = 0; i < 6 && hits() && rz > rx * 0.35; i++) rz = Math.max(rx * 0.35, rz * 0.8);
     // 收两头：平常 12，一闪最小时也有 8（测试员光圈第 1 轮：收到 8 再闪就只剩 4）
-    if (hits()) rx = hw + 12 * px;
+    if (hits()) rx = half >= 0 ? (half + 12) * px : hw + 12 * px;
     const out = { rx, rz, px, at: t };
     this.ringShape.set(id, out);
     return out;
@@ -1315,7 +1341,7 @@ export class StageEngine {
       if (!p) continue;
       // 贴着脚的扁椭圆，一闪一闪 ±4 px（不按比例放大，宽卡片两头也守住 8～24 px：STYLE 13.10）
       const f = this.ringFit(id, p, t);
-      const d = Math.sin(t * 5) * 4 * f.px;
+      const d = Math.sin(t * 5) * 3 * f.px;
       // 圈本身是 0.78～1 的环：外沿对准算好的大小
       m.scale.set(f.rx + d, f.rz + d * 0.6, 1);
       const oc = this.ringC.get(id);
