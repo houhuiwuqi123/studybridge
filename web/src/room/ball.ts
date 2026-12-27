@@ -46,6 +46,8 @@ export type BallHost = {
   rollFree(from: P, dx: number, dz: number): number;
   /** 助手踢一脚（不记位置） */
   kick(dx: number, dz: number, v: number): void;
+  /** 踢的那只脚的网格离球面多远（负 = 伸进去了）；插画助手 / 量不到 null */
+  footGap(): number | null;
   /** 能不能站到 to、从助手现在的地方（或 from）直着走得过去 */
   spotOk(to: P, from?: P): boolean;
   /** 走到站位的路线：直着走得过去就是 [to]，站位在球另一边就先绕到球旁边；走不过去 null */
@@ -263,7 +265,8 @@ export class BallPlay {
         // 走着的时候球又被踢了一脚（比出发时快）：停下、重新看。球只是还在慢慢滚不算（按估计停的地方走过去的）
         const v = this.host.rollSpeed();
         // 球停了、停的地方和挑站位时估的差 0.08 以上：按实际停点重挑一次站位（测试员皮球第 9 轮：少滚 0.21，站近了，脚伸进球里 0.14）
-        if (this.state === 'go' && !this.replanned && !this.host.rolling() && this.aimBall && Math.hypot(ball.x - this.aimBall.x, ball.z - this.aimBall.z) > 0.08) {
+        // 差 0.25 以内照走原来的路：脚伸多远每帧按实际的球量（测试员皮球第 12 轮：差 0.14 重挑，走到半路两个站位都不行，收了）
+        if (this.state === 'go' && !this.replanned && !this.host.rolling() && this.aimBall && Math.hypot(ball.x - this.aimBall.x, ball.z - this.aimBall.z) > 0.25) {
           this.replanned = true;
           pet.stopWalk();
           return this.plan();
@@ -293,7 +296,8 @@ export class BallPlay {
         return;
       case 'kick':
         if (!this.kicked) pet.setKickReach(this.host.kickReach(this.dir.dx, this.dir.dz));
-        if (!this.kicked && this.t >= 0.12) {
+        // 脚真碰到球那一帧起滚（多伸了 0.08 当余量）；0.12 还没碰到也踢（测试员皮球第 12 轮：伸进 0.035～0.144 / 差 0.039 踢空）
+        if (!this.kicked && (this.t >= 0.12 || (this.t > 0.03 && (this.host.footGap() ?? 1) <= 0.015))) {
           this.kicked = true;
           this.kickNow();
         }
@@ -329,7 +333,8 @@ export class BallPlay {
       case 'pull':
         // 0～0.25 抬脚踩上球、0.25～0.75 往回拉（球滚 0.7）、0.75～0.95 松脚（产品 12-27 球贴墙传不回 B）
         if (!this.pulled) pet.setKickReach(this.host.kickReach(0, 0, PULL_UP));
-        if (!this.pulled && this.t >= 0.25) {
+        // 脚踩上球那一帧再拉（测试员皮球第 12 轮：拉的那一刻脚悬在球外 0.08）
+        if (!this.pulled && (this.t >= 0.3 || (this.t > 0.08 && (this.host.footGap() ?? 1) <= 0.015))) {
           this.pulled = true;
           this.host.pull(this.pullDir.dx, this.pullDir.dz, PULL_DIST);
         }

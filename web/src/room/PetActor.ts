@@ -530,8 +530,10 @@ export class PetActor {
   /** 演的那一段要它朝的方向已经转到了（差 < 3°） */
   get gagFaced() {
     if (this.gagFace === null) return true;
-    const d = Math.atan2(Math.sin(this.gagFace - this.faced()), Math.cos(this.gagFace - this.faced()));
-    return Math.abs(d) < 0.05;
+    // 朝向转到了、身子也转到它能转到的地方（身子离面朝镜头最多 ±0.75，横着踢转不到踢的方向：测试员皮球第 12 轮，face 干站 1.6 s）
+    const w = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+    const want = Math.max(-FACE_MAX, Math.min(FACE_MAX, w(this.heading - CAM)));
+    return Math.abs(w(this.gagFace - this.heading)) < 0.05 && Math.abs(this.faceOff - want) < 0.05;
   }
   setGagFace(a: number | null) {
     this.gagFace = a;
@@ -550,6 +552,9 @@ export class PetActor {
   }
   toeLen() {
     return this.pet.toeLen();
+  }
+  footGap(c: THREE.Vector3, r: number) {
+    return this.pet.footGap(c, r);
   }
   footHomeWorld() {
     return this.pet.footHomeWorld();

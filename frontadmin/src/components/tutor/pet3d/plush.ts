@@ -1112,6 +1112,23 @@ export class PlushPet {
     if (!this.footHome || !par) return this.footR.getWorldPosition(out);
     return par.localToWorld(out.copy(this.footHome[1]));
   }
+  /** 右脚网格离一个球面（世界里球心 c、半径 r）最近多远；负数 = 伸进去了。踢球 / 拉球按真碰到那一帧起滚 */
+  footGap(c: THREE.Vector3, r: number) {
+    this.footR.updateWorldMatrix(true, true);
+    let best = Infinity;
+    const v = new THREE.Vector3();
+    this.footR.traverse((o) => {
+      const m = o as THREE.Mesh;
+      const pos = m.isMesh ? (m.geometry?.getAttribute('position') as THREE.BufferAttribute | undefined) : undefined;
+      if (!pos) return;
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+        const d = v.distanceTo(c);
+        if (d < best) best = d;
+      }
+    });
+    return best - r;
+  }
   /** 右脚脚尖比脚心往前多少（世界单位，按脚的包围盒估）：踢球伸到脚尖碰球面 */
   toeLen() {
     const b = new THREE.Box3().setFromObject(this.footR);

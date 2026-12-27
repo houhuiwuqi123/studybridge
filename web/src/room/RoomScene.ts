@@ -1957,9 +1957,16 @@ export class RoomScene {
         const fy = Math.max(0, Math.min(0.32, f.y + 0.05 + up * 0.3 * s));
         const rAt = Math.sqrt(Math.max(0, 0.32 * 0.32 - (0.32 - fy) ** 2));
         const gap = Math.hypot(b.x - f.x, b.z - f.z) - rAt - pet.toeLen();
-        return { reach: Math.max(0, Math.min(1.4, gap / s)), aim: Math.atan2(b.x - f.x, b.z - f.z) };
+        // 多伸 0.08：真碰到球那一帧就起滚（ball.ts 看 footGap），伸到了也不会差一点踢空
+        return { reach: Math.max(0, Math.min(1.5, (gap + 0.08) / s)), aim: Math.atan2(b.x - f.x, b.z - f.z) };
       },
       kick: (dx, dz, v) => this.petKick(dx, dz, v),
+      footGap: () => {
+        const n = this.ballNode();
+        if (!this.pet || !n) return null;
+        const b = this.roll?.n === n ? { x: this.roll.x, z: this.roll.z } : { x: n.obj.position.x, z: n.obj.position.z };
+        return this.pet.footGap(new THREE.Vector3(b.x, 0.32, b.z), 0.32);
+      },
       spotOk: (to, from) => this.ballSpotOk(to, from),
       spotRoute: (to, from) => this.ballRoute(to, from),
       standOk: (to) => !!this.pet && this.roomFree(to.x, to.z, this.blockers(0.45, this.ballNode()?.slot.id ?? '')),
@@ -2024,8 +2031,9 @@ export class RoomScene {
       const k = L2 > 1e-6 ? Math.max(0, Math.min(1, ((b.x - a.x) * sx + (b.z - a.z) * sz) / L2)) : 0;
       return k > 0.92 || Math.hypot(a.x + sx * k - b.x, a.z + sz * k - b.z) >= 0.6;
     };
-    for (const side of [1, -1]) {
-      const W = { x: b.x + px * side * 1.0, z: b.z + pz * side * 1.0 };
+    // 绕的点离球 1.0 / 1.3 / 0.8，左右都试（测试员皮球第 12 轮：一边进了家具、一边第二段离球 0.53）
+    for (const [side, r] of [[1, 1.0], [-1, 1.0], [1, 1.3], [-1, 1.3], [1, 0.8], [-1, 0.8]]) {
+      const W = { x: b.x + px * side * r, z: b.z + pz * side * r };
       if (!this.roomFree(W.x, W.z, rects) || !this.roomPath(from, W, rects) || !this.roomPath(W, to, rects)) continue;
       if (!far(from, W) || !far(W, to)) continue;
       return [W, to];
@@ -2139,7 +2147,8 @@ export class RoomScene {
       // any（传球时先拨出来）：不往远离镜头的方向拨，助手站球后面就挡在球和镜头之间（测试员皮球第 8 轮：拨的时候整个挡住球）
       if (mode === 'pass' ? toCam < 0.2 : mode === 'self' ? toCam > 0.5 || toCam < -0.3 : toCam < -0.3) continue;
       let free = 0;
-      for (let d = 0.2; d <= 6; d += 0.2) {
+      // 0.1 一步量（0.2 一步会跨过家具的角：测试员皮球第 12 轮，一出脚擦到角只滚了 1.72）
+      for (let d = 0.1; d <= 6; d += 0.1) {
         const x = from.x + dx * d;
         const z = from.z + dz * d;
         if (Math.abs(x) > m || Math.abs(z) > m || rects.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1)) break;
