@@ -527,6 +527,12 @@ export class PetActor {
   }
   /** 演的时候站着要朝哪（玩皮球：朝球、朝要踢的方向）；null = 照常转向镜头 */
   private gagFace: number | null = null;
+  /** 演的那一段要它朝的方向已经转到了（差 < 3°） */
+  get gagFaced() {
+    if (this.gagFace === null) return true;
+    const d = Math.atan2(Math.sin(this.gagFace - this.faced()), Math.cos(this.gagFace - this.faced()));
+    return Math.abs(d) < 0.05;
+  }
   setGagFace(a: number | null) {
     this.gagFace = a;
   }

@@ -1047,7 +1047,9 @@ export class RoomScene {
     // 家具和墙之间的窄缝也挡（产品 12-27）；球已经在缝里就不挡缝（不然卡在里面来回弹）
     let rects = this.ballRects(n, mx, mz);
     const base = this.blockers(0.34, n.slot.id);
-    if (rects.slice(base.length).some((q) => r.x > q.x0 && r.x < q.x1 && r.z > q.z0 && r.z < q.z1)) rects = base;
+    if (rects.slice(base.length + 1 + POSTS.length).some((q) => r.x > q.x0 && r.x < q.x1 && r.z > q.z0 && r.z < q.z1)) rects = base;
+    // 传球时球滚到助手身边：算接住（停在脚边），不当墙弹回去（测试员皮球第 11 轮：孩子朝助手踢，弹回 2.4 停到宝箱后面）
+    const catching = !!this.ballPlay?.catching && !r.byPet;
     // 助手：在屋里站着的话它也挡球（碰到弹回来，它会“哎哟”一下）
     const pet = this.pet?.inRoom ? this.pet.where() : null;
     // 助手刚踢出去的球还挨着它：离开 0.9 以前不算撞
@@ -1068,6 +1070,10 @@ export class RoomScene {
       if (!r.bumped && !this.ballPlay?.active && hitsPet(nx, nz) && !hitsPet(r.x, r.z) && Math.hypot(r.vx, r.vz) > 1) {
         r.bumped = true;
         this.ev.onPet?.({ type: 'poke', part: 'foot' });
+      }
+      if (catching && hitsPet(nx, nz)) {
+        r.vx = r.vz = 0;
+        break;
       }
       if (free(nx, nz)) {
         r.x = nx;
@@ -1955,6 +1961,7 @@ export class RoomScene {
       },
       kick: (dx, dz, v) => this.petKick(dx, dz, v),
       spotOk: (to, from) => this.ballSpotOk(to, from),
+      spotRoute: (to, from) => this.ballRoute(to, from),
       standOk: (to) => !!this.pet && this.roomFree(to.x, to.z, this.blockers(0.45, this.ballNode()?.slot.id ?? '')),
       nearOk: (p) => this.ballNearOk(p),
       kickDirs: (from, mode, look) => this.kickDirs(from, mode, look),
@@ -1994,6 +2001,37 @@ export class RoomScene {
     this.wobbles = this.wobbles.filter((w) => w.n !== n);
     this.roll = { n, x: p.x, z: p.z, y: 0, vx: dx * v, vz: dz * v, vy: 1.2, bumped: false, byPet: true, skipPet: true };
   }
+  /**
+   * 走到踢球的站位：直着走过去不碰家具、离球 ≥ 0.6 就直着走；不行（站位在球那一边）就从球旁边绕一下：
+   * 先走到球左 / 右 1.0 的点再走过去（测试员皮球第 11 轮：第二脚站位在球另一边，直着走离球 0.27，全判不行）
+   */
+  private ballRoute(to: { x: number; z: number }, start?: { x: number; z: number }) {
+    if (this.ballSpotOk(to, start)) return [to];
+    const pet = this.pet;
+    const n = this.ballNode();
+    if (!pet || !n) return null;
+    const rects = this.blockers(0.45, n.slot.id);
+    if (!this.roomFree(to.x, to.z, rects)) return null;
+    const from = start ?? pet.where();
+    const b = this.roll?.n === n ? { x: this.roll.x, z: this.roll.z } : { x: n.obj.position.x, z: n.obj.position.z };
+    const L = Math.hypot(to.x - from.x, to.z - from.z) || 1;
+    const px = -(to.z - from.z) / L;
+    const pz = (to.x - from.x) / L;
+    const far = (a: { x: number; z: number }, c: { x: number; z: number }) => {
+      const sx = c.x - a.x;
+      const sz = c.z - a.z;
+      const L2 = sx * sx + sz * sz;
+      const k = L2 > 1e-6 ? Math.max(0, Math.min(1, ((b.x - a.x) * sx + (b.z - a.z) * sz) / L2)) : 0;
+      return k > 0.92 || Math.hypot(a.x + sx * k - b.x, a.z + sz * k - b.z) >= 0.6;
+    };
+    for (const side of [1, -1]) {
+      const W = { x: b.x + px * side * 1.0, z: b.z + pz * side * 1.0 };
+      if (!this.roomFree(W.x, W.z, rects) || !this.roomPath(from, W, rects) || !this.roomPath(W, to, rects)) continue;
+      if (!far(from, W) || !far(W, to)) continue;
+      return [W, to];
+    }
+    return null;
+  }
   /** 脚底拉球：贴地滚 dist（不弹），停下的速度 0.12 那段也算上 */
   private petPull(dx: number, dz: number, dist: number) {
     const n = this.ballNode();
@@ -2005,6 +2043,13 @@ export class RoomScene {
   /** 球的挡板（家具往外 0.34）加上家具和墙之间的窄缝（球滚进去会被挡住一半、孩子点不着：产品 12-27） */
   private ballRects(n: Node | null | undefined, mx = HALF - 0.37, mz = HALF - 0.37) {
     const rects = this.blockers(0.34, n?.slot.id ?? '');
+    // 助手进屋站的地方（滚球时也当挡板：stepRoll 的 spot）和木柱子，挑方向时也算上（测试员皮球第 11 轮：算出能滚 2.6，走 0.2 就弹回来）
+    const s = n?.slot;
+    const odd = (s?.rot ?? 0) % 2 === 1;
+    const hw = s ? (odd ? s.d : s.w) / 2 + 0.05 : 0.37;
+    const hd = s ? (odd ? s.w : s.d) / 2 + 0.05 : 0.37;
+    rects.push({ x0: ROOM_SPOT.x - hw - 0.75, x1: ROOM_SPOT.x + hw + 0.75, z0: ROOM_SPOT.z - hd - 0.75, z1: ROOM_SPOT.z + hd + 0.75 });
+    for (const q of POSTS) rects.push({ x0: q.x - hw - POST_HALF, x1: q.x + hw + POST_HALF, z0: q.z - hd - POST_HALF, z1: q.z + hd + POST_HALF });
     const G = 0.6;
     const fills: { x0: number; x1: number; z0: number; z1: number }[] = [];
     for (const q of rects) {
@@ -2019,7 +2064,7 @@ export class RoomScene {
   private outOfGap(n: Node, p: { x: number; z: number }) {
     const all = this.ballRects(n);
     const own = this.blockers(0.34, n.slot.id).length;
-    const q = all.slice(own).find((r) => p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1);
+    const q = all.slice(own + 1 + POSTS.length).find((r) => p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1);
     if (!q) return null;
     // 竖着的缝（贴左右墙）沿 z 挪出去，横着的沿 x
     if (!isFinite(q.x0) || !isFinite(q.x1)) return { x: p.x, z: p.z - q.z0 < q.z1 - p.z ? q.z0 - 0.05 : q.z1 + 0.05 };

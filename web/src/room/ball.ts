@@ -15,6 +15,8 @@ export type BallHost = {
     setGag(k: string): void;
     setGagFace(a: number | null): void;
     setKickReach(r: { reach: number; aim: number } | null): void;
+    /** 演的那一段要它朝的方向已经转到了 */
+    gagFaced: boolean;
     /** 两只脚都着地（不在迈小步） */
     feetDown(): boolean;
     stopWalk(): void;
@@ -46,6 +48,8 @@ export type BallHost = {
   kick(dx: number, dz: number, v: number): void;
   /** 能不能站到 to、从助手现在的地方（或 from）直着走得过去 */
   spotOk(to: P, from?: P): boolean;
+  /** 走到站位的路线：直着走得过去就是 [to]，站位在球另一边就先绕到球旁边；走不过去 null */
+  spotRoute(to: P, from?: P): P[] | null;
   /** 只看站得下（不看从哪走过去、不看球现在在哪）：往前查下一脚用 */
   standOk(to: P): boolean;
   /** 离球远时先溜达到的靠近点 p 合不合格（平常溜达走得到、停得下、不挡球） */
@@ -141,6 +145,10 @@ export class BallPlay {
 
   get active() {
     return this.state !== '';
+  }
+  /** 传球时等球过来：孩子踢的球滚到助手身边算接住 */
+  get catching() {
+    return this.pass && (this.state === 'watch' || this.state === 'waitChild' || this.state === 'stuck');
   }
 
   start(opts: BallOpts) {
@@ -270,19 +278,21 @@ export class BallPlay {
       case 'face':
         pet.setGagFace(Math.atan2(this.dir.dx, this.dir.dz));
         // 两只脚都着地了再预备：量脚伸多远时脚得在原位（测试员皮球第 9 轮：起脚时右脚还抬着 0.11，伸进球里 0.2）
-        if (pet.settled && pet.feetDown() && this.t > 0.15 && !this.host.rolling()) this.begin('ready', 'ball-ready');
+        // 身子也转到了踢的方向再预备（转着身量的脚位置，转完就变了：测试员皮球第 11 轮）
+        if (pet.settled && pet.gagFaced && pet.feetDown() && this.t > 0.15 && !this.host.rolling()) this.begin('ready', 'ball-ready');
         else if (this.t > 2) this.begin('ready', 'ball-ready');
         return;
       case 'ready':
         if (this.playT0 < 0 && !this.pass) this.playT0 = this.clock;
-        // 预备开始时脚还在原位：量一下要伸多远正好碰到球
-        if (this.t <= dt + 1e-6) pet.setKickReach(this.host.kickReach(this.dir.dx, this.dir.dz));
+        // 每帧按右脚站姿原位量要伸多远正好碰到球（身子还在微微转、前后仰也跟得上）
+        pet.setKickReach(this.host.kickReach(this.dir.dx, this.dir.dz));
         if (this.t >= 0.3) {
           this.kicked = false;
           this.begin('kick', 'ball-kick');
         }
         return;
       case 'kick':
+        if (!this.kicked) pet.setKickReach(this.host.kickReach(this.dir.dx, this.dir.dz));
         if (!this.kicked && this.t >= 0.12) {
           this.kicked = true;
           this.kickNow();
@@ -310,7 +320,7 @@ export class BallPlay {
         return;
       case 'pullFace':
         pet.setGagFace(this.yawTo(ball));
-        if ((pet.settled && pet.feetDown() && this.t > 0.15) || this.t > 2) {
+        if ((pet.settled && pet.gagFaced && pet.feetDown() && this.t > 0.15) || this.t > 2) {
           pet.setKickReach(this.host.kickReach(0, 0, PULL_UP));
           this.pulled = false;
           this.begin('pull', 'ball-pull');
@@ -318,6 +328,7 @@ export class BallPlay {
         return;
       case 'pull':
         // 0～0.25 抬脚踩上球、0.25～0.75 往回拉（球滚 0.7）、0.75～0.95 松脚（产品 12-27 球贴墙传不回 B）
+        if (!this.pulled) pet.setKickReach(this.host.kickReach(0, 0, PULL_UP));
         if (!this.pulled && this.t >= 0.25) {
           this.pulled = true;
           this.host.pull(this.pullDir.dx, this.pullDir.dz, PULL_DIST);
@@ -384,11 +395,12 @@ export class BallPlay {
     const need = mode === 'self' && this.kicks > 0 ? H * 1.5 + 0.4 : 0;
     const dirs = this.host.kickDirs(ball, mode);
     const roomy = dirs.filter((d) => d.free >= need);
-    const out: { d: { dx: number; dz: number; free: number }; to: P; dist: number }[] = [];
+    const out: { d: { dx: number; dz: number; free: number }; to: P; route: P[]; dist: number }[] = [];
     for (const d of roomy.length ? roomy : dirs) {
       const to = { x: ball.x - d.dx * back, z: ball.z - d.dz * back };
       if (Math.hypot(to.x - p.x, to.z - p.z) > maxWalk) continue;
-      if (this.host.spotOk(to)) out.push({ d, to, dist: this.distFor(d, mode) });
+      const route = this.host.spotRoute(to);
+      if (route) out.push({ d, to, route, dist: this.distFor(d, mode) });
     }
     if (!out.length) return null;
     this.aimBall = { x: ball.x, z: ball.z };
@@ -455,14 +467,14 @@ export class BallPlay {
         return;
       }
     }
-    for (const { d, to, dist } of spots ?? []) {
+    for (const { d, route, dist } of spots ?? []) {
       this.dir = d;
       if (this.state !== 'go') this.replanned = false;
       this.dist = dist;
       this.begin('go');
       this.goV = this.host.rollSpeed();
       pet.setGagFace(null);
-      if (!pet.roomWalk([to], () => this.state === 'go' && this.begin('face', 'ball-face'))) continue;
+      if (!pet.roomWalk(route, () => this.state === 'go' && this.begin('face', 'ball-face'))) continue;
       return;
     }
     // 哪里都踢不了：一脚都没踢过就不演了（不说“踢累啦”，测试 G1：没动一步就说歇一歇）；踢过就就地歇
