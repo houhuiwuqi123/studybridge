@@ -38,6 +38,11 @@ const WAKE: [string, number][] = [
   ['nap-up', 0.6],
   ['wave', 1.5],
 ];
+/** 减少动态时醒（设计总监睡懒觉第 1 轮）：0.4 s 平滑站起来、招手 1 个来回，不伸懒腰、不揉眼、不跳 */
+const WAKE_CALM: [string, number][] = [
+  ['nap-calm', 0.4],
+  ['wave-calm', 0.8],
+];
 
 export class NapShow {
   private opts: NapOpts | null = null;
@@ -134,10 +139,11 @@ export class NapShow {
         this.opts?.say('enter');
         return this.end('enter');
       case 'wake': {
-        const [, dur] = WAKE[this.step];
+        const steps = this.steps();
+        const [, dur] = steps[this.step];
         if (this.t < dur) return;
         this.step++;
-        if (this.step >= WAKE.length) return this.end(this.why);
+        if (this.step >= steps.length) return this.end(this.why);
         this.wakeStep();
         return;
       }
@@ -149,7 +155,10 @@ export class NapShow {
   }
 
   info() {
-    return { state: this.state, t: +this.t.toFixed(3), taps: this.taps, side: this.side, step: this.state === 'wake' ? WAKE[this.step]?.[0] : null, since: +(this.clock - this.startAt).toFixed(2) };
+    return { state: this.state, t: +this.t.toFixed(3), taps: this.taps, side: this.side, step: this.state === 'wake' ? this.steps()[this.step]?.[0] : null, since: +(this.clock - this.startAt).toFixed(2) };
+  }
+  private steps() {
+    return this.opts?.reduced ? WAKE_CALM : WAKE;
   }
 
   // ------------------------------------------------------------
@@ -177,19 +186,16 @@ export class NapShow {
   private wake(why: 'tap' | 'self') {
     this.why = why;
     this.host.pet?.zzzPoof();
-    if (this.opts?.reduced) {
-      // 减少动态：直接站起来打招呼
-      this.step = WAKE.length - 1;
-    } else this.step = 0;
+    this.step = 0;
     this.state = 'wake';
     this.wakeStep();
   }
 
   private wakeStep() {
-    const [gag] = WAKE[this.step];
+    const [gag] = this.steps()[this.step];
     this.t = 0;
-    // 打招呼那一格：坐着睡的样子收掉（Zzz、睡姿），出起床那句
-    if (gag === 'wave') {
+    // 打招呼那一格（减少动态：点下去那一帧）：Zzz 收掉，出起床那句
+    if (gag === 'wave' || gag === 'nap-calm') {
       this.host.pet?.napEnd();
       this.opts?.say(this.why === 'self' ? 'self' : 'wake');
     }

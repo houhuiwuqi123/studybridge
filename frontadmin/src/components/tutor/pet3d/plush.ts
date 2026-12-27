@@ -1072,6 +1072,8 @@ export class PlushPet {
       const kx = i === 1 && !g ? Math.sin(this.kickYaw) * this.kickNow : 0;
       const kz = (i === 1 && !g ? Math.cos(this.kickYaw) * this.kickNow : 0) + (!g ? this.sitNow : 0);
       if (i === 1 && !g) f.position.y += this.kickUpNow * 0.3;
+      // holder 往后仰：脚往前挪会变高、往后挪会变低；按仰角补回来，挪的时候贴着地（设计总监睡懒觉第 1 轮：坐着脚浮起 0.056；测试员皮球：往后摆的脚陷进地）
+      if (!g && kz) f.position.y += kz * Math.tan(this.holder.rotation.x);
       if (!g && this.footOff[i].lengthSq() < 1e-6 && !this.footLift[i]) {
         f.position.x = h.x + kx;
         f.position.z = h.z + kz;
@@ -1360,16 +1362,36 @@ export class PlushPet {
         // （测试员睡懒觉第 1 轮：原来脚贴地往回滑 0.12）
         const u = THREE.MathUtils.smoothstep(at, 0, 0.25);
         const air = at > 0.25 && at < 0.5 ? Math.sin(((at - 0.25) / 0.25) * Math.PI) : 0;
+        // 小跳最高比站着高 0.03～0.05 H（再高像蹦起来），脚离地 0.25 s，往回收全在离地时（设计总监睡懒觉第 1 轮）
         sit = at < 0.25 ? 0.32 : 0.32 * (1 - THREE.MathUtils.smoothstep(at, 0.27, 0.45));
         rootY = -0.24 * (1 - u);
-        hop = air * 0.35;
-        footL = footR = air * 0.3;
+        hop = air * 0.2;
+        footL = footR = air * 0.15;
         armLz = 0.75 * (1 - u) + 0.35;
         armRz = -armLz;
         if (at >= 0.5) squash = 0.95 + (at - 0.5) * 0.5;
         eyeOpen = 0.6 + 0.4 * u;
         break;
       }
+      // 减少动态时醒（设计总监睡懒觉第 1 轮）：眼睛直接睁开，0.4 s 先慢后快再慢从坐姿插到站姿，不跳、不压扁；脚离地 0.02 H 收回；耳朵尾巴不甩
+      case 'nap-calm': {
+        const u = THREE.MathUtils.smoothstep(at, 0, 0.4);
+        sit = 0.32 * (1 - u);
+        rootY = -0.3 * (1 - u);
+        footL = footR = Math.sin(Math.PI * u) * 0.33;
+        armLz = 0.45 + (0.35 - 0.45) * u;
+        armRz = -armLz;
+        eyeOpen = 1;
+        tail = 0;
+        squash = 0.96 + 0.04 * u;
+        break;
+      }
+      // 减少动态时招手：只挥 1 个来回、幅度减半（约 0.6 s），然后手放下
+      case 'wave-calm':
+        armRz = at < 0.6 ? -2.6 + Math.sin((at / 0.6) * Math.PI * 2) * 0.17 : -0.35;
+        mouth = 0.5;
+        tail = 0;
+        break;
       case 'doze':
         eyeOpen = 0;
         headX += 0.3;
@@ -1548,7 +1570,7 @@ export class PlushPet {
     this.kickNow = a === 'ball-kick' ? kick : damp(this.kickNow, kick, 18, dt);
     this.kickUpNow = damp(this.kickUpNow, kickUp, 25, dt);
     this.kickYaw = p.kickYaw ?? 0;
-    this.sitNow = damp(this.sitNow, sit, a === 'nap-up' ? 30 : 10, dt);
+    this.sitNow = a === 'nap-calm' ? sit : damp(this.sitNow, sit, a === 'nap-up' ? 30 : 10, dt);
     this.flipG.rotation.z = p.flying ? t * 11 : damp(this.flipG.rotation.z % (Math.PI * 2), 0, 14, dt);
     this.bodyG.position.y = c.rootY;
     this.bodyG.rotation.z = c.rootZ;
