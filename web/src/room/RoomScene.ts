@@ -134,7 +134,7 @@ export class RoomScene {
   private editable = false;
   /** 被踢的皮球：在地上滚、弹 */
   /** byPet：助手踢的（停下不记位置）；skipPet：刚踢出去还挨着助手，离开前不算撞到它 */
-  private roll: { n: Node; vx: number; vz: number; vy: number; y: number; x: number; z: number; bumped: boolean; byPet?: boolean; skipPet?: boolean } | null = null;
+  private roll: { n: Node; vx: number; vz: number; vy: number; y: number; x: number; z: number; bumped: boolean; byPet?: boolean; skipPet?: boolean; fresh?: boolean } | null = null;
   private facadeShadow = true;
   /** 关着门（在院子里）：地上的插画家具藏起来。卡片按最近的角放，靠墙的（床）会伸出外墙，院子里看得见（测试 12-22 第 3 轮） */
   private artShut = false;
@@ -1037,6 +1037,10 @@ export class RoomScene {
     const n = r.n;
     if (this.nodes.get(n.slot.id) !== n || this.moving?.n === n) {
       this.roll = null;
+      return;
+    }
+    if (r.fresh) {
+      r.fresh = false;
       return;
     }
     // 离墙的距离和 clampPos 一样（停下来再收一次时不会跳）
@@ -1958,7 +1962,8 @@ export class RoomScene {
         const rAt = Math.sqrt(Math.max(0, 0.32 * 0.32 - (0.32 - fy) ** 2));
         const gap = Math.hypot(b.x - f.x, b.z - f.z) - rAt - pet.toeLen();
         // 多伸 0.08：真碰到球那一帧就起滚（ball.ts 看 footGap），伸到了也不会差一点踢空
-        return { reach: Math.max(0, Math.min(1.5, (gap + 0.08) / s)), aim: Math.atan2(b.x - f.x, b.z - f.z) };
+        // 拉球不多伸（脚底踩上就拉，多伸会踩进球里：测试员皮球第 13 轮，踩进 0.07～0.095）
+        return { reach: Math.max(0, Math.min(1.5, (gap + (up ? 0 : 0.08)) / s)), aim: Math.atan2(b.x - f.x, b.z - f.z) };
       },
       kick: (dx, dz, v) => this.petKick(dx, dz, v),
       footGap: () => {
@@ -2006,7 +2011,8 @@ export class RoomScene {
       n.obj.userData.pivot = pivot;
     }
     this.wobbles = this.wobbles.filter((w) => w.n !== n);
-    this.roll = { n, x: p.x, z: p.z, y: 0, vx: dx * v, vz: dz * v, vy: 1.2, bumped: false, byPet: true, skipPet: true };
+    // fresh：踢到的那一帧只给速度、球不挪（测试员皮球第 13 轮：同一帧就滚出 0.04～0.10，画面上脚和球之间空着一步）
+    this.roll = { n, x: p.x, z: p.z, y: 0, vx: dx * v, vz: dz * v, vy: 1.2, bumped: false, byPet: true, skipPet: true, fresh: true };
   }
   /**
    * 走到踢球的站位：直着走过去不碰家具、离球 ≥ 0.6 就直着走；不行（站位在球那一边）就从球旁边绕一下：

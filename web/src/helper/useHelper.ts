@@ -925,6 +925,8 @@ export function useHelper(getScene: () => RoomScene | null) {
     ballWhy,
     ballTest,
     napOnOpen,
+    /** 测试用：屋里“走去玩 / 溜达”一次（plan-antic room-play 量到地方先站稳 1 s） */
+    roomPlay,
     napWhy,
     napTest: napTestCfg,
     setUiBusy,

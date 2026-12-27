@@ -123,6 +123,27 @@
         "window.__recording = false; 0",
         "__roomResume(); 0"
       ]
+    },
+    {
+      "name": "room-play",
+      "path": "#/",
+      "time": "2026-07-10T10:00",
+      "wait": 6000,
+      "storage": {
+        "sb.play": "1",
+        "sb-nap": "{\"day\":\"\",\"open\":\"2026-07-10\"}"
+      },
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => window.__room && __room.pet && __room.pet.feet, 30000)",
+        3000,
+        "__room.setInside(true, true); 0",
+        4000,
+        "__w(() => __room.pet.inRoom && !__room.pet.busy, 20000)",
+        "(() => { const h = window.__helper, S = __room, p = S.pet; if (!h || typeof h.roomPlay !== 'function') { console.warn('T:no-roomPlay'); return 0; } h.tutor.config.antics = true; window.__RP = []; const t0 = performance.now(); window.__rpOn = true; const tick = () => { if (!window.__rpOn) return; const f = p.feet(); window.__RP.push([+((performance.now() - t0) / 1000).toFixed(3), +p.pos.x.toFixed(3), +p.pos.y.toFixed(3), p.route ? p.route.length : -1, +p.stillFor.toFixed(2), (f.pose && f.pose.action) || '', p.busy ? 1 : 0]); requestAnimationFrame(tick); }; requestAnimationFrame(tick); const R = Math.random; let n = 0; Math.random = () => (n++ === 0 ? 0.9 : n === 2 ? 0.44 : R()); let r; try { r = h.roomPlay(); } finally { Math.random = R; } console.warn('T:room-play ' + JSON.stringify({ r: r === undefined ? null : r, n, mode: h.mode && h.mode.value, reduced: h.reduced, busy: p.busy, pos: [p.pos.x, p.pos.y] })); return 1; })()",
+        9000,
+        "(() => { window.__rpOn = false; console.warn('T:rp-cols [\"t\",\"x\",\"z\",\"route\",\"stillFor\",\"action\",\"busy\"]'); const a = window.__RP || []; for (let i = 0; i < a.length; i += 120) console.warn('T:rp ' + JSON.stringify(a.slice(i, i + 120))); return 1; })()"
+      ]
     }
   ]
 }
