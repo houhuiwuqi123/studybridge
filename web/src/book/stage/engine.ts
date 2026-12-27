@@ -63,6 +63,8 @@ export interface PieceOpts {
   hidden?: boolean;
   /** 能打开的（翻盖）：k 0 合着～1 打开，引擎用纸的弹簧推着它 */
   open?: (k: number) => void;
+  /** 人物（纸偶、人物卡）：提醒光圈按纸片底边量；不是人物的按贴图看得见的底边量（STYLE 13.10） */
+  figure?: boolean;
 }
 
 interface Walk {
@@ -96,6 +98,7 @@ export class Piece {
   fadeGoal = 1;
   sway: number;
   pick: boolean;
+  figure = false;
   stride?: (walked: number, gait: number) => void;
   /** 该不该看得见（show / hide 的目标） */
   shown: boolean;
@@ -353,6 +356,7 @@ export class StageEngine {
     const size = Math.min(1, o.height / 12); // 越大的纸片立得越慢
     const h = hinge(node, { at: new THREE.Vector3(o.x, 0.02 + (o.z - this.bounds.z0) * 0.0006, o.z), yaw, open: 0, size, rest: (this.lean() - 0.5) * 0.07 });
     const p = new Piece(id, h, node, o, yaw);
+    p.figure = !!o.figure;
     const bb = new THREE.Box3().setFromObject(node);
     if (!bb.isEmpty()) p.halfW = Math.max(0.1, (bb.max.x - bb.min.x) / 2);
     // 自己坐标里的左右边：每块网格的包围盒换到 node 的坐标里合起来（测试 12-24：国旗的签放到右侧还盖住旗面）
@@ -622,6 +626,7 @@ export class StageEngine {
       this.rings.delete(id);
       this.ringHW.delete(id);
       this.ringShape.delete(id);
+      this.ringC.delete(id);
     }
     for (const id of ids) {
       const p = this.byId.get(id);
@@ -633,13 +638,91 @@ export class StageEngine {
       m.renderOrder = -1;
       this.scene.add(m);
       this.rings.set(id, m);
-      this.ringHW.set(id, this.baseHalfWidth(p));
+      const vb = p.figure ? null : this.visibleBase(p);
+      this.ringHW.set(id, vb ? vb.hw : this.baseHalfWidth(p));
+      if (vb) this.ringC.set(id, { dx: vb.cx - p.x, dz: vb.cz - p.z });
+      else this.ringC.delete(id);
     }
   }
   /** 每个光圈对应的纸片底边半宽（世界单位，立好、合上量） */
   private ringHW = new Map<string, number>();
   /** 光圈的椭圆：左右半径 rx、前后半径 rz（世界单位），px = 每像素多少世界单位，at = 上次量的时间（0.25 s 量一次，镜头还在挪） */
   private ringShape = new Map<string, { rx: number; rz: number; px: number; at: number }>();
+  /** 光圈中心相对纸片位置的偏移（卡片看得见的底边中点：透明边一边宽一边窄时不居中，测试员光圈第 1 轮 k1 偏 7.3 px） */
+  private ringC = new Map<string, { dx: number; dz: number }>();
+  /** 贴图最下面一条（高 4%）不透明的左右范围（0～1），每张图量一次；读不了像素返回 null */
+  private spanMemo = new WeakMap<object, [number, number] | null>();
+  private texSpan(img: CanvasImageSource & { width: number; height: number }): [number, number] | null {
+    if (this.spanMemo.has(img)) return this.spanMemo.get(img)!;
+    let out: [number, number] | null = null;
+    try {
+      const W = 160;
+      const R = 6;
+      const band = Math.max(1, Math.round(img.height * 0.04));
+      const c = document.createElement('canvas');
+      c.width = W;
+      c.height = R;
+      const g = c.getContext('2d', { willReadFrequently: true })!;
+      g.drawImage(img, 0, img.height - band, img.width, band, 0, 0, W, R);
+      const d = g.getImageData(0, 0, W, R).data;
+      let x0 = W;
+      let x1 = -1;
+      for (let y = 0; y < R; y++)
+        for (let x = 0; x < W; x++)
+          if (d[(y * W + x) * 4 + 3] > 40) {
+            if (x < x0) x0 = x;
+            if (x > x1) x1 = x;
+          }
+      if (x1 >= x0) out = [x0 / W, (x1 + 1) / W];
+    } catch {
+      out = null;
+    }
+    this.spanMemo.set(img, out);
+    return out;
+  }
+  /**
+   * 卡片、道具立好合上时看得见的底边（世界）：贴近地面的那几块网格，按贴图底边不透明的范围取左右端点
+   * （测试员光圈第 1 轮：按网格算，透明边和圆角让圈每边多露 2～18 px）。没贴图的网格按整块算
+   */
+  private visibleBase(p: Piece): { hw: number; cx: number; cz: number } | null {
+    const piv = p.h.pivot;
+    const rx = piv.rotation.x;
+    piv.rotation.x = p.h.rest;
+    if (p.open) p.open(0);
+    p.h.group.updateWorldMatrix(true, true);
+    this.visibleBox(p.node);
+    const floor = this._bb.min.y;
+    const tol = Math.max(0.05, (this._bb.max.y - this._bb.min.y) * 0.05);
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let zs = 0;
+    let n = 0;
+    const v = new THREE.Vector3();
+    p.node.traverseVisible((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.geometry) return;
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      this._bb2.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld);
+      if (this._bb2.min.y > floor + tol) return;
+      const gb = m.geometry.boundingBox!;
+      const mat = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshBasicMaterial | undefined;
+      const img = mat?.map?.image as (CanvasImageSource & { width: number; height: number }) | undefined;
+      const span = img && img.width && img.height ? this.texSpan(img) : null;
+      const [u0, u1] = span ?? [0, 1];
+      for (const u of [u0, u1]) {
+        v.set(gb.min.x + u * (gb.max.x - gb.min.x), gb.min.y, (gb.min.z + gb.max.z) / 2).applyMatrix4(m.matrixWorld);
+        x0 = Math.min(x0, v.x);
+        x1 = Math.max(x1, v.x);
+        zs += v.z;
+        n++;
+      }
+    });
+    if (p.open) p.open(p.openK);
+    piv.rotation.x = rx;
+    p.h.group.updateWorldMatrix(true, true);
+    if (!n || x1 <= x0) return null;
+    return { hw: (x1 - x0) / 2, cx: (x0 + x1) / 2, cz: zs / n };
+  }
   /** 世界里地面上的点 → 画布上的 CSS 像素 */
   private groundPx(x: number, z: number) {
     this.v.set(x, 0, z).project(this.camera);
@@ -677,7 +760,8 @@ export class StageEngine {
         const sy = ((1 - this.v.y) / 2) * this.ch;
         x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
       }
-      boxes.push({ x0: x0 - 8, x1: x1 + 8, y0: y0 - 8, y1: y1 + 8 });
+      // 留 10（量的框和看得见的轮廓差一点：测试员光圈第 1 轮 k1 离 k2 只有 7.5）
+      boxes.push({ x0: x0 - 10, x1: x1 + 10, y0: y0 - 10, y1: y1 + 10 });
     }
     const hits = () => {
       if (!boxes.length) return false;
@@ -689,8 +773,10 @@ export class StageEngine {
       }
       return false;
     };
-    for (let i = 0; i < 4 && hits() && rz > rx * 0.3; i++) rz *= 0.8;
-    if (hits()) rx = hw + 8 * px;
+    // 最扁压到前后 0.35（再扁像一条线）；还碰到前排就让前排人物挡住那一段（设计总监 12-28 STYLE 13.10）
+    for (let i = 0; i < 6 && hits() && rz > rx * 0.35; i++) rz = Math.max(rx * 0.35, rz * 0.8);
+    // 收两头：平常 12，一闪最小时也有 8（测试员光圈第 1 轮：收到 8 再闪就只剩 4）
+    if (hits()) rx = hw + 12 * px;
     const out = { rx, rz, px, at: t };
     this.ringShape.set(id, out);
     return out;
@@ -1180,7 +1266,8 @@ export class StageEngine {
       const d = Math.sin(t * 5) * 4 * f.px;
       // 圈本身是 0.78～1 的环：外沿对准算好的大小
       m.scale.set(f.rx + d, f.rz + d * 0.6, 1);
-      m.position.set(p.x, 0.05, p.z);
+      const oc = this.ringC.get(id);
+      m.position.set(p.x + (oc?.dx ?? 0), 0.05, p.z + (oc?.dz ?? 0));
       (m.material as THREE.MeshBasicMaterial).opacity = 0.72 + Math.sin(t * 5) * 0.22;
       m.visible = p.h.group.visible;
     }

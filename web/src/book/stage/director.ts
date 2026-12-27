@@ -699,6 +699,8 @@ export class StageDirector {
     let stride: ((w: number, g: number) => void) | undefined;
     let sway = 0;
     let open: ((k: number) => void) | undefined;
+    // 人物：提醒光圈按纸片底边量（STYLE 13.10 人物照旧）
+    let figure = false;
     if (it.kind === 'stand') {
       const kk = kidKey(it.asset);
       const em = EMOJI_RE.exec(it.asset);
@@ -712,11 +714,13 @@ export class StageDirector {
         const m = kidModel(this.kidImg[kk], paper, KIDS[kk].height);
         node = m.node;
         stride = m.stride;
+        figure = true;
         height = KIDS[kk].height;
         sway = 0.08;
       } else if (this.figImg[it.asset]) {
         height = FIGURES[it.asset].height;
         node = figureCard(this.figImg[it.asset], paper, height);
+        figure = true;
         sway = 0.08;
       } else {
         height = Math.max(1.1, Math.min(2.2, this.worldW(it.w) * 0.9));
@@ -743,7 +747,7 @@ export class StageDirector {
     }
     // 翻盖、一排要点的立牌：和镜头正面平行，随机扭不超过 ±3°（STYLE 13.10）；人物、布景照旧朝镜头那个点 ±10°
     const yaw = this.plane.has(id) ? E.planeYaw(3) : undefined;
-    E.piece(node, { id, x, z, height, pick: true, stride, sway, hidden: !!it.hidden, open, yaw });
+    E.piece(node, { id, x, z, height, pick: true, stride, sway, hidden: !!it.hidden, open, yaw, figure });
     return id;
   }
 
