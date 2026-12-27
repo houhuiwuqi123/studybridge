@@ -682,17 +682,19 @@ export class BallPlay {
     const L = Math.hypot(b.x, b.z) || 1;
     const c0 = Math.atan2(-b.x / L, -b.z / L);
     // 往屋子中间拉，偏 ±0.5、±1.0 也试；站位可以绕球走过去（测试员方案 C 第 1 轮：球停在家具边、球后面站不进去，没拉就等孩子）
+    // 先按“不挡镜头”严一点挑，一个都没有再放宽到 0.5；站位再多试球斜后方 ±1.6、±1.9（测试员方案 C 第 3 轮：球贴左墙，±1.22 一个朝镜头、一个在墙外）
+    for (const camMax of [0.3, 0.5])
     for (const da of [0, 0.5, -0.5, 1.0, -1.0]) {
       const a = c0 + da;
       const u = { dx: Math.sin(a), dz: Math.cos(a) };
       if (this.host.rollFree(b, u.dx, u.dz) < PULL_DIST + 0.2) continue;
       const end = { x: b.x + u.dx * PULL_DIST, z: b.z + u.dz * PULL_DIST };
       if (!this.canKickFrom(end, 'pass')) continue;
-      for (const side of [1.22, -1.22]) {
+      for (const side of [1.22, -1.22, 1.6, -1.6, 1.9, -1.9]) {
         const w = { x: Math.sin(a + side), z: Math.cos(a + side) };
         const to = { x: b.x + w.x * 0.675, z: b.z + w.z * 0.675 };
         // 站的地方在球和镜头之间（往镜头那边 > 0.3）就挡住球
-        if (w.x * cam.x + w.z * cam.z > 0.3) continue;
+        if (w.x * cam.x + w.z * cam.z > camMax) continue;
         // 按路程限 4（不按直线 3：测试员方案 C 第 2 轮，球卡在左后角离助手 3.0～3.5 就不拉）
         if (Math.hypot(to.x - p.x, to.z - p.z) > 4) continue;
         const route = this.host.spotRoute(to);
