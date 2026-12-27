@@ -326,7 +326,8 @@ export class BallPlay {
         // 身子也转到了踢的方向再预备（转着身量的脚位置，转完就变了：测试员皮球第 11 轮）
         // 最后一步收成并脚、两脚着地 ≥ 0.10 s 才预备（设计总监皮球第 1 轮：脚还在收步就后仰摆腿，像碎步）
         if (pet.settled && pet.gagFaced && this.downT >= 0.1 && this.t > 0.15 && !this.host.rolling()) this.begin('ready', 'ball-ready');
-        else if (this.t > 2) this.begin('ready', 'ball-ready');
+        // 转不到也只等 1.2 s（STYLE 15.3：第一脚踢出到第二脚预备 ≤ 4.0 s；测试员皮球第 17 轮 FS1 等满 2 s 到了 4.7 s）
+        else if (this.t > 1.2) this.begin('ready', 'ball-ready');
         return;
       case 'ready':
         if (this.playT0 < 0 && !this.pass) this.playT0 = this.clock;
@@ -573,7 +574,8 @@ export class BallPlay {
     const H = this.host.height();
     const back = H * 0.35;
     // 下一脚要是还不是最后一脚，只要滚 1.0 H、离墙留 1.2（设计总监 12-27：近踢带着走）
-    const need = mode === 'pass' ? H * 1.4 + 0.4 : last ? H * 1.5 + 0.4 : H * 1.0 + 1.2;
+    // 最后一脚地方不够可以短到 0.8 H（和 distFor 的下限一样；测试员皮球第 17 轮：要 1.5 H 的话 S1 / Z 屋里顺着、往回都踢不了）
+    const need = mode === 'pass' ? H * 1.4 + 0.4 : last ? H * 0.8 + 0.4 : H * 1.0 + 1.2;
     // 往前查只量空地、不点屏幕看挡没挡（省得一次几百次射线），真踢那一脚挑方向时再看
     return this.host.kickDirs(at, mode, false).some((d) => {
       if (d.free < need) return false;
