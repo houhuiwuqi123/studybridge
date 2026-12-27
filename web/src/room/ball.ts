@@ -58,7 +58,8 @@ export type BallHost = {
   /** 能不能站到 to、从助手现在的地方（或 from）直着走得过去 */
   spotOk(to: P, from?: P): boolean;
   /** 走到站位的路线：直着走得过去就是 [to]，站位在球另一边就先绕到球旁边；走不过去 null */
-  spotRoute(to: P, from?: P): P[] | null;
+  /** ballAt：按球在那里算（往前查下一脚时球还没滚到） */
+  spotRoute(to: P, from?: P, ballAt?: P): P[] | null;
   /** 只看站得下（不看从哪走过去、不看球现在在哪）：往前查下一脚用 */
   standOk(to: P): boolean;
   /** 离球远时先溜达到的靠近点 p 合不合格（平常溜达走得到、停得下、不挡球） */
@@ -179,7 +180,7 @@ export class BallPlay {
   }
   /** 传球时等球过来：孩子踢的球滚到助手身边算接住 */
   get catching() {
-    return this.pass && (this.state === 'watch' || this.state === 'waitChild' || this.state === 'stuck');
+    return this.pass && (this.state === 'watch' || this.state === 'waitChild' || this.state === 'stuck' || this.state === 'catchUp' || this.state === 'catchBrake');
   }
 
   start(opts: BallOpts) {
@@ -336,7 +337,8 @@ export class BallPlay {
         }
         return;
       case 'kick':
-        if (!this.kicked) pet.setKickReach(this.host.kickReach(this.dir.dx, this.dir.dz));
+        // 没碰到前多伸 0.08 当余量；碰到以后脚只追到球面（球滚走了也不伸进去：测试员皮球第 15 轮，慢球下一帧伸进 0.03～0.05）
+        pet.setKickReach(this.host.kickReach(this.dir.dx, this.dir.dz, 0, this.kicked ? 99 : Infinity));
         // 脚碰到球（或下一帧就会碰进去）那一帧起滚，球先挪到正好贴着脚；0.12 还没碰到也踢（测试员皮球第 12、14 轮）
         if (this.t <= dt + 1e-6) this.prevGap = Infinity;
         if (!this.kicked && (this.t >= 0.12 || (this.t > 0.03 && touch(0.015)))) {
@@ -423,7 +425,7 @@ export class BallPlay {
         if (this.t <= dt + 1e-6) this.prevGap = Infinity;
         // 按这一帧球走多少估：下一帧就会碰到脚就这一帧开始刹（测试员皮球第 14 轮：停在脚前 0.13～0.42）
         const g = this.host.footGap();
-        if ((g !== null && g - sp * dt <= 0.02) || d <= 0.75) {
+        if ((g !== null && g - sp * dt <= 0.02) || d <= 0.95) {
           // 刹 0.2 s（匀减速走 sp × 0.1），脚贴着球一起往回收（每帧按球量）；最多走到离身子 0.6
           const room = Math.max(0.05, d - 0.6);
           this.host.brake(Math.min(0.2, (2 * room) / Math.max(sp, 0.1)));
@@ -550,7 +552,7 @@ export class BallPlay {
       const lo = mode === 'any' ? H * 0.6 : H * 1.5;
       for (const dist of [c.dist, c.dist * 0.8, c.dist * 0.65, lo]) {
         if (dist < lo - 1e-6 && dist !== c.dist) continue;
-        if (!this.canKickFrom({ x: ball.x + c.d.dx * dist, z: ball.z + c.d.dz * dist }, next)) continue;
+        if (!this.canKickFrom({ x: ball.x + c.d.dx * dist, z: ball.z + c.d.dz * dist }, next, c.to)) continue;
         ok.push({ ...c, dist });
         break;
       }
@@ -564,7 +566,7 @@ export class BallPlay {
     return ok.length ? ok : null;
   }
   /** 球停在 at 时下一脚踢得成：有一个方向空地够滚（自己玩 ≥ 1.5 H、传回 ≥ 1.4 H），球后面的站位站得进去 */
-  private canKickFrom(at: P, mode: 'self' | 'pass') {
+  private canKickFrom(at: P, mode: 'self' | 'pass', from?: P) {
     const H = this.host.height();
     const back = H * 0.35;
     const need = (mode === 'pass' ? H * 1.4 : H * 1.5) + 0.4;
@@ -572,8 +574,19 @@ export class BallPlay {
     return this.host.kickDirs(at, mode, false).some((d) => {
       if (d.free < need) return false;
       const to = { x: at.x - d.dx * back, z: at.z - d.dz * back };
-      // 下一脚的站位只看站不站得下：那时助手在这一脚的站位、球已经不在原处（测试员皮球第 10 轮：按助手现在的位置、球现在的位置查，全不合格）
-      return this.host.standOk(to);
+      if (!from) return this.host.standOk(to);
+      // 和真走时一样查：从这一脚的站位走过去（球在停点），直着走或绕球，自己玩限时 ≤ 2.6、绕路 ≤ 直线 1.6 倍
+      // （测试员皮球第 15 轮：只查站不站得下，第一脚踢进墙角，真走时全不行）
+      const route = this.host.spotRoute(to, from, at);
+      if (!route) return false;
+      if (mode === 'pass') return true;
+      let len = 0;
+      let a0 = from;
+      for (const q of route) {
+        len += Math.hypot(q.x - a0.x, q.z - a0.z);
+        a0 = q;
+      }
+      return len <= ROUTE_MAX && (route.length === 1 || len <= Math.hypot(to.x - from.x, to.z - from.z) * 1.6);
     });
   }
   /** 这一脚踢多远：自己玩 1.5～3 H、不是最后一脚离墙 / 家具留 1.2；传回约 1.4 H；拨出来约 1 H、留 1.2 */
@@ -701,8 +714,9 @@ export class BallPlay {
   private kickNow() {
     // 踢多远在挑方向时就定了（distFor），按停的地方查过下一脚站得进去
     this.kickV = this.dist / ROLL_K;
+    // 起滚那一帧球挪到正好贴着脚：伸进去就往前挪、还差一点就往回挪（测试员皮球第 15 轮：快的几脚起滚帧还差 0.06～0.075）
     const g = this.host.footGap();
-    this.host.kick(this.dir.dx, this.dir.dz, this.kickV, g !== null && g < 0 ? -g : 0);
+    this.host.kick(this.dir.dx, this.dir.dz, this.kickV, g !== null ? Math.max(-0.1, -g) : 0);
     this.opts?.sfx('thump');
     // 拨出来不算传球：看它停了再挑方向传回去
     if (this.nudge) {

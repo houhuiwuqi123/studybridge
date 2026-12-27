@@ -1596,7 +1596,8 @@ export class PlushPet {
       case 'ball-catch': {
         const u = THREE.MathUtils.smoothstep(at, 0, 0.15);
         kick = (p.kickReach ?? 0.3) * u;
-        kickUp = 0.2 * u;
+        // 脚贴着地迎上去，不悬在球上面（测试员皮球第 15 轮：脚抬到 0.25、球从脚下钻过去撞到身子）
+        kickUp = 0.04 * u;
         lean = 0.03 * u;
         armLz = 0.8;
         armRz = -0.8;
@@ -1605,8 +1606,9 @@ export class PlushPet {
       // 球碰到脚：脚跟着球往回收 0.2 s（缓冲），收成并脚
       case 'ball-catch-back': {
         const u = THREE.MathUtils.smoothstep(at, 0, 0.2);
-        kick = (p.kickReach ?? 0.3) * (1 - u);
-        kickUp = 0.2 * (1 - u);
+        // 脚伸多远外面每帧按球量（贴着球一起往回收）
+        kick = p.kickReach ?? 0.3 * (1 - u);
+        kickUp = 0.04 * (1 - u);
         armLz = 0.8 - 0.3 * u;
         armRz = -armLz;
         break;
@@ -1616,7 +1618,7 @@ export class PlushPet {
         const u = THREE.MathUtils.smoothstep(at, 0, 0.15);
         // 头朝镜头转 10～15°（0.22 rad）；本来就朝着镜头（差 < 0.05）就不转（测试员皮球第 14 轮：只转了 7.2°）
         const ky = p.kickYaw ?? 0;
-        headY += (Math.abs(ky) < 0.05 ? 0 : Math.sign(ky) * 0.22) * u;
+        headY += (Math.abs(ky) < 0.05 ? 0 : Math.sign(ky) * 0.18) * u;
         mouth = 0.4;
         break;
       }

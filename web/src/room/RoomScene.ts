@@ -2007,7 +2007,7 @@ export class RoomScene {
         return this.pet.footGap(new THREE.Vector3(b.x, 0.32, b.z), 0.32);
       },
       spotOk: (to, from) => this.ballSpotOk(to, from),
-      spotRoute: (to, from) => this.ballRoute(to, from),
+      spotRoute: (to, from, ballAt) => this.ballRoute(to, from, ballAt),
       standOk: (to) => !!this.pet && this.roomFree(to.x, to.z, this.blockers(0.45, this.ballNode()?.slot.id ?? '')),
       nearOk: (p) => this.ballNearOk(p),
       kickDirs: (from, mode, look) => this.kickDirs(from, mode, look),
@@ -2031,7 +2031,8 @@ export class RoomScene {
   private petKick(dx: number, dz: number, v: number, push = 0) {
     const n = this.ballNode();
     if (!n || this.roll || this.moving) return;
-    const p = { x: n.obj.position.x + dx * Math.min(0.15, push), z: n.obj.position.z + dz * Math.min(0.15, push) };
+    const k = Math.max(-0.1, Math.min(0.15, push));
+    const p = { x: n.obj.position.x + dx * k, z: n.obj.position.z + dz * k };
     n.obj.position.x = p.x;
     n.obj.position.z = p.z;
     // 插画卡片（皮球是 ART.ball）不进支点、不转：平面卡片一转就侧过去看不见了（测试员皮球第 2 轮），只平移
@@ -2054,15 +2055,15 @@ export class RoomScene {
    * 走到踢球的站位：直着走过去不碰家具、离球 ≥ 0.6 就直着走；不行（站位在球那一边）就从球旁边绕一下：
    * 先走到球左 / 右 1.0 的点再走过去（测试员皮球第 11 轮：第二脚站位在球另一边，直着走离球 0.27，全判不行）
    */
-  private ballRoute(to: { x: number; z: number }, start?: { x: number; z: number }) {
-    if (this.ballSpotOk(to, start)) return [to];
+  private ballRoute(to: { x: number; z: number }, start?: { x: number; z: number }, ballAt?: { x: number; z: number }) {
+    if (this.ballSpotOk(to, start, ballAt)) return [to];
     const pet = this.pet;
     const n = this.ballNode();
     if (!pet || !n) return null;
     const rects = this.blockers(0.45, n.slot.id);
     if (!this.roomFree(to.x, to.z, rects)) return null;
     const from = start ?? pet.where();
-    const b = this.roll?.n === n ? { x: this.roll.x, z: this.roll.z } : { x: n.obj.position.x, z: n.obj.position.z };
+    const b = ballAt ?? (this.roll?.n === n ? { x: this.roll.x, z: this.roll.z } : { x: n.obj.position.x, z: n.obj.position.z });
     const L = Math.hypot(to.x - from.x, to.z - from.z) || 1;
     const px = -(to.z - from.z) / L;
     const pz = (to.x - from.x) / L;
@@ -2134,7 +2135,7 @@ export class RoomScene {
     return free;
   }
   /** 站到 to 踢球：身体离家具 ≥ 身体半径、在屋里；从现在的地方直着走得过去，路上不穿过球 */
-  private ballSpotOk(to: { x: number; z: number }, start?: { x: number; z: number }) {
+  private ballSpotOk(to: { x: number; z: number }, start?: { x: number; z: number }, ballAt?: { x: number; z: number }) {
     const pet = this.pet;
     const n = this.ballNode();
     if (!pet || !n) return false;
@@ -2144,7 +2145,7 @@ export class RoomScene {
     // start：从“靠近点”走过去（离球远时先溜达到那里，产品 12-26 离球远怎么办）
     const from = start ?? pet.where();
     if (!this.roomPath(from, to, rects)) return false;
-    const b = this.roll?.n === n ? { x: this.roll.x, z: this.roll.z } : { x: n.obj.position.x, z: n.obj.position.z };
+    const b = ballAt ?? (this.roll?.n === n ? { x: this.roll.x, z: this.roll.z } : { x: n.obj.position.x, z: n.obj.position.z });
     const sx = to.x - from.x;
     const sz = to.z - from.z;
     const L2 = sx * sx + sz * sz;
@@ -2188,14 +2189,20 @@ export class RoomScene {
       // 传回孩子那边：朝镜头 ≤ 78°（原来 ≤ 55°，球贴左墙时站不过去）；any 不限
       // any（传球时先拨出来）：不往远离镜头的方向拨，助手站球后面就挡在球和镜头之间（测试员皮球第 8 轮：拨的时候整个挡住球）
       if (mode === 'pass' ? toCam < 0.2 : mode === 'self' ? toCam > 0.5 || toCam < -0.3 : toCam < -0.3) continue;
-      let free = 0;
       // 0.1 一步量（0.2 一步会跨过家具的角：测试员皮球第 12 轮，一出脚擦到角只滚了 1.72）
-      for (let d = 0.1; d <= 6; d += 0.1) {
-        const x = from.x + dx * d;
-        const z = from.z + dz * d;
-        if (Math.abs(x) > m || Math.abs(z) > m || rects.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1)) break;
-        free = d;
-      }
+      const ray = (ux: number, uz: number) => {
+        let f = 0;
+        for (let d = 0.1; d <= 6; d += 0.1) {
+          const x = from.x + ux * d;
+          const z = from.z + uz * d;
+          if (Math.abs(x) > m || Math.abs(z) > m || rects.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1)) break;
+          f = d;
+        }
+        return f;
+      };
+      let free = ray(dx, dz);
+      // 传回 / 拨出来：两边偏 0.15 rad 也量，取最小（家具之间的窄缝不算空地：测试员皮球第 15 轮，传回踢进书架旁的空当、孩子再踢就卡住）
+      if (pass && free >= 0.9) free = Math.min(free, ray(Math.cos(a - 0.15), Math.sin(a - 0.15)), ray(Math.cos(a + 0.15), Math.sin(a + 0.15)));
       if (free < (mode === 'any' ? 1.6 : 0.9)) continue;
       // 滚停的地方屏幕上不能被高家具的插画挡住（测试员皮球第 3 轮：停在床头后面，点球点到床）
       const H = this.pet ? this.pet.height * this.pet.group.scale.x : 1.9;
