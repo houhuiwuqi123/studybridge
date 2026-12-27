@@ -621,6 +621,7 @@ export class StageEngine {
       (m.material as THREE.Material).dispose();
       this.rings.delete(id);
       this.ringHW.delete(id);
+      this.ringShape.delete(id);
     }
     for (const id of ids) {
       const p = this.byId.get(id);
@@ -637,6 +638,63 @@ export class StageEngine {
   }
   /** 每个光圈对应的纸片底边半宽（世界单位，立好、合上量） */
   private ringHW = new Map<string, number>();
+  /** 光圈的椭圆：左右半径 rx、前后半径 rz（世界单位），px = 每像素多少世界单位，at = 上次量的时间（0.25 s 量一次，镜头还在挪） */
+  private ringShape = new Map<string, { rx: number; rz: number; px: number; at: number }>();
+  /** 世界里地面上的点 → 画布上的 CSS 像素 */
+  private groundPx(x: number, z: number) {
+    this.v.set(x, 0, z).project(this.camera);
+    return { x: ((this.v.x + 1) / 2) * this.cw, y: ((1 - this.v.y) / 2) * this.ch };
+  }
+  /**
+   * 光圈贴着脚（设计总监 STYLE 13.10，12-26 关 2）：两头露出底边外 8～24 px（取 14，一闪一闪 ±4 px）；
+   * 前后半径 ≤ 左右的 0.6、屏幕上圈高 ≤ 圈宽 0.45；离别的纸片（人物、卡片、道具，不算布景）看得见的轮廓 ≥ 8 px，放不下先压扁、再把两头收到 8
+   */
+  private ringFit(id: string, p: Piece, t: number) {
+    const old = this.ringShape.get(id);
+    if (old && t - old.at < 0.25) return old;
+    const hw = Math.max(0.05, this.ringHW.get(id) ?? p.halfW);
+    const a = this.groundPx(p.x - 1, p.z);
+    const b = this.groundPx(p.x + 1, p.z);
+    const px = 2 / Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
+    let rx = hw + 14 * px;
+    let rz = rx * 0.6;
+    const tall = () => {
+      const f = this.groundPx(p.x, p.z + rz);
+      const k = this.groundPx(p.x, p.z - rz);
+      return Math.abs(f.y - k.y) / Math.max(1e-6, (2 * rx) / px);
+    };
+    if (tall() > 0.45) rz *= 0.45 / tall();
+    // 邻居在屏幕上的框（看得见的轮廓），量一次
+    const boxes: { x0: number; x1: number; y0: number; y1: number }[] = [];
+    for (const q of this.pieces) {
+      if (q === p || !q.shown || !q.h.group.visible || q.fade < 0.5 || !(q.pick || q.stride)) continue;
+      this.visibleBox(q.node);
+      if (this._bb.isEmpty()) continue;
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (let i = 0; i < 8; i++) {
+        this.v.set(i & 1 ? this._bb.max.x : this._bb.min.x, i & 2 ? this._bb.max.y : this._bb.min.y, i & 4 ? this._bb.max.z : this._bb.min.z).project(this.camera);
+        const sx = ((this.v.x + 1) / 2) * this.cw;
+        const sy = ((1 - this.v.y) / 2) * this.ch;
+        x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
+      }
+      boxes.push({ x0: x0 - 8, x1: x1 + 8, y0: y0 - 8, y1: y1 + 8 });
+    }
+    const hits = () => {
+      if (!boxes.length) return false;
+      for (let i = 0; i < 24; i++) {
+        const an = (i / 24) * Math.PI * 2;
+        // 一闪一闪最大时（+4 px）也不碰
+        const q = this.groundPx(p.x + Math.cos(an) * (rx + 4 * px), p.z + Math.sin(an) * (rz + 4 * px * 0.6));
+        if (boxes.some((r) => q.x > r.x0 && q.x < r.x1 && q.y > r.y0 && q.y < r.y1)) return true;
+      }
+      return false;
+    };
+    for (let i = 0; i < 4 && hits() && rz > rx * 0.3; i++) rz *= 0.8;
+    if (hits()) rx = hw + 8 * px;
+    const out = { rx, rz, px, at: t };
+    this.ringShape.set(id, out);
+    return out;
+  }
   /** 纸片立好、合上时底边的一半宽（光圈要比它宽：设计总监 c5 第 8 轮，圈比翻盖窄只剩一个“U”露在下面） */
   private baseHalfWidth(p: Piece) {
     const piv = p.h.pivot;
@@ -1117,10 +1175,11 @@ export class StageEngine {
     for (const [id, m] of this.rings) {
       const p = this.byId.get(id);
       if (!p) continue;
-      // 按身高给大小；宽的翻盖、字卡、道具至少比底边两头各宽出一截（一闪一闪缩到最小时也盖得住）
-      const base = Math.max(0.9, Math.min(3, p.height * 0.32), ((this.ringHW.get(id) ?? 0) * 1.12 + 0.18) / 0.9);
-      const r = base * (1 + Math.sin(t * 5) * 0.1);
-      m.scale.set(r, r, r);
+      // 贴着脚的扁椭圆，一闪一闪 ±4 px（不按比例放大，宽卡片两头也守住 8～24 px：STYLE 13.10）
+      const f = this.ringFit(id, p, t);
+      const d = Math.sin(t * 5) * 4 * f.px;
+      // 圈本身是 0.78～1 的环：外沿对准算好的大小
+      m.scale.set(f.rx + d, f.rz + d * 0.6, 1);
       m.position.set(p.x, 0.05, p.z);
       (m.material as THREE.MeshBasicMaterial).opacity = 0.72 + Math.sin(t * 5) * 0.22;
       m.visible = p.h.group.visible;
