@@ -112,7 +112,8 @@ func CosyReady(ctx context.Context) bool {
 		return cosyOk
 	}
 	cosyAt, cosyOk = time.Now(), false
-	cctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	// 探测不跟着请求取消：后台点一下就走开，请求被取消会把 false 缓存 30 s（架构师候选 5 技术关低项）
+	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
 	defer cancel()
 	req, _ := http.NewRequestWithContext(cctx, http.MethodGet, cosyURL(ctx)+"/health", nil)
 	if res, err := http.DefaultClient.Do(req); err == nil {
