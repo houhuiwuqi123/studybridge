@@ -49,7 +49,10 @@ export type BallHost = {
   /** 球从 from 顺着 (dx, dz) 能滚多远（不出屋、不碰家具、不进家具和墙的窄缝） */
   rollFree(from: P, dx: number, dz: number): number;
   /** 助手踢一脚（不记位置） */
-  kick(dx: number, dz: number, v: number): void;
+  /** push：起滚前先把球往前挪这么多（脚这一帧已经碰进球里了，挪到正好贴着脚） */
+  kick(dx: number, dz: number, v: number, push?: number): void;
+  /** 拉球时球跟着脚走（不滚） */
+  placeBall(x: number, z: number): void;
   /** 踢的那只脚的网格离球面多远（负 = 伸进去了）；插画助手 / 量不到 null */
   footGap(): number | null;
   /** 能不能站到 to、从助手现在的地方（或 from）直着走得过去 */
@@ -82,6 +85,13 @@ export const ROLL_K = 0.685;
 /** 拉球：脚抬起多少（姿势 kickUp）、球往回滚多远（产品 12-27：0.6～0.8） */
 const PULL_UP = 1.0;
 const PULL_DIST = 0.7;
+/** 拉球：脚底踩着球拖 0.3 s、拖 0.25，再松脚让球自己滚完剩下的（测试员皮球第 14 轮：球自己滚走、脚拉到一半就离开球 0.22） */
+const PULL_DRAG = 0.25;
+const THREE_SMOOTH = (u: number) => {
+  const x = Math.max(0, Math.min(1, u));
+  return x * x * (3 - 2 * x);
+};
+const PULL_DRAG_T = 0.3;
 /**
  * 时长口径（产品 helper-play-1226 第三节“12-26 时长口径”）：
  *   走过去（发现 → 第一脚预备）≤ 4 s：路线 > 3.3 单位这次不玩（不扣次数、不算间隔）；
@@ -124,6 +134,13 @@ export class BallPlay {
     | 'caught' = '';
   /** 两只脚一起着地了多久（站稳 ≥ 0.10 s 才预备：设计总监皮球第 1 轮） */
   private downT = 0;
+  /** 上一帧脚离球多远：按这一帧走了多少估下一帧，下一帧就会碰进去的话这一帧就算碰到（测试员皮球第 14 轮：一帧走 0.1，判到时已伸进 0.06～0.09） */
+  private prevGap = Infinity;
+  /** 拉球：踩上球以后拖了多久、从哪拖 */
+  private dragT = -1;
+  private dragFrom = { x: 0, z: 0 };
+  /** 离球远时溜达到靠近点挑的那个方向：停 1 s 后先试它（测试员皮球第 14 轮：随机抖出别的方向，站位都超了，一脚没踢就走了） */
+  private nearDir: { dx: number; dz: number; free: number } | null = null;
   /** 拉球往哪拉；pulled 这一下已经让球动了 */
   private pullDir = { dx: 1, dz: 0 };
   private pulled = false;
@@ -170,6 +187,8 @@ export class BallPlay {
     if (this.state || !this.host.ball() || !pet?.inRoom) return false;
     // 离球远（走到球后面 > 4 s）：先像平常溜达一样走到球附近的靠近点，停 1 s 再“发现”（产品 12-26 离球远怎么办）；
     // 找不到靠近点就这次不玩：返回 false，不扣次数、不算间隔
+    this.nearDir = null;
+    this.kicks = 0;
     const near = !!this.pick(WALK_MAX);
     const P = near ? null : this.nearPoint();
     if (!near && !P) return false;
@@ -215,6 +234,7 @@ export class BallPlay {
           if (dist >= bd || !this.host.nearOk(Q) || !this.host.spotOk(S, Q)) continue;
           best = Q;
           bd = dist;
+          this.nearDir = d;
         }
     }
     return best;
@@ -260,6 +280,13 @@ export class BallPlay {
       return;
     }
     this.downT = pet.feetDown() ? this.downT + dt : 0;
+    const touch = (lead: number) => {
+      const g = this.host.footGap();
+      if (g === null) return false;
+      const step = Number.isFinite(this.prevGap) ? Math.max(0, this.prevGap - g) : 0;
+      this.prevGap = g;
+      return g - step <= lead;
+    };
     switch (this.state) {
       case 'approach':
         return;
@@ -310,8 +337,9 @@ export class BallPlay {
         return;
       case 'kick':
         if (!this.kicked) pet.setKickReach(this.host.kickReach(this.dir.dx, this.dir.dz));
-        // 脚真碰到球那一帧起滚（多伸了 0.08 当余量）；0.12 还没碰到也踢（测试员皮球第 12 轮：伸进 0.035～0.144 / 差 0.039 踢空）
-        if (!this.kicked && (this.t >= 0.12 || (this.t > 0.03 && (this.host.footGap() ?? 1) <= 0.015))) {
+        // 脚碰到球（或下一帧就会碰进去）那一帧起滚，球先挪到正好贴着脚；0.12 还没碰到也踢（测试员皮球第 12、14 轮）
+        if (this.t <= dt + 1e-6) this.prevGap = Infinity;
+        if (!this.kicked && (this.t >= 0.12 || (this.t > 0.03 && touch(0.015)))) {
           this.kicked = true;
           this.kickNow();
         }
@@ -322,7 +350,7 @@ export class BallPlay {
         // 传球时孩子踢过来的球滚向助手：抬脚迎上去接（设计总监皮球第 1 轮：原来离 0.70 一下停住，像撞墙）
         if (this.pass && this.incoming()) {
           const H = this.host.height();
-          pet.setKickReach(this.host.kickReach(0, 0, 0, H * 0.15));
+          pet.setKickReach(this.host.kickReach(0, 0, 0, H * 0.13));
           this.begin('catchUp', 'ball-catch');
           return;
         }
@@ -353,13 +381,32 @@ export class BallPlay {
         return;
       case 'pull':
         // 0～0.25 抬脚踩上球、0.25～0.75 往回拉（球滚 0.7）、0.75～0.95 松脚（产品 12-27 球贴墙传不回 B）
-        if (!this.pulled) pet.setKickReach(this.host.kickReach(0, 0, PULL_UP));
-        // 脚踩上球那一帧再拉（测试员皮球第 12 轮：拉的那一刻脚悬在球外 0.08）
-        if (!this.pulled && (this.t >= 0.3 || (this.t > 0.08 && (this.host.footGap() ?? 1) <= 0.015))) {
-          this.pulled = true;
-          this.host.pull(this.pullDir.dx, this.pullDir.dz, PULL_DIST);
+        // 抬脚踩上球（每帧按球量，脚尖贴着球）→ 踩着拖 0.3 s（球跟着脚走 0.25，不滚）→ 松脚、球自己滚完剩下的
+        if (this.t <= dt + 1e-6) {
+          this.prevGap = Infinity;
+          this.dragT = -1;
         }
-        if (this.t >= 0.95) {
+        if (this.dragT < PULL_DRAG_T) pet.setKickReach(this.host.kickReach(0, 0, PULL_UP));
+        if (this.dragT < 0) {
+          if (this.t >= 0.35 || (this.t > 0.08 && touch(0.015))) {
+            this.dragT = 0;
+            this.dragFrom = { x: ball.x, z: ball.z };
+          }
+          return;
+        }
+        this.dragT += dt;
+        if (this.dragT < PULL_DRAG_T) {
+          const u = THREE_SMOOTH(this.dragT / PULL_DRAG_T);
+          this.host.placeBall(this.dragFrom.x + this.pullDir.dx * PULL_DRAG * u, this.dragFrom.z + this.pullDir.dz * PULL_DRAG * u);
+          return;
+        }
+        if (!this.pulled) {
+          this.pulled = true;
+          this.host.placeBall(this.dragFrom.x + this.pullDir.dx * PULL_DRAG, this.dragFrom.z + this.pullDir.dz * PULL_DRAG);
+          this.host.pull(this.pullDir.dx, this.pullDir.dz, PULL_DIST - PULL_DRAG);
+          pet.setGag('ball-pull-off');
+        }
+        if (this.dragT >= PULL_DRAG_T + 0.25) {
           pet.setKickReach(null);
           this.nudged = true;
           this.begin('watch', 'ball-watch');
@@ -369,16 +416,17 @@ export class BallPlay {
         // 0.15 s 抬脚迎上去；球碰到脚（或到了身前）那一帧起匀减速停下：停的距离按现在的速度算，停在脚边
         pet.setGagFace(this.yawTo(ball));
         const v = this.host.ballVel();
-        const gap = this.host.footGap() ?? 1;
         if (!v) return this.begin('watch', 'ball-watch');
         const p = pet.where();
         const d = Math.hypot(ball.x - p.x, ball.z - p.z);
-        if (gap <= 0.02 || d <= 0.95) {
-          const sp = Math.hypot(v.x, v.z);
-          // 匀减速走的路 = sp × T / 2；最多走到离身子 0.72
-          const room = Math.max(0.05, d - 0.72);
-          const T = Math.min(0.25, Math.max(0.15, (2 * Math.min(room, gap + 0.15)) / Math.max(sp, 0.1)));
-          this.host.brake(Math.min(T, (2 * room) / Math.max(sp, 0.1)));
+        const sp = Math.hypot(v.x, v.z);
+        if (this.t <= dt + 1e-6) this.prevGap = Infinity;
+        // 按这一帧球走多少估：下一帧就会碰到脚就这一帧开始刹（测试员皮球第 14 轮：停在脚前 0.13～0.42）
+        const g = this.host.footGap();
+        if ((g !== null && g - sp * dt <= 0.02) || d <= 0.75) {
+          // 刹 0.2 s（匀减速走 sp × 0.1），脚贴着球一起往回收（每帧按球量）；最多走到离身子 0.6
+          const room = Math.max(0.05, d - 0.6);
+          this.host.brake(Math.min(0.2, (2 * room) / Math.max(sp, 0.1)));
           this.begin('catchBrake', 'ball-catch-back');
           return;
         }
@@ -391,6 +439,7 @@ export class BallPlay {
       }
       case 'catchBrake':
         pet.setGagFace(this.yawTo(ball));
+        pet.setKickReach(this.host.kickReach(0, 0, 0, this.host.height() * 0.13));
         if (!this.host.rolling() || this.t > 0.4) {
           // 接住：收脚并脚，头朝孩子（镜头）转 10～15°，停 0.4 s 再传回
           const c = this.host.camDir();
@@ -458,6 +507,7 @@ export class BallPlay {
     // 自己玩的第二脚也要空地够滚 1.5 H（测试员皮球第 9 轮：第二脚朝前墙只空 1.2～1.4，滚 0.73 H）；没有就照原来的挑
     const need = mode === 'self' && this.kicks > 0 ? H * 1.5 + 0.4 : 0;
     const dirs = this.host.kickDirs(ball, mode);
+    if (this.nearDir && mode === 'self' && this.kicks === 0) dirs.unshift(this.nearDir);
     const roomy = dirs.filter((d) => d.free >= need);
     const out: { d: { dx: number; dz: number; free: number }; to: P; route: P[]; dist: number }[] = [];
     for (const d of roomy.length ? roomy : dirs) {
@@ -477,6 +527,17 @@ export class BallPlay {
         if (len > ROUTE_MAX || (route.length > 1 && len > straight * 1.6)) continue;
       }
       out.push({ d, to, route, dist: this.distFor(d, mode) });
+    }
+    // 第二脚绕球超时：不绕，从近侧挑能踢向空地、和来路夹角最小的方向踢（可以踢歪）；近侧也没有才收尾（STYLE 15.3，测试员皮球第 14 轮）
+    if (!out.length && mode === 'self' && this.kicks > 0) {
+      const ax = ball.x - p.x;
+      const az = ball.z - p.z;
+      const al = Math.hypot(ax, az) || 1;
+      const near = dirs
+        .map((d) => ({ d, to: { x: ball.x - d.dx * back, z: ball.z - d.dz * back } }))
+        .filter(({ to }) => Math.hypot(to.x - p.x, to.z - p.z) <= ROUTE_MAX && this.host.spotOk(to))
+        .sort((u, w) => w.d.dx * ax + w.d.dz * az - (u.d.dx * ax + u.d.dz * az));
+      for (const { d, to } of near.slice(0, 3)) if ((d.dx * ax + d.dz * az) / al > -0.2) out.push({ d, to, route: [to], dist: this.distFor(d, mode) });
     }
     if (!out.length) return null;
     this.aimBall = { x: ball.x, z: ball.z };
@@ -640,7 +701,8 @@ export class BallPlay {
   private kickNow() {
     // 踢多远在挑方向时就定了（distFor），按停的地方查过下一脚站得进去
     this.kickV = this.dist / ROLL_K;
-    this.host.kick(this.dir.dx, this.dir.dz, this.kickV);
+    const g = this.host.footGap();
+    this.host.kick(this.dir.dx, this.dir.dz, this.kickV, g !== null && g < 0 ? -g : 0);
     this.opts?.sfx('thump');
     // 拨出来不算传球：看它停了再挑方向传回去
     if (this.nudge) {

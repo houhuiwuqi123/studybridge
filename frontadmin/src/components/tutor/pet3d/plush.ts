@@ -1576,31 +1576,22 @@ export class PlushPet {
         mouth = 0.5;
         break;
       case 'ball-pull': {
-        // 脚底拉球（产品 12-27 球贴墙传不回 B）：0～0.25 抬脚踩上球，0.25～0.75 往回拉、身子往后靠半步，0.75～0.95 松脚放回
-        const reach = p.kickReach ?? 0.6;
-        const S = THREE.MathUtils.smoothstep;
-        if (at < 0.25) {
-          const u = S(at, 0, 0.25);
-          kick = reach * u;
-          kickUp = 1.0 * u;
-          lean = -0.04 * u;
-        } else if (at < 0.75) {
-          const v = S(at, 0.25, 0.75);
-          kick = reach - (reach + 0.25) * v;
-          kickUp = 1.0 - 0.6 * v;
-          lean = -0.04 - 0.08 * v;
-          rootZ = -0.12 * v;
-        } else {
-          const w = S(at, 0.75, 0.95);
-          kick = -0.25 * (1 - w);
-          kickUp = 0.4 * (1 - w);
-          lean = -0.12 * (1 - w);
-          rootZ = -0.12 * (1 - w);
-        }
+        // 脚底拉球（产品 12-27 B）：抬脚踩上球、踩着拖（脚伸多远外面每帧按球量，脚尖一直贴着球），身子往后靠 ≤ 5°
+        const u = THREE.MathUtils.smoothstep(at, 0, 0.25);
+        kick = (p.kickReach ?? 0.6) * u;
+        kickUp = 1.0 * u;
+        const w = THREE.MathUtils.smoothstep(at, 0.25, 0.6);
+        lean = -0.03 * u - 0.03 * w;
+        rootZ = -0.06 * w;
         armLz = 1.0;
         armRz = -1.0;
         break;
       }
+      // 松脚：脚放回、身子回正
+      case 'ball-pull-off':
+        armLz = 0.8;
+        armRz = -0.8;
+        break;
       // 接球（设计总监皮球第 1 轮）：0.15 s 抬脚迎上去（往前 ≤ 0.15 H、脚底不朝镜头）
       case 'ball-catch': {
         const u = THREE.MathUtils.smoothstep(at, 0, 0.15);
@@ -1623,7 +1614,9 @@ export class PlushPet {
       // 接住：并脚站着，头朝孩子（镜头）转 10～15°
       case 'ball-caught': {
         const u = THREE.MathUtils.smoothstep(at, 0, 0.15);
-        headY += Math.max(-0.24, Math.min(0.24, p.kickYaw ?? 0)) * u;
+        // 头朝镜头转 10～15°（0.22 rad）；本来就朝着镜头（差 < 0.05）就不转（测试员皮球第 14 轮：只转了 7.2°）
+        const ky = p.kickYaw ?? 0;
+        headY += (Math.abs(ky) < 0.05 ? 0 : Math.sign(ky) * 0.22) * u;
         mouth = 0.4;
         break;
       }

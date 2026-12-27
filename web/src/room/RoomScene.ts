@@ -1991,9 +1991,15 @@ export class RoomScene {
         const gap = Math.hypot(b.x - f.x, b.z - f.z) - rAt - pet.toeLen();
         // 多伸 0.08：真碰到球那一帧就起滚（ball.ts 看 footGap），伸到了也不会差一点踢空
         // 拉球不多伸（脚底踩上就拉，多伸会踩进球里：测试员皮球第 13 轮，踩进 0.07～0.095）
-        return { reach: Math.max(0, Math.min(1.5, cap / s, (gap + (up ? 0 : 0.08)) / s)), aim: Math.atan2(b.x - f.x, b.z - f.z) };
+        return { reach: Math.max(0, Math.min(1.5, cap / s, (gap + (up || Number.isFinite(cap) ? 0 : 0.08)) / s)), aim: Math.atan2(b.x - f.x, b.z - f.z) };
       },
-      kick: (dx, dz, v) => this.petKick(dx, dz, v),
+      kick: (dx, dz, v, push) => this.petKick(dx, dz, v, push),
+      placeBall: (x, z) => {
+        const n = this.ballNode();
+        if (!n || this.roll) return;
+        n.obj.position.x = x;
+        n.obj.position.z = z;
+      },
       footGap: () => {
         const n = this.ballNode();
         if (!this.pet || !n) return null;
@@ -2022,10 +2028,12 @@ export class RoomScene {
     return this.ballPlay?.info() ?? null;
   }
   /** 助手踢一脚：贴地滚（不怎么弹），不记位置 */
-  private petKick(dx: number, dz: number, v: number) {
+  private petKick(dx: number, dz: number, v: number, push = 0) {
     const n = this.ballNode();
     if (!n || this.roll || this.moving) return;
-    const p = { x: n.obj.position.x, z: n.obj.position.z };
+    const p = { x: n.obj.position.x + dx * Math.min(0.15, push), z: n.obj.position.z + dz * Math.min(0.15, push) };
+    n.obj.position.x = p.x;
+    n.obj.position.z = p.z;
     // 插画卡片（皮球是 ART.ball）不进支点、不转：平面卡片一转就侧过去看不见了（测试员皮球第 2 轮），只平移
     if (!n.art && !n.obj.userData.pivot) {
       const pivot = new THREE.Group();
