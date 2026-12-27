@@ -151,6 +151,8 @@ export class BallPlay {
   private kicks = 0;
   /** 自己玩踢几脚：项目经理 12-27 按 C 缩范围（皮球第 18 轮两段还是只能踢 1 脚）——一脚 + 追过去 + 用脚停住，5～8 s */
   private maxKicks = SELF_KICKS;
+  /** 测试看的：上一次挑方向时每个候选为什么不行（far 太远 / stand 站不下 / route 走不过去 / len 绕太远） */
+  private diag: string[] = [];
   private pass = false;
   private passes = 0;
   private dir = { dx: 1, dz: 0, free: 3 };
@@ -486,7 +488,7 @@ export class BallPlay {
   }
 
   info() {
-    return { state: this.state, t: +this.t.toFixed(3), total: +this.total.toFixed(2), kicks: this.kicks, pass: this.pass, passes: this.passes, dir: this.state ? { ...this.dir } : null };
+    return { state: this.state, t: +this.t.toFixed(3), total: +this.total.toFixed(2), kicks: this.kicks, pass: this.pass, passes: this.passes, dir: this.state ? { ...this.dir } : null, diag: this.diag };
   }
 
   // ------------------------------------------------------------
@@ -553,16 +555,23 @@ export class BallPlay {
       if (mode !== 'self') return out;
       // 自己玩只踢一脚：挑停下后追得过去、站得到球边停住它的方向（走 ≤ 3.0，可以绕球）；踢远了追不到就踢短一点
       const ok: typeof out = [];
+      this.diag = [];
       for (const c of out) {
         for (const dist of [c.dist, c.dist * 0.8, H * 1.0]) {
           if (dist > c.dist + 1e-6) continue;
-          if (!this.trapRoute({ x: ball.x + c.d.dx * dist, z: ball.z + c.d.dz * dist }, c.to)) continue;
+          const why: string[] = [];
+          const r = this.trapRoute({ x: ball.x + c.d.dx * dist, z: ball.z + c.d.dz * dist }, c.to, why);
+          this.diag.push(`${c.d.dx.toFixed(2)},${c.d.dz.toFixed(2)}@${dist.toFixed(2)}:${r ? 'ok' : why.join('/')}`);
+          if (!r) continue;
           ok.push({ ...c, dist });
           break;
         }
         if (ok.length >= 3) break;
       }
-      return ok.length ? ok : out;
+      if (ok.length) return ok;
+      // 一个都查不过：不退回远踢（测试员方案 C 第 1 轮：S1 踢进墙角滚 4.0、站着说踢累啦），往空地最大的方向只踢 1.0 H，停下再按实际位置追
+      const best = out.reduce((a, c) => (c.d.free > a.d.free ? c : a), out[0]);
+      return [{ ...best, dist: Math.min(best.dist, H * 1.0) }];
     }
     const ok: typeof out = [];
     for (const c of out) {
@@ -665,7 +674,8 @@ export class BallPlay {
     const cam = this.host.camDir();
     const L = Math.hypot(b.x, b.z) || 1;
     const c0 = Math.atan2(-b.x / L, -b.z / L);
-    for (const da of [0, 0.5, -0.5]) {
+    // 往屋子中间拉，偏 ±0.5、±1.0 也试；站位可以绕球走过去（测试员方案 C 第 1 轮：球停在家具边、球后面站不进去，没拉就等孩子）
+    for (const da of [0, 0.5, -0.5, 1.0, -1.0]) {
       const a = c0 + da;
       const u = { dx: Math.sin(a), dz: Math.cos(a) };
       if (this.host.rollFree(b, u.dx, u.dz) < PULL_DIST + 0.2) continue;
@@ -676,11 +686,13 @@ export class BallPlay {
         const to = { x: b.x + w.x * 0.675, z: b.z + w.z * 0.675 };
         // 站的地方在球和镜头之间（往镜头那边 > 0.3）就挡住球
         if (w.x * cam.x + w.z * cam.z > 0.3) continue;
-        if (Math.hypot(to.x - p.x, to.z - p.z) > 3 || !this.host.spotOk(to)) continue;
+        if (Math.hypot(to.x - p.x, to.z - p.z) > 3) continue;
+        const route = this.host.spotRoute(to);
+        if (!route) continue;
         this.pullDir = u;
         this.begin('pullGo');
         pet.setGagFace(null);
-        if (pet.roomWalk([to], () => this.state === 'pullGo' && this.begin('pullFace', 'ball-face'))) return true;
+        if (pet.roomWalk(route, () => this.state === 'pullGo' && this.begin('pullFace', 'ball-face'))) return true;
       }
     }
     return false;
@@ -707,7 +719,7 @@ export class BallPlay {
    * 追过去停球的路：站到球远离镜头那一边，或者左右两边（不挡在球和镜头之间：测试员皮球第 3 轮）；
    * 直着走或绕球，路程 ≤ 3.0（约 2.5 s）、绕路 ≤ 直线 1.6 倍。from / 球位不给就按现在
    */
-  private trapRoute(ball: P, from?: P): P[] | null {
+  private trapRoute(ball: P, from?: P, why?: string[]): P[] | null {
     const p = from ?? this.host.pet!.where();
     const back = this.host.height() * 0.3;
     const c = this.host.camDir();
@@ -719,9 +731,19 @@ export class BallPlay {
     for (const s of sides) {
       const to = { x: ball.x + s.x * back, z: ball.z + s.z * back };
       const straight = Math.hypot(to.x - p.x, to.z - p.z);
-      if (straight > ROUTE_MAX) continue;
+      if (straight > ROUTE_MAX) {
+        why?.push('far');
+        continue;
+      }
+      if (!this.host.standOk(to)) {
+        why?.push('stand');
+        continue;
+      }
       const route = from ? this.host.spotRoute(to, from, ball) : this.host.spotRoute(to);
-      if (!route) continue;
+      if (!route) {
+        why?.push('route');
+        continue;
+      }
       let len = 0;
       let a0 = p;
       for (const q of route) {
@@ -729,6 +751,7 @@ export class BallPlay {
         a0 = q;
       }
       if (len <= ROUTE_MAX && (route.length === 1 || len <= straight * 1.6)) return route;
+      why?.push('len' + len.toFixed(1));
     }
     return null;
   }
