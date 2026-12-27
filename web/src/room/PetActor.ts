@@ -532,8 +532,11 @@ export class PetActor {
   }
   /** 玩皮球：踢的那只脚往前伸多少（毛绒内部单位）；null 用默认 */
   private kickReach: number | null = null;
-  setKickReach(r: number | null) {
-    this.kickReach = r;
+  /** 踢的那只脚往哪伸（世界朝向）；null 顺着身子 */
+  private kickAim: number | null = null;
+  setKickReach(r: { reach: number; aim: number } | null) {
+    this.kickReach = r?.reach ?? null;
+    this.kickAim = r?.aim ?? null;
   }
   /** 毛绒内部 1 单位在世界里多长（脚挪多少按这个换算） */
   footScale() {
@@ -938,7 +941,7 @@ export class PetActor {
       ...this.brain,
       // 敲屏幕这一段的动作盖过大脑那边的小动作
       ...(this.gag ? { action: this.gag } : {}),
-      kickYaw: this.heading - this.faced(),
+      kickYaw: (this.kickAim ?? this.heading) - this.faced(),
       ...(this.kickReach !== null ? { kickReach: this.kickReach } : {}),
       napSide: this.napSide,
       walking: walking || stepTurn,

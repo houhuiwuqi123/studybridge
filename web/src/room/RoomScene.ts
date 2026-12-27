@@ -1937,13 +1937,14 @@ export class RoomScene {
         const s = pet.footScale();
         if (!f || !(s > 1e-4)) return null;
         const b = this.roll?.n === n ? { x: this.roll.x, z: this.roll.z } : { x: n.obj.position.x, z: n.obj.position.z };
-        const gap = (b.x - f.x) * dx + (b.z - f.z) * dz - 0.32;
-        return Math.max(0.3, Math.min(1.4, gap / s));
+        // 脚顺着“右脚 → 球”的方向伸（原来顺着踢的方向，偏了 31°，脚心离球面还差 0.14：测试员皮球第 7 轮）
+        const gap = Math.hypot(b.x - f.x, b.z - f.z) - 0.32;
+        return { reach: Math.max(0.3, Math.min(1.4, gap / s)), aim: Math.atan2(b.x - f.x, b.z - f.z) };
       },
       kick: (dx, dz, v) => this.petKick(dx, dz, v),
       spotOk: (to, from) => this.ballSpotOk(to, from),
       nearOk: (p) => this.ballNearOk(p),
-      kickDirs: (from, pass) => this.kickDirs(from, pass),
+      kickDirs: (from, mode) => this.kickDirs(from, mode),
       height: () => (this.pet ? this.pet.height * this.pet.group.scale.x : 1.9),
       ballPage: () => {
         const n = this.ballNode();
@@ -2019,7 +2020,8 @@ export class RoomScene {
    * 从 from（球）往哪踢有空地：16 个方向各往外量能滚多远（不出屋、不碰家具）。
    * 自己玩：不朝镜头（和朝镜头的方向夹角 > 70°）、越空越好；传球：朝镜头这边（夹角 ≤ 55°），停在孩子够得着的前面
    */
-  private kickDirs(from: { x: number; z: number }, pass: boolean) {
+  private kickDirs(from: { x: number; z: number }, mode: 'self' | 'pass' | 'any') {
+    const pass = mode !== 'self';
     const n = this.ballNode();
     const rects = this.blockers(0.34, n?.slot.id ?? '');
     const m = HALF - 0.4;
@@ -2031,7 +2033,8 @@ export class RoomScene {
       const dz = Math.sin(a);
       const toCam = dx * cam.x + dz * cam.z;
       // 自己玩：和朝镜头的方向夹角 60°～107°（横着踢）：> 60° 不朝镜头；< 107° 助手站在球后面时不挡在球和镜头之间（测试员皮球第 3 轮：助手挡住球，点球点到助手）
-      if (pass ? toCam < Math.cos(0.96) : toCam > 0.5 || toCam < -0.3) continue;
+      // 传回孩子那边：朝镜头 ≤ 78°（原来 ≤ 55°，球贴左墙时站不过去）；any 不限
+      if (mode === 'pass' ? toCam < 0.2 : mode === 'self' ? toCam > 0.5 || toCam < -0.3 : false) continue;
       let free = 0;
       for (let d = 0.2; d <= 6; d += 0.2) {
         const x = from.x + dx * d;
@@ -2042,10 +2045,10 @@ export class RoomScene {
       if (free < 0.9) continue;
       // 滚停的地方屏幕上不能被高家具的插画挡住（测试员皮球第 3 轮：停在床头后面，点球点到床）
       const H = this.pet ? this.pet.height * this.pet.group.scale.x : 1.9;
-      const end = Math.max(0.8, Math.min(free - 0.4, pass ? H * 1.4 : H * 2));
+      const end = Math.max(0.8, Math.min(free - 1.2, pass ? H * 1.4 : H * 2));
       if (!this.ballSeen(from.x + dx * end, from.z + dz * end) || !this.ballSeen(from.x + dx * end * 0.6, from.z + dz * end * 0.6)) continue;
       // 空出来够滚 1.5 H 的优先（第二脚往墙角只空 1.0、撞墙弹回，只滚了 0.26 H）
-      const roomy = free >= H * 1.5 + 0.4 ? 3 : 0;
+      const roomy = free >= H * 1.5 + 1.2 ? 3 : 0;
       const s = pass ? toCam * 2 + Math.min(free, 3) * 0.3 : roomy + Math.min(free, 4) - Math.abs(toCam) * 0.5 + Math.random() * 0.4;
       out.push({ dx, dz, free, s });
     }

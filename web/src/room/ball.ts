@@ -14,7 +14,7 @@ export type BallHost = {
   pet: {
     setGag(k: string): void;
     setGagFace(a: number | null): void;
-    setKickReach(r: number | null): void;
+    setKickReach(r: { reach: number; aim: number } | null): void;
     stopWalk(): void;
     readonly settled: boolean;
     readonly held: boolean;
@@ -34,7 +34,7 @@ export type BallHost = {
   /** 朝镜头的水平方向（单位向量） */
   camDir(): P;
   /** 沿 (dx, dz) 踢，脚要往前伸多少才碰到球（毛绒内部单位）；量不了 null */
-  kickReach(dx: number, dz: number): number | null;
+  kickReach(dx: number, dz: number): { reach: number; aim: number } | null;
   /** 助手踢一脚（不记位置） */
   kick(dx: number, dz: number, v: number): void;
   /** 能不能站到 to、从助手现在的地方（或 from）直着走得过去 */
@@ -42,7 +42,8 @@ export type BallHost = {
   /** 离球远时先溜达到的靠近点 p 合不合格（平常溜达走得到、停得下、不挡球） */
   nearOk(p: P): boolean;
   /** 从球那里往哪些方向踢出去有空地（好的在前，单位向量 + 空出来多远） */
-  kickDirs(from: P, pass: boolean): { dx: number; dz: number; free: number }[];
+  /** self 自己玩（横着踢）；pass 传回孩子那边（朝镜头 ≤ 78°）；any 哪边都行（传球时球贴墙，先拨出来），按朝镜头排 */
+  kickDirs(from: P, mode: 'self' | 'pass' | 'any'): { dx: number; dz: number; free: number }[];
   /** 助手身高（世界单位） */
   height(): number;
   /** 球在屏幕上的点（孩子点到它算踢球，不算点别的） */
@@ -140,7 +141,7 @@ export class BallPlay {
     const back = this.host.height() * 0.35;
     let best: P | null = null;
     let bd = Infinity;
-    for (const d of this.host.kickDirs(ball, false)) {
+    for (const d of this.host.kickDirs(ball, 'self')) {
       const S = { x: ball.x - d.dx * back, z: ball.z - d.dz * back };
       const a0 = Math.atan2(p.x - S.x, p.z - S.z);
       for (const r of [2.3, 1.8, 1.3])
@@ -291,14 +292,14 @@ export class BallPlay {
   }
 
   /** 找要踢的方向和站的地方（球后面 0.35 H、直着走过去不超过 maxWalk） */
-  private pick(maxWalk = Infinity) {
+  private pick(maxWalk = Infinity, mode: 'self' | 'pass' | 'any' = this.pass ? 'pass' : 'self') {
     const pet = this.host.pet!;
     // 球还在慢慢滚：按估计停的地方找站位（测试员皮球第 4 轮：按滚着的位置去追、又被拉回去看，第二脚踢不成）
     const ball = this.host.ballStop() ?? this.host.ball()!;
     const p = pet.where();
     const back = this.host.height() * 0.35;
     const out: { d: { dx: number; dz: number; free: number }; to: P }[] = [];
-    for (const d of this.host.kickDirs(ball, this.pass)) {
+    for (const d of this.host.kickDirs(ball, mode)) {
       const to = { x: ball.x - d.dx * back, z: ball.z - d.dz * back };
       if (Math.hypot(to.x - p.x, to.z - p.z) > maxWalk) continue;
       if (this.host.spotOk(to)) out.push({ d, to });
@@ -309,7 +310,9 @@ export class BallPlay {
   /** 找好方向和站的地方，走过去 */
   private plan() {
     const pet = this.host.pet!;
-    for (const { d, to } of this.pick(this.playT0 < 0 && !this.pass ? WALK_MAX : Infinity) ?? []) {
+    // 传球时球贴着墙、朝孩子那边站不过去：哪边都行，先拨出来（测试员皮球第 7 轮：一次都没传回来）
+    const spots = this.pick(this.playT0 < 0 && !this.pass ? WALK_MAX : Infinity) ?? (this.pass ? this.pick(Infinity, 'any') : null);
+    for (const { d, to } of spots ?? []) {
       this.dir = d;
       this.begin('go');
       this.goV = this.host.rollSpeed();
@@ -347,14 +350,17 @@ export class BallPlay {
       }
     }
     pet.setGagFace(this.yawTo(ball));
-    this.begin('trap', 'ball-trap');
+    // 球不在脚边：不做踩球的样子（像在踩空气），站着看球说
+    this.begin('trap', d > back + 0.4 ? 'ball-watch' : 'ball-trap');
   }
 
   /** 踢：自己玩滚 1.5～3 H（屋里小，按空出来多远收）；传球往镜头这边滚约 1.4 H，停在孩子够得着的地方 */
   private kickNow() {
     const H = this.host.height();
     const want = this.pass ? H * 1.4 : H * (1.5 + Math.random() * 1.0);
-    const dist = Math.max(H * 0.8, Math.min(want, this.dir.free - 0.4));
+    // 不是最后一脚：停的地方离墙 / 家具留 1.2，下一脚站得进去（测试员皮球第 7 轮：第一脚踢到墙边，第二脚站不进去）
+    const last = !this.pass && this.kicks + 1 >= this.maxKicks;
+    const dist = Math.max(H * 0.8, Math.min(want, this.dir.free - (last ? 0.4 : 1.2)));
     this.kickV = dist * FRICTION;
     this.host.kick(this.dir.dx, this.dir.dz, this.kickV);
     this.opts?.sfx('thump');
