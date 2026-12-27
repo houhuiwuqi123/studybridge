@@ -650,30 +650,47 @@ export class StageEngine {
   private ringShape = new Map<string, { rx: number; rz: number; px: number; at: number }>();
   /** 光圈中心相对纸片位置的偏移（卡片看得见的底边中点：透明边一边宽一边窄时不居中，测试员光圈第 1 轮 k1 偏 7.3 px） */
   private ringC = new Map<string, { dx: number; dz: number }>();
-  /** 贴图最下面一条（高 4%）不透明的左右范围（0～1），每张图量一次；读不了像素返回 null */
+  /** 贴图最下面看得见的那几行（最低一行往上 1.5%，不透明 ≥ 0.5）的左右范围（0～1），每张图量一次；读不了像素返回 null
+   * （测试员光圈第 2 轮：按最下面 4%、阈值 40 量，圆角和软边算进去，宽了 2～7 px、两边对称，圈心没跟着看得见的底边走） */
   private spanMemo = new WeakMap<object, [number, number] | null>();
   private texSpan(img: CanvasImageSource & { width: number; height: number }): [number, number] | null {
     if (this.spanMemo.has(img)) return this.spanMemo.get(img)!;
     let out: [number, number] | null = null;
     try {
-      const W = 160;
-      const R = 6;
-      const band = Math.max(1, Math.round(img.height * 0.04));
+      // 最下面 15% 按原分辨率（宽最多 640）读出来，找最低一行看得见的
+      const W = Math.min(640, img.width);
+      const band = Math.max(4, Math.round(img.height * 0.15));
+      const R = Math.max(4, Math.round(band * (W / img.width)));
       const c = document.createElement('canvas');
       c.width = W;
       c.height = R;
       const g = c.getContext('2d', { willReadFrequently: true })!;
       g.drawImage(img, 0, img.height - band, img.width, band, 0, 0, W, R);
       const d = g.getImageData(0, 0, W, R).data;
-      let x0 = W;
-      let x1 = -1;
-      for (let y = 0; y < R; y++)
+      const rowSpan = (y: number): [number, number] | null => {
+        let a = -1;
+        let b = -1;
         for (let x = 0; x < W; x++)
-          if (d[(y * W + x) * 4 + 3] > 40) {
-            if (x < x0) x0 = x;
-            if (x > x1) x1 = x;
+          if (d[(y * W + x) * 4 + 3] >= 128) {
+            if (a < 0) a = x;
+            b = x;
           }
-      if (x1 >= x0) out = [x0 / W, (x1 + 1) / W];
+        return a < 0 ? null : [a, b];
+      };
+      let low = -1;
+      for (let y = R - 1; y >= 0 && low < 0; y--) if (rowSpan(y)) low = y;
+      if (low >= 0) {
+        const rows = Math.max(1, Math.round(R * 0.1));
+        let x0 = W;
+        let x1 = -1;
+        for (let y = low; y > low - rows && y >= 0; y--) {
+          const sp = rowSpan(y);
+          if (!sp) continue;
+          x0 = Math.min(x0, sp[0]);
+          x1 = Math.max(x1, sp[1]);
+        }
+        if (x1 >= x0) out = [x0 / W, (x1 + 1) / W];
+      }
     } catch {
       out = null;
     }
@@ -751,8 +768,14 @@ export class StageEngine {
     const boxes: { x0: number; x1: number; y0: number; y1: number }[] = [];
     for (const q of this.pieces) {
       if (q === p || !q.shown || !q.h.group.visible || q.fade < 0.5 || !(q.pick || q.stride)) continue;
+      // 卡片、道具的左右按看得见的底边收（网格盒子比看得见的宽：测试员光圈第 2 轮 k2、k3 实际离 14 还被当成碰到）
+      const qb = q.figure ? null : this.visibleBase(q);
       this.visibleBox(q.node);
       if (this._bb.isEmpty()) continue;
+      if (qb) {
+        this._bb.min.x = Math.max(this._bb.min.x, qb.cx - qb.hw);
+        this._bb.max.x = Math.min(this._bb.max.x, qb.cx + qb.hw);
+      }
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       for (let i = 0; i < 8; i++) {
         this.v.set(i & 1 ? this._bb.max.x : this._bb.min.x, i & 2 ? this._bb.max.y : this._bb.min.y, i & 4 ? this._bb.max.z : this._bb.min.z).project(this.camera);
