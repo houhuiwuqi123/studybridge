@@ -33,13 +33,17 @@ export type BallHost = {
   rolling(): boolean;
   /** 球现在滚多快（停着 0） */
   rollSpeed(): number;
+  /** 滚着的球的速度（没滚 null） */
+  ballVel(): P | null;
+  /** 接球：从现在起 T 秒里匀减速停下（不瞬停） */
+  brake(T: number): void;
   /** 球滚着的话估计停在哪（没滚就是现在的地方） */
   ballStop(): P | null;
   /** 朝镜头的水平方向（单位向量） */
   camDir(): P;
   /** 沿 (dx, dz) 踢，脚要往前伸多少才碰到球（毛绒内部单位）；量不了 null */
   /** up：脚抬起多少（姿势里的 kickUp），按那个高度球的横截面算 */
-  kickReach(dx: number, dz: number, up?: number): { reach: number; aim: number } | null;
+  kickReach(dx: number, dz: number, up?: number, cap?: number): { reach: number; aim: number } | null;
   /** 脚底把球往回拉：球顺着 (dx, dz) 贴地滚 dist（不弹） */
   pull(dx: number, dz: number, dist: number): void;
   /** 球从 from 顺着 (dx, dz) 能滚多远（不出屋、不碰家具、不进家具和墙的窄缝） */
@@ -90,7 +94,10 @@ const WALK_MAX = 2.8;
 const TRAP_MAX = 2.2;
 const PLAY_MAX = 12;
 const SECOND_BY = 6;
-const WATCH_MAX = 2.5;
+// 看球最多 1.5 s，还有脚就走过去（设计总监皮球第 1 轮）
+const WATCH_MAX = 1.5;
+/** 第二脚绕球：走路不超过 2 s（按 1.5 / s 约 2.6）、路程不超过直线 1.6 倍（设计总监皮球第 1 轮：绕 4.3～4.6 s 太久） */
+const ROUTE_MAX = 2.6;
 
 export class BallPlay {
   private opts: BallOpts | null = null;
@@ -111,7 +118,12 @@ export class BallPlay {
     | 'pullGo'
     | 'pullFace'
     | 'pull'
-    | 'stuck' = '';
+    | 'stuck'
+    | 'catchUp'
+    | 'catchBrake'
+    | 'caught' = '';
+  /** 两只脚一起着地了多久（站稳 ≥ 0.10 s 才预备：设计总监皮球第 1 轮） */
+  private downT = 0;
   /** 拉球往哪拉；pulled 这一下已经让球动了 */
   private pullDir = { dx: 1, dz: 0 };
   private pulled = false;
@@ -247,6 +259,7 @@ export class BallPlay {
       this.t = 0.6;
       return;
     }
+    this.downT = pet.feetDown() ? this.downT + dt : 0;
     switch (this.state) {
       case 'approach':
         return;
@@ -282,7 +295,8 @@ export class BallPlay {
         pet.setGagFace(Math.atan2(this.dir.dx, this.dir.dz));
         // 两只脚都着地了再预备：量脚伸多远时脚得在原位（测试员皮球第 9 轮：起脚时右脚还抬着 0.11，伸进球里 0.2）
         // 身子也转到了踢的方向再预备（转着身量的脚位置，转完就变了：测试员皮球第 11 轮）
-        if (pet.settled && pet.gagFaced && pet.feetDown() && this.t > 0.15 && !this.host.rolling()) this.begin('ready', 'ball-ready');
+        // 最后一步收成并脚、两脚着地 ≥ 0.10 s 才预备（设计总监皮球第 1 轮：脚还在收步就后仰摆腿，像碎步）
+        if (pet.settled && pet.gagFaced && this.downT >= 0.1 && this.t > 0.15 && !this.host.rolling()) this.begin('ready', 'ball-ready');
         else if (this.t > 2) this.begin('ready', 'ball-ready');
         return;
       case 'ready':
@@ -305,6 +319,13 @@ export class BallPlay {
         return;
       case 'watch':
         pet.setGagFace(this.yawTo(ball));
+        // 传球时孩子踢过来的球滚向助手：抬脚迎上去接（设计总监皮球第 1 轮：原来离 0.70 一下停住，像撞墙）
+        if (this.pass && this.incoming()) {
+          const H = this.host.height();
+          pet.setKickReach(this.host.kickReach(0, 0, 0, H * 0.15));
+          this.begin('catchUp', 'ball-catch');
+          return;
+        }
         if (this.pass) {
           if (this.host.rolling() && this.t < 4) return;
           if (this.t < 0.3) return;
@@ -324,7 +345,7 @@ export class BallPlay {
         return;
       case 'pullFace':
         pet.setGagFace(this.yawTo(ball));
-        if ((pet.settled && pet.gagFaced && pet.feetDown() && this.t > 0.15) || this.t > 2) {
+        if ((pet.settled && pet.gagFaced && this.downT >= 0.1 && this.t > 0.15) || this.t > 2) {
           pet.setKickReach(this.host.kickReach(0, 0, PULL_UP));
           this.pulled = false;
           this.begin('pull', 'ball-pull');
@@ -344,6 +365,44 @@ export class BallPlay {
           this.begin('watch', 'ball-watch');
         }
         return;
+      case 'catchUp': {
+        // 0.15 s 抬脚迎上去；球碰到脚（或到了身前）那一帧起匀减速停下：停的距离按现在的速度算，停在脚边
+        pet.setGagFace(this.yawTo(ball));
+        const v = this.host.ballVel();
+        const gap = this.host.footGap() ?? 1;
+        if (!v) return this.begin('watch', 'ball-watch');
+        const p = pet.where();
+        const d = Math.hypot(ball.x - p.x, ball.z - p.z);
+        if (gap <= 0.02 || d <= 0.95) {
+          const sp = Math.hypot(v.x, v.z);
+          // 匀减速走的路 = sp × T / 2；最多走到离身子 0.72
+          const room = Math.max(0.05, d - 0.72);
+          const T = Math.min(0.25, Math.max(0.15, (2 * Math.min(room, gap + 0.15)) / Math.max(sp, 0.1)));
+          this.host.brake(Math.min(T, (2 * room) / Math.max(sp, 0.1)));
+          this.begin('catchBrake', 'ball-catch-back');
+          return;
+        }
+        // 球不往助手这边来了（拐走 / 停了）：接着看
+        if (this.t > 1.5 || !this.incoming()) {
+          pet.setKickReach(null);
+          this.begin('watch', 'ball-watch');
+        }
+        return;
+      }
+      case 'catchBrake':
+        pet.setGagFace(this.yawTo(ball));
+        if (!this.host.rolling() || this.t > 0.4) {
+          // 接住：收脚并脚，头朝孩子（镜头）转 10～15°，停 0.4 s 再传回
+          const c = this.host.camDir();
+          pet.setGagFace(null);
+          pet.setKickReach({ reach: 0, aim: Math.atan2(c.x, c.z) });
+          this.begin('caught', 'ball-caught');
+        }
+        return;
+      case 'caught':
+        if (this.t < 0.4 || this.host.rolling()) return;
+        pet.setKickReach(null);
+        return this.plan();
       case 'stuck':
         // 拉不了（墙角）：歪头看球 0.8 s，说一句，等孩子再踢（产品 12-27 A）
         pet.setGagFace(this.yawTo(ball));
@@ -405,7 +464,19 @@ export class BallPlay {
       const to = { x: ball.x - d.dx * back, z: ball.z - d.dz * back };
       if (Math.hypot(to.x - p.x, to.z - p.z) > maxWalk) continue;
       const route = this.host.spotRoute(to);
-      if (route) out.push({ d, to, route, dist: this.distFor(d, mode) });
+      if (!route) continue;
+      // 自己玩第二脚：绕球限时（走 ≤ 2 s、路程 ≤ 直线 1.6 倍），超了这个方向就不要（设计总监皮球第 1 轮）
+      if (this.kicks > 0 && mode === 'self') {
+        let len = 0;
+        let a0 = p;
+        for (const q of route) {
+          len += Math.hypot(q.x - a0.x, q.z - a0.z);
+          a0 = q;
+        }
+        const straight = Math.hypot(to.x - p.x, to.z - p.z);
+        if (len > ROUTE_MAX || (route.length > 1 && len > straight * 1.6)) continue;
+      }
+      out.push({ d, to, route, dist: this.distFor(d, mode) });
     }
     if (!out.length) return null;
     this.aimBall = { x: ball.x, z: ball.z };
@@ -517,6 +588,23 @@ export class BallPlay {
       }
     }
     return false;
+  }
+
+  /** 球正滚向助手：离身子 ≤ 1.6、往助手这边来、横着偏 ≤ 0.6 */
+  private incoming() {
+    const v = this.host.ballVel();
+    const b = this.host.ball();
+    const pet = this.host.pet;
+    if (!v || !b || !pet) return false;
+    const p = pet.where();
+    const rx = p.x - b.x;
+    const rz = p.z - b.z;
+    const d = Math.hypot(rx, rz);
+    const sp = Math.hypot(v.x, v.z);
+    if (d > 1.6 || sp < 0.3) return false;
+    const along = (rx * v.x + rz * v.z) / sp;
+    const side = Math.abs(rx * v.z - rz * v.x) / sp;
+    return along > 0.3 && side <= 0.6;
   }
 
   /** 最后走过去用脚停住球（停不了就地说一句歇一歇） */

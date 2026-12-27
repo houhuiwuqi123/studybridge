@@ -1601,6 +1601,32 @@ export class PlushPet {
         armRz = -1.0;
         break;
       }
+      // 接球（设计总监皮球第 1 轮）：0.15 s 抬脚迎上去（往前 ≤ 0.15 H、脚底不朝镜头）
+      case 'ball-catch': {
+        const u = THREE.MathUtils.smoothstep(at, 0, 0.15);
+        kick = (p.kickReach ?? 0.3) * u;
+        kickUp = 0.2 * u;
+        lean = 0.03 * u;
+        armLz = 0.8;
+        armRz = -0.8;
+        break;
+      }
+      // 球碰到脚：脚跟着球往回收 0.2 s（缓冲），收成并脚
+      case 'ball-catch-back': {
+        const u = THREE.MathUtils.smoothstep(at, 0, 0.2);
+        kick = (p.kickReach ?? 0.3) * (1 - u);
+        kickUp = 0.2 * (1 - u);
+        armLz = 0.8 - 0.3 * u;
+        armRz = -armLz;
+        break;
+      }
+      // 接住：并脚站着，头朝孩子（镜头）转 10～15°
+      case 'ball-caught': {
+        const u = THREE.MathUtils.smoothstep(at, 0, 0.15);
+        headY += Math.max(-0.24, Math.min(0.24, p.kickYaw ?? 0)) * u;
+        mouth = 0.4;
+        break;
+      }
       // 球卡在墙边：歪头看球（产品 12-27 A）
       case 'ball-stuck':
         headZ += 0.22;
@@ -1666,7 +1692,7 @@ export class PlushPet {
     this.root.rotation.set(0, this.facing + this.spin, 0);
     this.root.position.y = hop;
     // 踢那一下直接跟目标（damp 会把最快的那段抹平）
-    this.kickNow = a === 'ball-kick' || a === 'ball-pull' ? kick : damp(this.kickNow, kick, 18, dt);
+    this.kickNow = a === 'ball-kick' || a === 'ball-pull' || a === 'ball-catch' || a === 'ball-catch-back' ? kick : damp(this.kickNow, kick, 18, dt);
     this.kickUpNow = a === 'ball-pull' ? kickUp : damp(this.kickUpNow, kickUp, 25, dt);
     this.kickYaw = p.kickYaw ?? 0;
     this.sitNow = a === 'nap-calm' ? sit : damp(this.sitNow, sit, a === 'nap-up' ? 30 : 10, dt);

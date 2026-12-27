@@ -134,7 +134,21 @@ export class RoomScene {
   private editable = false;
   /** 被踢的皮球：在地上滚、弹 */
   /** byPet：助手踢的（停下不记位置）；skipPet：刚踢出去还挨着助手，离开前不算撞到它 */
-  private roll: { n: Node; vx: number; vz: number; vy: number; y: number; x: number; z: number; bumped: boolean; byPet?: boolean; skipPet?: boolean; fresh?: boolean } | null = null;
+  private roll: {
+    n: Node;
+    vx: number;
+    vz: number;
+    vy: number;
+    y: number;
+    x: number;
+    z: number;
+    bumped: boolean;
+    byPet?: boolean;
+    skipPet?: boolean;
+    fresh?: boolean;
+    /** 接球：从 v0 起 T 秒匀减速到 0 */
+    brake?: { vx: number; vz: number; T: number; t: number };
+  } | null = null;
   private facadeShadow = true;
   /** 关着门（在院子里）：地上的插画家具藏起来。卡片按最近的角放，靠墙的（床）会伸出外墙，院子里看得见（测试 12-22 第 3 轮） */
   private artShut = false;
@@ -1043,6 +1057,15 @@ export class RoomScene {
       r.fresh = false;
       return;
     }
+    // 接球：匀减速，T 秒停下（不按地面阻力慢慢滚，也不瞬停）
+    if (r.brake) {
+      const bk = r.brake;
+      bk.t += dt;
+      const k = Math.max(0, 1 - bk.t / bk.T);
+      r.vx = bk.vx * k;
+      r.vz = bk.vz * k;
+      if (k === 0) r.vx = r.vz = 0;
+    }
     // 离墙的距离和 clampPos 一样（停下来再收一次时不会跳）
     const s = n.slot;
     const odd = (s.rot ?? 0) % 2 === 1;
@@ -1934,6 +1957,11 @@ export class RoomScene {
       },
       rolling: () => !!this.roll,
       rollSpeed: () => (this.roll ? Math.hypot(this.roll.vx, this.roll.vz) : 0),
+      ballVel: () => (this.roll && this.roll.n === this.ballNode() ? { x: this.roll.vx, z: this.roll.vz } : null),
+      brake: (T) => {
+        const r = this.roll;
+        if (r && !r.brake) r.brake = { vx: r.vx, vz: r.vz, T: Math.max(0.05, T), t: 0 };
+      },
       // 地上滚每秒少 1.6 倍速度：还能滚 v / 1.6；按屋子边收（撞墙会弹回来，估个大概）
       ballStop: () => {
         const n = this.ballNode();
@@ -1947,7 +1975,7 @@ export class RoomScene {
       // 踢的那只脚要往前伸多少（毛绒内部单位）才正好碰到球面：按右脚现在在哪、球在哪量（测试员皮球第 3 轮：站的地方每次不一样，固定伸 0.85 多数够不着）
       pull: (dx, dz, dist) => this.petPull(dx, dz, dist),
       rollFree: (from, dx, dz) => this.rollFree(from, dx, dz),
-      kickReach: (dx, dz, up = 0) => {
+      kickReach: (dx, dz, up = 0, cap = Infinity) => {
         const pet = this.pet;
         const n = this.ballNode();
         if (!pet || !n) return null;
@@ -1963,7 +1991,7 @@ export class RoomScene {
         const gap = Math.hypot(b.x - f.x, b.z - f.z) - rAt - pet.toeLen();
         // 多伸 0.08：真碰到球那一帧就起滚（ball.ts 看 footGap），伸到了也不会差一点踢空
         // 拉球不多伸（脚底踩上就拉，多伸会踩进球里：测试员皮球第 13 轮，踩进 0.07～0.095）
-        return { reach: Math.max(0, Math.min(1.5, (gap + (up ? 0 : 0.08)) / s)), aim: Math.atan2(b.x - f.x, b.z - f.z) };
+        return { reach: Math.max(0, Math.min(1.5, cap / s, (gap + (up ? 0 : 0.08)) / s)), aim: Math.atan2(b.x - f.x, b.z - f.z) };
       },
       kick: (dx, dz, v) => this.petKick(dx, dz, v),
       footGap: () => {
