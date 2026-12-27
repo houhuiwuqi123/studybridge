@@ -1014,7 +1014,8 @@ export class PlushPet {
         if (!this.hasPrevM) this.footYawW[i] = bodyYaw + this.footYaw[i];
         if (!this.plant[i]) {
           const d = goYaw - this.footYawW[i];
-          this.footYawW[i] += Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-10 * dt));
+          // 摆的脚跟得紧一点，落地时领先接近 g.ahead（测试员走路第 22 轮：L 只领先 10°）
+          this.footYawW[i] += Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-16 * dt));
         }
         const v = this._w5.set(Math.sin(this.footYawW[i]), 0, Math.cos(this.footYawW[i])).transformDirection(this._inv);
         this.footYaw[i] = Math.atan2(v.x, v.z);

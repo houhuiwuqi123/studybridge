@@ -108,7 +108,8 @@ const SECOND_BY = 6;
 // 看球最多 1.5 s，还有脚就走过去（设计总监皮球第 1 轮）
 const WATCH_MAX = 1.5;
 /** 第二脚绕球：走路不超过 2 s（按 1.5 / s 约 2.6）、路程不超过直线 1.6 倍（设计总监皮球第 1 轮：绕 4.3～4.6 s 太久） */
-const ROUTE_MAX = 2.6;
+/** 第二脚走过去的路程上限：只限时 ≤ 2.5 s，按屋里巡航 1.5 / s 加起步停步约 0.45 s 折成路程（设计总监 12-27：取消 2.6） */
+const ROUTE_MAX = 3.0;
 
 export class BallPlay {
   private opts: BallOpts | null = null;
@@ -549,10 +550,12 @@ export class BallPlay {
     if (!next) return out;
     const ok: typeof out = [];
     for (const c of out) {
-      const lo = mode === 'any' ? H * 0.6 : H * 1.5;
-      for (const dist of [c.dist, c.dist * 0.8, c.dist * 0.65, lo]) {
-        if (dist < lo - 1e-6 && dist !== c.dist) continue;
-        if (!this.canKickFrom({ x: ball.x + c.d.dx * dist, z: ball.z + c.d.dz * dist }, next, c.to)) continue;
+      // 不是最后一脚只踢 1.0～1.3 H，查不过再试短到 0.8 H（设计总监 12-27；测试员皮球第 16 轮：踢 1.5 H 以后第二脚要走 4）
+      const lo = mode === 'any' ? H * 0.6 : H * 0.8;
+      const nextLast = next === 'pass' || this.kicks + 2 >= this.maxKicks;
+      for (const dist of [c.dist, c.dist * 0.8, H * 1.0, lo]) {
+        if (dist < lo - 1e-6 || dist > c.dist + 1e-6) continue;
+        if (!this.canKickFrom({ x: ball.x + c.d.dx * dist, z: ball.z + c.d.dz * dist }, next, c.to, nextLast)) continue;
         ok.push({ ...c, dist });
         break;
       }
@@ -566,10 +569,11 @@ export class BallPlay {
     return ok.length ? ok : null;
   }
   /** 球停在 at 时下一脚踢得成：有一个方向空地够滚（自己玩 ≥ 1.5 H、传回 ≥ 1.4 H），球后面的站位站得进去 */
-  private canKickFrom(at: P, mode: 'self' | 'pass', from?: P) {
+  private canKickFrom(at: P, mode: 'self' | 'pass', from?: P, last = true) {
     const H = this.host.height();
     const back = H * 0.35;
-    const need = (mode === 'pass' ? H * 1.4 : H * 1.5) + 0.4;
+    // 下一脚要是还不是最后一脚，只要滚 1.0 H、离墙留 1.2（设计总监 12-27：近踢带着走）
+    const need = mode === 'pass' ? H * 1.4 + 0.4 : last ? H * 1.5 + 0.4 : H * 1.0 + 1.2;
     // 往前查只量空地、不点屏幕看挡没挡（省得一次几百次射线），真踢那一脚挑方向时再看
     return this.host.kickDirs(at, mode, false).some((d) => {
       if (d.free < need) return false;
@@ -595,7 +599,8 @@ export class BallPlay {
     if (mode === 'any') return Math.max(H * 0.6, Math.min(H * 1.0, d.free - 1.2));
     if (mode === 'pass') return Math.max(H * 0.8, Math.min(H * 1.4, d.free - 0.4));
     const last = this.kicks + 1 >= this.maxKicks;
-    return Math.max(H * 0.8, Math.min(H * (1.5 + Math.random() * 1.0), d.free - (last ? 0.4 : 1.2)));
+    // 最后一脚踢远收尾 1.5～2.5 H；前面的近踢 1.0～1.3 H（设计总监 12-27）
+    return last ? Math.max(H * 0.8, Math.min(H * (1.5 + Math.random() * 1.0), d.free - 0.4)) : Math.max(H * 0.8, Math.min(H * (1.0 + Math.random() * 0.3), d.free - 1.2));
   }
 
   /** 找好方向和站的地方，走过去 */

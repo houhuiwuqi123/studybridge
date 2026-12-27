@@ -1115,14 +1115,16 @@ export class PetActor {
     this.pos.x += hx * s;
     this.pos.y += hz * s;
     const H = this.height * this.group.scale.x;
-    g.len = H * (0.22 + 0.04 * (this.v / SPEED));
+    // 弧上步子短一点（着地那只钉着、身子接着转，落后 ≤ 20°：测试员走路第 22 轮落后到 −19.6°）
+    g.len = H * (0.22 + 0.04 * (this.v / SPEED)) * 0.85;
     g.phase += s / g.len;
     g.dx = hx;
     g.dz = hz;
     g.k = this.v / SPEED;
     g.turn = diff;
     // 脚尖先转进弯里：落下到抬起身子转 1.1 步 / R，落脚时先转一半，再补上脚尖跟着转慢的那一截
-    g.ahead = Math.sign(diff) * Math.min(0.5, (0.9 * g.len) / plan.R);
+    // 脚尖领先最多 15°、不过冲（设计总监 12-27，测试员走路第 22 轮：摆到一半领先 20～22°）
+    g.ahead = Math.sign(diff) * Math.min(0.24, (0.9 * g.len) / plan.R);
     return true;
   }
   /** 新走法沿路线走一帧：能走弧的拐角走弧，弧前按弧上速度减速、0.3 s 前头先看过去 */

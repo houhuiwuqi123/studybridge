@@ -2202,7 +2202,8 @@ export class RoomScene {
       };
       let free = ray(dx, dz);
       // 传回 / 拨出来：两边偏 0.15 rad 也量，取最小（家具之间的窄缝不算空地：测试员皮球第 15 轮，传回踢进书架旁的空当、孩子再踢就卡住）
-      if (pass && free >= 0.9) free = Math.min(free, ray(Math.cos(a - 0.15), Math.sin(a - 0.15)), ray(Math.cos(a + 0.15), Math.sin(a + 0.15)));
+      // 只管传回；拨出来（any）本来就是从窄处往外拨，不量两边（测试员皮球第 16 轮：量了两边，球卡在家具中间就拨不出来）
+      if (mode === 'pass' && free >= 0.9) free = Math.min(free, ray(Math.cos(a - 0.15), Math.sin(a - 0.15)), ray(Math.cos(a + 0.15), Math.sin(a + 0.15)));
       if (free < (mode === 'any' ? 1.6 : 0.9)) continue;
       // 滚停的地方屏幕上不能被高家具的插画挡住（测试员皮球第 3 轮：停在床头后面，点球点到床）
       const H = this.pet ? this.pet.height * this.pet.group.scale.x : 1.9;
