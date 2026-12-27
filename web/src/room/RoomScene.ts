@@ -1941,7 +1941,8 @@ export class RoomScene {
         const pet = this.pet;
         const n = this.ballNode();
         if (!pet || !n) return null;
-        const f = pet.feet().feet[1]?.at;
+        // 从右脚站姿原位量（测试员皮球第 10 轮：从当时的脚量，迈小步的偏移后来收回去，5 脚伸进球 0.03～0.14）
+        const f = pet.footHomeWorld();
         const s = pet.footScale();
         if (!f || !(s > 1e-4)) return null;
         const b = this.roll?.n === n ? { x: this.roll.x, z: this.roll.z } : { x: n.obj.position.x, z: n.obj.position.z };
@@ -1954,6 +1955,7 @@ export class RoomScene {
       },
       kick: (dx, dz, v) => this.petKick(dx, dz, v),
       spotOk: (to, from) => this.ballSpotOk(to, from),
+      standOk: (to) => !!this.pet && this.roomFree(to.x, to.z, this.blockers(0.45, this.ballNode()?.slot.id ?? '')),
       nearOk: (p) => this.ballNearOk(p),
       kickDirs: (from, mode, look) => this.kickDirs(from, mode, look),
       height: () => (this.pet ? this.pet.height * this.pet.group.scale.x : 1.9),
@@ -2101,7 +2103,8 @@ export class RoomScene {
       if (free < (mode === 'any' ? 1.6 : 0.9)) continue;
       // 滚停的地方屏幕上不能被高家具的插画挡住（测试员皮球第 3 轮：停在床头后面，点球点到床）
       const H = this.pet ? this.pet.height * this.pet.group.scale.x : 1.9;
-      const end = Math.max(0.8, Math.min(free - 1.2, pass ? H * 1.4 : H * 2));
+      // 和真踢的远近一样（ball.ts distFor）：传回 free − 0.4，自己玩 free − 1.2（测试员皮球第 10 轮：按 free − 1.2 查，真踢到 free − 0.4 停在床后面）
+      const end = Math.max(0.8, Math.min(free - (mode === 'self' ? 1.2 : 0.4), mode === 'pass' ? H * 1.4 : mode === 'any' ? H : H * 2));
       if (look && (!this.ballSeen(from.x + dx * end, from.z + dz * end) || !this.ballSeen(from.x + dx * end * 0.6, from.z + dz * end * 0.6))) continue;
       // 空出来够滚 1.5 H 的优先（第二脚往墙角只空 1.0、撞墙弹回，只滚了 0.26 H）
       const roomy = free >= H * 1.5 + 1.2 ? 3 : 0;

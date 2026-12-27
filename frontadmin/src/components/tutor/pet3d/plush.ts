@@ -1106,6 +1106,12 @@ export class PlushPet {
   footScale() {
     return this.footR.parent ? this.footR.parent.getWorldScale(new THREE.Vector3()).x : 1;
   }
+  /** 右脚站姿原位在世界里（踢的时候脚从这里顺着方向伸；量“伸多远”从这里量，不受迈小步的偏移影响） */
+  footHomeWorld(out = new THREE.Vector3()) {
+    const par = this.footR.parent;
+    if (!this.footHome || !par) return this.footR.getWorldPosition(out);
+    return par.localToWorld(out.copy(this.footHome[1]));
+  }
   /** 右脚脚尖比脚心往前多少（世界单位，按脚的包围盒估）：踢球伸到脚尖碰球面 */
   toeLen() {
     const b = new THREE.Box3().setFromObject(this.footR);

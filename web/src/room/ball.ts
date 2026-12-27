@@ -46,6 +46,8 @@ export type BallHost = {
   kick(dx: number, dz: number, v: number): void;
   /** 能不能站到 to、从助手现在的地方（或 from）直着走得过去 */
   spotOk(to: P, from?: P): boolean;
+  /** 只看站得下（不看从哪走过去、不看球现在在哪）：往前查下一脚用 */
+  standOk(to: P): boolean;
   /** 离球远时先溜达到的靠近点 p 合不合格（平常溜达走得到、停得下、不挡球） */
   nearOk(p: P): boolean;
   /** 从球那里往哪些方向踢出去有空地（好的在前，单位向量 + 空出来多远） */
@@ -421,7 +423,8 @@ export class BallPlay {
     return this.host.kickDirs(at, mode, false).some((d) => {
       if (d.free < need) return false;
       const to = { x: at.x - d.dx * back, z: at.z - d.dz * back };
-      return this.host.spotOk(to, to);
+      // 下一脚的站位只看站不站得下：那时助手在这一脚的站位、球已经不在原处（测试员皮球第 10 轮：按助手现在的位置、球现在的位置查，全不合格）
+      return this.host.standOk(to);
     });
   }
   /** 这一脚踢多远：自己玩 1.5～3 H、不是最后一脚离墙 / 家具留 1.2；传回约 1.4 H；拨出来约 1 H、留 1.2 */

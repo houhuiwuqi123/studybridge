@@ -312,6 +312,9 @@ function placeBubble(sc: RoomScene) {
     }
     const art = !!sc.pet?.artOn;
     if (art !== petArtOn.value) petArtOn.value = art;
+    // 玩皮球时气泡不接点击：气泡常常盖在球上，孩子点球点到气泡开了菜单（测试员皮球第 10 轮）
+    const through = sc.balling ? 'none' : '';
+    if (b.style.pointerEvents !== through) b.style.pointerEvents = through;
     const W = window.innerWidth;
     const H = window.innerHeight;
     if (safeBottom < 0) safeBottom = parseFloat(getComputedStyle(box).paddingBottom) || 0;
@@ -1072,6 +1075,10 @@ onBeforeUnmount(() => {
 .chat-dock > * {
     flex: 1;
     min-height: 0;
+}
+.bubble-leave-active {
+    /* 正在淡出的气泡不挡点击（测试员皮球第 10 轮） */
+    pointer-events: none;
 }
 .bubble-enter-active,
 .bubble-leave-active {

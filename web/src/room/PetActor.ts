@@ -545,6 +545,9 @@ export class PetActor {
   toeLen() {
     return this.pet.toeLen();
   }
+  footHomeWorld() {
+    return this.pet.footHomeWorld();
+  }
   feetDown() {
     return this.pet.feet().every((f) => f.down);
   }
