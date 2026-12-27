@@ -545,6 +545,9 @@ export class PetActor {
   toeLen() {
     return this.pet.toeLen();
   }
+  feetDown() {
+    return this.pet.feet().every((f) => f.down);
+  }
   /** 不走了（玩皮球被点助手收掉：测试员皮球第 3 轮，菜单弹了还在往站位走） */
   stopWalk() {
     if (!this.route.length) return;

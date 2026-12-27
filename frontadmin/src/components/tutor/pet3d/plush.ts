@@ -1523,6 +1523,37 @@ export class PlushPet {
         armRz = -armLz;
         mouth = 0.5;
         break;
+      case 'ball-pull': {
+        // 脚底拉球（产品 12-27 球贴墙传不回 B）：0～0.25 抬脚踩上球，0.25～0.75 往回拉、身子往后靠半步，0.75～0.95 松脚放回
+        const reach = p.kickReach ?? 0.6;
+        const S = THREE.MathUtils.smoothstep;
+        if (at < 0.25) {
+          const u = S(at, 0, 0.25);
+          kick = reach * u;
+          kickUp = 1.0 * u;
+          lean = -0.04 * u;
+        } else if (at < 0.75) {
+          const v = S(at, 0.25, 0.75);
+          kick = reach - (reach + 0.25) * v;
+          kickUp = 1.0 - 0.6 * v;
+          lean = -0.04 - 0.08 * v;
+          rootZ = -0.12 * v;
+        } else {
+          const w = S(at, 0.75, 0.95);
+          kick = -0.25 * (1 - w);
+          kickUp = 0.4 * (1 - w);
+          lean = -0.12 * (1 - w);
+          rootZ = -0.12 * (1 - w);
+        }
+        armLz = 1.0;
+        armRz = -1.0;
+        break;
+      }
+      // 球卡在墙边：歪头看球（产品 12-27 A）
+      case 'ball-stuck':
+        headZ += 0.22;
+        mouth = 0.3;
+        break;
       case 'ball-trap':
         // 一只脚踩在球上停住
         kick = 0.45;
@@ -1582,8 +1613,8 @@ export class PlushPet {
     this.root.rotation.set(0, this.facing + this.spin, 0);
     this.root.position.y = hop;
     // 踢那一下直接跟目标（damp 会把最快的那段抹平）
-    this.kickNow = a === 'ball-kick' ? kick : damp(this.kickNow, kick, 18, dt);
-    this.kickUpNow = damp(this.kickUpNow, kickUp, 25, dt);
+    this.kickNow = a === 'ball-kick' || a === 'ball-pull' ? kick : damp(this.kickNow, kick, 18, dt);
+    this.kickUpNow = a === 'ball-pull' ? kickUp : damp(this.kickUpNow, kickUp, 25, dt);
     this.kickYaw = p.kickYaw ?? 0;
     this.sitNow = a === 'nap-calm' ? sit : damp(this.sitNow, sit, a === 'nap-up' ? 30 : 10, dt);
     this.flipG.rotation.z = p.flying ? t * 11 : damp(this.flipG.rotation.z % (Math.PI * 2), 0, 14, dt);
