@@ -10,7 +10,7 @@ import { PetActor, ROOM_SPOT } from './PetActor';
 import { buildFacade, buildHouse, buildPetHouse, buildYard, GROUND, PET_DOOR } from './yard';
 import { brace, vine, woodTex } from './cozy';
 import { KnockShow, type KnockOpts, type Rect as KnockRect } from './knock';
-import { BallPlay, type BallOpts } from './ball';
+import { BallPlay, ROLL_K, type BallOpts } from './ball';
 import { NapShow, napTest, type NapOpts } from './nap';
 
 /**
@@ -1925,7 +1925,7 @@ export class RoomScene {
         const r = this.roll;
         if (!r || r.n !== n) return { x: n.obj.position.x, z: n.obj.position.z };
         const m = HALF - 0.4;
-        return { x: Math.max(-m, Math.min(m, r.x + r.vx / 1.6)), z: Math.max(-m, Math.min(m, r.z + r.vz / 1.6)) };
+        return { x: Math.max(-m, Math.min(m, r.x + r.vx * ROLL_K)), z: Math.max(-m, Math.min(m, r.z + r.vz * ROLL_K)) };
       },
       camDir: () => ({ x: Math.sin(this.yaw), z: Math.cos(this.yaw) }),
       // 踢的那只脚要往前伸多少（毛绒内部单位）才正好碰到球面：按右脚现在在哪、球在哪量（测试员皮球第 3 轮：站的地方每次不一样，固定伸 0.85 多数够不着）
@@ -1938,7 +1938,10 @@ export class RoomScene {
         if (!f || !(s > 1e-4)) return null;
         const b = this.roll?.n === n ? { x: this.roll.x, z: this.roll.z } : { x: n.obj.position.x, z: n.obj.position.z };
         // 脚顺着“右脚 → 球”的方向伸（原来顺着踢的方向，偏了 31°，脚心离球面还差 0.14：测试员皮球第 7 轮）
-        const gap = Math.hypot(b.x - f.x, b.z - f.z) - 0.32;
+        // 伸到脚尖碰球面：脚在地面附近，那个高度球的横截面比 0.32 小；再减掉脚尖比脚心往前的那段（测试员皮球第 8 轮：脚伸进球里 0.17～0.22）
+        const fy = Math.max(0, Math.min(0.32, f.y + 0.05));
+        const rAt = Math.sqrt(Math.max(0, 0.32 * 0.32 - (0.32 - fy) ** 2));
+        const gap = Math.hypot(b.x - f.x, b.z - f.z) - rAt - pet.toeLen();
         return { reach: Math.max(0.3, Math.min(1.4, gap / s)), aim: Math.atan2(b.x - f.x, b.z - f.z) };
       },
       kick: (dx, dz, v) => this.petKick(dx, dz, v),
@@ -2034,7 +2037,8 @@ export class RoomScene {
       const toCam = dx * cam.x + dz * cam.z;
       // 自己玩：和朝镜头的方向夹角 60°～107°（横着踢）：> 60° 不朝镜头；< 107° 助手站在球后面时不挡在球和镜头之间（测试员皮球第 3 轮：助手挡住球，点球点到助手）
       // 传回孩子那边：朝镜头 ≤ 78°（原来 ≤ 55°，球贴左墙时站不过去）；any 不限
-      if (mode === 'pass' ? toCam < 0.2 : mode === 'self' ? toCam > 0.5 || toCam < -0.3 : false) continue;
+      // any（传球时先拨出来）：不往远离镜头的方向拨，助手站球后面就挡在球和镜头之间（测试员皮球第 8 轮：拨的时候整个挡住球）
+      if (mode === 'pass' ? toCam < 0.2 : mode === 'self' ? toCam > 0.5 || toCam < -0.3 : toCam < -0.3) continue;
       let free = 0;
       for (let d = 0.2; d <= 6; d += 0.2) {
         const x = from.x + dx * d;
@@ -2042,7 +2046,7 @@ export class RoomScene {
         if (Math.abs(x) > m || Math.abs(z) > m || rects.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1)) break;
         free = d;
       }
-      if (free < 0.9) continue;
+      if (free < (mode === 'any' ? 1.6 : 0.9)) continue;
       // 滚停的地方屏幕上不能被高家具的插画挡住（测试员皮球第 3 轮：停在床头后面，点球点到床）
       const H = this.pet ? this.pet.height * this.pet.group.scale.x : 1.9;
       const end = Math.max(0.8, Math.min(free - 1.2, pass ? H * 1.4 : H * 2));
