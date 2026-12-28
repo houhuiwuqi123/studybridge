@@ -460,6 +460,7 @@ export class RoomScene {
     if (this.warmed) this.warmSoon();
     const prev = this.layout;
     this.layout = { ...l, styles: { ...l.styles }, pos: { ...l.pos } };
+    this.layoutChanged();
     if (!prev || prev.wall !== l.wall || prev.wallColor !== l.wallColor) {
       const t = WALLS.find((w) => w.id === l.wall) ?? WALLS[0];
       this.setThemeTex(this.wallMat, t, l.wallColor, [3, 2.2]);
@@ -573,6 +574,7 @@ export class RoomScene {
     }
     this.scene.add(obj);
     this.nodes.set(slot.id, n);
+    this.layoutChanged();
     this.place(n);
     this.applyGlow(n);
   }
@@ -587,6 +589,7 @@ export class RoomScene {
     }
     this.disposeObj(n.obj);
     this.nodes.delete(id);
+    this.layoutChanged();
   }
 
   private disposeObj(o: THREE.Object3D) {
@@ -755,9 +758,30 @@ export class RoomScene {
   /** 正在晃的家具（被助手碰了一下） */
   private wobbles: { n: Node; t: number }[] = [];
   /** 屋里地上挡路的家具（地毯这种平铺的能踩），已经加上助手身体的半径 */
+  /**
+   * 家具挡板，按帧缓存（同一帧同样的 R / skip 只建一次：开始玩球那一下 ballWhy 和 start 各建一遍、卡住那帧建 34 次，架构师 12-28 改法 B）。
+   * 返回的数组大家共用，不要改它（ballRects 先复制再加）
+   */
+  private rectMemo = new Map<string, { x0: number; x1: number; z0: number; z1: number }[]>();
+  private rectFrame = -1;
+  /** 家具加、删、挪、换布置：按帧缓存的挡板和“球看不看得见”作废（同一帧里改了布置马上找路也不会拿旧的） */
+  private layoutChanged() {
+    this.rectFrame = -1;
+    this.seenKey = '';
+  }
+  private rectTick() {
+    if (this.rectFrame === this.frameNo) return;
+    this.rectFrame = this.frameNo;
+    this.rectMemo.clear();
+  }
   private blockers(R = 0.45, skip = '') {
+    this.rectTick();
+    const key = `b${R}|${skip}`;
+    const hit = this.rectMemo.get(key);
+    if (hit) return hit;
     if (import.meta.env.DEV && prof.on) this.pc.rects++;
     const out: { x0: number; x1: number; z0: number; z1: number }[] = [];
+    this.rectMemo.set(key, out);
     this.nodes.forEach((n) => {
       const s = n.slot;
       if (s.place !== 'floor' || s.id === skip) return;
@@ -1286,6 +1310,7 @@ export class RoomScene {
       // 助手踢的不记位置（PRODUCT 12-22：尊重孩子摆的位置），下次进屋还在孩子放的地方
       if (r.byPet) return;
       if (this.layout) this.layout.pos = { ...this.layout.pos, [n.slot.id]: pos };
+      this.layoutChanged();
       this.ev.onMoved?.(n.slot.id, pos);
     }
   }
@@ -1563,6 +1588,8 @@ export class RoomScene {
    * 打点只在开发服务器上、prof.on 时（生产构建整段折掉）
    */
   frame(t: number, dt: number, draw = true, after?: () => void) {
+    // 一帧一个号：ballSeen / blockers / ballRects 按帧缓存（架构师 12-28 改法 B）
+    this.frameNo++;
     const D = import.meta.env.DEV && prof.on;
     let m = D ? performance.now() : 0;
     // 这一帧有东西在动（开门、晃、滚、挪家具、助手在走 / 被拖 / 飞）：阴影每帧画；不然 3 帧画 1 次（站着的小动作、钟、转的东西）
@@ -2027,6 +2054,7 @@ export class RoomScene {
       return;
     }
     if (this.layout) this.layout.pos = { ...this.layout.pos, [m.n.slot.id]: m.pos };
+    this.layoutChanged();
     this.place(m.n, m.pos);
     this.ev.onMoved?.(m.n.slot.id, m.pos);
   }
@@ -2172,7 +2200,13 @@ export class RoomScene {
         // 拉球不多伸（脚底踩上就拉，多伸会踩进球里：测试员皮球第 13 轮，踩进 0.07～0.095）
         return { reach: Math.max(0, Math.min(1.5, cap / s, (gap + (up || Number.isFinite(cap) ? 0 : 0.08)) / s)), aim: Math.atan2(b.x - f.x, b.z - f.z) };
       },
-      kick: (dx, dz, v, push) => this.petKick(dx, dz, v, push),
+      kick: (dx, dz, v, push) => {
+        if (!(import.meta.env.DEV && prof.on)) return this.petKick(dx, dz, v, push);
+        // 助手踢球那帧 pet 6.5～11.7 ms、计数都是 0（测试员 eed29cf）：单量 petKick（架构师 12-28）
+        const m = performance.now();
+        this.petKick(dx, dz, v, push);
+        prof.lap('petKick', m);
+      },
       outDir: (dx, dz) => {
         const n = this.ballNode();
         if (!n) return null;
@@ -2385,7 +2419,12 @@ export class RoomScene {
   }
   /** 球的挡板（家具往外 0.34）加上家具和墙之间的窄缝（球滚进去会被挡住一半、孩子点不着：产品 12-27） */
   private ballRects(n: Node | null | undefined, mx = HALF - 0.37, mz = HALF - 0.37) {
-    const rects = this.blockers(0.34, n?.slot.id ?? '');
+    this.rectTick();
+    const key = `r${n?.slot.id ?? ''}|${mx}|${mz}`;
+    const memo = this.rectMemo.get(key);
+    if (memo) return memo;
+    const rects = [...this.blockers(0.34, n?.slot.id ?? '')];
+    this.rectMemo.set(key, rects);
     const furn = rects.length;
     // 助手进屋站的地方（滚球时也当挡板：stepRoll 的 spot）和木柱子，挑方向时也算上（测试员皮球第 11 轮：算出能滚 2.6，走 0.2 就弹回来）
     const s = n?.slot;
@@ -2542,11 +2581,72 @@ export class RoomScene {
   private pc = { rays: 0, seen: 0, route: 0, dirs: 0, rects: 0 };
   private ballSeen(x: number, z: number) {
     if (import.meta.env.DEV && prof.on) this.pc.seen++;
-    const [cx, cy] = this.toPage(new THREE.Vector3(x, 0.32, z));
-    const h = this.hit({ clientX: cx, clientY: cy });
-    if (!h || h.pick.kind !== 'slot') return true;
-    const n = this.nodes.get(h.pick.id);
-    return !n || n.style === 'ball' || n.slot.place === 'flat';
+    // 不走 hit()（对整个场景递归射，云端一次 1～2 ms，开始玩球那一下 16 次：测试员 eed29cf）：只射挡得住的家具和名字牌，
+    // 屏幕上框不住这一点的不射，同一帧同一点只看一次（架构师 12-28 改法 A + B）。墙 / 地 / 房子 / 院子 / 助手不再算（墙挡在家具前判看不见，更严）
+    this.seenPrep();
+    const key = `${Math.round(x / 0.05)},${Math.round(z / 0.05)}`;
+    const memo = this.seenMemo.get(key);
+    if (memo !== undefined) return memo;
+    const P = new THREE.Vector3(x, 0.32, z);
+    const [cx, cy] = this.toPage(P);
+    const objs: THREE.Object3D[] = [];
+    for (const s of this.seenList) if (cx >= s.x0 && cx <= s.x1 && cy >= s.y0 && cy <= s.y1) objs.push(...s.objs);
+    let ok = true;
+    if (objs.length) {
+      if (import.meta.env.DEV && prof.on) this.pc.rays++;
+      this.seenRay.setFromCamera(this.ndc({ clientX: cx, clientY: cy }), this.camera);
+      // 只算挡在球前面的（球面在球心前 0.32）
+      const dBall = P.sub(this.seenRay.ray.origin).dot(this.seenRay.ray.direction) - 0.32;
+      for (const h of this.seenRay.intersectObjects(objs, false)) {
+        if (h.distance >= dBall) break;
+        if (h.object.userData.artCard && !artHit(h.object, h.uv)) continue;
+        ok = false;
+        break;
+      }
+    }
+    this.seenMemo.set(key, ok);
+    return ok;
+  }
+  private seenRay = new THREE.Raycaster();
+  private frameNo = 0;
+  private seenKey = '';
+  private seenMemo = new Map<string, boolean>();
+  /** 挡得住球的家具（地上、不是平铺、不是皮球本身，看得见的网格）和看得见的名字牌，各带屏幕上的框 */
+  private seenList: { objs: THREE.Object3D[]; x0: number; x1: number; y0: number; y1: number }[] = [];
+  private seenPrep() {
+    const cam = this.camera;
+    const k = `${this.frameNo}|${this.open}|${this.yaw}|${cam.zoom}|${cam.position.x},${cam.position.y},${cam.position.z}`;
+    if (k === this.seenKey) return;
+    this.seenKey = k;
+    this.seenMemo.clear();
+    this.seenList = [];
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const ppu = r.height / ((cam.top - cam.bottom) / cam.zoom);
+    const box = new THREE.Box3();
+    const v = new THREE.Vector3();
+    for (const n of this.nodes.values()) {
+      if (n.style === 'ball' || n.slot.place === 'flat') continue;
+      if (n.tag?.visible) {
+        const [tx, ty] = this.toPage(n.tag.getWorldPosition(v));
+        const w = n.tag.scale.x * ppu;
+        const h = n.tag.scale.y * ppu;
+        this.seenList.push({ objs: [n.tag], x0: tx - w, x1: tx + w, y0: ty - h, y1: ty + h });
+      }
+      if (!n.obj.visible) continue;
+      const objs: THREE.Object3D[] = [];
+      n.obj.traverseVisible((o) => {
+        if ((o as THREE.Mesh).isMesh) objs.push(o);
+      });
+      if (!objs.length) continue;
+      box.setFromObject(n.obj);
+      if (box.isEmpty()) continue;
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (let i = 0; i < 8; i++) {
+        const [px, py] = this.toPage(v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z));
+        x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+      }
+      this.seenList.push({ objs, x0, x1, y0, y1 });
+    }
   }
 
   /** 测试用：敲屏幕现在演到哪（knock.ts info） */
