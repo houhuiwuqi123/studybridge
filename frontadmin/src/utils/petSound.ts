@@ -40,7 +40,18 @@ if (typeof document !== 'undefined') {
  */
 export function warmPetSound() {
   if (ctx || typeof window === 'undefined') return;
-  const go = () => void audio();
+  // 建好以后先放一个音量 0 的极短音：第一次出声不用再现建节点（测试员帧耗时第 4 轮：先建以后第一次出声还 1.1～4.9 ms）。
+  // suspended 时它不出声也不占时间线，孩子第一下点屏幕 resume 后早就过期了
+  const go = () => {
+    const ac = audio();
+    if (!ac) return;
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    g.gain.value = 0;
+    osc.connect(g).connect(ac.destination);
+    osc.start();
+    osc.stop(ac.currentTime + 0.01);
+  };
   const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
   if (ric) ric(go, { timeout: 3000 });
   else setTimeout(go, 1500);

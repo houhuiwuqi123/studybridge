@@ -110,6 +110,108 @@ export interface SceneEvents {
   onFrame?: () => void;
 }
 
+type FreeRect = { x0: number; x1: number; z0: number; z1: number };
+/** 往前走着量的那串距离（和老写法 `for (d = step; d <= max; d += step)` 一样累加，浮点一位不差） */
+const marchSeqs = new Map<number, Float64Array>();
+const marchSeq = (step: number, max: number) => {
+  const k = step * 1e4 + max;
+  let a = marchSeqs.get(k);
+  if (!a) {
+    const xs: number[] = [];
+    for (let d = step; d <= max; d += step) xs.push(d);
+    a = Float64Array.from(xs);
+    marchSeqs.set(k, a);
+  }
+  return a;
+};
+/**
+ * 落在开区间 (lo, hi) 里、序号 < first 的采样点逐个用原来的判法验（q 为 null 时验墙 |x| > m 或 |z| > m），
+ * 返回头一个真挡住的序号（没有就还是 first）。不建闭包、不分配，一次调用几十次也不添垃圾
+ */
+const firstHit = (D: Float64Array, first: number, lo: number, hi: number, fx: number, fz: number, ux: number, uz: number, q: FreeRect | null, m: number) => {
+  if (!(hi > lo)) return first;
+  const EPS = 1e-9;
+  let a = 0;
+  let b = first;
+  while (a < b) {
+    const c = (a + b) >> 1;
+    if (D[c] > lo - EPS) b = c;
+    else a = c + 1;
+  }
+  for (let k = a; k < first && D[k] < hi + EPS; k++) {
+    const x = fx + ux * D[k];
+    const z = fz + uz * D[k];
+    if (q ? x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1 : Math.abs(x) > m || Math.abs(z) > m) return k;
+  }
+  return first;
+};
+/**
+ * 从 from 顺着 (ux, uz) 往前，按 step 一步一步量，碰到挡板（开区间）或出了 ±m 之前最后一个空的距离（一步都没空是 0）。
+ * 和老写法“每一步扫一遍全部挡板”结果一样（架构师 12-29 改法：每个挡板先算出顺着这条线落在里面的那段距离，
+ * 只验那段里头几个采样点；云端 stuck 那帧 kickDirs 14 次 7.2 ms，钱都花在 60 步 × 40 多个框上）。本机随机 20 万次和老写法 0 处不同
+ */
+const freeAlong = (from: { x: number; z: number }, ux: number, uz: number, rects: readonly FreeRect[], m: number, step: number, max: number) => {
+  const D = marchSeq(step, max);
+  const fx = from.x;
+  const fz = from.z;
+  const ax = Math.abs(ux) < 1e-12;
+  const az = Math.abs(uz) < 1e-12;
+  let first = D.length;
+  // 墙：一条轴上 −m < x < m 那段以外都挡
+  for (let i = 0; i < 2; i++) {
+    const f = i ? fz : fx;
+    const u = i ? uz : ux;
+    if (i ? az : ax) {
+      if (!(f > -m && f < m)) first = firstHit(D, first, -Infinity, Infinity, fx, fz, ux, uz, null, m);
+      continue;
+    }
+    const t0 = (-m - f) / u;
+    const t1 = (m - f) / u;
+    first = firstHit(D, first, -Infinity, Math.min(t0, t1), fx, fz, ux, uz, null, m);
+    first = firstHit(D, first, Math.max(t0, t1), Infinity, fx, fz, ux, uz, null, m);
+  }
+  for (let i = 0; i < rects.length && first > 0; i++) {
+    const q = rects[i];
+    let lo = -Infinity;
+    let hi = Infinity;
+    if (ax) {
+      if (!(fx > q.x0 && fx < q.x1)) continue;
+    } else {
+      const t0 = (q.x0 - fx) / ux;
+      const t1 = (q.x1 - fx) / ux;
+      lo = Math.min(t0, t1);
+      hi = Math.max(t0, t1);
+    }
+    if (az) {
+      if (!(fz > q.z0 && fz < q.z1)) continue;
+    } else {
+      const t0 = (q.z0 - fz) / uz;
+      const t1 = (q.z1 - fz) / uz;
+      lo = Math.max(lo, Math.min(t0, t1));
+      hi = Math.min(hi, Math.max(t0, t1));
+    }
+    first = firstHit(D, first, lo, hi, fx, fz, ux, uz, q, m);
+  }
+  return first === 0 ? 0 : D[first - 1];
+};
+/** 开发服务器上头 200 次新老两种都算一遍比对，不一样打 T:free-diff（架构师：等价替换要兜底） */
+let freeChecks = 0;
+const freeAlongChecked = (from: { x: number; z: number }, ux: number, uz: number, rects: readonly FreeRect[], m: number, step: number, max: number) => {
+  const f = freeAlong(from, ux, uz, rects, m, step, max);
+  if (import.meta.env.DEV && freeChecks < 200) {
+    freeChecks++;
+    let old = 0;
+    for (let d = step; d <= max; d += step) {
+      const x = from.x + ux * d;
+      const z = from.z + uz * d;
+      if (Math.abs(x) > m || Math.abs(z) > m || rects.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1)) break;
+      old = d;
+    }
+    if (old !== f) console.warn('T:free-diff', JSON.stringify({ from, ux, uz, m, step, max, old, f, n: rects.length }));
+  }
+  return f;
+};
+
 export class RoomScene {
   readonly renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -768,6 +870,8 @@ export class RoomScene {
   private layoutChanged() {
     this.rectFrame = -1;
     this.seenKey = '';
+    this.stopMemo = null;
+    this.dirsMemo.clear();
   }
   private rectTick() {
     if (this.rectFrame === this.frameNo) return;
@@ -779,7 +883,9 @@ export class RoomScene {
     const key = `b${R}|${skip}`;
     const hit = this.rectMemo.get(key);
     if (hit) return hit;
-    if (import.meta.env.DEV && prof.on) this.pc.rects++;
+    const PD = import.meta.env.DEV && prof.on;
+    if (PD) this.pc.rects++;
+    const m0 = PD ? performance.now() : 0;
     const out: { x0: number; x1: number; z0: number; z1: number }[] = [];
     this.rectMemo.set(key, out);
     this.nodes.forEach((n) => {
@@ -792,6 +898,7 @@ export class RoomScene {
       const hd = (odd ? s.w : s.d) / 2 + R;
       out.push({ x0: p.x - hw, x1: p.x + hw, z0: p.z - hd, z1: p.z + hd });
     });
+    if (PD) prof.lap('rects', m0);
     return out;
   }
   private roomFree(x: number, z: number, rects = this.blockers()) {
@@ -870,7 +977,18 @@ export class RoomScene {
    * stopOk 要用、和候选点无关的东西：画布框、家具 / 名字牌 / 便签在屏幕上的框。petSettle 开头算一次传给每个候选点
    * （架构师 候选 3 可以等 b：原来 96 个候选点 × 20 件家具都重投一遍、每次都重读 getBoundingClientRect）
    */
+  /** 同一帧里镜头、家具、名字牌都不动：按帧号 + 助手在不在屋里缓存（架构师 12-29：离球远开始时 nearPoint 最多 240 次 ballNearOk，每次都现量 getBoundingClientRect、投全部家具） */
+  private dirsFrame = -1;
+  private dirsMemo = new Map<string, { dx: number; dz: number; free: number }[]>();
+  private stopMemo: { key: string; v: ReturnType<RoomScene['stopSceneNow']> } | null = null;
   private stopScene() {
+    const key = `${this.frameNo}|${this.pet?.inRoom ? 1 : 0}`;
+    if (this.stopMemo?.key === key) return this.stopMemo.v;
+    const v = this.stopSceneNow();
+    this.stopMemo = { key, v };
+    return v;
+  }
+  private stopSceneNow() {
     if (import.meta.env.DEV && prof.on) prof.count('stopScene');
     const cam = this.camera;
     const r = this.renderer.domElement.getBoundingClientRect();
@@ -1134,14 +1252,7 @@ export class RoomScene {
       this.ballPlayer().note(`kick:${why}@${p.x.toFixed(2)},${p.z.toFixed(2)}${inGap ? '/gap' : ''}${hit.length ? '/in' + hit.join('.') + 'of' + rects.length : ''}${r ? `>${r.x.toFixed(2)},${r.z.toFixed(2)}x${r.k}` : ''}`);
       return r;
     };
-    const ray = (dx: number, dz: number) => {
-      let f = 0;
-      for (let d = 0.05; d <= 1.5; d += 0.05) {
-        if (blocked(p.x + dx * d, p.z + dz * d)) break;
-        f = d;
-      }
-      return f;
-    };
+    const ray = (dx: number, dz: number) => freeAlongChecked(p, dx, dz, rects, m, 0.05, 1.5);
     const dirs = Array.from({ length: 16 }, (_, i) => ({ x: Math.cos((i / 16) * Math.PI * 2), z: Math.sin((i / 16) * Math.PI * 2) }));
     if (blocked(p.x, p.z)) {
       // 陷在挡板里：挑走几步就出去、出去以后空地够的方向
@@ -2239,12 +2350,24 @@ export class RoomScene {
       standOk: (to) => !!this.pet && this.roomFree(to.x, to.z, this.blockers(0.45, this.ballNode()?.slot.id ?? '')),
       nearOk: (p) => this.ballNearOk(p),
       kickDirs: (from, mode, look) => {
-        if (!(import.meta.env.DEV && prof.on)) return this.kickDirs(from, mode, look);
-        const m = performance.now();
+        // 同一帧同一点（量化到 0.01）同样问法只挑一次（测试员帧耗时第 4 轮：stuck 那一下 kickDirs 13～14 次，线 ≤ 4）；
+        // 家具加删挪、换布置作废。给出去的是副本，调用的地方排序 / 筛也不碰缓存
+        const key = `${this.frameNo}|${mode}|${look === false ? 0 : 1}|${Math.round(from.x * 100)},${Math.round(from.z * 100)}`;
+        if (this.dirsFrame !== this.frameNo) {
+          this.dirsFrame = this.frameNo;
+          this.dirsMemo.clear();
+        }
+        const hit = this.dirsMemo.get(key);
+        if (hit) return hit.slice();
+        const D = import.meta.env.DEV && prof.on;
+        const m = D ? performance.now() : 0;
         const r = this.kickDirs(from, mode, look);
-        prof.lap('kickDirs', m);
-        this.pc.dirs++;
-        return r;
+        if (D) {
+          prof.lap('kickDirs', m);
+          this.pc.dirs++;
+        }
+        this.dirsMemo.set(key, r);
+        return r.slice();
       },
       height: () => (this.pet ? this.pet.height * this.pet.group.scale.x : 1.9),
       ballPage: () => {
@@ -2330,10 +2453,16 @@ export class RoomScene {
     const n = this.ballNode();
     if (!n || !this.inside || this.editable || this.moving) return false;
     // 和点画面一样按射线找：点到的是皮球才踢（气泡是页面上的一层，射线不管它）
+    // 测试看的（开发服务器 prof.on）：孩子点球那一下哪步贵（测试员帧耗时第 4 轮：有一下 9.8 ms，没有分项）
+    const PD = import.meta.env.DEV && prof.on;
+    let m0 = PD ? performance.now() : 0;
     const h = this.hit({ clientX, clientY });
+    if (PD) m0 = prof.lap('tHit', m0);
     if (h?.pick.kind !== 'slot' || h.pick.id !== n.slot.id) return false;
     this.ev.onTapOther?.();
+    if (PD) m0 = prof.lap('tOther', m0);
     this.kick(n, h.point);
+    if (PD) prof.lap('tKick', m0);
     return true;
   }
   stopBall() {
@@ -2483,16 +2612,7 @@ export class RoomScene {
   }
   /** 球从 from 顺着 (dx, dz) 能滚多远 */
   private rollFree(from: { x: number; z: number }, dx: number, dz: number) {
-    const rects = this.ballRects(this.ballNode());
-    const m = HALF - 0.4;
-    let free = 0;
-    for (let d = 0.1; d <= 6; d += 0.1) {
-      const x = from.x + dx * d;
-      const z = from.z + dz * d;
-      if (Math.abs(x) > m || Math.abs(z) > m || rects.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1)) break;
-      free = d;
-    }
-    return free;
+    return freeAlongChecked(from, dx, dz, this.ballRects(this.ballNode()), HALF - 0.4, 0.1, 6);
   }
   /** 站到 to 踢球：身体离家具 ≥ 身体半径、在屋里；从现在的地方直着走得过去，路上不穿过球 */
   private ballSpotOk(to: { x: number; z: number }, start?: { x: number; z: number }, ballAt?: { x: number; z: number }) {
@@ -2555,13 +2675,7 @@ export class RoomScene {
       // 0.1 一步量（0.2 一步会跨过家具的角：测试员皮球第 12 轮，一出脚擦到角只滚了 1.72）
       const ray = (ux: number, uz: number) => {
         const m0 = PD ? performance.now() : 0;
-        let f = 0;
-        for (let d = 0.1; d <= 6; d += 0.1) {
-          const x = from.x + ux * d;
-          const z = from.z + uz * d;
-          if (Math.abs(x) > m || Math.abs(z) > m || rects.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1)) break;
-          f = d;
-        }
+        const f = freeAlongChecked(from, ux, uz, rects, m, 0.1, 6);
         if (PD) prof.lap('kMarch', m0);
         return f;
       };
@@ -2637,6 +2751,8 @@ export class RoomScene {
     this.seenKey = k;
     this.seenMemo.clear();
     this.seenList = [];
+    // 测试看的（开发服务器 prof.on）：家具屏幕框重建多久（测试员帧耗时第 4 轮：kSeen 偶尔尖到 3～6 ms，猜是镜头动过后重建）
+    const m0 = import.meta.env.DEV && prof.on ? performance.now() : 0;
     const r = this.renderer.domElement.getBoundingClientRect();
     const ppu = r.height / ((cam.top - cam.bottom) / cam.zoom);
     const box = new THREE.Box3();
@@ -2664,6 +2780,7 @@ export class RoomScene {
       }
       this.seenList.push({ objs, x0, x1, y0, y1 });
     }
+    if (m0) prof.lap('seenPrep', m0);
   }
 
   /** 测试用：敲屏幕现在演到哪（knock.ts info） */
