@@ -43,7 +43,7 @@
     },
     {
       "name": "rp-S-new-1",
-      "base": "http://127.0.0.1:5196/",
+      "base": "http://127.0.0.1:5190/",
       "path": "#/sample?count=1&stage=1&n=20",
       "wait": 8000,
       "steps": [
@@ -109,7 +109,7 @@
     },
     {
       "name": "rp-S-new-2",
-      "base": "http://127.0.0.1:5196/",
+      "base": "http://127.0.0.1:5190/",
       "path": "#/sample?count=1&stage=1&n=20",
       "wait": 8000,
       "steps": [
@@ -172,7 +172,7 @@
     },
     {
       "name": "rp-P1-new-1",
-      "base": "http://127.0.0.1:5196/",
+      "base": "http://127.0.0.1:5190/",
       "path": "#/sample?offview=1&stage=1",
       "wait": 8000,
       "steps": [
@@ -232,7 +232,7 @@
     },
     {
       "name": "rp-P1-new-2",
-      "base": "http://127.0.0.1:5196/",
+      "base": "http://127.0.0.1:5190/",
       "path": "#/sample?offview=1&stage=1",
       "wait": 8000,
       "steps": [

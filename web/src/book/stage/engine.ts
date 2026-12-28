@@ -783,7 +783,9 @@ export class StageEngine {
    */
   private ringFit(id: string, p: Piece, t: number) {
     const old = this.ringShape.get(id);
-    if (old && t - old.at < 0.25) return old;
+    // 一帧最多重算一个光圈（到期的轮到下一帧）：几个光圈同一帧到期会凑成一个尖子（测试员光圈帧耗时：10 个光圈每 15 帧 step 3.5～11 ms）
+    if (old && (t - old.at < 0.25 || this.fitAt === t)) return old;
+    if (old) this.fitAt = t;
     const hw = Math.max(0.05, this.ringHW.get(id) ?? p.halfW);
     // 圈的长轴顺着卡片底边（人物按世界 x），中心在看得见的底边中点
     const oc = this.ringC.get(id);
@@ -826,7 +828,7 @@ export class StageEngine {
     for (const q of this.pieces) {
       if (q === p || !q.shown || !q.h.group.visible || q.fade < 0.5 || !(q.pick || q.stride)) continue;
       // 卡片、道具的左右按看得见的底边收（网格盒子比看得见的宽：测试员光圈第 2 轮 k2、k3 实际离 14 还被当成碰到）
-      const qb = q.figure ? null : this.visibleBase(q);
+      const qb = q.figure ? null : this.baseOf(q);
       this.visibleBox(q.node);
       if (this._bb.isEmpty()) continue;
       if (qb) {
@@ -862,6 +864,20 @@ export class StageEngine {
     const out = { rx, rz, px, at: t };
     this.ringShape.set(id, out);
     return out;
+  }
+  /** 这一帧已经重算过一个光圈（t 是这一帧的时间） */
+  private fitAt = -1;
+  /** visibleBase 按纸片存：纸片没挪、没转、显隐没变就不再量（量一次要临时改姿势、两遍整棵 updateWorldMatrix，架构师 12-28） */
+  private baseMemo = new WeakMap<Piece, { key: string; v: { hw: number; cx: number; cz: number; ux: number; uz: number; e0: THREE.Vector3; e1: THREE.Vector3 } | null }>();
+  private baseOf(q: Piece) {
+    const e = q.h.group.matrixWorld.elements;
+    let key = q.h.group.visible ? '1' : '0';
+    for (let i = 0; i < 16; i++) key += ',' + e[i].toFixed(3);
+    const m = this.baseMemo.get(q);
+    if (m && m.key === key) return m.v;
+    const v = this.visibleBase(q);
+    this.baseMemo.set(q, { key, v });
+    return v;
   }
   /** 纸片立好、合上时底边的一半宽（光圈要比它宽：设计总监 c5 第 8 轮，圈比翻盖窄只剩一个“U”露在下面） */
   private baseHalfWidth(p: Piece) {
