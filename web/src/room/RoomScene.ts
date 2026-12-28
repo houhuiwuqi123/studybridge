@@ -1228,7 +1228,7 @@ export class RoomScene {
       const busy = !pet || pet.held || pet.flying || pet.following || this.napping || (!!this.knockShow?.active && !this.knockShow.walking);
       const idle = bp.active ? null : this.ev.onBallAtPet?.(busy) ?? null;
       if (idle && this.knockShow?.walking) this.knockShow.stop('other');
-      if (idle) pet?.stopWalk();
+      if (idle) pet?.stopWalk(true);
       if (bp.kickBack(idle, { dx: ux, dz: uz, v })) {
         bp.note(`tap:pre d${pd.toFixed(2)}${atFeet ? '/inPet' : ''}/back/held ${bp.probe()}`);
         return;
@@ -2504,8 +2504,9 @@ export class RoomScene {
     return 'stuck';
   }
   /**
-   * 进屋时球在助手够不着的地方（站不下、走不到，和真踢时一样查）：挪到最近一处够得着的空地，0.3 一圈往外找，最远 4
-   * （测试员方案 C 第 7 轮：沙发、椅子和墙围出来的兜，出口只有 0.55，点了还在兜里，再进屋也不挪）
+   * 进屋时球找不着了才挪（产品 12-29 定 C：孩子放好、踢停的东西不许趁孩子不在挪走；助手够不着它自己想办法拉出来，PRODUCT 185）：
+   * 卡进家具里、出了屋子边（镜头外）才挪到最近一处够得着的空地（0.3 一圈往外找，不限远；都够不着就挪到最近的空地）；
+   * 掉进缝里的在 outOfGap 先挪到缝口外。只是助手够不着、被家具挡着（孩子能转视角）的留在原处
    */
   private ballReachSpot(n: Node, p: { x: number; z: number }) {
     if (!this.pet) {
@@ -2522,24 +2523,28 @@ export class RoomScene {
     this.applyOpen();
     this.scene.updateMatrixWorld();
     try {
-      if (ok(p)) {
-        play.note('enter:keep');
-        return null;
-      }
       const rects = this.ballRects(n);
       const m = HALF - 0.4;
       const open = (x: number, z: number) => Math.abs(x) <= m && Math.abs(z) <= m && !rects.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1);
-      for (let r = 0.3; r <= 4.01; r += 0.3)
+      if (open(p.x, p.z)) {
+        play.note(ok(p) ? 'enter:keep' : 'enter:keep/far');
+        return null;
+      }
+      let near: { x: number; z: number } | null = null;
+      for (let r = 0.3; r <= HALF * 2 + 0.01; r += 0.3)
         for (let i = 0; i < 16; i++) {
           const a = (i / 16) * Math.PI * 2;
           const q = { x: p.x + Math.sin(a) * r, z: p.z + Math.cos(a) * r };
-          if (open(q.x, q.z) && ok(q)) {
+          if (!open(q.x, q.z)) continue;
+          near ??= q;
+          if (ok(q)) {
             play.note(`enter:move@${q.x.toFixed(2)},${q.z.toFixed(2)}`);
             return q;
           }
         }
-      play.note(`enter:none@${p.x.toFixed(2)},${p.z.toFixed(2)}/${froms.length}`);
-      return null;
+      if (near) play.note(`enter:move-open@${near.x.toFixed(2)},${near.z.toFixed(2)}`);
+      else play.note(`enter:none@${p.x.toFixed(2)},${p.z.toFixed(2)}/${froms.length}`);
+      return near;
     } finally {
       this.open = saved;
       this.applyOpen();
@@ -2653,7 +2658,6 @@ export class RoomScene {
     const memo = this.rectMemo.get(key);
     if (memo) return memo;
     const rects = [...this.blockers(0.34, n?.slot.id ?? '')];
-    this.rectMemo.set(key, rects);
     const furn = rects.length;
     // 助手进屋站的地方（滚球时也当挡板：stepRoll 的 spot）和木柱子，挑方向时也算上（测试员皮球第 11 轮：算出能滚 2.6，走 0.2 就弹回来）
     const s = n?.slot;
@@ -2693,7 +2697,10 @@ export class RoomScene {
           if (g > 0 && g < G2) fills.push({ x0: lo.x1 - 0.01, x1: hi.x0 + 0.01, z0: oz0, z1: oz1 });
         }
       }
-    return [...rects, ...fills];
+    // 缓存带上贴墙 / 窄缝的填块（测试员 1862843：原来在加填块前就存了，同一帧第二次起拿到的都不带填块，缝口找不到、球能滚进缝）
+    const all = [...rects, ...fills];
+    this.rectMemo.set(key, all);
+    return all;
   }
   /** 球在家具和墙的窄缝里：挪到缝口外面（进屋时，存档里已经在缝里的） */
   private outOfGap(n: Node, p: { x: number; z: number }) {

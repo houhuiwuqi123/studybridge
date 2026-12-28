@@ -609,7 +609,9 @@ export class PetActor {
     return this.pet.feet().every((f) => f.down);
   }
   /** 不走了（玩皮球被点助手收掉：测试员皮球第 3 轮，菜单弹了还在往站位走） */
-  stopWalk() {
+  /** hard：当帧停住，不再顺着余速滑（被球撞上缩一下、溜达中接球：测试员 1862843 溜达中被撞滑了 0.247，设计总监“身子不平移”） */
+  stopWalk(hard = false) {
+    if (hard) this.v = 0;
     if (!this.route.length) return;
     this.route = [];
     this.onArrive = null;

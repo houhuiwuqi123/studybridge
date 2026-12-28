@@ -20,7 +20,7 @@ export type BallHost = {
     gagFaced: boolean;
     /** 两只脚都着地（不在迈小步） */
     feetDown(): boolean;
-    stopWalk(): void;
+    stopWalk(hard?: boolean): void;
     /** 被球撞上缩一下（整只往后让 + 压扁 + 挤眼 + 耳朵抖，共 0.36 s） */
     flinch(): void;
     readonly settled: boolean;
@@ -142,6 +142,7 @@ export class BallPlay {
     | 'catchBrake'
     | 'caught'
     | 'flinch'
+    | 'bumpStep'
     | 'backoff'
     | 'kickBack' = '';
   /** 两只脚一起着地了多久（站稳 ≥ 0.10 s 才预备：设计总监皮球第 1 轮） */
@@ -185,6 +186,8 @@ export class BallPlay {
   private backSaid = -1e9;
   /** 接住 / 缩一下以后要踢回去的那一脚：出脚碰到球那一帧才踢（球先不动） */
   private backKick: { dx: number; dz: number; v: number } | null = null;
+  /** 缩一下后往球迈的那一小步走到了 */
+  private stepDone = false;
   /** 玩完的时间（场景时钟）：10 s 内孩子踢球还能接着传 */
   private doneAt = -1e9;
   private clock = 0;
@@ -384,8 +387,9 @@ export class BallPlay {
   bumpWalk(idle: BallOpts | null = null) {
     if (!this.state) this.childKick(idle, true);
     if (!this.state || !this.pass) return false;
-    this.host.pet?.stopWalk();
+    this.host.pet?.stopWalk(true);
     this.kicks = 0;
+    this.stepDone = false;
     this.begin('flinch');
     this.host.pet?.flinch();
     this.note('bumpwalk');
@@ -396,6 +400,17 @@ export class BallPlay {
    * 缩一下以后原地传回的方向：传球方向里空地够（≥ 1.2）、在脚这一侧往外（离“助手→球”±75° 以内，脚够得着）、停的地方看得见；
    * 按 kickDirs 的传球排序取第一个。远近和平时传回一样（distFor）
    */
+  /** 缩一下后原地传回：挑得到方向就出脚（算一次传球），挑不到返回 false */
+  private quickBack(ball: P, w: P) {
+    const o = this.quickPass(ball, w);
+    if (!o) return false;
+    this.backKick = o;
+    this.kicks++;
+    this.countPass();
+    this.begin('kickBack', 'ball-kick');
+    this.note(`bumpback>${o.dx.toFixed(2)},${o.dz.toFixed(2)}`);
+    return true;
+  }
   private quickPass(ball: P, w: P) {
     const ax = ball.x - w.x;
     const az = ball.z - w.z;
@@ -653,26 +668,41 @@ export class BallPlay {
         pet.setGagFace(this.yawTo(ball));
         // 缩完（0.36 s）先站稳 0.1 s 再动（设计总监 STYLE 15.3：缩完直接溜过去像在冰上滑）
         if (this.t < 0.46) return;
-        // 球就在脚边（≤ 0.95）：原地低头小踢传回，不走整套 go → face → ready（测试员 5d9f66a：撞上到踢回 2.5～10.7 s，线 ≤ 1.2）
+        // 弹开的球还在滚：刹住（0.1 s），按停下的地方算（测试员 1862843：等它自己停，0.46～0.7 s 里滚出了 0.95）
+        if (this.host.rolling()) this.host.brake(0.1);
         const w = pet.where();
-        if (Math.hypot(ball.x - w.x, ball.z - w.z) <= 0.95) {
-          if (this.host.rolling() && this.t < 0.7) return;
-          const o = this.quickPass(ball, w);
-          if (o) {
-            this.backKick = o;
-            this.kicks++;
-            this.countPass();
-            this.begin('kickBack', 'ball-kick');
-            this.note(`bumpback>${o.dx.toFixed(2)},${o.dz.toFixed(2)}`);
-            return;
+        const stop = this.host.ballStop() ?? ball;
+        const d = Math.hypot(stop.x - w.x, stop.z - w.z);
+        // 球就在脚边（≤ 0.95）：原地低头小踢传回，不走整套 go → face → ready（测试员 5d9f66a：撞上到踢回 2.5～10.7 s，线 ≤ 1.2）
+        if (d <= 0.95 && this.quickBack(stop, w)) return;
+        // 远一点（≤ 1.6）：往球迈一小步（站到离球 0.8）再原地传回
+        if (d <= 1.6) {
+          const k = (d - 0.8) / d;
+          const to = { x: w.x + (stop.x - w.x) * k, z: w.z + (stop.z - w.z) * k };
+          if (this.host.standOk(to)) {
+            this.stepDone = false;
+            this.begin('bumpStep');
+            if (pet.roomWalk([to], () => (this.stepDone = true))) return;
           }
         }
+        return this.plan();
+      }
+      case 'bumpStep': {
+        pet.setGagFace(this.yawTo(ball));
+        if (this.t > 1.2) return this.plan();
+        if (!this.stepDone || this.host.rolling()) return;
+        if (this.quickBack(ball, pet.where())) return;
         return this.plan();
       }
       case 'kickBack': {
         // 接住踢回去 / 缩一下后原地传回 / 自己把卡住的球踢出来：低头小踢一下 0.3 s，再看球滚（产品 12-28）
         pet.setGagFace(this.yawTo(ball));
         const k = this.backKick;
+        // 球还在滚就先刹住再踢（petKick 遇到滚着的球直接不踢：测试员 1862843 B5 出了脚球没动，却记了一次传球）
+        if (k && this.host.rolling()) {
+          this.host.brake(0.08);
+          return;
+        }
         if (k) {
           // 脚伸到球边，碰到（或 0.12 s 到了、脚着地了）那一帧才踢：球先走、脚后到看着像没碰着（测试员 5d9f66a 碰球缝 0.14～0.35）；
           // 刚停步的等脚落稳（最多 0.35 s），不然支撑脚跟着身子滑（溜达中 0.103 H）
