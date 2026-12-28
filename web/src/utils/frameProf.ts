@@ -5,7 +5,7 @@
  */
 const FRAMES = 2048;
 /** 套在别的分项里面量的（petSettle 在 checkSettle 里，modelTop / modelSides 在 onFrame 或 petSettle 里）：一帧合计不再加一遍 */
-const NESTED = new Set(['petSettle', 'modelTop', 'modelSides', 'knockUpd', 'ballUpd', 'napUpd', 'path', 'kickDirs', 'ballStart', 'petKick']);
+const NESTED = new Set(['petSettle', 'modelTop', 'modelSides', 'knockUpd', 'ballUpd', 'napUpd', 'path', 'kickDirs', 'ballStart', 'petKick', 'kReach', 'kGap', 'kSfx']);
 /** 不算 JS 的：画图、等 GPU */
 const NOT_JS = new Set(['render', 'gpuSync']);
 const SLOTS = 24;

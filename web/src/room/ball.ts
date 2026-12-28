@@ -1,3 +1,4 @@
+import { prof } from '@/utils/frameProf';
 /**
  * 自己玩皮球（新主线第 2 块 ②，试玩开关后面）。
  *   玩法：产品 art-work/product/helper-play-1226.md 第三节；分镜：设计总监 art-work/review/helper-look-1226.md 3.2。
@@ -369,8 +370,12 @@ export class BallPlay {
       return;
     }
     this.downT = pet.feetDown() ? this.downT + dt : 0;
+    // 测试看的（开发服务器 prof.on）：踢球那帧 ballUpd 大头在哪（测试员 8f68a52：第一脚 57.6 ms，petKick 只 0～0.2）
+    const PD = import.meta.env.DEV && prof.on;
     const touch = (lead: number) => {
+      const m0 = PD ? performance.now() : 0;
       const g = this.host.footGap();
+      if (PD) prof.lap('kGap', m0);
       if (g === null) return false;
       const step = Number.isFinite(this.prevGap) ? Math.max(0, this.prevGap - g) : 0;
       this.prevGap = g;
@@ -428,7 +433,11 @@ export class BallPlay {
         return;
       case 'kick':
         // 没碰到前多伸 0.08 当余量；碰到以后脚只追到球面（球滚走了也不伸进去：测试员皮球第 15 轮，慢球下一帧伸进 0.03～0.05）
-        pet.setKickReach(this.host.kickReach(this.dir.dx, this.dir.dz, 0, this.kicked ? 99 : Infinity));
+        {
+          const m0 = PD ? performance.now() : 0;
+          pet.setKickReach(this.host.kickReach(this.dir.dx, this.dir.dz, 0, this.kicked ? 99 : Infinity));
+          if (PD) prof.lap('kReach', m0);
+        }
         // 脚碰到球（或下一帧就会碰进去）那一帧起滚，球先挪到正好贴着脚；0.12 还没碰到也踢（测试员皮球第 12、14 轮）
         if (this.t <= dt + 1e-6) this.prevGap = Infinity;
         if (!this.kicked && (this.t >= 0.12 || (this.t > 0.03 && touch(0.015)))) {
@@ -955,7 +964,9 @@ export class BallPlay {
     // 起滚那一帧球挪到正好贴着脚：伸进去就往前挪、还差一点就往回挪（测试员皮球第 15 轮：快的几脚起滚帧还差 0.06～0.075）
     const g = this.host.footGap();
     this.host.kick(this.dir.dx, this.dir.dz, this.kickV, g !== null ? Math.max(-0.1, -g) : 0);
+    const m0 = import.meta.env.DEV && prof.on ? performance.now() : 0;
     this.opts?.sfx('thump');
+    if (m0) prof.lap('kSfx', m0);
     // 拨出来不算传球：看它停了再挑方向传回去
     if (this.nudge) {
       this.nudge = false;

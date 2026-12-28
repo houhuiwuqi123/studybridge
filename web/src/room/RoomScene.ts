@@ -2613,9 +2613,17 @@ export class RoomScene {
   private seenMemo = new Map<string, boolean>();
   /** 挡得住球的家具（地上、不是平铺、不是皮球本身，看得见的网格）和看得见的名字牌，各带屏幕上的框 */
   private seenList: { objs: THREE.Object3D[]; x0: number; x1: number; y0: number; y1: number }[] = [];
+  private seenFrame = -1;
   private seenPrep() {
+    // 同一点的结果只留这一帧（球、助手会动）；家具的屏幕框按镜头 / 开门 / 画布大小 / 布置（layoutChanged 清 seenKey）缓存，
+    // 不按帧重建（测试员 8f68a52：键里带帧号，每帧第一次 ballSeen 重建 3～4.3 ms）
+    if (this.seenFrame !== this.frameNo) {
+      this.seenFrame = this.frameNo;
+      this.seenMemo.clear();
+    }
     const cam = this.camera;
-    const k = `${this.frameNo}|${this.open}|${this.yaw}|${cam.zoom}|${cam.position.x},${cam.position.y},${cam.position.z}`;
+    const el = this.renderer.domElement;
+    const k = `${this.open}|${this.yaw}|${cam.zoom}|${cam.position.x},${cam.position.y},${cam.position.z}|${el.clientWidth}x${el.clientHeight}`;
     if (k === this.seenKey) return;
     this.seenKey = k;
     this.seenMemo.clear();
