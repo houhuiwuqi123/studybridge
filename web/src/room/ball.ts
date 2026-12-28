@@ -567,7 +567,8 @@ export class BallPlay {
         for (const dist of [c.dist, c.dist * 0.8, H * 1.0]) {
           if (dist > c.dist + 1e-6) continue;
           const why: string[] = [];
-          const r = this.trapRoute({ x: ball.x + c.d.dx * dist, z: ball.z + c.d.dz * dist }, c.to, why);
+          // 往前查留 0.3 余量、真走放宽 0.3：停点估差几厘米也追得到（测试员方案 C 第 5 轮：FS1 往前查 2.97 过、真走 2.99 超 3.0，站着看）
+          const r = this.trapRoute({ x: ball.x + c.d.dx * dist, z: ball.z + c.d.dz * dist }, c.to, why, ROUTE_MAX - 0.3);
           this.diag.push(`${c.d.dx.toFixed(2)},${c.d.dz.toFixed(2)}@${dist.toFixed(2)}:${r ? 'ok' : why.join('/')}`);
           if (!r) continue;
           ok.push({ ...c, dist });
@@ -739,7 +740,7 @@ export class BallPlay {
    * 追过去停球的路：站到球远离镜头那一边，或者左右两边（不挡在球和镜头之间：测试员皮球第 3 轮）；
    * 直着走或绕球，路程 ≤ 3.0（约 2.5 s）、绕路 ≤ 直线 1.6 倍。from / 球位不给就按现在
    */
-  private trapRoute(ball: P, from?: P, why?: string[]): P[] | null {
+  private trapRoute(ball: P, from?: P, why?: string[], max = ROUTE_MAX): P[] | null {
     const p = from ?? this.host.pet!.where();
     const back = this.host.height() * 0.3;
     const c = this.host.camDir();
@@ -751,7 +752,7 @@ export class BallPlay {
     for (const s of sides) {
       const to = { x: ball.x + s.x * back, z: ball.z + s.z * back };
       const straight = Math.hypot(to.x - p.x, to.z - p.z);
-      if (straight > ROUTE_MAX) {
+      if (straight > max) {
         why?.push('far');
         continue;
       }
@@ -771,7 +772,7 @@ export class BallPlay {
         len += Math.hypot(q.x - a0.x, q.z - a0.z);
         a0 = q;
       }
-      if (len <= ROUTE_MAX && (route.length === 1 || len <= straight * 1.6)) return route;
+      if (len <= max && (route.length === 1 || len <= straight * 1.6)) return route;
       why?.push('len' + len.toFixed(1));
     }
     return null;
@@ -785,7 +786,7 @@ export class BallPlay {
     const back = this.host.height() * 0.3;
     // 追过去停球（项目经理 12-27 方案 C：一脚 + 追 + 停球）；追不到就原地转过去说
     if (!here && d > back + 0.15) {
-      const route = this.trapRoute(ball);
+      const route = this.trapRoute(ball, undefined, undefined, ROUTE_MAX + 0.3);
       if (route) {
         this.begin('trapGo');
         this.goV = this.host.rollSpeed();
