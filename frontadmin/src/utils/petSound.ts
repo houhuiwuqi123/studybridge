@@ -45,12 +45,17 @@ export function warmPetSound() {
   const go = () => {
     const ac = audio();
     if (!ac) return;
-    const osc = ac.createOscillator();
+    // 四种波形各一个（只先建 sine 时，踢球声 thump 的 triangle 第一次用还 1.3～4.2 ms：测试员帧耗时第 5 轮，架构师 12-29）
     const g = ac.createGain();
     g.gain.value = 0;
-    osc.connect(g).connect(ac.destination);
-    osc.start();
-    osc.stop(ac.currentTime + 0.01);
+    g.connect(ac.destination);
+    for (const type of ['sine', 'triangle', 'square', 'sawtooth'] as const) {
+      const osc = ac.createOscillator();
+      osc.type = type;
+      osc.connect(g);
+      osc.start();
+      osc.stop(ac.currentTime + 0.01);
+    }
   };
   const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
   if (ric) ric(go, { timeout: 3000 });

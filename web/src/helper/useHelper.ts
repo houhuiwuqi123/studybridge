@@ -11,7 +11,7 @@ import { FOODS, OUTFITS, TOYS, feedPet, flushPets, gamePet, levelOf, loadPet, pa
 import { CATCH_LINES, DIZZY_LINES, FACTS, FLING_LINES, FOLLOW_END_LINES, FOLLOW_LINES, LOCKED_LINES, OUTFIT_LINES, OUTFIT_OFF_LINES, POKE_BELLY_LINES, POKE_FOOT_LINES, POKE_HEAD_LINES, POKE_MUCH_LINES, RIDDLE_RIGHT_LINES, RIDDLE_WRONG_LINES, RPS, RPS_DRAW_LINES, RPS_LOSE_LINES, RPS_WIN_LINES, makeRiddle, rpsResult, type RpsKey } from '@/utils/petFun';
 import type { RoomScene, PetEvent } from '@/room/RoomScene';
 import type { KnockLine, Rect as KnockRect } from '@/room/knock';
-import type { BallLine } from '@/room/ball';
+import type { BallLine, BallOpts } from '@/room/ball';
 import type { NapLine } from '@/room/nap';
 import { playOn } from '@/room/trial';
 
@@ -516,10 +516,17 @@ export function useHelper(getScene: () => RoomScene | null) {
   };
   /** 试着敲一次屏幕：门槛不过、找不到站的地方就不演（force：测试用，只看助手和界面忙不忙） */
   const knock = (force = false) => {
-    if (knockWhy(force)) return false;
+    // 测试看的（开发服务器 prof.on）：敲屏幕开始那一下哪步贵（测试员帧耗时第 5 轮）
+    const PD = import.meta.env.DEV && prof.on;
+    let m0 = PD ? performance.now() : 0;
+    const why = knockWhy(force);
+    if (PD) m0 = prof.lap('qWhy', m0);
+    if (why) return false;
     const sc = getScene();
     if (!sc) return false;
-    const ok = sc.knock(knockAvoid(), {
+    const avoid = knockAvoid();
+    if (PD) m0 = prof.lap('qAvoid', m0);
+    const ok = sc.knock(avoid, {
       say: (l) => say(KNOCK_LINES[l], l === 'gentle' ? 3200 : 2200),
       sfx: (n) => sfx(n),
       first: !knockLog().met,
@@ -527,6 +534,7 @@ export function useHelper(getScene: () => RoomScene | null) {
         if (how === 'self' || how === 'crack' || how === 'pet') saveKnock({ ...knockLog(), met: true });
       },
     });
+    if (PD) m0 = prof.lap('qScene', m0);
     if (!ok) return false;
     lastBig = Date.now();
     const k = knockLog();
@@ -535,6 +543,7 @@ export function useHelper(getScene: () => RoomScene | null) {
     k.n++;
     k.last = Date.now();
     saveKnock(k);
+    if (PD) prof.lap('qSave', m0);
     return true;
   };
   // 菜单、聊天打开：正在演的敲屏幕、玩皮球收掉
@@ -684,6 +693,7 @@ export function useHelper(getScene: () => RoomScene | null) {
     stuck: '球卡住啦，再踢一下～',
     back: '接到啦，还给你～',
     mine: '我来～',
+    ouch: '哎呀，踢到我啦～',
   };
   /** 试着自己玩一次皮球 */
   let stuckSaid = 0;
@@ -697,14 +707,30 @@ export function useHelper(getScene: () => RoomScene | null) {
       }
       return false;
     }
-    const ok = getScene()!.playBall({
-      say: (l) => say(BALL_LINES[l], 2400),
-      sfx: (n) => sfx(n),
-      done: () => undefined,
-      // 从“发现”那一下起才扣次数、算间隔（离球远先溜达过去，途中被打断不算）
-      began: () => countBall(),
-    });
-    return ok;
+    return getScene()!.playBall(ballOpts());
+  };
+  const ballOpts = (): BallOpts => ({
+    say: (l) => say(BALL_LINES[l], 2400),
+    sfx: (n) => sfx(n),
+    done: () => undefined,
+    // 从“发现”那一下起才扣次数、算间隔（离球远先溜达过去，途中被打断不算）
+    began: () => countBall(),
+  });
+  /**
+   * 孩子把球正冲着没在玩球的助手点（产品 12-29 定 A）：闲着就接住踢回、顺势开始传球（不看间隔、次数门槛：孩子邀它就陪）；
+   * 在演别的不能打断：睡懒觉的当被点了一下（照睡懒觉的反应），别的缩一下说“哎呀，踢到我啦～”，不开始传球
+   */
+  const ballAtPet = (busy: boolean): BallOpts | null => {
+    markActive();
+    if (!busy) return ballOpts();
+    const sc = getScene();
+    if (sc?.napping) {
+      sc.napTap();
+      return null;
+    }
+    sfx('squeak');
+    say(BALL_LINES.ouch, 1800);
+    return null;
   };
   const countBall = () => {
     lastBig = Date.now();
@@ -944,6 +970,7 @@ export function useHelper(getScene: () => RoomScene | null) {
     knockWhy,
     knockTest,
     playBall,
+    ballAtPet,
     ballWhy,
     ballTest,
     napOnOpen,

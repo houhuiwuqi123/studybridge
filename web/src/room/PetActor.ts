@@ -525,6 +525,10 @@ export class PetActor {
   setGag(key: string) {
     this.gag = key;
   }
+  /** 正顺着路线走（还没站好） */
+  get walking() {
+    return this.route.length > 0;
+  }
   /** 演的时候站着要朝哪（玩皮球：朝球、朝要踢的方向）；null = 照常转向镜头 */
   private gagFace: number | null = null;
   /** 演的那一段要它朝的方向已经转到了（差 < 3°） */

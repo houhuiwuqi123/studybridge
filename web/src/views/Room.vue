@@ -672,6 +672,7 @@ onMounted(async () => {
                 changed();
             },
             onPet: h.onPet,
+            onBallAtPet: h.ballAtPet,
             onTapOther: () => {
                 h.menu.value = false;
                 picker.value = null;

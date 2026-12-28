@@ -104,6 +104,11 @@ export interface SceneEvents {
   onPet?: (e: PetEvent) => void;
   /** 平时点到助手以外的地方（界面用来收起助手的菜单） */
   onTapOther?: () => void;
+  /**
+   * 孩子把球正冲着没在玩球的助手点（夹角 < 35°，球在它脚边）：busy = 助手在演别的不能打断。
+   * 能接就给一份玩球的回调（接住踢回、顺势传球），不能接（睡懒觉、敲屏幕……）在里面让它缩一下说一句、返回 null（产品 12-29）
+   */
+  onBallAtPet?: (busy: boolean) => BallOpts | null;
   /** 进屋 / 出门了 */
   onInside?: (inside: boolean) => void;
   /** 每画一帧（界面跟着更新气泡位置） */
@@ -195,7 +200,8 @@ const freeAlong = (from: { x: number; z: number }, ux: number, uz: number, rects
   return first === 0 ? 0 : D[first - 1];
 };
 /** 开发服务器上头 200 次新老两种都算一遍比对，不一样打 T:free-diff（架构师：等价替换要兜底） */
-let freeChecks = 0;
+// 连续两轮云端 0 条，默认不比（比对本身在离球近开始那帧多花 1～2 ms：架构师 12-29），URL 带 ?freediff=1 才比
+let freeChecks = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('freediff') ? 0 : 200;
 const freeAlongChecked = (from: { x: number; z: number }, ux: number, uz: number, rects: readonly FreeRect[], m: number, step: number, max: number) => {
   const f = freeAlong(from, ux, uz, rects, m, step, max);
   if (import.meta.env.DEV && freeChecks < 200) {
@@ -249,6 +255,8 @@ export class RoomScene {
     bumped: boolean;
     byPet?: boolean;
     skipPet?: boolean;
+    /** 撞过一次走着的助手了（一次滚只算一次） */
+    walkHit?: boolean;
     fresh?: boolean;
     /** 测试看的：孩子点出去的头 3 帧，每小步走了哪支（C 接住清零 / E 陷着出来 / F 空 / X 只弹 x / Z 只弹 z / B 两个都反） */
     probe?: { f: number; s: string };
@@ -1229,8 +1237,16 @@ export class RoomScene {
     // 测试看的（测试员 kickOut 第 2 轮探针）：点球前后助手离球多远、起点在不在它 0.7 的身体圈里、球在什么状态
     this.ballPlay?.note(`tap:pre d${pd.toFixed(2)}${atFeet ? '/inPet' : ''}/skip${atFeet ? 1 : 0}${back ? '/back' : ''} ${this.ballPlay.probe()}`);
     // 助手在玩、或刚玩完 10 s 内：孩子踢了就是传球（正冲着它点的当它接住踢回来）
-    if (back) this.ballPlay?.kickBack();
-    else this.ballPlay?.childKick();
+    if (back) {
+      // 没在玩：闲着就接住踢回、开始传球；在演别的（睡懒觉、敲屏幕、被拎着……）只缩一下说一句，球照样反着滚走（产品 12-29 定 A）
+      const bp = this.ballPlayer();
+      const pet = this.pet;
+      // 走着的不算忙（溜达中被点到：停下来接，产品 12-29“闲着或走着”）
+      const busy = !pet || pet.held || pet.flying || pet.following || this.napping || !!this.knockShow?.active;
+      const idle = bp.active ? null : this.ev.onBallAtPet?.(busy) ?? null;
+      if (idle) pet?.stopWalk();
+      bp.kickBack(idle);
+    } else this.ballPlay?.childKick();
     this.ballPlay?.note(`tap:post ${this.ballPlay.probe()}`);
   }
   /**
@@ -1270,11 +1286,13 @@ export class RoomScene {
       }
       return tag('in', best ? { ...best, k: 0.7, inside: true } : { x: ux, z: uz, k: 0 });
     }
-    if (ray(ux, uz) >= 0.3) return tag(inGap ? 'gapfree' : 'free', null);
+    // 往前空地够滚 0.8 才算空地（原来 0.3：离家具 0.3～0.4 往里点判成空地，撞回来被助手接住；缝口点了只挪 0.18。产品 PRODUCT 188 行“至少滚 0.8”，测试员 e63333b）
+    const NEAR = 0.8;
+    if (ray(ux, uz) >= NEAR) return tag(inGap ? 'gapfree' : 'free', null);
     let rx = ux;
     let rz = uz;
-    if (Math.abs(ux) > 0.05 && ray(Math.sign(ux), 0) < 0.3) rx = -ux * 0.7;
-    if (Math.abs(uz) > 0.05 && ray(0, Math.sign(uz)) < 0.3) rz = -uz * 0.7;
+    if (Math.abs(ux) > 0.05 && ray(Math.sign(ux), 0) < NEAR) rx = -ux * 0.7;
+    if (Math.abs(uz) > 0.05 && ray(0, Math.sign(uz)) < NEAR) rz = -uz * 0.7;
     // 斜着顶在角上（两条轴单看都空）：整个反过来
     if (rx === ux && rz === uz) {
       rx = -ux * 0.7;
@@ -1367,6 +1385,29 @@ export class RoomScene {
       if (!r.bumped && !this.ballPlay?.active && hitsPet(nx, nz) && !hitsPet(r.x, r.z) && Math.hypot(r.vx, r.vz) > 1) {
         r.bumped = true;
         this.ev.onPet?.({ type: 'poke', part: 'foot' });
+      }
+      // 孩子踢的球撞上正在走、还没站好的助手：不停死，往它外侧弹回 0.3 倍速（滚 0.2～0.5 停），撞上时 < 1 就停在脚边；
+      // 助手缩一下再去停球传回（产品 PRODUCT 189 行）。闲着溜达的被撞上也一样陪着玩（12-29 定 A），在演别的照老样子弹开“哎哟”
+      if (!r.byPet && pet && !r.walkHit && hitsPet(nx, nz) && !hitsPet(r.x, r.z) && this.pet!.walking) {
+        r.walkHit = true;
+        const bp = this.ballPlayer();
+        const p0 = this.pet!;
+        const busy = p0.held || p0.flying || p0.following || this.napping || !!this.knockShow?.active;
+        const idle = bp.active ? null : this.ev.onBallAtPet?.(busy) ?? null;
+        if (bp.bumpWalk(idle)) {
+          const ex = r.x - pet.x;
+          const ez = r.z - pet.z;
+          const el = Math.hypot(ex, ez) || 1;
+          const sp = Math.hypot(r.vx, r.vz);
+          const vo = sp < 1 ? 0 : Math.min(0.8, Math.max(0.32, sp * 0.3));
+          r.vx = (ex / el) * vo;
+          r.vz = (ez / el) * vo;
+          r.bumped = true;
+          // 从它身体圈边上往外滚：离开 0.9 以前不再算撞（不然下一小步又判撞、来回弹）
+          r.skipPet = true;
+          if (r.probe) r.probe.s += 'W';
+          break;
+        }
       }
       if (catching && hitsPet(nx, nz)) {
         r.vx = r.vz = 0;
@@ -2029,7 +2070,11 @@ export class RoomScene {
     if (d.moved) return;
     const hit = d.hit;
     const at = { x: e.clientX, y: e.clientY };
-    if (!hit || hit.pick.kind !== 'pet') this.ev.onTapOther?.();
+    {
+      const m0 = import.meta.env.DEV && prof.on ? performance.now() : 0;
+      if (!hit || hit.pick.kind !== 'pet') this.ev.onTapOther?.();
+      if (m0) prof.lap('tOther', m0);
+    }
     if (!hit) return;
     if (hit.enter) return this.setInside(true);
     if (hit.exit) return this.setInside(false);
@@ -2039,8 +2084,12 @@ export class RoomScene {
       // 有功能的进功能；开了锁：摆设弹出款式；锁着：皮球踢一脚，别的摆设晃一晃
       if (n?.slot.feature) this.ev.onPick?.(n.slot);
       else if (n && this.editable) this.ev.onStyleTap?.(hit.pick, at);
-      else if (n && n.style === 'ball' && this.inside) this.kick(n, hit.point);
-      else if (n && this.inside && n.slot.place !== 'flat') this.wobble(n);
+      else if (n && n.style === 'ball' && this.inside) {
+        // 测试看的（开发服务器 prof.on）：孩子直接点球走这条（tapBallAt 只在气泡盖住球时走；测试员帧耗时第 5 轮：tKick 一次没记到）
+        const m0 = import.meta.env.DEV && prof.on ? performance.now() : 0;
+        this.kick(n, hit.point);
+        if (m0) prof.lap('tKick', m0);
+      } else if (n && this.inside && n.slot.place !== 'flat') this.wobble(n);
     } else if ((hit.pick.kind === 'wall' || hit.pick.kind === 'floor' || hit.pick.kind === 'house') && this.inside && this.editable) {
       // 屋里点墙 / 地板 / 房子边上：换墙纸、地板、外观
       this.ev.onStyleTap?.(hit.pick, at);
@@ -2185,10 +2234,15 @@ export class RoomScene {
     if (!pet || pet.busy || pet.inside || (pet.roomBound && !pet.inRoom) || this.moving) return false;
     // 进门、出门的动画还没走完不演
     if ((pet.inRoom && this.open < 0.95) || this.open !== this.openTarget) return false;
+    // 测试看的（开发服务器 prof.on）：每页第一次敲屏幕开始那一下 9～12 ms，哪步贵（测试员帧耗时第 5 轮，架构师：先量不改）
+    const PD = import.meta.env.DEV && prof.on;
+    let m0 = PD ? performance.now() : 0;
     const to = this.knockSpot(avoid);
+    if (PD) m0 = prof.lap('qSpot', m0);
     if (!to) return false;
     // 换了形象 pet 会换：按现在的取
     const self = this;
+    const fresh = !this.knockShow;
     this.knockShow ??= new KnockShow({
       get pet() {
         return self.pet;
@@ -2198,7 +2252,10 @@ export class RoomScene {
       night: () => this.dyn.night,
       stage: () => this.host,
     });
-    return this.knockShow.start((arrive) => (pet.inRoom ? pet.roomWalk([to], arrive) : pet.yardWalk(to, arrive)), opts);
+    if (PD && fresh) m0 = prof.lap('qNew', m0);
+    const ok = this.knockShow.start((arrive) => (pet.inRoom ? pet.roomWalk([to], arrive) : pet.yardWalk(to, arrive)), opts);
+    if (PD) prof.lap('qWalk', m0);
+    return ok;
   }
   /** 收掉正在演的敲屏幕（菜单打开、聊天、拖家具……）：裂纹 0.6 s 内淡掉 */
   stopKnock() {

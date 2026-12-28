@@ -135,19 +135,25 @@ export class KnockShow {
     // 测试看的（开发服务器 prof.on）：演的时候哪一步贵（测试员帧耗时第 3 轮：knockUpd 8.2 / 6.0 固定落在两步上）
     const PD = import.meta.env.DEV && prof.on;
     let m0 = PD ? performance.now() : 0;
+    const a0 = m0;
     if (key === 'knock-tap') {
       for (const at of TAPS) if (crossed(at)) this.tap();
+      if (PD) prof.lap('kTap', a0);
     } else if (key === 'knock-hit') {
       if (crossed(HIT)) this.hit();
+      if (PD) prof.lap('kHit', a0);
     } else if (key === 'knock-oops') {
       if (crossed(0.05)) this.opts?.say('oops');
+      if (PD) prof.lap('kSay', a0);
     } else if (key === 'knock-wipe') {
       if (crossed(0.02)) this.puff();
       // 每擦一圈抹掉一块（150 ms 淡掉），三圈后一点不剩；最后冒 3 颗闪光
       for (let i = 0; i < 3; i++) if (crossed(0.3 + 0.35 * (i + 1) - 0.05)) this.wipe(i);
       if (crossed(1.35)) this.sparks(3);
+      if (PD) prof.lap('kWipe', a0);
     } else if (key === 'knock-yay') {
       if (crossed(0.05)) this.opts?.say('fixed');
+      if (PD) prof.lap('kSay', a0);
     }
     if (PD) m0 = prof.lap('kAct', m0);
     this.tickCrack();

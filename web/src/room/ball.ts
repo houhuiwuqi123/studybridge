@@ -9,7 +9,7 @@ import { prof } from '@/utils/frameProf';
  * 传球：助手在玩、或玩完 10 s 内孩子踢球 → “传给我！”，追到球往镜头这边踢回去；第 3 次、第 5 次各说一句，最多 5 次
  */
 
-export type BallLine = 'tired' | 'pass' | 'pass3' | 'pass5' | 'stuck' | 'back' | 'mine';
+export type BallLine = 'tired' | 'pass' | 'pass3' | 'pass5' | 'stuck' | 'back' | 'mine' | 'ouch';
 type P = { x: number; z: number };
 export type BallHost = {
   pet: {
@@ -137,6 +137,7 @@ export class BallPlay {
     | 'catchUp'
     | 'catchBrake'
     | 'caught'
+    | 'flinch'
     | 'backoff'
     | 'kickBack' = '';
   /** 两只脚一起着地了多久（站稳 ≥ 0.10 s 才预备：设计总监皮球第 1 轮） */
@@ -318,18 +319,26 @@ export class BallPlay {
     return `${this.state || '-'}${this.pass ? '/pass' : ''}${this.catching ? '/catch' : ''}/done${(this.clock - this.doneAt).toFixed(1)}`;
   }
 
-  /** 孩子踢了球（RoomScene.kick 调）：在玩或刚玩完 10 s 内 → 传球 */
-  childKick() {
+  /**
+   * 孩子踢了球（RoomScene.kick 调）：在玩或刚玩完 10 s 内 → 传球。
+   * idle：没在玩、也不在刚玩完的 10 s 里时，用这份开始传球（孩子把球正冲着闲着的助手点：产品 12-29 定 A）；quiet：不说“传给我！”
+   */
+  childKick(idle: BallOpts | null = null, quiet = false) {
     // 溜达过去的路上孩子点了球：当普通溜达，不玩（产品 12-26）
     if (this.state === 'approach' || this.state === 'pause') return this.end('other');
     if (!this.state) {
-      if (this.clock - this.doneAt > 10 || !this.lastOpts || !this.host.pet?.inRoom) return;
-      this.opts = this.lastOpts;
+      const recent = this.clock - this.doneAt <= 10 && this.lastOpts;
+      const o = recent ? this.lastOpts : idle;
+      if (!o || !this.host.pet?.inRoom) return;
+      this.opts = o;
+      this.lastOpts = o;
       this.passes = 0;
       this.total = 0;
       window.addEventListener('pointerdown', this.onDown, true);
+      // 闲着时被邀来传球：从这一下起算玩了一次（扣次数、算间隔）
+      if (!recent) o.began();
     }
-    if (!this.pass || this.passes === 0) this.opts?.say('pass');
+    if (!quiet && (!this.pass || this.passes === 0)) this.opts?.say('pass');
     this.pass = true;
     this.kicks = 0;
     this.nudged = false;
@@ -342,11 +351,13 @@ export class BallPlay {
 
   /**
    * 孩子把助手脚边的球正冲着它点（RoomScene.kick 已经把球反过来、留 0.6 速度）：当它接住踢回来——低头小踢一下 0.3 s，算一次传球，
-   * “接到啦，还给你～”20 s 内最多一次（产品 12-28）。不在传球的时候（玩完超过 10 s）就只是球从它脚上弹回来
+   * “接到啦，还给你～”20 s 内最多一次（产品 12-28）。
+   * 没在玩（玩完超过 10 s）时：给了 idle 就照样接住踢回、顺势开始传球，passes 从 1 算（产品 12-29 定 A）；没给（助手在演别的）就只是球从它脚上弹回来。
+   * 返回这一下有没有当接住
    */
-  kickBack() {
-    this.childKick();
-    if (this.state !== 'watch' || !this.pass) return;
+  kickBack(idle: BallOpts | null = null) {
+    this.childKick(idle, true);
+    if (this.state !== 'watch' || !this.pass) return false;
     this.kicks++;
     this.begin('kickBack', 'ball-kick');
     const said = this.countPass();
@@ -355,6 +366,22 @@ export class BallPlay {
       this.opts?.say('back');
     }
     this.note('kickback');
+    return true;
+  }
+
+  /**
+   * 孩子踢的球撞上正在走、还没站好接球的助手（RoomScene.stepRoll 调，球已经弹开或停在脚边）：当帧停步、缩一下 0.3 s，
+   * 再去把球停住传回，传回那一脚照常算一次传球（产品 PRODUCT 189 行）。没在玩时给了 idle 就顺势开始传球（产品 12-29 定 A）。
+   * 返回这一下有没有接（没接就照老样子当撞墙弹回）
+   */
+  bumpWalk(idle: BallOpts | null = null) {
+    if (!this.state) this.childKick(idle, true);
+    if (!this.state || !this.pass) return false;
+    this.host.pet?.stopWalk();
+    this.kicks = 0;
+    this.begin('flinch', 'knock-oops');
+    this.note('bumpwalk');
+    return true;
   }
 
   /** 中途收掉（菜单、聊天、拎起来、离开屋里）：助手停下，球照物理滚完 */
@@ -585,9 +612,10 @@ export class BallPlay {
           this.note(`selfout:none@${ball.x.toFixed(2)},${ball.z.toFixed(2)}`);
         }
         if (this.t >= 0.8) {
-          // “球卡住啦，再踢一下～”只在助手离球 > 0.9、孩子点过以后球没动（< 0.1）时说，30 s 内最多一次；说了记 diag（产品 12-28：说明还有卡住的情况）
+          // “球卡住啦，再踢一下～”：孩子点过以后球还在助手够不着的地方（进 stuck 就是够不着）、助手离球 > 0.9 就说，30 s 内最多一次；说了记 diag
+          // （原来还要“球没动 < 0.1”，太严：缝口的球点了挪 0.18、传球第一脚滚进墙角，助手不来也不说话。看板第 28 次，测试员 e63333b / 8f68a52）
           const moved = this.tapAt ? Math.hypot(ball.x - this.tapAt.x, ball.z - this.tapAt.z) : Infinity;
-          if (d > 0.9 && moved < 0.1 && this.clock - this.stuckSaid > 30) {
+          if (d > 0.9 && this.tapAt && this.clock - this.stuckSaid > 30) {
             this.stuckSaid = this.clock;
             this.opts?.say('stuck');
             this.note(`stuckline@${ball.x.toFixed(2)},${ball.z.toFixed(2)}`);
@@ -596,6 +624,11 @@ export class BallPlay {
         }
         return;
       }
+      case 'flinch':
+        // 走着被孩子踢的球撞上：缩一下 0.3 s（不说话、不出气泡），转身去把脚边的球停住再传回（产品 PRODUCT 189 行）
+        pet.setGagFace(this.yawTo(ball));
+        if (this.t < 0.3) return;
+        return this.plan();
       case 'kickBack':
         // 接住踢回去 / 自己把卡住的球踢出来：低头小踢一下 0.3 s，再看球滚（产品 12-28）
         pet.setGagFace(this.yawTo(ball));

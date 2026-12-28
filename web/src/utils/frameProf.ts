@@ -5,11 +5,11 @@
  */
 const FRAMES = 2048;
 /** 套在别的分项里面量的（petSettle 在 checkSettle 里，modelTop / modelSides 在 onFrame 或 petSettle 里）：一帧合计不再加一遍 */
-const NESTED = new Set(['petSettle', 'modelTop', 'modelSides', 'knockUpd', 'ballUpd', 'napUpd', 'path', 'kickDirs', 'ballStart', 'petKick', 'kReach', 'kGap', 'kSfx', 'sfx', 'bPick', 'bNear', 'bAlong', 'bWalk', 'kAct', 'kCrack', 'kNext', 'kSeen', 'kMarch', 'tHit', 'tOther', 'tKick', 'seenPrep', 'rects']);
+const NESTED = new Set(['petSettle', 'modelTop', 'modelSides', 'knockUpd', 'ballUpd', 'napUpd', 'path', 'kickDirs', 'ballStart', 'petKick', 'kReach', 'kGap', 'kSfx', 'sfx', 'bPick', 'bNear', 'bAlong', 'bWalk', 'kAct', 'kCrack', 'kNext', 'kSeen', 'kMarch', 'tHit', 'tOther', 'tKick', 'seenPrep', 'rects', 'qWhy', 'qAvoid', 'qScene', 'qSave', 'qSpot', 'qNew', 'qWalk', 'kTap', 'kHit', 'kSay', 'kWipe']);
 /** 不算 JS 的：画图、等 GPU */
 const NOT_JS = new Set(['render', 'gpuSync']);
 // 24 个快满了（超了的分项会被悄悄丢掉）：默认打开前帧耗时第 3 轮加到 48
-const SLOTS = 48;
+const SLOTS = 96;
 
 class FrameProf {
   on = false;
