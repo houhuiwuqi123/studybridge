@@ -381,7 +381,7 @@ func batchVoices(ctx context.Context, key string, s *BatchState, logf func(strin
 				return nil
 			}
 			tried[r.Id] = true
-			if !tts.CosyReady(ctx) {
+			if !cosyUp(ctx) {
 				return errors.New("故事课声音合成服务（CosyVoice）没开着：./local.sh start 以后再点一次")
 			}
 			name := r.UnitTitle
@@ -429,6 +429,24 @@ func accountProblem(reason string) bool {
 	r := strings.ToLower(reason)
 	for _, k := range []string{"http 401", "http 402", "http 403", "http 429", "insufficient", "credit", "balance", "quota", "余额", "api key"} {
 		if strings.Contains(r, k) {
+			return true
+		}
+	}
+	return false
+}
+
+// cosyUp 合成服务在不在：机器忙时 /health 2 秒内可能答不上来（12-26 语文二上因此整本放弃了 16 课），
+// 隔 31 秒（CosyReady 缓存 30 秒）再问，最多问 4 次，都不在才算没开着
+func cosyUp(ctx context.Context) bool {
+	for i := 0; i < 4; i++ {
+		if i > 0 {
+			select {
+			case <-ctx.Done():
+				return false
+			case <-time.After(31 * time.Second):
+			}
+		}
+		if tts.CosyReady(ctx) {
 			return true
 		}
 	}
