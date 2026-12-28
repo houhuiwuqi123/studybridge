@@ -192,7 +192,12 @@ export class BallPlay {
 
   start(opts: BallOpts) {
     const pet = this.host.pet;
-    if (this.state || !this.host.ball() || !pet?.inRoom) return false;
+    if (this.state || !this.host.ball() || !pet?.inRoom) {
+      // 测试看的：开始不了记为什么（测试员 kickOut 第 2 轮：playBall ok:false、why 空；连着一样的只记一次）
+      const why = `nostart:${this.state ? 'busy-' + this.state : !this.host.ball() ? 'noball' : 'pet'}`;
+      if (this.diag[this.diag.length - 1] !== why) this.note(why);
+      return false;
+    }
     // 离球远（走到球后面 > 4 s）：先像平常溜达一样走到球附近的靠近点，停 1 s 再“发现”（产品 12-26 离球远怎么办）；
     // 找不到靠近点就这次不玩：返回 false，不扣次数、不算间隔
     this.nearDir = null;
@@ -288,7 +293,11 @@ export class BallPlay {
   }
   /** 测试看的：diag 记一笔 */
   note(s: string) {
-    this.diag = [...this.diag.slice(-20), s];
+    this.diag = [...this.diag.slice(-40), s];
+  }
+  /** 测试看的：现在在哪个状态、传不传球、等不等接球、玩完几秒（孩子点球前后记一笔） */
+  probe() {
+    return `${this.state || '-'}${this.pass ? '/pass' : ''}${this.catching ? '/catch' : ''}/done${(this.clock - this.doneAt).toFixed(1)}`;
   }
 
   /** 孩子踢了球（RoomScene.kick 调）：在玩或刚玩完 10 s 内 → 传球 */

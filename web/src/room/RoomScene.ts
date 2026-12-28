@@ -148,6 +148,8 @@ export class RoomScene {
     byPet?: boolean;
     skipPet?: boolean;
     fresh?: boolean;
+    /** 测试看的：孩子点出去的头 3 帧，每小步走了哪支（C 接住清零 / E 陷着出来 / F 空 / X 只弹 x / Z 只弹 z / B 两个都反） */
+    probe?: { f: number; s: string };
     /** 接球：从 v0 起 T 秒匀减速到 0 */
     brake?: { vx: number; vz: number; T: number; t: number };
   } | null = null;
@@ -1057,9 +1059,14 @@ export class RoomScene {
       n.obj.userData.pivot = pivot;
     }
     this.wobbles = this.wobbles.filter((w) => w.n !== n);
-    this.roll = { n, x: p.x, z: p.z, y: 0, vx: ux * v, vz: uz * v, vy, bumped: false, escape };
+    this.roll = { n, x: p.x, z: p.z, y: 0, vx: ux * v, vz: uz * v, vy, bumped: false, escape, probe: { f: 0, s: '' } };
+    // 测试看的（测试员 kickOut 第 2 轮探针）：点球前后助手离球多远、起点在不在它 0.7 的身体圈里、球在什么状态
+    const pw = this.pet?.inRoom ? this.pet.where() : null;
+    const pd = pw ? Math.hypot(p.x - pw.x, p.z - pw.z) : -1;
+    this.ballPlay?.note(`tap:pre d${pd.toFixed(2)}${pd >= 0 && pd < 0.7 ? '/inPet' : ''}/skip0 ${this.ballPlay.probe()}`);
     // 助手在玩、或刚玩完 10 s 内：孩子踢了就是传球
     this.ballPlay?.childKick();
+    this.ballPlay?.note(`tap:post ${this.ballPlay.probe()}`);
   }
   /**
    * 孩子点球的方向 0.3 以内就撞（或球已经陷在挡板里）：给弹开的方向和留几成速度（产品 12-28）。
@@ -1105,7 +1112,7 @@ export class RoomScene {
       }
       return tag('in', best ? { ...best, k: 0.7, inside: true } : { x: ux, z: uz, k: 0 });
     }
-    if (ray(ux, uz) >= 0.3) return inGap ? tag('gapfree', null) : null;
+    if (ray(ux, uz) >= 0.3) return tag(inGap ? 'gapfree' : 'free', null);
     let rx = ux;
     let rz = uz;
     if (Math.abs(ux) > 0.05 && ray(Math.sign(ux), 0) < 0.3) rx = -ux * 0.7;
@@ -1194,6 +1201,7 @@ export class RoomScene {
         else if (!hitsPet(nx, nz) && Math.abs(nx) <= mx && Math.abs(nz) <= mz) {
           r.x = nx;
           r.z = nz;
+          if (r.probe) r.probe.s += 'E';
           continue;
         }
       }
@@ -1204,15 +1212,18 @@ export class RoomScene {
       }
       if (catching && hitsPet(nx, nz)) {
         r.vx = r.vz = 0;
+        if (r.probe) r.probe.s += 'C';
         break;
       }
-      if (free(nx, nz)) {
+      const br = free(nx, nz) ? 'F' : free(r.x, nz) ? 'X' : free(nx, r.z) ? 'Z' : 'B';
+      if (r.probe) r.probe.s += br;
+      if (br === 'F') {
         r.x = nx;
         r.z = nz;
-      } else if (free(r.x, nz)) {
+      } else if (br === 'X') {
         r.vx = -r.vx * 0.7;
         r.z = nz;
-      } else if (free(nx, r.z)) {
+      } else if (br === 'Z') {
         r.vz = -r.vz * 0.7;
         r.x = nx;
       } else {
@@ -1231,6 +1242,11 @@ export class RoomScene {
     const k = Math.max(0, 1 - (r.y > 0 ? 0.3 : 1.6) * dt);
     r.vx *= k;
     r.vz *= k;
+    if (r.probe) {
+      this.ballPlay?.note(`roll:${r.probe.f} ${r.probe.s} v${r.vx.toFixed(2)},${r.vz.toFixed(2)}${catching ? '/catch' : ''}${r.escape ? '/esc' : ''}`);
+      r.probe.s = '';
+      if (++r.probe.f >= 3) r.probe = undefined;
+    }
     const speed = Math.hypot(r.vx, r.vz);
     n.obj.position.set(r.x, r.y, r.z);
     const pivot = n.obj.userData.pivot as THREE.Object3D | undefined;
