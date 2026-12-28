@@ -1,42 +1,41 @@
 
-  [32m[1mVITE[22m v8.4.1[39m  [2mready in [0m[1m512[22m[2m[0m ms[22m
+  [32m[1mVITE[22m v8.4.1[39m  [2mready in [0m[1m429[22m[2m[0m ms[22m
 
   [32m➜[39m  [1mLocal[22m:   [36mhttp://localhost:[1m5190[22m/[39m
-  [32m➜[39m  [1mNetwork[22m: [36mhttp://10.1.0.14:[1m5190[22m/[39m  [2meth0[22m
-[2m8:10:26 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [optimizer] bundling dependencies...
-[2m8:10:34 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+  [32m➜[39m  [1mNetwork[22m: [36mhttp://10.1.0.153:[1m5190[22m/[39m  [2meth0[22m
+[2m12:06:31 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
 Error: connect ECONNREFUSED 127.0.0.1:8005
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
-[2m8:12:33 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+[2m12:08:31 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
 Error: connect ECONNREFUSED 127.0.0.1:8005
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
-[2m8:14:12 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+[2m12:10:13 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
 Error: connect ECONNREFUSED 127.0.0.1:8005
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
-[2m8:16:40 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+[2m12:12:38 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
 Error: connect ECONNREFUSED 127.0.0.1:8005
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
-[2m8:19:02 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+[2m12:15:03 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
 Error: connect ECONNREFUSED 127.0.0.1:8005
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
-[2m8:21:44 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+[2m12:17:47 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
 Error: connect ECONNREFUSED 127.0.0.1:8005
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
-[2m8:24:23 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+[2m12:20:24 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
 Error: connect ECONNREFUSED 127.0.0.1:8005
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
-[2m8:25:54 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+[2m12:22:05 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
 Error: connect ECONNREFUSED 127.0.0.1:8005
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
-[2m8:27:20 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+[2m12:23:32 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
 Error: connect ECONNREFUSED 127.0.0.1:8005
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
-[2m8:29:26 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+[2m12:25:37 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
 Error: connect ECONNREFUSED 127.0.0.1:8005
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
-[2m8:31:26 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+[2m12:27:48 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
 Error: connect ECONNREFUSED 127.0.0.1:8005
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
-[2m8:33:54 PM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+[2m12:30:08 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
 Error: connect ECONNREFUSED 127.0.0.1:8005
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
