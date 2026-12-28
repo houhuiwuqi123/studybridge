@@ -133,7 +133,8 @@ export class BallPlay {
     | 'stuck'
     | 'catchUp'
     | 'catchBrake'
-    | 'caught' = '';
+    | 'caught'
+    | 'backoff' = '';
   /** 两只脚一起着地了多久（站稳 ≥ 0.10 s 才预备：设计总监皮球第 1 轮） */
   private downT = 0;
   /** 上一帧脚离球多远：按这一帧走了多少估下一帧，下一帧就会碰进去的话这一帧就算碰到（测试员皮球第 14 轮：一帧走 0.1，判到时已伸进 0.06～0.09） */
@@ -165,6 +166,8 @@ export class BallPlay {
   private aimBall: P | null = null;
   private replanned = false;
   private nudged = false;
+  /** 这次孩子踢过来以后退开过一步（离球太近、哪个站位都走不过去时先退开再找：测试员方案 C 第 11 轮） */
+  private backed = false;
   /** 玩完的时间（场景时钟）：10 s 内孩子踢球还能接着传 */
   private doneAt = -1e9;
   private clock = 0;
@@ -303,6 +306,7 @@ export class BallPlay {
     this.pass = true;
     this.kicks = 0;
     this.nudged = false;
+    this.backed = false;
     this.nudge = false;
     this.begin('watch', 'ball-watch');
   }
@@ -337,6 +341,7 @@ export class BallPlay {
     };
     switch (this.state) {
       case 'approach':
+      case 'backoff':
         return;
       case 'pause':
         // 到了靠近点先站 1 s 左右；这时离站位太远（球被挪了）就当普通溜达收掉
@@ -698,6 +703,9 @@ export class BallPlay {
         this.nudge = !!spots;
         if (!spots && this.pullPlan()) return;
       }
+      // 球停在助手脚边（撞上正在走的助手停住，离 < 0.8）：起点就在球的避让圈里、哪条路都不通，先往后退一步再找（每次孩子踢过来一次）
+      // （测试员方案 C 第 11 轮：离球 0.43 判够不着、说卡住，走开一点站位就过了，空地连传白丢一脚）
+      if (!spots && !this.backed && this.backOff()) return;
       if (!spots) {
         pet.setGagFace(this.yawTo(this.host.ball()!));
         // 测试看的：够不着（传、拨、拉都没有站得到的地方），记一笔（项目经理 12-28 第 26 节）
@@ -720,6 +728,30 @@ export class BallPlay {
     // 哪里都踢不了：一脚都没踢过就不演了（不说“踢累啦”，测试 G1：没动一步就说歇一歇）；踢过就就地歇
     if (this.kicks === 0 && !this.pass) return this.end('other');
     this.trapPlan(true);
+  }
+
+  /** 离球太近时往远离球的方向退到离球 1.1（正后方，偏 ±0.6、±1.2 也试），站得下才退；退到了再 plan */
+  private backOff() {
+    const pet = this.host.pet!;
+    const b = this.host.ballStop() ?? this.host.ball()!;
+    const p = pet.where();
+    const d = Math.hypot(p.x - b.x, p.z - b.z);
+    this.backed = true;
+    if (d >= 0.8) return false;
+    const a0 = d > 1e-3 ? Math.atan2(p.x - b.x, p.z - b.z) : Math.atan2(-this.host.camDir().x, -this.host.camDir().z);
+    for (const da of [0, 0.6, -0.6, 1.2, -1.2]) {
+      const u = { x: Math.sin(a0 + da), z: Math.cos(a0 + da) };
+      const B = { x: b.x + u.x * 1.1, z: b.z + u.z * 1.1 };
+      const M = { x: (B.x + p.x) / 2, z: (B.z + p.z) / 2 };
+      if (!this.host.standOk(B) || !this.host.standOk(M)) continue;
+      this.begin('backoff');
+      pet.setGagFace(null);
+      if (pet.roomWalk([B], () => this.state === 'backoff' && this.plan())) {
+        this.note(`backoff@${B.x.toFixed(2)},${B.z.toFixed(2)}`);
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
