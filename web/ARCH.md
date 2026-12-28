@@ -480,3 +480,15 @@
   - **线**（照 12-28）：开始玩球那一下（含 ballWhy）、notice → go、stuck 三种帧，pet ≤ 4 ms，单次决定的 path ≤ 2 ms，一次决定的射线 ≤ 32 次。
   - **次要的**：只出一次的事件帧放宽到 ≤ 8 ms（半帧）。敲屏幕 5.9 ms、睡醒 7.8 ms 都在线内，记数不改。助手踢球那一帧 6.5～11.7 ms，射线计数是 0，超了：下轮在 petKick / 踢的那段里加细分项再量（猜测是第一次建支点 Group、改场景图或 GC；开关关着站着本来也有 5～9 ms 的噪声底，要多跑几次才分得开）。
   - **学到的**：“看不看得见”这类问题，射线的花费跟场景里参与求交的网格数成正比，跟问的次数相乘。要先把列表缩到只剩可能挡住的东西，再谈缓存和分帧。
+- 2026-12-28（开始玩球帧耗时第 3 轮，e94c5da / 01bdc5e 不通过；读代码定下一步，没量）：射线已经降下来了（ballSeen 单次 ≤ 0.6 ms），剩下的大头读代码能对上三处，加上音效一处：
+  - **音效（原因已量清，这轮就改）**：petSound 的 AudioContext 在书屋立好后空闲时（requestIdleCallback，没有就 setTimeout 1 s）建好。建出来是 suspended，不出声，手势里照旧 `resume()`。要保证 wake 里遇到 suspended 也会 resume；整个应用只建一个（Chrome 同时开的 AudioContext 有上限），不按页面建、不 close。线：第一次出声那一帧的 sfx 分项 ≤ 1 ms（第二次起本来就 0.2 ms）。
+  - **离球远开始（读代码，猜测可信度高）**：`ballNearOk` 每次调用都现算 `this.stopScene()`（getBoundingClientRect、所有名字牌和家具投到屏幕），`nearPoint` 里最多调 16 个方向 × 15 个点 = 240 次。改法：stopScene 按帧缓存（键：帧号 + 镜头版本），blockers(0.6, id) 同样按帧缓存。
+  - **kickDirs 本身（stuck 那帧 14 次 7.2 ms，射线只有 30 次）**：大头是 `ray()` 按 0.1 一步往前走、每一步都 `rects.some`，16 方向 × 60 步 × 40 多个框。改法：写一个 `freeAlong(from, dx, dz, rects, max)`，用射线和轴对齐框的 slab 求交直接算出第一次碰到的距离，再按 0.1 往下取整（和老结果一致）。起点就在框里返回 0；框边是 ±Infinity 的照样能算，dx 或 dz 为 0 时按区间判断。kickDirs、rollFree、kickOut 共用。开发服务器头 200 次新老两种都算一遍比对，不一样就打 `T:free-diff`。
+  - **stuck**：先做上面一条；再把“卡没卡住”的判断结果按球的位置（量化到 0.01）+ 布置版本缓存，球不动就不重算。
+  - **探针**（和上面几条同一轮加）：fire 的 sfx 分项；start 里 pick / nearPoint / alongRoute / roomWalk 分项；`count('stopScene')`；kickDirs 拆成 kSeen 和 kMarch；knock show 那两步分项；path 记单次最大，不只记每帧合计。
+  - **判法改（云端噪声底 10～15 ms，单帧总数判不了）**：
+    1. 计数是硬线，不受噪声影响：一次决定射线 ≤ 32 次、kickDirs ≤ 4 次、stopScene ≤ 2 次。
+    2. 我们自己代码的分项加起来（同一个状态切换，比如开始玩球或 stuck），每种切换跑 ≥ 5 遍，取**中位数** ≤ 4 ms；只出一次的事件 ≤ 8 ms。
+    3. 一帧总数只看 > 16 ms 的长帧：同一事件 5 遍里出现 ≥ 3 遍才算数。
+    4. 最后以 iPad 真机看一眼为准。
+  - **轮次**：音效和 stopScene 缓存的原因已经量到或读代码对上，slab 求交是等价替换、有比对，我建议这三样和探针算同一轮。算不算项目经理说的“第 3 轮”由项目经理定。

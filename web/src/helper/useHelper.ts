@@ -1,8 +1,9 @@
+import { prof } from '@/utils/frameProf';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useTutorStore } from '@/store/tutor';
 import { useKidStore } from '@/store/kid';
 import { todayTasks } from '@/api/study';
-import { petSound, type PetSound } from '@/utils/petSound';
+import { petSound, warmPetSound, type PetSound } from '@/utils/petSound';
 import { canSpeak, speak, stopSpeak } from '@/utils/speech';
 import { helperClip } from './helperVoice';
 import { DRAG_LINES, FEED_LINES, FULL_LINES, HUNGRY_LINES, LAND_LINES, MOODS, NO_SNACK_LINES, PAT_LINES, PLAY_LINES, SLEEP_PLAY_LINES, TIRED_LINES, lineOf, moodOf, nextGap, pickAction, type Action } from '@/utils/assistant';
@@ -28,9 +29,14 @@ export function useHelper(getScene: () => RoomScene | null) {
   const actor = () => getScene()?.pet ?? null;
 
   // ---------------------------------------------------------------- 声音
+  // 书屋立好后空闲时先建好音频（第一次出声不再卡一下：架构师 / 项目经理 12-29）
+  warmPetSound();
   const sfx = (name: PetSound) => {
     if (tutor.muted || !tutor.config.sfx_enabled) return;
+    // 测试看的（开发服务器 prof.on）：每次出声多久（测试员帧耗时第 3 轮：每页第一次出声 11～155 ms）
+    const m0 = import.meta.env.DEV && prof.on ? performance.now() : 0;
     petSound(name, tutor.config.sfx_volume, tutor.config.avatar);
+    if (m0) prof.lap('sfx', m0);
   };
   const voice = (text: string) => {
     const c = tutor.config;

@@ -212,10 +212,16 @@ export class BallPlay {
     // 找不到靠近点就这次不玩：返回 false，不扣次数、不算间隔
     this.nearDir = null;
     this.kicks = 0;
+    // 测试看的（开发服务器 prof.on）：开始那一下各步多久（测试员帧耗时第 3 轮：离球远开始 ballStart 本身 4～13 ms）
+    const PD = import.meta.env.DEV && prof.on;
+    let m0 = PD ? performance.now() : 0;
     const near = !!this.pick(WALK_MAX);
+    if (PD) m0 = prof.lap('bPick', m0);
     const P = near ? null : this.nearPoint();
+    if (PD) m0 = prof.lap('bNear', m0);
     // 靠近点找不到（球在家具后面，直着走不过去）：顺着去站位的那条路走一段（测试员方案 C 第 7 轮：够得着却不玩、也不说为什么）
     const R = near ? null : P ? [P] : this.alongRoute();
+    if (PD) m0 = prof.lap('bAlong', m0);
     if (!near && !R) {
       const b = this.host.ball()!;
       this.note(`nostart@${b.x.toFixed(2)},${b.z.toFixed(2)}`);
@@ -231,7 +237,9 @@ export class BallPlay {
     this.playT0 = -1;
     if (R) {
       this.begin('approach');
-      if (!pet.roomWalk(R, () => this.state === 'approach' && this.begin('pause'))) {
+      const w = pet.roomWalk(R, () => this.state === 'approach' && this.begin('pause'));
+      if (PD) prof.lap('bWalk', m0);
+      if (!w) {
         this.state = '';
         this.opts = null;
         return false;

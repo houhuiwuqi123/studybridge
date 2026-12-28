@@ -871,6 +871,7 @@ export class RoomScene {
    * （架构师 候选 3 可以等 b：原来 96 个候选点 × 20 件家具都重投一遍、每次都重读 getBoundingClientRect）
    */
   private stopScene() {
+    if (import.meta.env.DEV && prof.on) prof.count('stopScene');
     const cam = this.camera;
     const r = this.renderer.domElement.getBoundingClientRect();
     const ppu = r.height / ((cam.top - cam.bottom) / cam.zoom);
@@ -2230,6 +2231,7 @@ export class RoomScene {
         if (!(import.meta.env.DEV && prof.on)) return this.ballRoute(to, from, ballAt);
         const m = performance.now();
         const r = this.ballRoute(to, from, ballAt);
+        prof.val('path1', performance.now() - m);
         prof.lap('path', m);
         this.pc.route++;
         return r;
@@ -2539,6 +2541,8 @@ export class RoomScene {
     const m = HALF - 0.4;
     const cam = { x: Math.sin(this.yaw), z: Math.cos(this.yaw) };
     const out: { dx: number; dz: number; free: number; s: number }[] = [];
+    // 测试看的（开发服务器 prof.on）：挑方向的钱花在往前走着查框（kMarch）还是看得见（kSeen）（架构师 12-29 探针）
+    const PD = import.meta.env.DEV && prof.on;
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2 + (Math.random() - 0.5) * 0.2;
       const dx = Math.cos(a);
@@ -2550,6 +2554,7 @@ export class RoomScene {
       if (mode === 'pass' ? toCam < 0.2 : mode === 'self' ? toCam > 0.5 || toCam < -0.3 : toCam < -0.3) continue;
       // 0.1 一步量（0.2 一步会跨过家具的角：测试员皮球第 12 轮，一出脚擦到角只滚了 1.72）
       const ray = (ux: number, uz: number) => {
+        const m0 = PD ? performance.now() : 0;
         let f = 0;
         for (let d = 0.1; d <= 6; d += 0.1) {
           const x = from.x + ux * d;
@@ -2557,6 +2562,7 @@ export class RoomScene {
           if (Math.abs(x) > m || Math.abs(z) > m || rects.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1)) break;
           f = d;
         }
+        if (PD) prof.lap('kMarch', m0);
         return f;
       };
       let free = ray(dx, dz);
@@ -2568,7 +2574,10 @@ export class RoomScene {
       const H = this.pet ? this.pet.height * this.pet.group.scale.x : 1.9;
       // 和真踢的远近一样（ball.ts distFor）：传回 free − 0.4，自己玩 free − 1.2（测试员皮球第 10 轮：按 free − 1.2 查，真踢到 free − 0.4 停在床后面）
       const end = Math.max(0.8, Math.min(free - (mode === 'self' ? 1.2 : 0.4), mode === 'pass' ? H * 1.4 : mode === 'any' ? H : H * 2));
-      if (look && (!this.ballSeen(from.x + dx * end, from.z + dz * end) || !this.ballSeen(from.x + dx * end * 0.6, from.z + dz * end * 0.6))) continue;
+      const s0 = PD ? performance.now() : 0;
+      const seen = !look || (this.ballSeen(from.x + dx * end, from.z + dz * end) && this.ballSeen(from.x + dx * end * 0.6, from.z + dz * end * 0.6));
+      if (PD) prof.lap('kSeen', s0);
+      if (!seen) continue;
       // 空出来够滚 1.5 H 的优先（第二脚往墙角只空 1.0、撞墙弹回，只滚了 0.26 H）
       const roomy = free >= H * 1.5 + 1.2 ? 3 : 0;
       const s = pass ? toCam * 2 + Math.min(free, 3) * 0.3 : roomy + Math.min(free, 4) - Math.abs(toCam) * 0.5 + Math.random() * 0.4;

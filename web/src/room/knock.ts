@@ -1,3 +1,4 @@
+import { prof } from '@/utils/frameProf';
 import * as THREE from 'three';
 
 /**
@@ -131,6 +132,9 @@ export class KnockShow {
     this.stepT += dt;
     const [key, dur] = STEPS[this.step];
     const crossed = (at: number) => before < at && this.stepT >= at;
+    // 测试看的（开发服务器 prof.on）：演的时候哪一步贵（测试员帧耗时第 3 轮：knockUpd 8.2 / 6.0 固定落在两步上）
+    const PD = import.meta.env.DEV && prof.on;
+    let m0 = PD ? performance.now() : 0;
     if (key === 'knock-tap') {
       for (const at of TAPS) if (crossed(at)) this.tap();
     } else if (key === 'knock-hit') {
@@ -145,8 +149,11 @@ export class KnockShow {
     } else if (key === 'knock-yay') {
       if (crossed(0.05)) this.opts?.say('fixed');
     }
+    if (PD) m0 = prof.lap('kAct', m0);
     this.tickCrack();
+    if (PD) m0 = prof.lap('kCrack', m0);
     if (this.stepT >= dur) this.next();
+    if (PD) prof.lap('kNext', m0);
   }
 
   dispose() {

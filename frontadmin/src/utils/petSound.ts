@@ -33,6 +33,19 @@ if (typeof document !== 'undefined') {
   EVENTS.forEach((e) => document.addEventListener(e, wake, true));
 }
 
+/**
+ * 先把 AudioContext 建好（建出来是 suspended，不出声；孩子第一下点屏幕照旧 resume）：第一次出声不用再现建
+ * （测试员帧耗时第 3 轮：每页第一次出声 11～155 ms 落在踢球那帧，助手踢第一脚卡一下；项目经理 / 架构师 12-29）。
+ * 页面立好以后空闲时调一次
+ */
+export function warmPetSound() {
+  if (ctx || typeof window === 'undefined') return;
+  const go = () => void audio();
+  const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  if (ric) ric(go, { timeout: 3000 });
+  else setTimeout(go, 1500);
+}
+
 interface Note {
   /** 开始时间（秒，相对现在） */
   at: number;
