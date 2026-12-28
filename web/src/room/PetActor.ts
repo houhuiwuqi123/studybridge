@@ -531,29 +531,45 @@ export class PetActor {
   get walking() {
     return this.route.length > 0;
   }
-  /** 缩一下还剩几秒（0 = 没在缩） */
-  private flinchT = 0;
-  private flinchDur = 0.3;
+  /** 缩一下从开始过了几秒（-1 = 没在缩） */
+  private flinchT = -1;
+  /** 缩一下一共多久：进 0.08、停 0.08、回 0.2 */
+  static readonly FLINCH = 0.36;
   /**
-   * 被球撞上缩一下：整只往后让 3°、压扁到 0.97，眨一下眼，共 dur 秒；不跳、手不动、不出汗滴
-   * （设计总监 12-29 STYLE 15.3：不借 knock-oops，那是“闯祸了”的捂嘴挠头；也不做新的全局姿势，用整只的变换叠）
+   * 被球撞上缩一下（设计总监 12-29 STYLE 15.3 第 2 版：3° / 0.97 在小助手上只挪 1～2 px 看不出来）：
+   * 整只往后让 6°（头再晚 60 ms 多 3°，在 plush 里）、压扁到 0.94，回的时候弹到 1.02 再回 1；挤眼闭紧 0.2 s、耳朵抖一下。
+   * 身子不平移（平移会带着脚滑）、不跳、手不动、不出汗滴；不借 knock-oops，也不做新的全局姿势
    */
-  flinch(dur = 0.3) {
-    this.flinchDur = dur;
-    this.flinchT = dur;
-    this.pet.blink();
+  flinch() {
+    this.flinchT = 0;
+    this.pet.flinchFace();
   }
   private stepFlinch(dt: number) {
-    if (this.flinchT <= 0) return;
-    this.flinchT = Math.max(0, this.flinchT - dt);
-    // 0 → 1 → 0 的一个包：先缩再回
-    const k = Math.sin(Math.PI * (1 - this.flinchT / this.flinchDur));
-    this.body.rotation.x = -k * ((3 * Math.PI) / 180);
-    this.body.scale.set(1 + 0.015 * k, 1 - 0.03 * k, 1 + 0.015 * k);
-    if (this.flinchT === 0) {
+    if (this.flinchT < 0) return;
+    this.flinchT += dt;
+    const t = this.flinchT;
+    const ease = (x: number) => x * x * (3 - 2 * x);
+    let lean: number;
+    let sy: number;
+    if (t < 0.08) {
+      lean = ease(t / 0.08);
+      sy = 1 - 0.06 * lean;
+    } else if (t < 0.16) {
+      lean = 1;
+      sy = 0.94;
+    } else if (t < PetActor.FLINCH) {
+      const u = (t - 0.16) / 0.2;
+      lean = 1 - ease(u);
+      sy = u < 0.6 ? 0.94 + 0.08 * ease(u / 0.6) : 1.02 - 0.02 * ease((u - 0.6) / 0.4);
+    } else {
+      this.flinchT = -1;
       this.body.rotation.x = 0;
       this.body.scale.set(1, 1, 1);
+      return;
     }
+    this.body.rotation.x = -lean * ((6 * Math.PI) / 180);
+    const sx = 1 + (1 - sy) / 2;
+    this.body.scale.set(sx, sy, sx);
   }
   /** 演的时候站着要朝哪（玩皮球：朝球、朝要踢的方向）；null = 照常转向镜头 */
   private gagFace: number | null = null;

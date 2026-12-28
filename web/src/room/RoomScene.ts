@@ -1219,6 +1219,21 @@ export class RoomScene {
       v *= out.k;
       if (out.k === 0) vy = 4.5;
     }
+    // 正冲着脚边的助手点：它接得住就当接住——球先不动，等它出脚碰到球再踢回去（测试员 5d9f66a：球在孩子点的那一帧就反着滚走，
+    // 出脚 0.3 s 后才到，碰球缝 0.14～0.35）。闲着 / 溜达中的接住后开始传球；在演别的（睡懒觉、敲屏幕开演、被拎着……）只出声说一句，球照样反着滚走（产品 12-29 定 A）
+    if (back && v > 0.3) {
+      const bp = this.ballPlayer();
+      const pet = this.pet;
+      // 走着的不算忙；敲屏幕还在走去前面、没开演：当走着的助手（收掉敲屏幕，陪着玩；设计总监 12-29）
+      const busy = !pet || pet.held || pet.flying || pet.following || this.napping || (!!this.knockShow?.active && !this.knockShow.walking);
+      const idle = bp.active ? null : this.ev.onBallAtPet?.(busy) ?? null;
+      if (idle && this.knockShow?.walking) this.knockShow.stop('other');
+      if (idle) pet?.stopWalk();
+      if (bp.kickBack(idle, { dx: ux, dz: uz, v })) {
+        bp.note(`tap:pre d${pd.toFixed(2)}${atFeet ? '/inPet' : ''}/back/held ${bp.probe()}`);
+        return;
+      }
+    }
     // 球的子物体挪到球心上的一个支点里，转的时候绕球心转
     // 插画卡片（皮球是 ART.ball）不进支点、不转：平面卡片一转就侧过去看不见了（测试员皮球第 2 轮），只平移
     if (!n.art && !n.obj.userData.pivot) {
@@ -1236,19 +1251,8 @@ export class RoomScene {
     this.roll = { n, x: p.x, z: p.z, y: 0, vx: ux * v, vz: uz * v, vy, bumped: false, escape, skipPet: atFeet, probe: { f: 0, s: '' } };
     // 测试看的（测试员 kickOut 第 2 轮探针）：点球前后助手离球多远、起点在不在它 0.7 的身体圈里、球在什么状态
     this.ballPlay?.note(`tap:pre d${pd.toFixed(2)}${atFeet ? '/inPet' : ''}/skip${atFeet ? 1 : 0}${back ? '/back' : ''} ${this.ballPlay.probe()}`);
-    // 助手在玩、或刚玩完 10 s 内：孩子踢了就是传球（正冲着它点的当它接住踢回来）
-    if (back) {
-      // 没在玩：闲着就接住踢回、开始传球；在演别的（睡懒觉、敲屏幕、被拎着……）只缩一下说一句，球照样反着滚走（产品 12-29 定 A）
-      const bp = this.ballPlayer();
-      const pet = this.pet;
-      // 走着的不算忙（溜达中被点到：停下来接，产品 12-29“闲着或走着”）
-      // 敲屏幕还在走去前面、没开演：当走着的助手（收掉敲屏幕，陪着玩；设计总监 12-29）
-      const busy = !pet || pet.held || pet.flying || pet.following || this.napping || (!!this.knockShow?.active && !this.knockShow.walking);
-      const idle = bp.active ? null : this.ev.onBallAtPet?.(busy) ?? null;
-      if (idle && this.knockShow?.walking) this.knockShow.stop('other');
-      if (idle) pet?.stopWalk();
-      bp.kickBack(idle);
-    } else this.ballPlay?.childKick();
+    // 助手在玩、或刚玩完 10 s 内：孩子踢了就是传球（正冲着它点、它接住的上面已经交出去了）
+    if (!back) this.ballPlay?.childKick();
     this.ballPlay?.note(`tap:post ${this.ballPlay.probe()}`);
   }
   /**
@@ -1275,7 +1279,12 @@ export class RoomScene {
     // 被它接住，只挪了 0.11 / 0.41）。孩子往前点、前面空地够的照常滚过去（传球就是朝它踢）
     const pw = this.pet?.inRoom ? this.pet.where() : null;
     const pd = pw ? Math.hypot(pw.x - p.x, pw.z - p.z) : Infinity;
-    const toPet = (x: number, z: number) => !!pw && pd < 2 && pd > 1e-3 && (x * (pw.x - p.x) + z * (pw.z - p.z)) / pd > 0.5;
+    // 按这条线离它身子圆心够不够远判（≥ 0.75），不按角度：离得越近要偏得越开（测试员 5d9f66a：slot 第 2 下差 75° 还擦到 0.7 的圈，只滚 0.73）
+    const toPet = (x: number, z: number) => {
+      if (!pw || pd >= 2.5) return false;
+      const t = x * (pw.x - p.x) + z * (pw.z - p.z);
+      return t > 0 && Math.abs(x * (pw.z - p.z) - z * (pw.x - p.x)) < 0.75;
+    };
     const dirs = Array.from({ length: 16 }, (_, i) => ({ x: Math.cos((i / 16) * Math.PI * 2), z: Math.sin((i / 16) * Math.PI * 2) }));
     if (blocked(p.x, p.z)) {
       // 陷在挡板里：挑走几步就出去、出去以后空地够的方向
@@ -1388,15 +1397,11 @@ export class RoomScene {
           continue;
         }
       }
-      // 玩皮球时撞到它不“哎哟”
-      if (!r.bumped && !this.ballPlay?.active && hitsPet(nx, nz) && !hitsPet(r.x, r.z) && Math.hypot(r.vx, r.vz) > 1) {
-        r.bumped = true;
-        this.ev.onPet?.({ type: 'poke', part: 'foot' });
-      }
       // 孩子踢的球撞上正在走、还没站好的助手：不停死，往它外侧弹回 0.3 倍速（滚 0.2～0.5 停），撞上时 < 1 就停在脚边；
       // 助手缩一下再去停球传回（产品 PRODUCT 189 行）。闲着溜达的被撞上也一样陪着玩（12-29 定 A），在演别的照老样子弹开“哎哟”
       // 迎面对走时助手这一帧先迈了一步，球现在的位置已经在它圈里：只要还在往它身上滚就算撞上（测试员 382d762 B5：0.718 → 下一帧当撞墙弹回）
-      if (!r.byPet && pet && !r.walkHit && hitsPet(nx, nz) && r.vx * (pet.x - r.x) + r.vz * (pet.z - r.z) > 0 && this.pet!.walking) {
+      // 先于下面“哎哟”那段判（测试员 5d9f66a：同一小步两段都成立，又说“踩到我的脚啦”又缩一下）；它正迎上去接球（catching）的照接
+      if (!r.byPet && pet && !catching && !r.walkHit && hitsPet(nx, nz) && r.vx * (pet.x - r.x) + r.vz * (pet.z - r.z) > 0 && this.pet!.walking) {
         r.walkHit = true;
         const bp = this.ballPlayer();
         const p0 = this.pet!;
@@ -1435,6 +1440,11 @@ export class RoomScene {
           if (r.probe) r.probe.s += 'W';
           break;
         }
+      }
+      // 玩皮球时撞到它不“哎哟”
+      if (!r.bumped && !this.ballPlay?.active && hitsPet(nx, nz) && !hitsPet(r.x, r.z) && Math.hypot(r.vx, r.vz) > 1) {
+        r.bumped = true;
+        this.ev.onPet?.({ type: 'poke', part: 'foot' });
       }
       if (catching && hitsPet(nx, nz)) {
         r.vx = r.vz = 0;
@@ -1952,7 +1962,10 @@ export class RoomScene {
       }
       return;
     }
+    // 测试看的（开发服务器 prof.on）：孩子按下那一下的射线（测试员 2ea25e0：点球那下有 3.6～6.6 ms 不在 tOther / tKick 里）
+    const m0 = import.meta.env.DEV && prof.on ? performance.now() : 0;
     const hit = this.hit(e);
+    if (m0) prof.lap('tDown', m0);
     const g = this.onGround(e);
     if (g) this.pet?.setFollowPoint(g.x, g.z);
     const d = { x: e.clientX, y: e.clientY, t: performance.now(), hit, moved: false, holdTimer: 0, rub: [] as number[], lastX: e.clientX };

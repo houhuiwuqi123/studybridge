@@ -762,6 +762,15 @@ export class PlushPet {
   blink() {
     this.blinkAt = 0;
   }
+  /** 被撞缩一下的脸从开始过了几秒（-1 = 没在缩） */
+  private flinchT = -1;
+  /**
+   * 被球撞上缩一下的脸：挤眼闭紧 0.2 s、头比身子晚 60 ms 再往后 3°、耳朵抖一下（设计总监 12-29 STYLE 15.3；
+   * 只叠在当前姿势上，不换姿势，别的动作不受影响）
+   */
+  flinchFace() {
+    this.flinchT = 0;
+  }
   setPose(p: Partial<PetPose>) {
     Object.assign(this.pose, p);
     this.wake = performance.now() + 700;
@@ -1661,6 +1670,12 @@ export class PlushPet {
     }
     this.blinkT += dt;
     if (this.blinkT < 0.14) eyeOpen = Math.min(eyeOpen, Math.abs(this.blinkT - 0.07) / 0.07);
+    // 被撞缩一下：挤眼闭紧 0.2 s
+    if (this.flinchT >= 0) {
+      this.flinchT += dt;
+      if (this.flinchT < 0.2) eyeOpen = 0;
+      if (this.flinchT > 0.6) this.flinchT = -1;
+    }
 
     // ---- 平滑过渡
     // 敲屏幕的手要跟得上 80 ms 的前推
@@ -1703,6 +1718,12 @@ export class PlushPet {
     // 以脚为支点压扁 / 拉长
     this.bodyG.scale.set(1 / Math.sqrt(c.squash), c.squash, 1 / Math.sqrt(c.squash));
     this.headG.rotation.set(c.headX, c.headY, c.headZ);
+    // 被撞缩一下：头晚 60 ms 跟着往后 3°（进 0.08、停 0.08、回 0.2）
+    if (this.flinchT >= 0) {
+      const u = this.flinchT - 0.06;
+      const k = u <= 0 ? 0 : u < 0.08 ? u / 0.08 : u < 0.16 ? 1 : u < 0.36 ? 1 - (u - 0.16) / 0.2 : 0;
+      this.headG.rotation.x -= k * ((3 * Math.PI) / 180);
+    }
     this.armL.rotation.set(c.armLx, 0, -c.armLz + vx * 0.5);
     this.armR.rotation.set(c.armRx, 0, -c.armRz + vx * 0.5);
     this.footL.position.y = c.footL * 0.3 + (air ? 0.2 : 0);
@@ -1713,7 +1734,9 @@ export class PlushPet {
     this.tailG.rotation.y = c.tail - vx * 0.6;
     this.ears.forEach((e, i) => {
       const base = e.userData.baseZ ?? (e.userData.baseZ = e.rotation.z);
-      e.rotation.z = base + c.ear + (p.held ? Math.sin(t * 9 + i) * 0.05 : 0);
+      // 被撞缩一下：耳朵抖一下（0.3 s 衰减）
+      const flick = this.flinchT >= 0 && this.flinchT < 0.3 ? Math.sin(this.flinchT * 50 + i) * 0.12 * (1 - this.flinchT / 0.3) : 0;
+      e.rotation.z = base + c.ear + (p.held ? Math.sin(t * 9 + i) * 0.05 : 0) + flick;
       e.rotation.x = -vy * 0.35;
     });
 

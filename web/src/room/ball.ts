@@ -21,8 +21,8 @@ export type BallHost = {
     /** 两只脚都着地（不在迈小步） */
     feetDown(): boolean;
     stopWalk(): void;
-    /** 被球撞上缩一下（整只往后让 + 压扁 + 眨眼） */
-    flinch(dur?: number): void;
+    /** 被球撞上缩一下（整只往后让 + 压扁 + 挤眼 + 耳朵抖，共 0.36 s） */
+    flinch(): void;
     readonly settled: boolean;
     readonly held: boolean;
     readonly flying: boolean;
@@ -183,6 +183,8 @@ export class BallPlay {
   private tapAt: P | null = null;
   private stuckSaid = -1e9;
   private backSaid = -1e9;
+  /** 接住 / 缩一下以后要踢回去的那一脚：出脚碰到球那一帧才踢（球先不动） */
+  private backKick: { dx: number; dz: number; v: number } | null = null;
   /** 玩完的时间（场景时钟）：10 s 内孩子踢球还能接着传 */
   private doneAt = -1e9;
   private clock = 0;
@@ -359,10 +361,11 @@ export class BallPlay {
    * 没在玩（玩完超过 10 s）时：给了 idle 就照样接住踢回、顺势开始传球，passes 从 1 算（产品 12-29 定 A）；没给（助手在演别的）就只是球从它脚上弹回来。
    * 返回这一下有没有当接住
    */
-  kickBack(idle: BallOpts | null = null) {
+  kickBack(idle: BallOpts | null = null, out: { dx: number; dz: number; v: number } | null = null) {
     this.childKick(idle, true);
     if (this.state !== 'watch' || !this.pass) return false;
     this.kicks++;
+    this.backKick = out;
     this.begin('kickBack', 'ball-kick');
     const said = this.countPass();
     if (!said && this.clock - this.backSaid > 20) {
@@ -384,9 +387,25 @@ export class BallPlay {
     this.host.pet?.stopWalk();
     this.kicks = 0;
     this.begin('flinch');
-    this.host.pet?.flinch(0.3);
+    this.host.pet?.flinch();
     this.note('bumpwalk');
     return true;
+  }
+
+  /**
+   * 缩一下以后原地传回的方向：传球方向里空地够（≥ 1.2）、在脚这一侧往外（离“助手→球”±75° 以内，脚够得着）、停的地方看得见；
+   * 按 kickDirs 的传球排序取第一个。远近和平时传回一样（distFor）
+   */
+  private quickPass(ball: P, w: P) {
+    const ax = ball.x - w.x;
+    const az = ball.z - w.z;
+    const al = Math.hypot(ax, az) || 1;
+    for (const d of this.host.kickDirs(ball, 'pass', false)) {
+      if (d.free < 1.2 || (d.dx * ax + d.dz * az) / al < 0.26) continue;
+      if (!this.host.kickSeen(ball, d, 'pass')) continue;
+      return { dx: d.dx, dz: d.dz, v: this.distFor(d, 'pass') / ROLL_K };
+    }
+    return null;
   }
 
   /** 中途收掉（菜单、聊天、拎起来、离开屋里）：助手停下，球照物理滚完 */
@@ -629,16 +648,53 @@ export class BallPlay {
         }
         return;
       }
-      case 'flinch':
-        // 走着被孩子踢的球撞上：缩一下 0.3 s（不说话、不出气泡；整只往后让 + 压扁 + 眨眼，STYLE 15.3），转身去把脚边的球停住再传回（产品 PRODUCT 189 行）
+      case 'flinch': {
+        // 走着被孩子踢的球撞上：缩一下 0.3 s（不说话、不出气泡；整只往后让 + 压扁 + 眨眼，STYLE 15.3），再把球传回（产品 PRODUCT 189 行）
         pet.setGagFace(this.yawTo(ball));
-        if (this.t < 0.3) return;
+        // 缩完（0.36 s）先站稳 0.1 s 再动（设计总监 STYLE 15.3：缩完直接溜过去像在冰上滑）
+        if (this.t < 0.46) return;
+        // 球就在脚边（≤ 0.95）：原地低头小踢传回，不走整套 go → face → ready（测试员 5d9f66a：撞上到踢回 2.5～10.7 s，线 ≤ 1.2）
+        const w = pet.where();
+        if (Math.hypot(ball.x - w.x, ball.z - w.z) <= 0.95) {
+          if (this.host.rolling() && this.t < 0.7) return;
+          const o = this.quickPass(ball, w);
+          if (o) {
+            this.backKick = o;
+            this.kicks++;
+            this.countPass();
+            this.begin('kickBack', 'ball-kick');
+            this.note(`bumpback>${o.dx.toFixed(2)},${o.dz.toFixed(2)}`);
+            return;
+          }
+        }
         return this.plan();
-      case 'kickBack':
-        // 接住踢回去 / 自己把卡住的球踢出来：低头小踢一下 0.3 s，再看球滚（产品 12-28）
+      }
+      case 'kickBack': {
+        // 接住踢回去 / 缩一下后原地传回 / 自己把卡住的球踢出来：低头小踢一下 0.3 s，再看球滚（产品 12-28）
         pet.setGagFace(this.yawTo(ball));
-        if (this.t >= 0.3) this.begin('watch', 'ball-watch');
+        const k = this.backKick;
+        if (k) {
+          // 脚伸到球边，碰到（或 0.12 s 到了、脚着地了）那一帧才踢：球先走、脚后到看着像没碰着（测试员 5d9f66a 碰球缝 0.14～0.35）；
+          // 刚停步的等脚落稳（最多 0.35 s），不然支撑脚跟着身子滑（溜达中 0.103 H）
+          pet.setKickReach(this.host.kickReach(k.dx, k.dz, 0, Infinity));
+          if (this.t <= dt + 1e-6) this.prevGap = Infinity;
+          // 碰到才踢（缝 −0.03～+0.03，设计总监 STYLE 15.3：脚碰到之前球不动）；脚落稳以前不出脚；0.5 s 还没碰到兜底踢
+          const late = this.t >= 0.5;
+          if (late || (this.t > 0.03 && pet.feetDown() && touch(0.015))) {
+            this.backKick = null;
+            const g = this.host.footGap();
+            this.host.kick(k.dx, k.dz, k.v, g !== null ? Math.max(-0.1, -g) : 0);
+            this.opts?.sfx('thump');
+            this.t = 0;
+          }
+          return;
+        }
+        if (this.t >= 0.3) {
+          pet.setKickReach(null);
+          this.begin('watch', 'ball-watch');
+        }
         return;
+      }
       case 'waitChild':
         pet.setGagFace(this.yawTo(ball));
         if (this.t >= 10) this.trapPlan();
@@ -1056,6 +1112,7 @@ export class BallPlay {
     const opts = this.opts;
     // 溜达去靠近点的路上被打断：当普通溜达走完，不停步（产品 12-26）
     const strolling = this.state === 'approach';
+    this.backKick = null;
     this.state = '';
     this.opts = null;
     window.removeEventListener('pointerdown', this.onDown, true);
