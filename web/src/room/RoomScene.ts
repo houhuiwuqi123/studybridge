@@ -2025,25 +2025,45 @@ export class RoomScene {
       },
     }));
   }
-  /** 助手现在够不够得着球自己玩（玩球前查原因：够不着说“球卡住啦”，PROJECT 第 26 节）；够不着 diag 记一笔 */
-  ballReachable() {
+  /**
+   * 助手在屋里能从哪儿出发去球那里：进屋站的地方、屋子中间那一圈空地（它平时溜达会走到），在屋里再加上它现在的位置。
+   * spotRoute 最多拐一个弯，只从一个点出发会把“得先走到别处再过去”的球也算成够不着（测试员方案 C 第 9 轮：进屋一次都没挪）
+   */
+  private ballFroms() {
+    const rects = this.blockers();
+    const out = [ROOM_SPOT, { x: 0, z: 0 }, { x: 1.5, z: 1.5 }, { x: -1.5, z: 1.5 }, { x: 1.5, z: -1.5 }, { x: -1.5, z: -1.5 }]
+      .map((q) => ({ x: q.x, z: q.z }))
+      .filter((q) => this.roomFree(q.x, q.z, rects));
+    if (this.pet?.inRoom) out.unshift(this.pet.where());
+    return out;
+  }
+  /**
+   * 助手现在够不够得着球自己玩（玩球前查原因，PROJECT 第 26 节）：ok 从它现在的地方就行；far 得先走到别处（不说卡住）；
+   * stuck 从哪儿都够不着（说“球卡住啦”，diag 记一笔）
+   */
+  ballReachable(): 'ok' | 'far' | 'stuck' {
     const n = this.ballNode();
     const pet = this.pet;
-    if (!n || !pet || !pet.inRoom || this.roll || this.ballPlay?.active) return true;
+    if (!n || !pet || !pet.inRoom || this.roll || this.ballPlay?.active) return 'ok';
     const at = { x: n.obj.position.x, z: n.obj.position.z };
     const play = this.ballPlayer();
-    if (play.reach(at, pet.where())) return true;
+    if (play.reach(at, pet.where())) return 'ok';
+    if (this.ballFroms().some((f) => play.reach(at, f))) return 'far';
     play.note(`unreachable@${at.x.toFixed(2)},${at.z.toFixed(2)}`);
-    return false;
+    return 'stuck';
   }
   /**
    * 进屋时球在助手够不着的地方（站不下、走不到，和真踢时一样查）：挪到最近一处够得着的空地，0.3 一圈往外找，最远 4
    * （测试员方案 C 第 7 轮：沙发、椅子和墙围出来的兜，出口只有 0.55，点了还在兜里，再进屋也不挪）
    */
   private ballReachSpot(n: Node, p: { x: number; z: number }) {
-    if (!this.pet) return null;
+    if (!this.pet) {
+      this.enterNote = 'enter:no-pet';
+      return null;
+    }
     const play = this.ballPlayer();
-    const from = { x: ROOM_SPOT.x, z: ROOM_SPOT.z };
+    const froms = this.ballFroms();
+    const ok = (q: { x: number; z: number }) => froms.some((f) => play.reach(q, f, 2));
     // 和玩球前一样看屏幕挡没挡：门先摆到全开（外墙、屋顶藏起来）查完摆回去，不画出来
     // （测试员方案 C 第 8 轮：进屋不看屏幕算够得着、不挪，真玩时看了又够不着）
     const saved = this.open;
@@ -2051,7 +2071,10 @@ export class RoomScene {
     this.applyOpen();
     this.scene.updateMatrixWorld();
     try {
-      if (play.reach(p, from, 2)) return null;
+      if (ok(p)) {
+        play.note('enter:keep');
+        return null;
+      }
       const rects = this.ballRects(n);
       const m = HALF - 0.4;
       const open = (x: number, z: number) => Math.abs(x) <= m && Math.abs(z) <= m && !rects.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1);
@@ -2059,8 +2082,12 @@ export class RoomScene {
         for (let i = 0; i < 16; i++) {
           const a = (i / 16) * Math.PI * 2;
           const q = { x: p.x + Math.sin(a) * r, z: p.z + Math.cos(a) * r };
-          if (open(q.x, q.z) && play.reach(q, from, 2)) return q;
+          if (open(q.x, q.z) && ok(q)) {
+            play.note(`enter:move@${q.x.toFixed(2)},${q.z.toFixed(2)}`);
+            return q;
+          }
         }
+      play.note(`enter:none@${p.x.toFixed(2)},${p.z.toFixed(2)}/${froms.length}`);
       return null;
     } finally {
       this.open = saved;
@@ -2083,8 +2110,10 @@ export class RoomScene {
     this.ballPlay?.stop('other');
   }
   ballInfo() {
-    return this.ballPlay?.info() ?? null;
+    return this.ballPlay?.info() ?? (this.enterNote ? { diag: [this.enterNote] } : null);
   }
+  /** 测试看的：进屋挪球那一下助手还没建好（没有 ballPlay 可记） */
+  private enterNote = '';
   /** 助手踢一脚：贴地滚（不怎么弹），不记位置 */
   private petKick(dx: number, dz: number, v: number, push = 0) {
     const n = this.ballNode();

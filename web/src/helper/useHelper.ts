@@ -665,7 +665,9 @@ export function useHelper(getScene: () => RoomScene | null) {
       if (now - k.last < T.gap * 1000) return 'gap';
     }
     // 球在助手够不着的地方（PROJECT 第 26 节；测试员方案 C 第 7 轮：点“玩球”没反应、也不说为什么）
-    if (!sc!.ballReachable()) return 'unreachable';
+    const reach = sc!.ballReachable();
+    if (reach === 'stuck') return 'unreachable';
+    if (reach === 'far') return 'far';
     return '';
   };
   const BALL_LINES: Record<BallLine, string> = {
