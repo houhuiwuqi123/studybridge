@@ -272,14 +272,16 @@ export class BallPlay {
   }
   /**
    * 球停在 at、助手从 from 过去能不能自己玩：有一个方向空地够滚、球后面站得下、走得到（和 pick 真踢时一样查）。
-   * 进屋挪球（look = false：镜头还在门外）、玩球前查原因都用这一套（测试员方案 C 第 7 轮：按缝宽判，对不上真卡球的兜）
+   * 进屋挪球、玩球前查原因都用这一套，都看屏幕挡没挡；进屋要 min = 2 个方向（方向每次随机偏 ±0.1，留余量）（测试员方案 C 第 7 轮：按缝宽判，对不上真卡球的兜）
    */
-  reach(at: P, from: P, look = true) {
+  reach(at: P, from: P, min = 1) {
     const back = this.host.height() * 0.35;
-    return this.host.kickDirs(at, 'self', look).some((d) => {
+    let n = 0;
+    for (const d of this.host.kickDirs(at, 'self')) {
       const to = { x: at.x - d.dx * back, z: at.z - d.dz * back };
-      return this.host.standOk(to) && !!this.host.spotRoute(to, from, at);
-    });
+      if (this.host.standOk(to) && this.host.spotRoute(to, from, at) && ++n >= min) return true;
+    }
+    return false;
   }
   /** 测试看的：diag 记一笔 */
   note(s: string) {

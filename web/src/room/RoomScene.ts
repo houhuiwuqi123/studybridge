@@ -2044,17 +2044,40 @@ export class RoomScene {
     if (!this.pet) return null;
     const play = this.ballPlayer();
     const from = { x: ROOM_SPOT.x, z: ROOM_SPOT.z };
-    if (play.reach(p, from, false)) return null;
-    const rects = this.ballRects(n);
-    const m = HALF - 0.4;
-    const open = (x: number, z: number) => Math.abs(x) <= m && Math.abs(z) <= m && !rects.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1);
-    for (let r = 0.3; r <= 4.01; r += 0.3)
-      for (let i = 0; i < 16; i++) {
-        const a = (i / 16) * Math.PI * 2;
-        const q = { x: p.x + Math.sin(a) * r, z: p.z + Math.cos(a) * r };
-        if (open(q.x, q.z) && play.reach(q, from, false)) return q;
-      }
-    return null;
+    // 和玩球前一样看屏幕挡没挡：门先摆到全开（外墙、屋顶藏起来）查完摆回去，不画出来
+    // （测试员方案 C 第 8 轮：进屋不看屏幕算够得着、不挪，真玩时看了又够不着）
+    const saved = this.open;
+    this.open = 1;
+    this.applyOpen();
+    this.scene.updateMatrixWorld();
+    try {
+      if (play.reach(p, from, 2)) return null;
+      const rects = this.ballRects(n);
+      const m = HALF - 0.4;
+      const open = (x: number, z: number) => Math.abs(x) <= m && Math.abs(z) <= m && !rects.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1);
+      for (let r = 0.3; r <= 4.01; r += 0.3)
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2;
+          const q = { x: p.x + Math.sin(a) * r, z: p.z + Math.cos(a) * r };
+          if (open(q.x, q.z) && play.reach(q, from, 2)) return q;
+        }
+      return null;
+    } finally {
+      this.open = saved;
+      this.applyOpen();
+      this.scene.updateMatrixWorld();
+    }
+  }
+  /** 点在屏幕上的皮球上（助手的气泡盖在球上面时，气泡转过来调）：踢一脚，返回 true（测试员方案 C 第 8 轮：点球点到“球卡住啦”的气泡，开了菜单） */
+  tapBallAt(clientX: number, clientY: number) {
+    const n = this.ballNode();
+    if (!n || !this.inside || this.editable || this.moving) return false;
+    // 和点画面一样按射线找：点到的是皮球才踢（气泡是页面上的一层，射线不管它）
+    const h = this.hit({ clientX, clientY });
+    if (h?.pick.kind !== 'slot' || h.pick.id !== n.slot.id) return false;
+    this.ev.onTapOther?.();
+    this.kick(n, h.point);
+    return true;
   }
   stopBall() {
     this.ballPlay?.stop('other');

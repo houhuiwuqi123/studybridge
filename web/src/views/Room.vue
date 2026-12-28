@@ -34,7 +34,7 @@
         <!-- 助手的气泡：每帧按设计总监的顺序找位置（头顶 → 抬高 → 头侧 → 停靠在屏幕边，见 room/placeBox.ts） -->
         <div v-show="!no3d" ref="bubbleBox" class="bubble-box" :class="{ docked: bubbleDocked }">
             <transition name="bubble">
-                <div v-if="h.bubble.value" ref="bubbleEl" class="bubble" :class="{ lined: !!bubbleLines }" @click="h.menu.value || h.openMenu()">
+                <div v-if="h.bubble.value" ref="bubbleEl" class="bubble" :class="{ lined: !!bubbleLines }" @click="onBubbleTap">
                     <span v-if="bubbleDocked && petArtOn" class="bubble-face" :style="{ backgroundImage: `url(${base}room/helper/${h.tutor.config.avatar || 'owl'}.A.webp)` }" />
                     <b v-else-if="bubbleDocked" class="bubble-name">{{ h.tutor.config.name || '小智' }}：</b>
                     <span v-if="h.prop.value" class="prop">{{ h.prop.value }}</span>
@@ -184,6 +184,11 @@ watch(
 const host = ref<HTMLElement | null>(null);
 const anchor = ref<HTMLElement | null>(null);
 const scene = shallowRef<RoomScene | null>(null);
+/** 点气泡：气泡盖在皮球上、点的地方正是球就踢球（测试员方案 C 第 8 轮：“球卡住啦”的气泡挡着球，孩子点球开了菜单），不然照旧开菜单 */
+function onBubbleTap(e: MouseEvent) {
+    if (scene.value?.tapBallAt(e.clientX, e.clientY)) return;
+    if (!h.menu.value) h.openMenu();
+}
 const layout = reactive<Layout>(defaultLayout());
 type CardRow = { icon: string; name: string; sub: string; kind?: 'story' | 'task'; group?: string };
 const card = ref<{ title: string; note?: string; empty: string; rows: CardRow[]; go?: { label: string; to: string }; emptyRing?: boolean; say?: string } | null>(null);
