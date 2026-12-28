@@ -1,0 +1,164 @@
+{
+  "base": "http://127.0.0.1:5190/",
+  "viewport": {
+    "width": 1180,
+    "height": 820,
+    "dpr": 2
+  },
+  "timezone": "Asia/Shanghai",
+  "note": "架构师：试玩开关给孩子开之前的性能关（ARCH 5.1 / 8.2）。play 开 / 关交替跑两遍（A B A B），每帧 JS 按 __roomRun 的 JS 跑（draw:false）；站定 240 帧、走路 180 帧、玩球 600 帧（只开着有）；站定另画 10 帧记 draw call / programs。结果在 report.json 的 T:perf 行",
+  "shots": [
+    {
+      "name": "perf-off-1",
+      "path": "#/",
+      "time": "2026-12-21T12:00",
+      "wait": 6000,
+      "storage": {
+        "sb-nap": {
+          "day": "",
+          "open": "2026-12-21"
+        }
+      },
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => window.__room && __room.pet && window.__helper && window.__roomRun && __helper.ballWhy, 30000)",
+        3000,
+        "(() => {\n  const S = __room, H = __helper;\n  S.petRoam = () => (console.warn('T:roam-blocked'), false);\n  if (S.pet) S.pet.wander = () => (console.warn('T:wander-blocked'), false);\n  // 一次计量：连跑前后记助手状态（中间被别的动作插进来的那次作废）；分项按每帧摊（perFrame）排前 10\n  window.__perf = (label, n, o) => {\n    const p = S.pet;\n    H.bubble.value = '';\n    const st = () => { const b = S.ballInfo(); const f = p.feet(); return { pos: [+p.pos.x.toFixed(2), +p.pos.y.toFixed(2)], busy: !!p.busy, settled: !!p.settled, balling: !!S.balling, roll: !!S.roll, ball: b ? b.state : '', v: +(f.v || 0).toFixed(2), route: p.route ? p.route.length : null, bubble: H.bubble.value || '' }; };\n    const before = st();\n    const r = __roomRun(n, o || {});\n    const after = st();\n    const items = Object.entries(r.items).sort((a, b) => b[1].perFrame - a[1].perFrame).slice(0, 10).map(([k, v]) => [k, v.n, v.perFrame, v.p95, v.max]);\n    console.warn('T:perf ' + JSON.stringify({ label, play: localStorage.getItem('sb.play') === '1', frames: r.frames, js: r.js, items, counts: r.counts, vals: r.vals, programs: r.programs, memory: r.memory, before, after }));\n    return 1;\n  };\n  return 1;\n})()",
+        "(() => { const p = __room.pet; if (p.inside) p.comeOut(); return 1; })()",
+        "__w(() => (() => { const S = __room, p = S.pet; return !__room.pet.inside && !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
+        "__room.setInside(true, true)",
+        4000,
+        "(() => { const S = __room; S.petFinish(); S.testPet(-0.6, -1.4); S.pet.route = []; S.pet.onArrive = null; __helper.bubble.value = ''; console.warn('T:in-room ' + JSON.stringify({ inRoom: S.pet.inRoom, pos: [S.pet.pos.x, S.pet.pos.y] })); return 1; })()",
+        1500,
+        "__w(() => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
+        500,
+        "__perf('stand-a', 240, { draw: false })",
+        "__perf('walk', 180, { draw: false, walkTo: { x: -0.6, z: 2.6 } })",
+        1500,
+        "__perf('stand-b', 240, { draw: false })",
+        "(() => { const S = __room; S.petFinish(); S.testPet(-0.6, -1.4); S.pet.route = []; S.pet.onArrive = null; __helper.bubble.value = ''; console.warn('T:in-room ' + JSON.stringify({ inRoom: S.pet.inRoom, pos: [S.pet.pos.x, S.pet.pos.y] })); return 1; })()",
+        1500,
+        "__w(() => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
+        "__perf('stand-draw', 10, { draw: true, sync: true })",
+        "(() => { console.warn('T:perf-ball-start ' + JSON.stringify({ why: __helper.ballWhy(true), note: 'play 关着，玩球本来就没有' })); return 1; })()"
+      ]
+    },
+    {
+      "name": "perf-on-1",
+      "path": "#/",
+      "time": "2026-12-21T12:00",
+      "wait": 6000,
+      "storage": {
+        "sb-nap": {
+          "day": "",
+          "open": "2026-12-21"
+        },
+        "sb.play": "1"
+      },
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => window.__room && __room.pet && window.__helper && window.__roomRun && __helper.ballWhy, 30000)",
+        3000,
+        "(() => {\n  const S = __room, H = __helper;\n  S.petRoam = () => (console.warn('T:roam-blocked'), false);\n  if (S.pet) S.pet.wander = () => (console.warn('T:wander-blocked'), false);\n  // 一次计量：连跑前后记助手状态（中间被别的动作插进来的那次作废）；分项按每帧摊（perFrame）排前 10\n  window.__perf = (label, n, o) => {\n    const p = S.pet;\n    H.bubble.value = '';\n    const st = () => { const b = S.ballInfo(); const f = p.feet(); return { pos: [+p.pos.x.toFixed(2), +p.pos.y.toFixed(2)], busy: !!p.busy, settled: !!p.settled, balling: !!S.balling, roll: !!S.roll, ball: b ? b.state : '', v: +(f.v || 0).toFixed(2), route: p.route ? p.route.length : null, bubble: H.bubble.value || '' }; };\n    const before = st();\n    const r = __roomRun(n, o || {});\n    const after = st();\n    const items = Object.entries(r.items).sort((a, b) => b[1].perFrame - a[1].perFrame).slice(0, 10).map(([k, v]) => [k, v.n, v.perFrame, v.p95, v.max]);\n    console.warn('T:perf ' + JSON.stringify({ label, play: localStorage.getItem('sb.play') === '1', frames: r.frames, js: r.js, items, counts: r.counts, vals: r.vals, programs: r.programs, memory: r.memory, before, after }));\n    return 1;\n  };\n  return 1;\n})()",
+        "(() => { const p = __room.pet; if (p.inside) p.comeOut(); return 1; })()",
+        "__w(() => (() => { const S = __room, p = S.pet; return !__room.pet.inside && !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
+        "__room.setInside(true, true)",
+        4000,
+        "(() => { const S = __room; S.petFinish(); S.testPet(-0.6, -1.4); S.pet.route = []; S.pet.onArrive = null; __helper.bubble.value = ''; console.warn('T:in-room ' + JSON.stringify({ inRoom: S.pet.inRoom, pos: [S.pet.pos.x, S.pet.pos.y] })); return 1; })()",
+        1500,
+        "__w(() => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
+        500,
+        "__perf('stand-a', 240, { draw: false })",
+        "__perf('walk', 180, { draw: false, walkTo: { x: -0.6, z: 2.6 } })",
+        1500,
+        "__perf('stand-b', 240, { draw: false })",
+        "(() => { const S = __room; S.petFinish(); S.testPet(-0.6, -1.4); S.pet.route = []; S.pet.onArrive = null; __helper.bubble.value = ''; console.warn('T:in-room ' + JSON.stringify({ inRoom: S.pet.inRoom, pos: [S.pet.pos.x, S.pet.pos.y] })); return 1; })()",
+        1500,
+        "__w(() => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
+        "__perf('stand-draw', 10, { draw: true, sync: true })",
+        "(() => { const S = __room; S.petFinish(); S.testPet(-0.6, -1.4); S.pet.route = []; S.pet.onArrive = null; __helper.bubble.value = ''; console.warn('T:in-room ' + JSON.stringify({ inRoom: S.pet.inRoom, pos: [S.pet.pos.x, S.pet.pos.y] })); return 1; })()",
+        1500,
+        "__w(() => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
+        "(() => { __helper.bubble.value = ''; const why = __helper.ballWhy(true); const ok = __helper.playBall(true); console.warn('T:perf-ball-start ' + JSON.stringify({ why, ok, info: __room.ballInfo() })); return 1; })()",
+        "__perf('ball-1', 300, { draw: false })",
+        "__perf('ball-2', 300, { draw: false })"
+      ]
+    },
+    {
+      "name": "perf-off-2",
+      "path": "#/",
+      "time": "2026-12-21T12:00",
+      "wait": 6000,
+      "storage": {
+        "sb-nap": {
+          "day": "",
+          "open": "2026-12-21"
+        }
+      },
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => window.__room && __room.pet && window.__helper && window.__roomRun && __helper.ballWhy, 30000)",
+        3000,
+        "(() => {\n  const S = __room, H = __helper;\n  S.petRoam = () => (console.warn('T:roam-blocked'), false);\n  if (S.pet) S.pet.wander = () => (console.warn('T:wander-blocked'), false);\n  // 一次计量：连跑前后记助手状态（中间被别的动作插进来的那次作废）；分项按每帧摊（perFrame）排前 10\n  window.__perf = (label, n, o) => {\n    const p = S.pet;\n    H.bubble.value = '';\n    const st = () => { const b = S.ballInfo(); const f = p.feet(); return { pos: [+p.pos.x.toFixed(2), +p.pos.y.toFixed(2)], busy: !!p.busy, settled: !!p.settled, balling: !!S.balling, roll: !!S.roll, ball: b ? b.state : '', v: +(f.v || 0).toFixed(2), route: p.route ? p.route.length : null, bubble: H.bubble.value || '' }; };\n    const before = st();\n    const r = __roomRun(n, o || {});\n    const after = st();\n    const items = Object.entries(r.items).sort((a, b) => b[1].perFrame - a[1].perFrame).slice(0, 10).map(([k, v]) => [k, v.n, v.perFrame, v.p95, v.max]);\n    console.warn('T:perf ' + JSON.stringify({ label, play: localStorage.getItem('sb.play') === '1', frames: r.frames, js: r.js, items, counts: r.counts, vals: r.vals, programs: r.programs, memory: r.memory, before, after }));\n    return 1;\n  };\n  return 1;\n})()",
+        "(() => { const p = __room.pet; if (p.inside) p.comeOut(); return 1; })()",
+        "__w(() => (() => { const S = __room, p = S.pet; return !__room.pet.inside && !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
+        "__room.setInside(true, true)",
+        4000,
+        "(() => { const S = __room; S.petFinish(); S.testPet(-0.6, -1.4); S.pet.route = []; S.pet.onArrive = null; __helper.bubble.value = ''; console.warn('T:in-room ' + JSON.stringify({ inRoom: S.pet.inRoom, pos: [S.pet.pos.x, S.pet.pos.y] })); return 1; })()",
+        1500,
+        "__w(() => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
+        500,
+        "__perf('stand-a', 240, { draw: false })",
+        "__perf('walk', 180, { draw: false, walkTo: { x: -0.6, z: 2.6 } })",
+        1500,
+        "__perf('stand-b', 240, { draw: false })",
+        "(() => { const S = __room; S.petFinish(); S.testPet(-0.6, -1.4); S.pet.route = []; S.pet.onArrive = null; __helper.bubble.value = ''; console.warn('T:in-room ' + JSON.stringify({ inRoom: S.pet.inRoom, pos: [S.pet.pos.x, S.pet.pos.y] })); return 1; })()",
+        1500,
+        "__w(() => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
+        "__perf('stand-draw', 10, { draw: true, sync: true })",
+        "(() => { console.warn('T:perf-ball-start ' + JSON.stringify({ why: __helper.ballWhy(true), note: 'play 关着，玩球本来就没有' })); return 1; })()"
+      ]
+    },
+    {
+      "name": "perf-on-2",
+      "path": "#/",
+      "time": "2026-12-21T12:00",
+      "wait": 6000,
+      "storage": {
+        "sb-nap": {
+          "day": "",
+          "open": "2026-12-21"
+        },
+        "sb.play": "1"
+      },
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => window.__room && __room.pet && window.__helper && window.__roomRun && __helper.ballWhy, 30000)",
+        3000,
+        "(() => {\n  const S = __room, H = __helper;\n  S.petRoam = () => (console.warn('T:roam-blocked'), false);\n  if (S.pet) S.pet.wander = () => (console.warn('T:wander-blocked'), false);\n  // 一次计量：连跑前后记助手状态（中间被别的动作插进来的那次作废）；分项按每帧摊（perFrame）排前 10\n  window.__perf = (label, n, o) => {\n    const p = S.pet;\n    H.bubble.value = '';\n    const st = () => { const b = S.ballInfo(); const f = p.feet(); return { pos: [+p.pos.x.toFixed(2), +p.pos.y.toFixed(2)], busy: !!p.busy, settled: !!p.settled, balling: !!S.balling, roll: !!S.roll, ball: b ? b.state : '', v: +(f.v || 0).toFixed(2), route: p.route ? p.route.length : null, bubble: H.bubble.value || '' }; };\n    const before = st();\n    const r = __roomRun(n, o || {});\n    const after = st();\n    const items = Object.entries(r.items).sort((a, b) => b[1].perFrame - a[1].perFrame).slice(0, 10).map(([k, v]) => [k, v.n, v.perFrame, v.p95, v.max]);\n    console.warn('T:perf ' + JSON.stringify({ label, play: localStorage.getItem('sb.play') === '1', frames: r.frames, js: r.js, items, counts: r.counts, vals: r.vals, programs: r.programs, memory: r.memory, before, after }));\n    return 1;\n  };\n  return 1;\n})()",
+        "(() => { const p = __room.pet; if (p.inside) p.comeOut(); return 1; })()",
+        "__w(() => (() => { const S = __room, p = S.pet; return !__room.pet.inside && !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
+        "__room.setInside(true, true)",
+        4000,
+        "(() => { const S = __room; S.petFinish(); S.testPet(-0.6, -1.4); S.pet.route = []; S.pet.onArrive = null; __helper.bubble.value = ''; console.warn('T:in-room ' + JSON.stringify({ inRoom: S.pet.inRoom, pos: [S.pet.pos.x, S.pet.pos.y] })); return 1; })()",
+        1500,
+        "__w(() => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
+        500,
+        "__perf('stand-a', 240, { draw: false })",
+        "__perf('walk', 180, { draw: false, walkTo: { x: -0.6, z: 2.6 } })",
+        1500,
+        "__perf('stand-b', 240, { draw: false })",
+        "(() => { const S = __room; S.petFinish(); S.testPet(-0.6, -1.4); S.pet.route = []; S.pet.onArrive = null; __helper.bubble.value = ''; console.warn('T:in-room ' + JSON.stringify({ inRoom: S.pet.inRoom, pos: [S.pet.pos.x, S.pet.pos.y] })); return 1; })()",
+        1500,
+        "__w(() => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
+        "__perf('stand-draw', 10, { draw: true, sync: true })",
+        "(() => { const S = __room; S.petFinish(); S.testPet(-0.6, -1.4); S.pet.route = []; S.pet.onArrive = null; __helper.bubble.value = ''; console.warn('T:in-room ' + JSON.stringify({ inRoom: S.pet.inRoom, pos: [S.pet.pos.x, S.pet.pos.y] })); return 1; })()",
+        1500,
+        "__w(() => (() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; })(), 30000)",
+        "(() => { __helper.bubble.value = ''; const why = __helper.ballWhy(true); const ok = __helper.playBall(true); console.warn('T:perf-ball-start ' + JSON.stringify({ why, ok, info: __room.ballInfo() })); return 1; })()",
+        "__perf('ball-1', 300, { draw: false })",
+        "__perf('ball-2', 300, { draw: false })"
+      ]
+    }
+  ]
+}

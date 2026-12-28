@@ -2105,6 +2105,7 @@ export class RoomScene {
   /** 球的挡板（家具往外 0.34）加上家具和墙之间的窄缝（球滚进去会被挡住一半、孩子点不着：产品 12-27） */
   private ballRects(n: Node | null | undefined, mx = HALF - 0.37, mz = HALF - 0.37) {
     const rects = this.blockers(0.34, n?.slot.id ?? '');
+    const furn = rects.length;
     // 助手进屋站的地方（滚球时也当挡板：stepRoll 的 spot）和木柱子，挑方向时也算上（测试员皮球第 11 轮：算出能滚 2.6，走 0.2 就弹回来）
     const s = n?.slot;
     const odd = (s?.rot ?? 0) % 2 === 1;
@@ -2120,6 +2121,29 @@ export class RoomScene {
       if (q.z0 > -mz && q.z0 + mz < G) fills.push({ x0: q.x0, x1: q.x1, z0: -Infinity, z1: q.z0 + 0.01 });
       if (q.z1 < mz && mz - q.z1 < G) fills.push({ x0: q.x0, x1: q.x1, z0: q.z1 - 0.01, z1: Infinity });
     }
+    // 两件家具中间的窄缝（< 0.8）也填上：球滚进去孩子从镜头这边踢只会往里走，助手也站不进去，就永远卡住（测试员方案 C 第 6 轮：缝宽 0.64）
+    const G2 = 0.8;
+    for (let i = 0; i < furn; i++)
+      for (let j = i + 1; j < furn; j++) {
+        const a = rects[i];
+        const b = rects[j];
+        const ox0 = Math.max(a.x0, b.x0);
+        const ox1 = Math.min(a.x1, b.x1);
+        const oz0 = Math.max(a.z0, b.z0);
+        const oz1 = Math.min(a.z1, b.z1);
+        if (ox1 - ox0 > 0.2) {
+          const lo = a.z1 < b.z0 ? a : b;
+          const hi = lo === a ? b : a;
+          const g = hi.z0 - lo.z1;
+          if (g > 0 && g < G2) fills.push({ x0: ox0, x1: ox1, z0: lo.z1 - 0.01, z1: hi.z0 + 0.01 });
+        }
+        if (oz1 - oz0 > 0.2) {
+          const lo = a.x1 < b.x0 ? a : b;
+          const hi = lo === a ? b : a;
+          const g = hi.x0 - lo.x1;
+          if (g > 0 && g < G2) fills.push({ x0: lo.x1 - 0.01, x1: hi.x0 + 0.01, z0: oz0, z1: oz1 });
+        }
+      }
     return [...rects, ...fills];
   }
   /** 球在家具和墙的窄缝里：挪到缝口外面（进屋时，存档里已经在缝里的） */
@@ -2130,7 +2154,10 @@ export class RoomScene {
     if (!q) return null;
     // 竖着的缝（贴左右墙）沿 z 挪出去，横着的沿 x
     if (!isFinite(q.x0) || !isFinite(q.x1)) return { x: p.x, z: p.z - q.z0 < q.z1 - p.z ? q.z0 - 0.05 : q.z1 + 0.05 };
-    return { x: p.x - q.x0 < q.x1 - p.x ? q.x0 - 0.05 : q.x1 + 0.05, z: p.z };
+    if (!isFinite(q.z0) || !isFinite(q.z1)) return { x: p.x - q.x0 < q.x1 - p.x ? q.x0 - 0.05 : q.x1 + 0.05, z: p.z };
+    // 两件家具中间的缝：顺着缝长的方向，挪到靠屋子中间的那一头
+    if (q.x1 - q.x0 >= q.z1 - q.z0) return { x: Math.abs(q.x0) < Math.abs(q.x1) ? q.x0 - 0.3 : q.x1 + 0.3, z: (q.z0 + q.z1) / 2 };
+    return { x: (q.x0 + q.x1) / 2, z: Math.abs(q.z0) < Math.abs(q.z1) ? q.z0 - 0.3 : q.z1 + 0.3 };
   }
   /** 球从 from 顺着 (dx, dz) 能滚多远 */
   private rollFree(from: { x: number; z: number }, dx: number, dz: number) {
