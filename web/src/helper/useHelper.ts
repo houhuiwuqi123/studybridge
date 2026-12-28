@@ -653,16 +653,19 @@ export function useHelper(getScene: () => RoomScene | null) {
     if (common) return common;
     if (!a!.inRoom) return 'not-room';
     if (!sc!.hasBall) return 'no-ball';
-    if (force) return '';
-    const now = Date.now();
-    const k = ballLog();
-    const T = ballTest;
-    if (now - enteredAt < T.enter * 1000) return 'just-entered';
-    if (now - lastActive < T.idle * 1000) return 'touched';
-    if (now - lastBig < T.gap * 1000) return 'big-gap';
-    if (ballInRoom >= T.room) return 'room-max';
-    if (k.day === new Date().toLocaleDateString('sv') && k.n >= T.day) return 'day-max';
-    if (now - k.last < T.gap * 1000) return 'gap';
+    if (!force) {
+      const now = Date.now();
+      const k = ballLog();
+      const T = ballTest;
+      if (now - enteredAt < T.enter * 1000) return 'just-entered';
+      if (now - lastActive < T.idle * 1000) return 'touched';
+      if (now - lastBig < T.gap * 1000) return 'big-gap';
+      if (ballInRoom >= T.room) return 'room-max';
+      if (k.day === new Date().toLocaleDateString('sv') && k.n >= T.day) return 'day-max';
+      if (now - k.last < T.gap * 1000) return 'gap';
+    }
+    // 球在助手够不着的地方（PROJECT 第 26 节；测试员方案 C 第 7 轮：点“玩球”没反应、也不说为什么）
+    if (!sc!.ballReachable()) return 'unreachable';
     return '';
   };
   const BALL_LINES: Record<BallLine, string> = {
@@ -673,8 +676,17 @@ export function useHelper(getScene: () => RoomScene | null) {
     stuck: '球卡住啦，再踢一下～',
   };
   /** 试着自己玩一次皮球 */
+  let stuckSaid = 0;
   const playBall = (force = false) => {
-    if (ballWhy(force)) return false;
+    const why = ballWhy(force);
+    if (why) {
+      // 孩子点的（菜单 / 开发地址）够不着：说一句，20 s 内不重复（开发地址每 0.5 s 重试）
+      if (why === 'unreachable' && force && Date.now() - stuckSaid > 20000) {
+        stuckSaid = Date.now();
+        say(BALL_LINES.stuck, 2400);
+      }
+      return false;
+    }
     const ok = getScene()!.playBall({
       say: (l) => say(BALL_LINES[l], 2400),
       sfx: (n) => sfx(n),

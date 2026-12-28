@@ -1256,6 +1256,8 @@ export class RoomScene {
         // 存档里球在家具和墙的窄缝里：挪到缝口外面（产品 12-27）
         const o = this.outOfGap(b, p);
         if (o) p = { ...p, x: o.x, z: o.z };
+        const q = on ? this.ballReachSpot(b, p) : null;
+        if (q) p = { ...p, x: q.x, z: q.z };
         if (Math.hypot(b.obj.position.x - p.x, b.obj.position.z - p.z) > 0.01) this.place(b, p);
       }
     }
@@ -1943,8 +1945,11 @@ export class RoomScene {
   playBall(opts: BallOpts) {
     const pet = this.pet;
     if (!pet || !pet.inRoom || pet.busy || this.moving || this.roll || this.open < 0.95 || this.open !== this.openTarget || !this.ballNode()) return false;
+    return this.ballPlayer().start(opts);
+  }
+  private ballPlayer() {
     const self = this;
-    this.ballPlay ??= new BallPlay({
+    return (this.ballPlay ??= new BallPlay({
       get pet() {
         return self.pet;
       },
@@ -2018,8 +2023,38 @@ export class RoomScene {
         const p = this.roll?.n === n ? { x: this.roll.x, z: this.roll.z } : { x: n.obj.position.x, z: n.obj.position.z };
         return this.toPage(new THREE.Vector3(p.x, 0.32, p.z));
       },
-    });
-    return this.ballPlay.start(opts);
+    }));
+  }
+  /** 助手现在够不够得着球自己玩（玩球前查原因：够不着说“球卡住啦”，PROJECT 第 26 节）；够不着 diag 记一笔 */
+  ballReachable() {
+    const n = this.ballNode();
+    const pet = this.pet;
+    if (!n || !pet || !pet.inRoom || this.roll || this.ballPlay?.active) return true;
+    const at = { x: n.obj.position.x, z: n.obj.position.z };
+    const play = this.ballPlayer();
+    if (play.reach(at, pet.where())) return true;
+    play.note(`unreachable@${at.x.toFixed(2)},${at.z.toFixed(2)}`);
+    return false;
+  }
+  /**
+   * 进屋时球在助手够不着的地方（站不下、走不到，和真踢时一样查）：挪到最近一处够得着的空地，0.3 一圈往外找，最远 4
+   * （测试员方案 C 第 7 轮：沙发、椅子和墙围出来的兜，出口只有 0.55，点了还在兜里，再进屋也不挪）
+   */
+  private ballReachSpot(n: Node, p: { x: number; z: number }) {
+    if (!this.pet) return null;
+    const play = this.ballPlayer();
+    const from = { x: ROOM_SPOT.x, z: ROOM_SPOT.z };
+    if (play.reach(p, from, false)) return null;
+    const rects = this.ballRects(n);
+    const m = HALF - 0.4;
+    const open = (x: number, z: number) => Math.abs(x) <= m && Math.abs(z) <= m && !rects.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1);
+    for (let r = 0.3; r <= 4.01; r += 0.3)
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const q = { x: p.x + Math.sin(a) * r, z: p.z + Math.cos(a) * r };
+        if (open(q.x, q.z) && play.reach(q, from, false)) return q;
+      }
+    return null;
   }
   stopBall() {
     this.ballPlay?.stop('other');

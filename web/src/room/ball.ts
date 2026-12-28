@@ -196,7 +196,13 @@ export class BallPlay {
     this.kicks = 0;
     const near = !!this.pick(WALK_MAX);
     const P = near ? null : this.nearPoint();
-    if (!near && !P) return false;
+    // 靠近点找不到（球在家具后面，直着走不过去）：顺着去站位的那条路走一段（测试员方案 C 第 7 轮：够得着却不玩、也不说为什么）
+    const R = near ? null : P ? [P] : this.alongRoute();
+    if (!near && !R) {
+      const b = this.host.ball()!;
+      this.note(`nostart@${b.x.toFixed(2)},${b.z.toFixed(2)}`);
+      return false;
+    }
     this.opts = opts;
     this.lastOpts = opts;
     this.pass = false;
@@ -205,9 +211,9 @@ export class BallPlay {
     this.maxKicks = SELF_KICKS;
     this.total = 0;
     this.playT0 = -1;
-    if (P) {
+    if (R) {
       this.begin('approach');
-      if (!pet.roomWalk([P], () => this.state === 'approach' && this.begin('pause'))) {
+      if (!pet.roomWalk(R, () => this.state === 'approach' && this.begin('pause'))) {
         this.state = '';
         this.opts = null;
         return false;
@@ -243,6 +249,41 @@ export class BallPlay {
         }
     }
     return best;
+  }
+  /** 顺着走到某个踢球站位的路走，停在离站位 ≤ 1.3 的地方（到了再“发现”，pick(WALK_MAX) 从那里查得过） */
+  private alongRoute(): P[] | null {
+    const p = this.host.pet!.where();
+    const ball = this.host.ball()!;
+    const back = this.host.height() * 0.35;
+    for (const d of this.host.kickDirs(ball, 'self')) {
+      const S = { x: ball.x - d.dx * back, z: ball.z - d.dz * back };
+      if (!this.host.standOk(S)) continue;
+      const route = this.host.spotRoute(S);
+      if (!route) continue;
+      const A = route.length > 1 ? route[route.length - 2] : p;
+      const L = Math.hypot(S.x - A.x, S.z - A.z);
+      const k = L > 1.3 ? (L - 1.3) / L : 0;
+      const Q = { x: A.x + (S.x - A.x) * k, z: A.z + (S.z - A.z) * k };
+      if (Math.hypot(Q.x - p.x, Q.z - p.z) < 0.05) continue;
+      this.nearDir = d;
+      return [...route.slice(0, -1), Q];
+    }
+    return null;
+  }
+  /**
+   * 球停在 at、助手从 from 过去能不能自己玩：有一个方向空地够滚、球后面站得下、走得到（和 pick 真踢时一样查）。
+   * 进屋挪球（look = false：镜头还在门外）、玩球前查原因都用这一套（测试员方案 C 第 7 轮：按缝宽判，对不上真卡球的兜）
+   */
+  reach(at: P, from: P, look = true) {
+    const back = this.host.height() * 0.35;
+    return this.host.kickDirs(at, 'self', look).some((d) => {
+      const to = { x: at.x - d.dx * back, z: at.z - d.dz * back };
+      return this.host.standOk(to) && !!this.host.spotRoute(to, from, at);
+    });
+  }
+  /** 测试看的：diag 记一笔 */
+  note(s: string) {
+    this.diag = [...this.diag.slice(-20), s];
   }
 
   /** 孩子踢了球（RoomScene.kick 调）：在玩或刚玩完 10 s 内 → 传球 */
@@ -588,7 +629,7 @@ export class BallPlay {
       const nextLast = next === 'pass' || this.kicks + 2 >= this.maxKicks;
       for (const dist of [c.dist, c.dist * 0.8, H * 1.0, lo]) {
         if (dist < lo - 1e-6 || dist > c.dist + 1e-6) continue;
-        if (!this.canKickFrom({ x: ball.x + c.d.dx * dist, z: ball.z + c.d.dz * dist }, next, c.to, nextLast)) continue;
+        if (!this.canKickFrom({ x: ball.x + c.d.dx * dist, z: ball.z + c.d.dz * dist }, next, c.to, nextLast, mode === 'any' ? 2 : 1)) continue;
         ok.push({ ...c, dist });
         break;
       }
@@ -602,14 +643,14 @@ export class BallPlay {
     return ok.length ? ok : null;
   }
   /** 球停在 at 时下一脚踢得成：有一个方向空地够滚（自己玩 ≥ 1.5 H、传回 ≥ 1.4 H），球后面的站位站得进去 */
-  private canKickFrom(at: P, mode: 'self' | 'pass', from?: P, last = true) {
+  private canKickFrom(at: P, mode: 'self' | 'pass', from?: P, last = true, min = 1) {
     const H = this.host.height();
     const back = H * 0.35;
     // 下一脚要是还不是最后一脚，只要滚 1.0 H、离墙留 1.2（设计总监 12-27：近踢带着走）
     // 最后一脚地方不够可以短到 0.8 H（和 distFor 的下限一样；测试员皮球第 17 轮：要 1.5 H 的话 S1 / Z 屋里顺着、往回都踢不了）
     const need = mode === 'pass' ? H * 1.4 + 0.4 : last ? H * 0.8 + 0.4 : H * 1.0 + 1.2;
     // 往前查只量空地、不点屏幕看挡没挡（省得一次几百次射线），真踢那一脚挑方向时再看
-    return this.host.kickDirs(at, mode, false).some((d) => {
+    const okDir = (d: { dx: number; dz: number; free: number }) => {
       if (d.free < need) return false;
       const to = { x: at.x - d.dx * back, z: at.z - d.dz * back };
       if (!from) return this.host.standOk(to);
@@ -625,7 +666,12 @@ export class BallPlay {
         a0 = q;
       }
       return len <= ROUTE_MAX && (route.length === 1 || len <= Math.hypot(to.x - from.x, to.z - from.z) * 1.6);
-    });
+    };
+    if (mode !== 'pass') return this.host.kickDirs(at, mode, false).some(okDir);
+    // 传回：粗查过了再按真传时一样看屏幕上挡没挡；拨过去的中转点要 2 个方向都行（方向每次随机偏 ±0.1）
+    // （测试员方案 C 第 7 轮：中转点算 2 个方向能传，拨到了离计划只差 0.02，真挑方向一个都没有，判卡住）
+    if (!this.host.kickDirs(at, 'pass', false).some(okDir)) return false;
+    return this.host.kickDirs(at, 'pass', true).filter(okDir).length >= min;
   }
   /** 这一脚踢多远：自己玩 1.5～3 H、不是最后一脚离墙 / 家具留 1.2；传回约 1.4 H；拨出来约 1 H、留 1.2 */
   private distFor(d: { free: number }, mode: 'self' | 'pass' | 'any') {
@@ -654,7 +700,7 @@ export class BallPlay {
         pet.setGagFace(this.yawTo(this.host.ball()!));
         // 测试看的：够不着（传、拨、拉都没有站得到的地方），记一笔（项目经理 12-28 第 26 节）
         const b = this.host.ball()!;
-        this.diag = [...this.diag.slice(-20), `unreachable@${b.x.toFixed(2)},${b.z.toFixed(2)}`];
+        this.note(`unreachable@${b.x.toFixed(2)},${b.z.toFixed(2)}`);
         this.begin('stuck', 'ball-stuck');
         return;
       }
