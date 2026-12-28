@@ -88,8 +88,9 @@ jobs:
             # 宽高凑成偶数（libx264 要）；计划里每 4 个 1/60 s 截一张，按 15 帧/秒播才是真实速度（测试走路第 2 轮：30 是 2 倍速）
             ffmpeg -loglevel error -y -framerate 15 -i "$d%04d.png" -vf "pad=ceil(iw/2)*2:ceil(ih/2)*2" -pix_fmt yuv420p "$b.mp4" || true
             ffmpeg -loglevel error -y -framerate 15 -i "$d%04d.png" -vf "fps=15,split[a][b];[a]palettegen=max_colors=256:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" "$b.gif" || true
-            cols=10; rows=$(( (n + cols - 1) / cols ))
-            ffmpeg -loglevel error -y -i "$d%04d.png" -vf "select='not(mod(n\,3))',scale=iw/2:-1,tile=${cols}x$(( (rows + 2) / 3 ))" -frames:v 1 "$b-sheet.png" || true
+            # 拼图：≤ 40 张的小片（给设计总监看动作的）每张都铺，长的每 3 张取 1（设计总监 12-29：拼图只铺了 1/3 看不全）
+            cols=10; st=3; [ "$n" -le 40 ] && st=1; m=$(( (n + st - 1) / st )); rows=$(( (m + cols - 1) / cols ))
+            ffmpeg -loglevel error -y -i "$d%04d.png" -vf "select='not(mod(n\,$st))',scale=iw/2:-1,tile=${cols}x${rows}" -frames:v 1 "$b-sheet.png" || true
             keep=$(for k in 1 2 3 4 5 6; do printf '%04d.png ' $(( (n - 1) * (k - 1) / 5 + 1 )); done)
             for x in "$d"*.png; do case " $keep " in *" $(basename "$x") "*) ;; *) rm -f "$x" ;; esac; done
           done

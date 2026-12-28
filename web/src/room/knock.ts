@@ -76,6 +76,10 @@ export class KnockShow {
 
   constructor(private host: KnockHost) {}
 
+  /** 还在走去前面、没开演（被球撞上按“撞上走着的助手”办：设计总监 12-29） */
+  get walking() {
+    return this.state === 'go';
+  }
   get active() {
     return this.state !== '';
   }

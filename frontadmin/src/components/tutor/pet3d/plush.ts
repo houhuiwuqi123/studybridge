@@ -758,6 +758,10 @@ export class PlushPet {
     });
   }
 
+  /** 马上眨一下眼（下一帧起，和平时自己眨的一样 0.14 s） */
+  blink() {
+    this.blinkAt = 0;
+  }
   setPose(p: Partial<PetPose>) {
     Object.assign(this.pose, p);
     this.wake = performance.now() + 700;

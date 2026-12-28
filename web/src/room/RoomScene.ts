@@ -1242,8 +1242,10 @@ export class RoomScene {
       const bp = this.ballPlayer();
       const pet = this.pet;
       // 走着的不算忙（溜达中被点到：停下来接，产品 12-29“闲着或走着”）
-      const busy = !pet || pet.held || pet.flying || pet.following || this.napping || !!this.knockShow?.active;
+      // 敲屏幕还在走去前面、没开演：当走着的助手（收掉敲屏幕，陪着玩；设计总监 12-29）
+      const busy = !pet || pet.held || pet.flying || pet.following || this.napping || (!!this.knockShow?.active && !this.knockShow.walking);
       const idle = bp.active ? null : this.ev.onBallAtPet?.(busy) ?? null;
+      if (idle && this.knockShow?.walking) this.knockShow.stop('other');
       if (idle) pet?.stopWalk();
       bp.kickBack(idle);
     } else this.ballPlay?.childKick();
@@ -1269,6 +1271,11 @@ export class RoomScene {
       return r;
     };
     const ray = (dx: number, dz: number) => freeAlongChecked(p, dx, dz, rects, m, 0.05, 1.5);
+    // 弹开时别弹向助手（它身边 2 以内）：离它方向 60° 以内的不挑（测试员 382d762：slot 第 1 下、corner 第 2 下弹开方向和“球→助手”只差约 20°，
+    // 被它接住，只挪了 0.11 / 0.41）。孩子往前点、前面空地够的照常滚过去（传球就是朝它踢）
+    const pw = this.pet?.inRoom ? this.pet.where() : null;
+    const pd = pw ? Math.hypot(pw.x - p.x, pw.z - p.z) : Infinity;
+    const toPet = (x: number, z: number) => !!pw && pd < 2 && pd > 1e-3 && (x * (pw.x - p.x) + z * (pw.z - p.z)) / pd > 0.5;
     const dirs = Array.from({ length: 16 }, (_, i) => ({ x: Math.cos((i / 16) * Math.PI * 2), z: Math.sin((i / 16) * Math.PI * 2) }));
     if (blocked(p.x, p.z)) {
       // 陷在挡板里：挑走几步就出去、出去以后空地够的方向
@@ -1301,11 +1308,11 @@ export class RoomScene {
     const L = Math.hypot(rx, rz) || 1;
     rx /= L;
     rz /= L;
-    if (ray(rx, rz) >= 0.8) return tag('bounce', { x: rx, z: rz, k: 0.7 });
+    if (!toPet(rx, rz) && ray(rx, rz) >= 0.8) return tag('bounce', { x: rx, z: rz, k: 0.7 });
     let best: { x: number; z: number } | null = null;
     let bs = -Infinity;
     for (const u of dirs) {
-      if (ray(u.x, u.z) < 0.8) continue;
+      if (toPet(u.x, u.z) || ray(u.x, u.z) < 0.8) continue;
       const s = u.x * rx + u.z * rz;
       if (s > bs) {
         bs = s;
@@ -1316,7 +1323,7 @@ export class RoomScene {
     // 夹在角里：空地最长的方向够 0.3 就往那滚，不然原地跳一下
     let far = 0;
     for (const u of dirs) {
-      const f = ray(u.x, u.z);
+      const f = toPet(u.x, u.z) ? 0 : ray(u.x, u.z);
       if (f > far) {
         far = f;
         best = u;
@@ -1388,20 +1395,40 @@ export class RoomScene {
       }
       // 孩子踢的球撞上正在走、还没站好的助手：不停死，往它外侧弹回 0.3 倍速（滚 0.2～0.5 停），撞上时 < 1 就停在脚边；
       // 助手缩一下再去停球传回（产品 PRODUCT 189 行）。闲着溜达的被撞上也一样陪着玩（12-29 定 A），在演别的照老样子弹开“哎哟”
-      if (!r.byPet && pet && !r.walkHit && hitsPet(nx, nz) && !hitsPet(r.x, r.z) && this.pet!.walking) {
+      // 迎面对走时助手这一帧先迈了一步，球现在的位置已经在它圈里：只要还在往它身上滚就算撞上（测试员 382d762 B5：0.718 → 下一帧当撞墙弹回）
+      if (!r.byPet && pet && !r.walkHit && hitsPet(nx, nz) && r.vx * (pet.x - r.x) + r.vz * (pet.z - r.z) > 0 && this.pet!.walking) {
         r.walkHit = true;
         const bp = this.ballPlayer();
         const p0 = this.pet!;
-        const busy = p0.held || p0.flying || p0.following || this.napping || !!this.knockShow?.active;
+        const busy = p0.held || p0.flying || p0.following || this.napping || (!!this.knockShow?.active && !this.knockShow.walking);
         const idle = bp.active ? null : this.ev.onBallAtPet?.(busy) ?? null;
+        if (idle && this.knockShow?.walking) this.knockShow.stop('other');
         if (bp.bumpWalk(idle)) {
-          const ex = r.x - pet.x;
-          const ez = r.z - pet.z;
-          const el = Math.hypot(ex, ez) || 1;
+          const el = Math.hypot(r.x - pet.x, r.z - pet.z) || 1;
+          let ex = (r.x - pet.x) / el;
+          let ez = (r.z - pet.z) / el;
           const sp = Math.hypot(r.vx, r.vz);
-          const vo = sp < 1 ? 0 : Math.min(0.8, Math.max(0.32, sp * 0.3));
-          r.vx = (ex / el) * vo;
-          r.vz = (ez / el) * vo;
+          let vo = sp < 1 ? 0 : Math.min(0.8, Math.max(0.32, sp * 0.3));
+          // 外侧滚不出 0.5 就往两边偏着找（±35°、±70°），都不行就停在脚边：弹到沙发边要先拉出来，撞上到踢回用了 6.6 s（测试员 382d762 slot 第 3 下，线 ≤ 1.2 s）
+          if (vo > 0) {
+            const need = (vo / 1.6) + 0.05;
+            let ok = false;
+            for (const a of [0, 0.6, -0.6, 1.2, -1.2]) {
+              const c = Math.cos(a);
+              const sn = Math.sin(a);
+              const dx = ex * c - ez * sn;
+              const dz = ex * sn + ez * c;
+              if (freeAlong({ x: r.x, z: r.z }, dx, dz, rects, Math.min(mx, mz), 0.05, 1.5) >= need) {
+                ex = dx;
+                ez = dz;
+                ok = true;
+                break;
+              }
+            }
+            if (!ok) vo = 0;
+          }
+          r.vx = ex * vo;
+          r.vz = ez * vo;
           r.bumped = true;
           // 从它身体圈边上往外滚：离开 0.9 以前不再算撞（不然下一小步又判撞、来回弹）
           r.skipPet = true;
@@ -2404,6 +2431,7 @@ export class RoomScene {
         this.pc.route++;
         return r;
       },
+      kickSeen: (from, d, mode) => this.dirSeen(from, d.dx, d.dz, d.free, mode),
       standOk: (to) => !!this.pet && this.roomFree(to.x, to.z, this.blockers(0.45, this.ballNode()?.slot.id ?? '')),
       nearOk: (p) => this.ballNearOk(p),
       kickDirs: (from, mode, look) => {
@@ -2741,20 +2769,28 @@ export class RoomScene {
       // 只管传回；拨出来（any）本来就是从窄处往外拨，不量两边（测试员皮球第 16 轮：量了两边，球卡在家具中间就拨不出来）
       if (mode === 'pass' && free >= 0.9) free = Math.min(free, ray(Math.cos(a - 0.15), Math.sin(a - 0.15)), ray(Math.cos(a + 0.15), Math.sin(a + 0.15)));
       if (free < (mode === 'any' ? 1.6 : 0.9)) continue;
-      // 滚停的地方屏幕上不能被高家具的插画挡住（测试员皮球第 3 轮：停在床头后面，点球点到床）
+      if (look && !this.dirSeen(from, dx, dz, free, mode)) continue;
       const H = this.pet ? this.pet.height * this.pet.group.scale.x : 1.9;
-      // 和真踢的远近一样（ball.ts distFor）：传回 free − 0.4，自己玩 free − 1.2（测试员皮球第 10 轮：按 free − 1.2 查，真踢到 free − 0.4 停在床后面）
-      const end = Math.max(0.8, Math.min(free - (mode === 'self' ? 1.2 : 0.4), mode === 'pass' ? H * 1.4 : mode === 'any' ? H : H * 2));
-      const s0 = PD ? performance.now() : 0;
-      const seen = !look || (this.ballSeen(from.x + dx * end, from.z + dz * end) && this.ballSeen(from.x + dx * end * 0.6, from.z + dz * end * 0.6));
-      if (PD) prof.lap('kSeen', s0);
-      if (!seen) continue;
       // 空出来够滚 1.5 H 的优先（第二脚往墙角只空 1.0、撞墙弹回，只滚了 0.26 H）
       const roomy = free >= H * 1.5 + 1.2 ? 3 : 0;
       const s = pass ? toCam * 2 + Math.min(free, 3) * 0.3 : roomy + Math.min(free, 4) - Math.abs(toCam) * 0.5 + Math.random() * 0.4;
       out.push({ dx, dz, free, s });
     }
     return out.sort((p, q) => q.s - p.s).map(({ dx, dz, free }) => ({ dx, dz, free }));
+  }
+  /**
+   * 往 (dx, dz) 踢（前面空地 free）停的地方屏幕上看不看得见：停点和停点 0.6 处都不被高家具的插画挡住（测试员皮球第 3 轮：停在床头后面，点球点到床）。
+   * 和真踢的远近一样（ball.ts distFor）：传回 free − 0.4，自己玩 free − 1.2（测试员皮球第 10 轮）。
+   * 单拿出来给 ball.ts 只对过了别的条件的方向再看（测试员 382d762：一次决定射线 45 根，线 ≤ 32）
+   */
+  private dirSeen(from: { x: number; z: number }, dx: number, dz: number, free: number, mode: 'self' | 'pass' | 'any') {
+    const H = this.pet ? this.pet.height * this.pet.group.scale.x : 1.9;
+    const end = Math.max(0.8, Math.min(free - (mode === 'self' ? 1.2 : 0.4), mode === 'pass' ? H * 1.4 : mode === 'any' ? H : H * 2));
+    const PD = import.meta.env.DEV && prof.on;
+    const s0 = PD ? performance.now() : 0;
+    const seen = this.ballSeen(from.x + dx * end, from.z + dz * end) && this.ballSeen(from.x + dx * end * 0.6, from.z + dz * end * 0.6);
+    if (PD) prof.lap('kSeen', s0);
+    return seen;
   }
   /** 球停在 (x, z) 时屏幕上看不看得见：从镜头往球心那一点看，先碰到的不是别的家具（助手会走开，不算） */
   /** 测试看的：这一帧的射线 / 看得见 / 找路 / 挑方向 / 建挡板次数（开发服务器、prof.on 才数） */
@@ -2874,33 +2910,37 @@ export class RoomScene {
     const short = Math.min(window.innerWidth, window.innerHeight);
     const R = Math.min(150, short * 0.18, Math.max(80, short * 0.16));
     const y0 = pet.group.position.y;
-    let best: { x: number; z: number } | null = null;
-    let score = -Infinity;
     const span = pet.inRoom ? HALF - 0.8 : 7;
     const cx = pet.inRoom ? 0 : from.x;
     const cz = pet.inRoom ? 0 : from.z;
+    // 先只按屏幕上的位置挑出候选、算好分，从分高的往下逐个验（走不走得过去、挡不挡家具、裂纹放不放得下），第一个过的就是：
+    // 结果和原来“289 个全验一遍取分最高”一样（同分按原来的先后），验的个数少得多
+    // （测试员 382d762：敲屏幕开始那一下 qSpot 2.0～9.5 ms，每页第一次 10.7 超 8 的线）
+    const cands: { to: { x: number; z: number }; fx: number; s: number }[] = [];
+    const v3 = new THREE.Vector3();
     for (let i = -8; i <= 8; i++) {
       for (let j = -8; j <= 8; j++) {
         const to = { x: cx + (i / 8) * span, z: cz + (j / 8) * span };
-        const [fx, fy] = this.toPage(new THREE.Vector3(to.x, y0, to.z));
+        // 用这一帧量好的画布位置投（toPage 每次都现读 getBoundingClientRect）
+        const [fx, fy] = scene.page(v3.set(to.x, y0, to.z));
         const v = (fy - r.top) / r.height;
         const u = (fx - r.left) / r.width;
         if (v < 0.55 || v > 0.85 || u < 0.2 || u > 0.8) continue;
-        if (pet.inRoom ? !this.roomFree(to.x, to.z, away) || !this.roomPath(from, to, rects) : !pet.yardOk(to)) continue;
-        if (!this.stopOk(to, null, scene)) continue;
-        // 裂纹大约在脸的高度、身子右边一点
-        const [, py] = this.toPage(new THREE.Vector3(to.x, y0 + pet.height * 0.6, to.z));
-        const px = fx + R * 0.25;
-        if (py - R * 0.5 < r.top || px - R * 0.5 < r.left || px + R * 0.5 > r.right) continue;
-        if (avoid.some((q) => Math.max(q.l - px, 0, px - q.r) ** 2 + Math.max(q.t - py, 0, py - q.b) ** 2 < (R + 12) ** 2)) continue;
-        const s = v - Math.hypot(to.x - from.x, to.z - from.z) * 0.03;
-        if (s > score) {
-          score = s;
-          best = to;
-        }
+        cands.push({ to, fx, s: v - Math.hypot(to.x - from.x, to.z - from.z) * 0.03 });
       }
     }
-    return best;
+    cands.sort((p, q) => q.s - p.s);
+    for (const { to, fx } of cands) {
+      if (pet.inRoom ? !this.roomFree(to.x, to.z, away) || !this.roomPath(from, to, rects) : !pet.yardOk(to)) continue;
+      if (!this.stopOk(to, null, scene)) continue;
+      // 裂纹大约在脸的高度、身子右边一点
+      const [, py] = scene.page(v3.set(to.x, y0 + pet.height * 0.6, to.z));
+      const px = fx + R * 0.25;
+      if (py - R * 0.5 < r.top || px - R * 0.5 < r.left || px + R * 0.5 > r.right) continue;
+      if (avoid.some((q) => Math.max(q.l - px, 0, px - q.r) ** 2 + Math.max(q.t - py, 0, py - q.b) ** 2 < (R + 12) ** 2)) continue;
+      return to;
+    }
+    return null;
   }
 
   /** 只给测试用（开发服务器上 window.__room）：让助手站到屋里的 (x, z) */

@@ -125,6 +125,8 @@ export class PetActor {
     this.kind = kind;
     this.pet = new PlushPet(null, kind);
     this.group.add(this.body);
+    // 先转朝向再往后让（缩一下按自己的前后倾）
+    this.body.rotation.order = 'YXZ';
     this.body.add(this.pet.holder);
     this.fit();
     this.zzz = new THREE.Sprite(new THREE.SpriteMaterial({ map: zzzTex(), transparent: true, depthTest: false }));
@@ -528,6 +530,30 @@ export class PetActor {
   /** 正顺着路线走（还没站好） */
   get walking() {
     return this.route.length > 0;
+  }
+  /** 缩一下还剩几秒（0 = 没在缩） */
+  private flinchT = 0;
+  private flinchDur = 0.3;
+  /**
+   * 被球撞上缩一下：整只往后让 3°、压扁到 0.97，眨一下眼，共 dur 秒；不跳、手不动、不出汗滴
+   * （设计总监 12-29 STYLE 15.3：不借 knock-oops，那是“闯祸了”的捂嘴挠头；也不做新的全局姿势，用整只的变换叠）
+   */
+  flinch(dur = 0.3) {
+    this.flinchDur = dur;
+    this.flinchT = dur;
+    this.pet.blink();
+  }
+  private stepFlinch(dt: number) {
+    if (this.flinchT <= 0) return;
+    this.flinchT = Math.max(0, this.flinchT - dt);
+    // 0 → 1 → 0 的一个包：先缩再回
+    const k = Math.sin(Math.PI * (1 - this.flinchT / this.flinchDur));
+    this.body.rotation.x = -k * ((3 * Math.PI) / 180);
+    this.body.scale.set(1 + 0.015 * k, 1 - 0.03 * k, 1 + 0.015 * k);
+    if (this.flinchT === 0) {
+      this.body.rotation.x = 0;
+      this.body.scale.set(1, 1, 1);
+    }
   }
   /** 演的时候站着要朝哪（玩皮球：朝球、朝要踢的方向）；null = 照常转向镜头 */
   private gagFace: number | null = null;
@@ -954,6 +980,7 @@ export class PetActor {
     if (!this.fly) this.lift += (this.liftTarget - this.lift) * Math.min(1, dt * 12);
     if (this.testLiftH !== null) this.lift = this.testLiftH;
     this.stepFace(dt);
+    this.stepFlinch(dt);
     this.place();
     if (this.newWalk) {
       // 身体中心、地面高度给毛绒那边算落点（世界里）

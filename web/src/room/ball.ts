@@ -21,6 +21,8 @@ export type BallHost = {
     /** 两只脚都着地（不在迈小步） */
     feetDown(): boolean;
     stopWalk(): void;
+    /** 被球撞上缩一下（整只往后让 + 压扁 + 眨眼） */
+    flinch(dur?: number): void;
     readonly settled: boolean;
     readonly held: boolean;
     readonly flying: boolean;
@@ -70,6 +72,8 @@ export type BallHost = {
   /** 从球那里往哪些方向踢出去有空地（好的在前，单位向量 + 空出来多远） */
   /** self 自己玩（横着踢）；pass 传回孩子那边（朝镜头 ≤ 78°）；any 哪边都行（传球时球贴墙，先拨出来），按朝镜头排 */
   kickDirs(from: P, mode: 'self' | 'pass' | 'any', look?: boolean): { dx: number; dz: number; free: number }[];
+  /** kickDirs 给的一个方向踢出去停的地方屏幕上看不看得见（look = false 拿到的方向，过了别的条件再单个看：省射线） */
+  kickSeen(from: P, d: { dx: number; dz: number; free: number }, mode: 'self' | 'pass' | 'any'): boolean;
   /** 助手身高（世界单位） */
   height(): number;
   /** 球在屏幕上的点（孩子点到它算踢球，不算点别的） */
@@ -379,7 +383,8 @@ export class BallPlay {
     if (!this.state || !this.pass) return false;
     this.host.pet?.stopWalk();
     this.kicks = 0;
-    this.begin('flinch', 'knock-oops');
+    this.begin('flinch');
+    this.host.pet?.flinch(0.3);
     this.note('bumpwalk');
     return true;
   }
@@ -625,7 +630,7 @@ export class BallPlay {
         return;
       }
       case 'flinch':
-        // 走着被孩子踢的球撞上：缩一下 0.3 s（不说话、不出气泡），转身去把脚边的球停住再传回（产品 PRODUCT 189 行）
+        // 走着被孩子踢的球撞上：缩一下 0.3 s（不说话、不出气泡；整只往后让 + 压扁 + 眨眼，STYLE 15.3），转身去把脚边的球停住再传回（产品 PRODUCT 189 行）
         pet.setGagFace(this.yawTo(ball));
         if (this.t < 0.3) return;
         return this.plan();
@@ -687,13 +692,21 @@ export class BallPlay {
     const H = this.host.height();
     // 自己玩的第二脚也要空地够滚 1.5 H（测试员皮球第 9 轮：第二脚朝前墙只空 1.2～1.4，滚 0.73 H）；没有就照原来的挑
     const need = mode === 'self' && this.kicks > 0 ? H * 1.5 + 0.4 : 0;
-    const dirs = this.host.kickDirs(ball, mode);
+    // 先不看屏幕挡不挡，走得到的方向才看（测试员 382d762：一次决定射线 45 根，线 ≤ 32）
+    const dirs = this.host.kickDirs(ball, mode, false);
     if (this.nearDir && mode === 'self' && this.kicks === 0) dirs.unshift(this.nearDir);
+    const seen = new Map<{ dx: number; dz: number; free: number }, boolean>();
+    const looks = (d: { dx: number; dz: number; free: number }) => {
+      let v = seen.get(d);
+      if (v === undefined) seen.set(d, (v = this.host.kickSeen(ball, d, mode)));
+      return v;
+    };
     const roomy = dirs.filter((d) => d.free >= need);
     const out: { d: { dx: number; dz: number; free: number }; to: P; route: P[]; dist: number }[] = [];
     for (const d of roomy.length ? roomy : dirs) {
       const to = { x: ball.x - d.dx * back, z: ball.z - d.dz * back };
       if (Math.hypot(to.x - p.x, to.z - p.z) > maxWalk) continue;
+      if (!looks(d)) continue;
       const route = this.host.spotRoute(to);
       if (!route) continue;
       // 自己玩第二脚：绕球限时（走 ≤ 2 s、路程 ≤ 直线 1.6 倍），超了这个方向就不要（设计总监皮球第 1 轮）
@@ -716,7 +729,7 @@ export class BallPlay {
       const al = Math.hypot(ax, az) || 1;
       const near = dirs
         .map((d) => ({ d, to: { x: ball.x - d.dx * back, z: ball.z - d.dz * back } }))
-        .filter(({ to }) => Math.hypot(to.x - p.x, to.z - p.z) <= ROUTE_MAX && this.host.spotOk(to))
+        .filter(({ d, to }) => Math.hypot(to.x - p.x, to.z - p.z) <= ROUTE_MAX && looks(d) && this.host.spotOk(to))
         .sort((u, w) => w.d.dx * ax + w.d.dz * az - (u.d.dx * ax + u.d.dz * az));
       for (const { d, to } of near.slice(0, 3)) if ((d.dx * ax + d.dz * az) / al > -0.2) out.push({ d, to, route: [to], dist: this.distFor(d, mode) });
     }
@@ -796,8 +809,10 @@ export class BallPlay {
     if (mode !== 'pass') return this.host.kickDirs(at, mode, false).some(okDir);
     // 传回：粗查过了再按真传时一样看屏幕上挡没挡；拨过去的中转点要 2 个方向都行（方向每次随机偏 ±0.1）
     // （测试员方案 C 第 7 轮：中转点算 2 个方向能传，拨到了离计划只差 0.02，真挑方向一个都没有，判卡住）
-    if (!this.host.kickDirs(at, 'pass', false).some(okDir)) return false;
-    return this.host.kickDirs(at, 'pass', true).filter(okDir).length >= min;
+    // 只对过了空地 / 站位 / 走得过去的方向看屏幕，够 min 个就停（测试员 382d762：一次决定射线 45 根）
+    let n = 0;
+    for (const d of this.host.kickDirs(at, 'pass', false)) if (okDir(d) && this.host.kickSeen(at, d, 'pass') && ++n >= min) return true;
+    return false;
   }
   /** 这一脚踢多远：自己玩 1.5～3 H、不是最后一脚离墙 / 家具留 1.2；传回约 1.4 H；拨出来约 1 H、留 1.2 */
   private distFor(d: { free: number }, mode: 'self' | 'pass' | 'any') {

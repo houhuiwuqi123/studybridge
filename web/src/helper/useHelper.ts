@@ -729,7 +729,8 @@ export function useHelper(getScene: () => RoomScene | null) {
       return null;
     }
     sfx('squeak');
-    say(BALL_LINES.ouch, 1800);
+    // 敲屏幕正冒着“哎呀！”：只出声，不再叠一句（设计总监 12-29）
+    if (bubble.value !== KNOCK_LINES.oops) say(BALL_LINES.ouch, 1800);
     return null;
   };
   const countBall = () => {
