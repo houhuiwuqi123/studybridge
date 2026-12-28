@@ -446,3 +446,20 @@
   - **核对：选项要有字（77416eb）**：`hasWords` 逐字符判断，纯 CPU，O(选项长度)，没有新依赖、新表。
   - **没量到**：生产包实际内容（候选 5 低优先级构建时请顺手 grep：`__roomPause`、`__roomStep`、`roomRun`、`T:enter-step`、`frameProf`、`__room` 应为 0；`testDots`、`testZoom` 会在，是死代码）；frontadmin 这次没跑 vue-tsc（`damp` 在 plush.ts 第 331 行，类型上看不出问题）；新走法开着的帧耗时。
   - **学到的**：(1) 每帧都跑的新函数，“关着时”要逐条确认写回的值和老代码一模一样（这次是脚的 x / z / rotation.y 老代码从不改，写回原位等于没写），而不是只看“有没有 if 包住”。(2) 量完要“摆回去”的临时改姿势（extentIn、baseHalfWidth）只要在同一段同步代码里完成，就不会被画出来；一旦中间有 await 就会闪。
+- 2026-12-28（候选 6 架构关：试玩开关开 / 关帧耗时，测试员 art-work/review/test-perf-play-1228.md，代码 f1b1237；我读了 ball.ts / RoomScene 玩球那几段和 3659b64..f1b1237 的舞台光圈改动，没跑构建、没量）
+  - **① 试玩开关后面的东西：过。** 一帧 JS p95 ≤ 3.3 ms（预算 4），没有 > 16 ms 的帧；开 / 关差 ≤ 0.13 ms，比两遍之间的波动还小；程序数一直 44，draw call、三角形开关一样。皮球每帧 pet 均值 0.10～0.20、p95 0.2～0.3，在 8.2 的“均值 ≤ 0.5、p95 ≤ 1”里。敲屏幕、睡觉、皮球、新走法都在 `playOn()` 后面（useHelper 的 gagCommon / napWhy 第一条就是 play-off），孩子默认碰不到。
+  - **② 开始玩球那一帧的尖子（pet 单帧 10.8 / 14.7 ms）：记已知，试玩开关默认打开之前必须修，不挡候选 6。**
+    - 读代码判断（猜测，没分项量）：主要是**射线**，其次是**每次重建挡板**。
+      - `kickDirs(look = true)` 16 个方向每个最多 2 次 `ballSeen`，每次是一整次 `hit()`：对 nodes、shell、house、petHouse、yard、助手整组递归求交。three 的 Raycaster **不跳过藏着的东西**，在屋里时院子、外墙也一样逐网格测。`start()` 里 `pick` → 不近时 `nearPoint` → 再不行 `alongRoute`，三处各调一次 kickDirs，一帧最多约 96 次射线。
+      - `ballRects` 每次调用都重建（blockers + 家具两两找窄缝），`canKickFrom` 每个候选、每个距离都调一次 `kickDirs(look = false)`：几十次 × 16 方向 × 60 步 × 几十个框。
+    - **最省事的改法**（按顺序做，做完前两条量一次）：
+      1. `ballSeen` 不走 `hit()`，单独一次射线只对“看得见的名字牌 + 地上非 flat、非皮球的家具 obj”求交，取第一个；不测 shell / house / yard / petHouse / 助手。判断规则不变（第一下碰到的是挡着的家具或名字牌就算看不见）。
+      2. `ballRects(n, mx, mz)` 按帧缓存：键 = 帧号 + 球的位置 + mx / mz，家具变了（布置改了、球被挪）自然换键。`blockers(R, skip)` 同样按帧缓存。
+      3. 开发服务器加 `prof.lap('path')`（包住 start / plan / pick / trapPlan）和 `prof.count('ray')`，测试员按 plan-perf 的玩球段量。
+      4. 前两条做完还超，再把 `start()` 拆成两帧：这一帧只 `pick(WALK_MAX)`，查不到下一帧再 `nearPoint` / `alongRoute`；或者 kickDirs 的 look 检查改成按得分顺序、凑够 3 个就停。
+    - **目标**：`__roomRun` 的 JS 跑里，玩球任何一帧 pet 那一项 ≤ 4 ms，单次决定（start / plan / pick）的 path ≤ 2 ms（8.2），一次决定的射线 ≤ 32 次。
+  - **③ 补测**：敲屏幕、睡觉在开关后面，**候选 6 不用补**；开关默认打开之前，在 plan-perf 里用 force 各叫起来一段：每帧 JS、programs 仍是 44（睡觉的 Z、碎玻璃不新编）、敲屏幕那段的 longtask（碎屏是 DOM / CSS，应为 0）。
+  - **光圈（舞台，不在开关后面，孩子默认看得到）：候选 6 定号前要补测一次，不改代码先量。** 3659b64 以后 `ringFit` 每 0.25 s 对每个光圈重算一次，里面对同一页每张能点 / 会走的纸片都跑一次 `visibleBase`（临时改姿势、两次 `updateWorldMatrix(true,true)`、遍历网格、每次 new 七八个 Vector3）再加 `visibleBox`；所有光圈同一帧到期，于是每 15 帧左右出一个尖子，正好在孩子盯着光圈要点的时候。估计 iPad 上 3 个光圈 × 20 张纸片约 1～3 ms 一次（猜测）。`texSpan` 每张图只读回一次（WeakMap 缓存、willReadFrequently），不用管。
+    - **怎么量**：5.1 的舞台场景 S（`#/sample?count=1&stage=1&n=20`，光圈在）加 plan-ring 里纸片最多、光圈最多的一页，f1b1237 和 3659b64 同一次 Actions 交替跑；要一帧 JS 的 p95 / 最大，step 那一项的最大值。
+    - **过线**：一帧 JS p95 ≤ 4 ms，最大 ≤ 8 ms，而且新旧 p95 差 ≤ 0.5 ms。超了改法（[中]，几行）：每张纸片的 `visibleBase` 结果按纸片自己的坐标存起来（只有立好、换位置、换 yaw 后才重算），0.25 s 那次只做 8 个角的投影和 24 点碰撞；各光圈的到期时间错开（`at` 加 id 序号 × 0.05）。
+  - **学到的**：(1) three 的 Raycaster 不看 `visible`，“看得见吗”这种判断别用通用的 `hit()` 去扫整个场景，要给它一个只含可能挡住的东西的小列表。(2) 节流（每 0.25 s 一次）只降平均，不降尖子：多个对象同一时刻到期会叠在同一帧，要么错开，要么把重的部分缓存掉。
