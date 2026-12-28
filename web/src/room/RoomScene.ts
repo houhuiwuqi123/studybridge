@@ -2083,6 +2083,15 @@ export class RoomScene {
       if (!far(from, W) || !far(W, to)) continue;
       return [W, to];
     }
+    // 绕家具：先走到屋子中间那一带的空地再过去（测试员方案 C 第 4 轮：球进柜子和箱子的拐角，直着走、绕球一个点都穿家具）
+    const mids = [0.35, 0.6, 1].map((k) => ({ x: to.x * (1 - k), z: to.z * (1 - k) }));
+    mids.push({ x: from.x * 0.5, z: from.z * 0.5 });
+    for (const W of mids) {
+      if (Math.hypot(W.x - to.x, W.z - to.z) < 0.5) continue;
+      if (!this.roomFree(W.x, W.z, rects) || !this.roomPath(from, W, rects) || !this.roomPath(W, to, rects)) continue;
+      if (!far(from, W) || !far(W, to)) continue;
+      return [W, to];
+    }
     return null;
   }
   /** 脚底拉球：贴地滚 dist（不弹），停下的速度 0.12 那段也算上 */
