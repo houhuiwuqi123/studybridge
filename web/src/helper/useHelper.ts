@@ -676,6 +676,8 @@ export function useHelper(getScene: () => RoomScene | null) {
     pass3: '我们传了 3 次啦！',
     pass5: '5 次！你踢得真准！',
     stuck: '球卡住啦，再踢一下～',
+    back: '接到啦，还给你～',
+    mine: '我来～',
   };
   /** 试着自己玩一次皮球 */
   let stuckSaid = 0;

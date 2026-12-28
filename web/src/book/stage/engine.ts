@@ -703,6 +703,7 @@ export class StageEngine {
    * （测试员光圈第 1 轮：按网格算，透明边和圆角让圈每边多露 2～18 px）。没贴图的网格按整块算
    */
   private visibleBase(p: Piece): { hw: number; cx: number; cz: number; ux: number; uz: number; e0: THREE.Vector3; e1: THREE.Vector3 } | null {
+    if (import.meta.env.DEV) this.probe.vb++;
     const piv = p.h.pivot;
     const rx = piv.rotation.x;
     piv.rotation.x = p.h.rest;
@@ -786,6 +787,9 @@ export class StageEngine {
     // 一帧最多重算一个光圈（到期的轮到下一帧）：几个光圈同一帧到期会凑成一个尖子（测试员光圈帧耗时：10 个光圈每 15 帧 step 3.5～11 ms）
     if (old && (t - old.at < 0.25 || this.fitAt === t)) return old;
     if (old) this.fitAt = t;
+    // 测试看的：这次真重算花了多久、量了几片 visibleBase、缓存命中几片（测试员光圈帧耗时第 2 轮探针，开发服务器才记）
+    const pr = this.probe;
+    const pr0 = import.meta.env.DEV ? { at: performance.now(), vb: pr.vb, hit: pr.hit, miss: pr.miss } : null;
     const hw = Math.max(0.05, this.ringHW.get(id) ?? p.halfW);
     // 圈的长轴顺着卡片底边（人物按世界 x），中心在看得见的底边中点
     const oc = this.ringC.get(id);
@@ -863,8 +867,24 @@ export class StageEngine {
     if (hits()) rx = half >= 0 ? (half + 14) * px : hw + 14 * px;
     const out = { rx, rz, px, at: t };
     this.ringShape.set(id, out);
+    if (pr0) {
+      pr.fits.push({ id, t: +t.toFixed(3), ms: +(performance.now() - pr0.at).toFixed(3), vb: pr.vb - pr0.vb, hit: pr.hit - pr0.hit, miss: pr.miss - pr0.miss, first: !old });
+      if (pr.fits.length > 400) pr.fits.shift();
+    }
     return out;
   }
+  /**
+   * 测试看的（测试员光圈帧耗时第 2 轮探针，只在开发服务器上记）：fits 每次 ringFit 真重算；vb / hit / miss 累计 visibleBase 量了几次、baseOf 命中 / 没命中；
+   * last 上一次 step 分段（纸片那一圈 / 光圈那一圈 / steps 每个 fn / 镜头）ms；slow 超过 50 ms 的 step 分段（最多留 50 个）
+   */
+  probe = {
+    fits: [] as { id: string; t: number; ms: number; vb: number; hit: number; miss: number; first: boolean }[],
+    vb: 0,
+    hit: 0,
+    miss: 0,
+    last: null as { t: number; total: number; pieces: number; rings: number; fns: number[]; cam: number } | null,
+    slow: [] as { t: number; total: number; pieces: number; rings: number; fns: number[]; cam: number }[],
+  };
   /** 这一帧已经重算过一个光圈（t 是这一帧的时间） */
   private fitAt = -1;
   /** visibleBase 按纸片存：纸片没挪、没转、显隐没变就不再量（量一次要临时改姿势、两遍整棵 updateWorldMatrix，架构师 12-28） */
@@ -874,7 +894,11 @@ export class StageEngine {
     let key = q.h.group.visible ? '1' : '0';
     for (let i = 0; i < 16; i++) key += ',' + e[i].toFixed(3);
     const m = this.baseMemo.get(q);
-    if (m && m.key === key) return m.v;
+    if (m && m.key === key) {
+      if (import.meta.env.DEV) this.probe.hit++;
+      return m.v;
+    }
+    if (import.meta.env.DEV) this.probe.miss++;
     const v = this.visibleBase(q);
     this.baseMemo.set(q, { key, v });
     return v;
@@ -1286,6 +1310,9 @@ export class StageEngine {
     this.time += dt;
     const t = this.time;
     const hh = this.o.heroHeight ?? 3.8;
+    // 测试看的：step 分段计时（开发服务器才量，生产构建整段折掉）
+    const P = import.meta.env.DEV;
+    const s0 = P ? performance.now() : 0;
     for (const p of this.pieces) {
       if (p.fade !== p.fadeGoal) this.stepFade(p, dt);
       p.h.update(dt);
@@ -1355,6 +1382,7 @@ export class StageEngine {
       }
       if (p.talk) this.focusGoal.set(p.x, p.height * 0.75, p.z);
     }
+    const s1 = P ? performance.now() : 0;
     // 提醒的光圈跟着纸片走
     for (const [id, m] of this.rings) {
       const p = this.byId.get(id);
@@ -1371,7 +1399,14 @@ export class StageEngine {
       (m.material as THREE.MeshBasicMaterial).opacity = 0.72 + Math.sin(t * 5) * 0.22;
       m.visible = p.h.group.visible;
     }
-    for (const fn of this.steps) fn(t, dt);
+    const s2 = P ? performance.now() : 0;
+    const fns: number[] | null = P ? [] : null;
+    for (const fn of this.steps) {
+      const a = P ? performance.now() : 0;
+      fn(t, dt);
+      if (fns) fns.push(+(performance.now() - a).toFixed(3));
+    }
+    const s3 = P ? performance.now() : 0;
     // 镜头：慢慢移向要去的镜头
     const k = 1 - Math.exp(-dt * this.camSpeed);
     const c = this.cur;
@@ -1386,6 +1421,12 @@ export class StageEngine {
       fitShadow(this.lights, this.shadowAt);
     }
     if (this.post) this.post.focus.lerp(this.focusGoal, 1 - Math.exp(-dt * 4));
+    if (fns) {
+      const s4 = performance.now();
+      const seg = { t: +t.toFixed(3), total: +(s4 - s0).toFixed(3), pieces: +(s1 - s0).toFixed(3), rings: +(s2 - s1).toFixed(3), fns, cam: +(s4 - s3).toFixed(3) };
+      this.probe.last = seg;
+      if (seg.total > 50 && this.probe.slow.length < 50) this.probe.slow.push(seg);
+    }
   }
   private render() {
     if (!this.post) return;

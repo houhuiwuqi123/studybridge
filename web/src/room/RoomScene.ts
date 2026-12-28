@@ -1035,6 +1035,28 @@ export class RoomScene {
     let ux = Math.cos(a);
     let uz = Math.sin(a);
     let vy = 3.5;
+    // 球停在助手脚边（它身体圈 0.7 里，刚玩完常这样）：孩子点出去的球离开它 0.9 以前不算接住、不算撞上（测试员 kickOut 探针轮：第一小步就被“接住”清零）。
+    // 往它身上去的（点的方向和“球 → 助手”夹角 < 90°）按产品 12-28：< 35° 当它接住踢回来（反过来、0.6 速度，算一次传球），35°～90° 顺着身体圈切线拐开（0.85 速度）
+    const pw = this.pet?.inRoom ? this.pet.where() : null;
+    const pd = pw ? Math.hypot(p.x - pw.x, p.z - pw.z) : -1;
+    const atFeet = !!pw && pd < 0.7;
+    let back = false;
+    if (pw && atFeet && pd > 1e-3) {
+      const wx = (pw.x - p.x) / pd;
+      const wz = (pw.z - p.z) / pd;
+      const dot = ux * wx + uz * wz;
+      if (dot > Math.cos((35 * Math.PI) / 180)) {
+        ux = -ux;
+        uz = -uz;
+        v *= 0.6;
+        back = true;
+      } else if (dot > 0) {
+        const s = -wz * ux + wx * uz >= 0 ? 1 : -1;
+        ux = -wz * s;
+        uz = wx * s;
+        v *= 0.85;
+      }
+    }
     // 球贴着家具 / 墙 / 挡板、往里点：当出脚那一下已经撞上，照撞墙那样弹开；空地上点手感不变
     // （产品 12-28：孩子点了一定要看得见动；测试员方案 C 第 11、12 轮：往书桌里推，原地颠 0.05）
     const out = this.kickOut(n, p, ux, uz);
@@ -1059,13 +1081,12 @@ export class RoomScene {
       n.obj.userData.pivot = pivot;
     }
     this.wobbles = this.wobbles.filter((w) => w.n !== n);
-    this.roll = { n, x: p.x, z: p.z, y: 0, vx: ux * v, vz: uz * v, vy, bumped: false, escape, probe: { f: 0, s: '' } };
+    this.roll = { n, x: p.x, z: p.z, y: 0, vx: ux * v, vz: uz * v, vy, bumped: false, escape, skipPet: atFeet, probe: { f: 0, s: '' } };
     // 测试看的（测试员 kickOut 第 2 轮探针）：点球前后助手离球多远、起点在不在它 0.7 的身体圈里、球在什么状态
-    const pw = this.pet?.inRoom ? this.pet.where() : null;
-    const pd = pw ? Math.hypot(p.x - pw.x, p.z - pw.z) : -1;
-    this.ballPlay?.note(`tap:pre d${pd.toFixed(2)}${pd >= 0 && pd < 0.7 ? '/inPet' : ''}/skip0 ${this.ballPlay.probe()}`);
-    // 助手在玩、或刚玩完 10 s 内：孩子踢了就是传球
-    this.ballPlay?.childKick();
+    this.ballPlay?.note(`tap:pre d${pd.toFixed(2)}${atFeet ? '/inPet' : ''}/skip${atFeet ? 1 : 0}${back ? '/back' : ''} ${this.ballPlay.probe()}`);
+    // 助手在玩、或刚玩完 10 s 内：孩子踢了就是传球（正冲着它点的当它接住踢回来）
+    if (back) this.ballPlay?.kickBack();
+    else this.ballPlay?.childKick();
     this.ballPlay?.note(`tap:post ${this.ballPlay.probe()}`);
   }
   /**
@@ -2131,6 +2152,12 @@ export class RoomScene {
         return { reach: Math.max(0, Math.min(1.5, cap / s, (gap + (up || Number.isFinite(cap) ? 0 : 0.08)) / s)), aim: Math.atan2(b.x - f.x, b.z - f.z) };
       },
       kick: (dx, dz, v, push) => this.petKick(dx, dz, v, push),
+      outDir: (dx, dz) => {
+        const n = this.ballNode();
+        if (!n) return null;
+        const o = this.kickOut(n, { x: n.obj.position.x, z: n.obj.position.z }, dx, dz);
+        return o ? { dx: o.x, dz: o.z, k: o.k } : { dx, dz, k: 1 };
+      },
       placeBall: (x, z) => {
         const n = this.ballNode();
         if (!n || this.roll) return;
