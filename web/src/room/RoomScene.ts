@@ -1067,9 +1067,19 @@ export class RoomScene {
    * 球陷在挡板里挑最快出去的方向；哪儿都不到 0.3 原地跳一下（k = 0）。不用弹返回 null
    */
   private kickOut(n: Node, p: { x: number; z: number }, ux: number, uz: number): { x: number; z: number; k: number; inside?: boolean } | null {
-    const rects = this.ballRects(n);
+    const all = this.ballRects(n);
+    const own = this.blockers(0.34, n.slot.id).length + 1 + POSTS.length;
+    // 球已经在窄缝的填块里：和 stepRoll 一样不挡缝（不然缝两边是家具、顺着缝又长，四面都“堵死”只能原地跳：测试员 kickOut 第 1 轮）
+    const inGap = all.slice(own).some((q) => p.x > q.x0 && p.x < q.x1 && p.z > q.z0 && p.z < q.z1);
+    const rects = inGap ? all.slice(0, own) : all;
     const m = HALF - 0.4;
     const blocked = (x: number, z: number) => Math.abs(x) > m || Math.abs(z) > m || rects.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1);
+    // 测试看的：每次点球记一笔走了哪条（diag 里 kick:*），在哪些挡块里
+    const tag = (why: string, r: { x: number; z: number; k: number; inside?: boolean } | null) => {
+      const hit = rects.map((q, i) => (p.x > q.x0 && p.x < q.x1 && p.z > q.z0 && p.z < q.z1 ? i : -1)).filter((i) => i >= 0);
+      this.ballPlayer().note(`kick:${why}@${p.x.toFixed(2)},${p.z.toFixed(2)}${inGap ? '/gap' : ''}${hit.length ? '/in' + hit.join('.') + 'of' + rects.length : ''}${r ? `>${r.x.toFixed(2)},${r.z.toFixed(2)}x${r.k}` : ''}`);
+      return r;
+    };
     const ray = (dx: number, dz: number) => {
       let f = 0;
       for (let d = 0.05; d <= 1.5; d += 0.05) {
@@ -1093,9 +1103,9 @@ export class RoomScene {
           best = u;
         }
       }
-      return best ? { ...best, k: 0.7, inside: true } : { x: ux, z: uz, k: 0 };
+      return tag('in', best ? { ...best, k: 0.7, inside: true } : { x: ux, z: uz, k: 0 });
     }
-    if (ray(ux, uz) >= 0.3) return null;
+    if (ray(ux, uz) >= 0.3) return inGap ? tag('gapfree', null) : null;
     let rx = ux;
     let rz = uz;
     if (Math.abs(ux) > 0.05 && ray(Math.sign(ux), 0) < 0.3) rx = -ux * 0.7;
@@ -1108,7 +1118,7 @@ export class RoomScene {
     const L = Math.hypot(rx, rz) || 1;
     rx /= L;
     rz /= L;
-    if (ray(rx, rz) >= 0.8) return { x: rx, z: rz, k: 0.7 };
+    if (ray(rx, rz) >= 0.8) return tag('bounce', { x: rx, z: rz, k: 0.7 });
     let best: { x: number; z: number } | null = null;
     let bs = -Infinity;
     for (const u of dirs) {
@@ -1119,7 +1129,7 @@ export class RoomScene {
         best = u;
       }
     }
-    if (best) return { ...best, k: 0.7 };
+    if (best) return tag('pick', { ...best, k: 0.7 });
     // 夹在角里：空地最长的方向够 0.3 就往那滚，不然原地跳一下
     let far = 0;
     for (const u of dirs) {
@@ -1129,7 +1139,7 @@ export class RoomScene {
         best = u;
       }
     }
-    return far >= 0.3 && best ? { ...best, k: 0.5 } : { x: ux, z: uz, k: 0 };
+    return tag(far >= 0.3 ? 'corner' : 'hop', far >= 0.3 && best ? { ...best, k: 0.5 } : { x: ux, z: uz, k: 0 });
   }
   private stepRoll(dt: number) {
     const r = this.roll!;
