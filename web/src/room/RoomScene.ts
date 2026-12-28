@@ -1250,15 +1250,27 @@ export class RoomScene {
     this.openTarget = t;
     // 出屋 / 进屋：助手踢走的球回到孩子放的地方（不记位置的那种）
     if (!this.roll) {
-      const b = this.ballNode();
-      if (b) {
-        let p = this.posOf(b.slot);
-        // 存档里球在家具和墙的窄缝里：挪到缝口外面（产品 12-27）
-        const o = this.outOfGap(b, p);
-        if (o) p = { ...p, x: o.x, z: o.z };
-        const q = on ? this.ballReachSpot(b, p) : null;
-        if (q) p = { ...p, x: q.x, z: q.z };
-        if (Math.hypot(b.obj.position.x - p.x, b.obj.position.z - p.z) > 0.01) this.place(b, p);
+      // 门关着时屋里的插画家具是藏着的（ballNode 只认看得见的）：门先摆到全开再找球、查够不够得着，查完摆回去，不画出来
+      // （测试员方案 C 第 10 轮：从屋外进屋拿到的球是 null，挪球和“回到孩子放的地方”整段都没跑）
+      const saved = this.open;
+      this.open = 1;
+      this.applyOpen();
+      this.scene.updateMatrixWorld();
+      try {
+        const b = this.ballNode();
+        if (b) {
+          let p = this.posOf(b.slot);
+          // 存档里球在家具和墙的窄缝里：挪到缝口外面（产品 12-27）
+          const o = this.outOfGap(b, p);
+          if (o) p = { ...p, x: o.x, z: o.z };
+          const q = on ? this.ballReachSpot(b, p) : null;
+          if (q) p = { ...p, x: q.x, z: q.z };
+          if (Math.hypot(b.obj.position.x - p.x, b.obj.position.z - p.z) > 0.01) this.place(b, p);
+        } else if (on) this.enterNote = 'enter:no-ball';
+      } finally {
+        this.open = saved;
+        this.applyOpen();
+        this.scene.updateMatrixWorld();
       }
     }
     // 助手跟着进出（可以在助手菜单里关掉）
