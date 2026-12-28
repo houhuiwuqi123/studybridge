@@ -921,6 +921,7 @@ export class PetActor {
         moving = this.routeStep(dt);
       }
       walking = moving;
+      if (import.meta.env.DEV) this.probeStall(dt);
       if (!moving) {
         this.route.shift();
         if (!this.route.length) {
@@ -1128,6 +1129,34 @@ export class PetActor {
     return true;
   }
   /** 新走法沿路线走一帧：能走弧的拐角走弧，弧前按弧上速度减速、0.3 s 前头先看过去 */
+  /**
+   * 测试看的（测试员院子走路探针，开发服务器才记，只量不改）：有路线、按模拟时间累计 ≥ 3 s 位置挪不到 0.01 就记一次 T:route-stall
+   * （测试员皮球改法轮：院子里 (6.7,2.6) 原地 32 s，分不清是云端帧没来还是走路卡住）。clampTo / clampAt：路点、当前位置被 clampYard 推回多少
+   */
+  private stall = { t: 0, x: 0, z: 0, said: false };
+  private probeStall(dt: number) {
+    const s = this.stall;
+    if (Math.hypot(this.pos.x - s.x, this.pos.y - s.z) >= 0.01) {
+      s.t = 0;
+      s.x = this.pos.x;
+      s.z = this.pos.y;
+      s.said = false;
+      return;
+    }
+    s.t += dt;
+    if (s.t < 3 || s.said || !this.route.length) return;
+    s.said = true;
+    const to = this.route[0];
+    const end = this.route[this.route.length - 1];
+    const ct = clampYard(to.x, to.z);
+    const ca = clampYard(this.pos.x, this.pos.y, this.where());
+    const r2 = (v: number) => +v.toFixed(2);
+    console.warn('T:route-stall ' + JSON.stringify({
+      at: [r2(this.pos.x), r2(this.pos.y)], to: [r2(to.x), r2(to.z)], end: [r2(end.x), r2(end.z)], n: this.route.length, sim: r2(s.t),
+      v: +this.v.toFixed(3), onArc: this.onArc, turning: this.turning, newWalk: this.newWalk, inside: this.inside,
+      clampTo: r2(Math.hypot(ct.x - to.x, ct.z - to.z)), clampAt: r2(Math.hypot(ca.x - this.pos.x, ca.z - this.pos.y)),
+    }));
+  }
   private routeStep(dt: number): boolean {
     const plan = this.arcPlan();
     if (plan?.ok) {
