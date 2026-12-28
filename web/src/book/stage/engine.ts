@@ -650,54 +650,21 @@ export class StageEngine {
   private ringShape = new Map<string, { rx: number; rz: number; px: number; at: number }>();
   /** 光圈中心相对纸片位置的偏移（卡片看得见的底边中点：透明边一边宽一边窄时不居中，测试员光圈第 1 轮 k1 偏 7.3 px） */
   private ringC = new Map<string, { dx: number; dz: number; ux: number; uz: number; e0: THREE.Vector3; e1: THREE.Vector3 }>();
-  /** 贴图最下面看得见的那几行（最低一行往上约 4%，不透明 ≥ 0.5）的左右范围（0～1），每张图量一次；读不了像素返回 null
-   * （测试员光圈第 2 轮：按最下面 4%、阈值 40 量，圆角和软边算进去，宽了 2～7 px、两边对称，圈心没跟着看得见的底边走） */
-  private spanMemo = new WeakMap<object, [number, number] | null>();
+  /**
+   * 卡片贴图底边看得见的左右（0～1，最低一行不透明往上约 4%，不透明 ≥ 0.5；测试员光圈第 2 轮：按 4%、阈值 40 量，圆角和软边算进去宽了 2～7 px）：建卡时 paperkit imageCard 顺手从已经读过的像素算好挂在画布上（canvas.__span），这里只读属性，
+   * 绝不在光圈 / focus 时再读像素（测试员光圈探针第 3 轮：进页第一次出光圈，读回贴图卡死 12～29 s；架构师 12-28 改法 C）。
+   * 没挂的（不是 imageCard 建的）返回 null，调用处按整块网格 [0, 1]；开发服务器记一笔 T:span-miss
+   */
   private texSpan(img: CanvasImageSource & { width: number; height: number }): [number, number] | null {
-    if (this.spanMemo.has(img)) return this.spanMemo.get(img)!;
-    let out: [number, number] | null = null;
-    try {
-      // 最下面 15% 按原分辨率（宽最多 640）读出来，找最低一行看得见的
-      const W = Math.min(640, img.width);
-      const band = Math.max(4, Math.round(img.height * 0.15));
-      const R = Math.max(4, Math.round(band * (W / img.width)));
-      const c = document.createElement('canvas');
-      c.width = W;
-      c.height = R;
-      const g = c.getContext('2d', { willReadFrequently: true })!;
-      g.drawImage(img, 0, img.height - band, img.width, band, 0, 0, W, R);
-      const d = g.getImageData(0, 0, W, R).data;
-      const rowSpan = (y: number): [number, number] | null => {
-        let a = -1;
-        let b = -1;
-        for (let x = 0; x < W; x++)
-          if (d[(y * W + x) * 4 + 3] >= 128) {
-            if (a < 0) a = x;
-            b = x;
-          }
-        return a < 0 ? null : [a, b];
-      };
-      let low = -1;
-      for (let y = R - 1; y >= 0 && low < 0; y--) if (rowSpan(y)) low = y;
-      if (low >= 0) {
-        // 最低一行往上约 4% 高（R 是 15%）：屏幕上底边约 6 px（测试员光圈第 3 轮：只取 1.5% 被圆角吃掉一截）
-        const rows = Math.max(1, Math.round(R * 0.27));
-        let x0 = W;
-        let x1 = -1;
-        for (let y = low; y > low - rows && y >= 0; y--) {
-          const sp = rowSpan(y);
-          if (!sp) continue;
-          x0 = Math.min(x0, sp[0]);
-          x1 = Math.max(x1, sp[1]);
-        }
-        if (x1 >= x0) out = [x0 / W, (x1 + 1) / W];
-      }
-    } catch {
-      out = null;
+    const s = (img as { __span?: [number, number] | null }).__span;
+    if (s !== undefined) return s;
+    if (import.meta.env.DEV && !this.spanMissed.has(img)) {
+      this.spanMissed.add(img);
+      console.warn('T:span-miss ' + JSON.stringify({ w: img.width, h: img.height, kind: (img as object).constructor?.name }));
     }
-    this.spanMemo.set(img, out);
-    return out;
+    return null;
   }
+  private spanMissed = new WeakSet<object>();
   /**
    * 卡片、道具立好合上时看得见的底边（世界）：贴近地面的那几块网格，按贴图底边不透明的范围取左右端点
    * （测试员光圈第 1 轮：按网格算，透明边和圆角让圈每边多露 2～18 px）。没贴图的网格按整块算
@@ -865,7 +832,14 @@ export class StageEngine {
     // 收两头：平常 12，一闪最小时也有 8（测试员光圈第 1 轮：收到 8 再闪就只剩 4）
     // 挤着时留 14：闪 −3 以后还有 11，再差 1～2 px 也 ≥ 8（测试员光圈第 5 轮：留 12 差 0.1～1.1）
     if (hits()) rx = half >= 0 ? (half + 14) * px : hw + 14 * px;
-    const out = { rx, rz, px, at: t };
+    // 第一次量：几个光圈同一帧建的，下次重算的时间按第几个错开（架构师 12-28：不然 10 个一起到期，5197 S 页一帧 8.4 ms）
+    let due = t;
+    if (!old) {
+      const ids = [...this.rings.keys()];
+      const N = Math.max(1, ids.length);
+      due = t - 0.25 + ((Math.max(0, ids.indexOf(id)) + 1) * 0.25) / N;
+    }
+    const out = { rx, rz, px, at: due };
     this.ringShape.set(id, out);
     if (pr0) {
       pr.fits.push({ id, t: +t.toFixed(3), ms: +(performance.now() - pr0.at).toFixed(3), vb: pr.vb - pr0.vb, hit: pr.hit - pr0.hit, miss: pr.miss - pr0.miss, first: !old });

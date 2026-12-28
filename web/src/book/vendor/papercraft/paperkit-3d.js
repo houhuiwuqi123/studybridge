@@ -688,6 +688,22 @@ export function imageCard(img, { height = 3, paper = null, thickness = 0.08, bac
     if (a > 128) { sr += px[i * 4]; sg += px[i * 4 + 1]; sb += px[i * 4 + 2]; sn++; }
   }
   const avg = sn ? toHex([Math.round(sr / sn), Math.round(sg / sn), Math.round(sb / sn)]) : '#d6c8b0';
+  // [studybridge 改] the visible bottom edge's left/right (0..1, canvas orientation, after flipX), from the px already read
+  // above: engine.texSpan reads canvas.__span instead of reading pixels back when a ring / focus first needs it
+  // (architect 12-28: that read-back stalled the page 12-29 s on CI). Same rule as the old texSpan: the lowest opaque row
+  // (alpha >= 128) within the bottom 15%, then the rows 27% of that band above it. rim / grain / contact keep this alpha.
+  const span = (() => {
+    const band = Math.max(4, Math.round(ch * 0.15));
+    const rows = Math.max(1, Math.round(band * 0.27));
+    const rowSpan = (y) => { let a = -1, b = -1; for (let x = 0; x < cw; x++) if (px[(y * cw + x) * 4 + 3] >= 128) { if (a < 0) a = x; b = x; } return a < 0 ? null : [a, b]; };
+    let low = -1;
+    for (let y = ch - 1; y >= Math.max(0, ch - band) && low < 0; y--) if (rowSpan(y)) low = y;
+    if (low < 0) return null;
+    let x0 = cw, x1 = -1;
+    for (let y = low; y > low - rows && y >= 0; y--) { const s = rowSpan(y); if (!s) continue; x0 = Math.min(x0, s[0]); x1 = Math.max(x1, s[1]); }
+    return x1 >= x0 ? [x0 / cw, (x1 + 1) / cw] : null;
+  })();
+  frontC.__span = span;
   const ppu = ch / height;                                    // canvas px per world unit
   // the paper sheet at the size it has on printed cards (~64 px per unit), whatever this image's resolution
   const fibre = (ctx) => { const pat = ctx.createPattern(paper.sheet, 'repeat'); if (pat && pat.setTransform) pat.setTransform(new DOMMatrix().scale(Math.min(8, Math.max(0.5, ppu / 64)))); return pat; };
@@ -759,6 +775,7 @@ export function imageCard(img, { height = 3, paper = null, thickness = 0.08, bac
       ctx.globalAlpha = 1;
       ctx.drawImage(frontC, 0, 0);
     }
+    c.__span = span;   // [studybridge 改] same silhouette as frontC
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso;
     return t;
@@ -782,6 +799,7 @@ export function imageCard(img, { height = 3, paper = null, thickness = 0.08, bac
     }
     ctx.globalCompositeOperation = 'destination-in';   // cut to the front's silhouette: one card, one outline
     ctx.drawImage(frontC, 0, 0);
+    c.__span = span;   // [studybridge 改] cut to frontC's silhouette, same orientation
     const tx = new THREE.CanvasTexture(c);
     tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = aniso;
     return tx;
