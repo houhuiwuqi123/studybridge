@@ -756,6 +756,7 @@ export class RoomScene {
   private wobbles: { n: Node; t: number }[] = [];
   /** 屋里地上挡路的家具（地毯这种平铺的能踩），已经加上助手身体的半径 */
   private blockers(R = 0.45, skip = '') {
+    if (import.meta.env.DEV && prof.on) this.pc.rects++;
     const out: { x0: number; x1: number; z0: number; z1: number }[] = [];
     this.nodes.forEach((n) => {
       const s = n.slot;
@@ -1602,9 +1603,14 @@ export class RoomScene {
     });
     if (D) m = prof.lap('camNodes', m);
     if (this.pet) this.pet.update(dt, this.camera);
+    // 三种互动各自多久（套在 pet 里：测试员 / 架构师 默认打开前帧耗时一轮，开始玩球那一帧 pet ≤ 4 ms、path ≤ 2 ms、射线 ≤ 32）
+    let mi = D ? performance.now() : 0;
     this.knockShow?.update(dt);
+    if (D) mi = prof.lap('knockUpd', mi);
     this.ballPlay?.update(dt);
+    if (D) mi = prof.lap('ballUpd', mi);
     this.napShow?.update(dt);
+    if (D) prof.lap('napUpd', mi);
     if (D) m = prof.lap('pet', m);
     if (this.wobbles.length) this.stepWobbles(dt);
     if (this.roll) this.stepRoll(dt);
@@ -1652,6 +1658,16 @@ export class RoomScene {
       }
     }
     this.ev.onFrame?.();
+    if (D) {
+      // 这一帧点了几次射线、找了几次路 / 方向、建了几次挡板（val 留最大的一帧）
+      const c = this.pc;
+      prof.val('rays', c.rays);
+      prof.val('seen', c.seen);
+      prof.val('routes', c.route);
+      prof.val('dirs', c.dirs);
+      prof.val('rects', c.rects);
+      c.rays = c.seen = c.route = c.dirs = c.rects = 0;
+    }
     if (D) prof.lap('onFrame', m);
     after?.(); // 计量：等 GPU 画完（gpuSync）记在这一帧里
     if (D) prof.endFrame();
@@ -1665,6 +1681,7 @@ export class RoomScene {
 
   /** 点到了什么：家具的名字牌 / 家具 / 助手 / 墙 / 地板 / 房子 / 院子 */
   private hit(e: { clientX: number; clientY: number }): Hit | null {
+    if (import.meta.env.DEV && prof.on) this.pc.rays++;
     this.ray.setFromCamera(this.ndc(e), this.camera);
     const tags = [...this.nodes.values()].filter((n) => n.tag?.visible).map((n) => n.tag!) as THREE.Object3D[];
     const tagHit = this.ray.intersectObjects(tags, false)[0];
@@ -2098,7 +2115,11 @@ export class RoomScene {
   playBall(opts: BallOpts) {
     const pet = this.pet;
     if (!pet || !pet.inRoom || pet.busy || this.moving || this.roll || this.open < 0.95 || this.open !== this.openTarget || !this.ballNode()) return false;
-    return this.ballPlayer().start(opts);
+    if (!(import.meta.env.DEV && prof.on)) return this.ballPlayer().start(opts);
+    const m = performance.now();
+    const ok = this.ballPlayer().start(opts);
+    prof.lap('ballStart', m);
+    return ok;
   }
   private ballPlayer() {
     const self = this;
@@ -2171,10 +2192,24 @@ export class RoomScene {
         return this.pet.footGap(new THREE.Vector3(b.x, 0.32, b.z), 0.32);
       },
       spotOk: (to, from) => this.ballSpotOk(to, from),
-      spotRoute: (to, from, ballAt) => this.ballRoute(to, from, ballAt),
+      spotRoute: (to, from, ballAt) => {
+        if (!(import.meta.env.DEV && prof.on)) return this.ballRoute(to, from, ballAt);
+        const m = performance.now();
+        const r = this.ballRoute(to, from, ballAt);
+        prof.lap('path', m);
+        this.pc.route++;
+        return r;
+      },
       standOk: (to) => !!this.pet && this.roomFree(to.x, to.z, this.blockers(0.45, this.ballNode()?.slot.id ?? '')),
       nearOk: (p) => this.ballNearOk(p),
-      kickDirs: (from, mode, look) => this.kickDirs(from, mode, look),
+      kickDirs: (from, mode, look) => {
+        if (!(import.meta.env.DEV && prof.on)) return this.kickDirs(from, mode, look);
+        const m = performance.now();
+        const r = this.kickDirs(from, mode, look);
+        prof.lap('kickDirs', m);
+        this.pc.dirs++;
+        return r;
+      },
       height: () => (this.pet ? this.pet.height * this.pet.group.scale.x : 1.9),
       ballPage: () => {
         const n = this.ballNode();
@@ -2503,7 +2538,10 @@ export class RoomScene {
     return out.sort((p, q) => q.s - p.s).map(({ dx, dz, free }) => ({ dx, dz, free }));
   }
   /** 球停在 (x, z) 时屏幕上看不看得见：从镜头往球心那一点看，先碰到的不是别的家具（助手会走开，不算） */
+  /** 测试看的：这一帧的射线 / 看得见 / 找路 / 挑方向 / 建挡板次数（开发服务器、prof.on 才数） */
+  private pc = { rays: 0, seen: 0, route: 0, dirs: 0, rects: 0 };
   private ballSeen(x: number, z: number) {
+    if (import.meta.env.DEV && prof.on) this.pc.seen++;
     const [cx, cy] = this.toPage(new THREE.Vector3(x, 0.32, z));
     const h = this.hit({ clientX: cx, clientY: cy });
     if (!h || h.pick.kind !== 'slot') return true;
