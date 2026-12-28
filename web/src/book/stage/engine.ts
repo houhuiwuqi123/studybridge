@@ -712,8 +712,10 @@ export class StageEngine {
     const floor = this._bb.min.y;
     const tol = Math.max(0.05, (this._bb.max.y - this._bb.min.y) * 0.05);
     // 只量朝着镜头的那几层（背面那层左右是镜像的，合起来就对称了：测试员光圈第 2、3 轮圈心不跟着看得见的底边走）
-    const ends: THREE.Vector3[] = [];
+    let ends: THREE.Vector3[] = [];
     let axis: THREE.Vector3 | null = null;
+    // 只要离镜头最近的那一层（几层叠着，后面的在屏幕上窄、往画面中间靠：测试员光圈第 5 轮 k1 拿到的是靠后的一层，偏 6.7）
+    let nearD = Infinity;
     const nrm = new THREE.Vector3();
     const at = new THREE.Vector3();
     p.node.traverseVisible((o) => {
@@ -726,19 +728,20 @@ export class StageEngine {
       const img = mat?.map?.image as (CanvasImageSource & { width: number; height: number }) | undefined;
       if (!img || !img.width || !img.height) return;
       m.getWorldPosition(at);
+      const camD = at.distanceTo(this.camera.position);
       nrm.set(0, 0, 1).transformDirection(m.matrixWorld);
       if (nrm.dot(at.sub(this.camera.position).negate().normalize()) < 0.2) return;
+      if (camD > nearD - 1e-4) return;
+      nearD = camD;
       const gb = m.geometry.boundingBox!;
       const [u0, u1] = this.texSpan(img) ?? [0, 1];
       const zc = (gb.min.z + gb.max.z) / 2;
       const a = new THREE.Vector3(gb.min.x + u0 * (gb.max.x - gb.min.x), gb.min.y, zc).applyMatrix4(m.matrixWorld);
       const b = new THREE.Vector3(gb.min.x + u1 * (gb.max.x - gb.min.x), gb.min.y, zc).applyMatrix4(m.matrixWorld);
-      if (!axis) {
-        axis = new THREE.Vector3(1, 0, 0).transformDirection(m.matrixWorld).setY(0);
-        if (axis.lengthSq() < 1e-6) axis = null;
-        else axis.normalize();
-      }
-      ends.push(a, b);
+      axis = new THREE.Vector3(1, 0, 0).transformDirection(m.matrixWorld).setY(0);
+      if (axis.lengthSq() < 1e-6) axis = null;
+      else axis.normalize();
+      ends = [a, b];
     });
     if (p.open) p.open(p.openK);
     piv.rotation.x = rx;
@@ -854,7 +857,8 @@ export class StageEngine {
     // 最扁压到前后 0.35（再扁像一条线）；还碰到前排就让前排人物挡住那一段（设计总监 12-28 STYLE 13.10）
     for (let i = 0; i < 6 && hits() && rz > rx * 0.35; i++) rz = Math.max(rx * 0.35, rz * 0.8);
     // 收两头：平常 12，一闪最小时也有 8（测试员光圈第 1 轮：收到 8 再闪就只剩 4）
-    if (hits()) rx = half >= 0 ? (half + 12) * px : hw + 12 * px;
+    // 挤着时留 14：闪 −3 以后还有 11，再差 1～2 px 也 ≥ 8（测试员光圈第 5 轮：留 12 差 0.1～1.1）
+    if (hits()) rx = half >= 0 ? (half + 14) * px : hw + 14 * px;
     const out = { rx, rz, px, at: t };
     this.ringShape.set(id, out);
     return out;
