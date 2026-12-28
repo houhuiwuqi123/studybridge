@@ -136,6 +136,8 @@ export class RoomScene {
   /** byPet：助手踢的（停下不记位置）；skipPet：刚踢出去还挨着助手，离开前不算撞到它 */
   private roll: {
     n: Node;
+    /** 孩子点的球陷在挡板里、按 kickOut 挑的方向出来：出来之前不按挡板弹 */
+    escape?: boolean;
     vx: number;
     vz: number;
     vy: number;
@@ -1027,7 +1029,20 @@ export class RoomScene {
       d = 1;
     }
     const a = Math.atan2(dz / d, dx / d) + (Math.random() - 0.5) * 0.6;
-    const v = 4 + Math.random() * 2.5;
+    let v = 4 + Math.random() * 2.5;
+    let ux = Math.cos(a);
+    let uz = Math.sin(a);
+    let vy = 3.5;
+    // 球贴着家具 / 墙 / 挡板、往里点：当出脚那一下已经撞上，照撞墙那样弹开；空地上点手感不变
+    // （产品 12-28：孩子点了一定要看得见动；测试员方案 C 第 11、12 轮：往书桌里推，原地颠 0.05）
+    const out = this.kickOut(n, p, ux, uz);
+    const escape = !!out?.inside && out.k > 0;
+    if (out) {
+      ux = out.x;
+      uz = out.z;
+      v *= out.k;
+      if (out.k === 0) vy = 4.5;
+    }
     // 球的子物体挪到球心上的一个支点里，转的时候绕球心转
     // 插画卡片（皮球是 ART.ball）不进支点、不转：平面卡片一转就侧过去看不见了（测试员皮球第 2 轮），只平移
     if (!n.art && !n.obj.userData.pivot) {
@@ -1042,9 +1057,79 @@ export class RoomScene {
       n.obj.userData.pivot = pivot;
     }
     this.wobbles = this.wobbles.filter((w) => w.n !== n);
-    this.roll = { n, x: p.x, z: p.z, y: 0, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 3.5, bumped: false };
+    this.roll = { n, x: p.x, z: p.z, y: 0, vx: ux * v, vz: uz * v, vy, bumped: false, escape };
     // 助手在玩、或刚玩完 10 s 内：孩子踢了就是传球
     this.ballPlay?.childKick();
+  }
+  /**
+   * 孩子点球的方向 0.3 以内就撞（或球已经陷在挡板里）：给弹开的方向和留几成速度（产品 12-28）。
+   * 往里推的那一半反过来乘 0.7、顺着边的不变；弹回去走不出 0.8 就在 16 个方向里挑空地 ≥ 0.8、最靠近反弹方向的；
+   * 球陷在挡板里挑最快出去的方向；哪儿都不到 0.3 原地跳一下（k = 0）。不用弹返回 null
+   */
+  private kickOut(n: Node, p: { x: number; z: number }, ux: number, uz: number): { x: number; z: number; k: number; inside?: boolean } | null {
+    const rects = this.ballRects(n);
+    const m = HALF - 0.4;
+    const blocked = (x: number, z: number) => Math.abs(x) > m || Math.abs(z) > m || rects.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1);
+    const ray = (dx: number, dz: number) => {
+      let f = 0;
+      for (let d = 0.05; d <= 1.5; d += 0.05) {
+        if (blocked(p.x + dx * d, p.z + dz * d)) break;
+        f = d;
+      }
+      return f;
+    };
+    const dirs = Array.from({ length: 16 }, (_, i) => ({ x: Math.cos((i / 16) * Math.PI * 2), z: Math.sin((i / 16) * Math.PI * 2) }));
+    if (blocked(p.x, p.z)) {
+      // 陷在挡板里：挑走几步就出去、出去以后空地够的方向
+      let best: { x: number; z: number } | null = null;
+      let bd = Infinity;
+      for (const u of dirs) {
+        let d = 0.05;
+        while (d <= 1.2 && blocked(p.x + u.x * d, p.z + u.z * d)) d += 0.05;
+        if (d > 1.2) continue;
+        const score = d - (u.x * -ux + u.z * -uz) * 0.1;
+        if (score < bd) {
+          bd = score;
+          best = u;
+        }
+      }
+      return best ? { ...best, k: 0.7, inside: true } : { x: ux, z: uz, k: 0 };
+    }
+    if (ray(ux, uz) >= 0.3) return null;
+    let rx = ux;
+    let rz = uz;
+    if (Math.abs(ux) > 0.05 && ray(Math.sign(ux), 0) < 0.3) rx = -ux * 0.7;
+    if (Math.abs(uz) > 0.05 && ray(0, Math.sign(uz)) < 0.3) rz = -uz * 0.7;
+    // 斜着顶在角上（两条轴单看都空）：整个反过来
+    if (rx === ux && rz === uz) {
+      rx = -ux * 0.7;
+      rz = -uz * 0.7;
+    }
+    const L = Math.hypot(rx, rz) || 1;
+    rx /= L;
+    rz /= L;
+    if (ray(rx, rz) >= 0.8) return { x: rx, z: rz, k: 0.7 };
+    let best: { x: number; z: number } | null = null;
+    let bs = -Infinity;
+    for (const u of dirs) {
+      if (ray(u.x, u.z) < 0.8) continue;
+      const s = u.x * rx + u.z * rz;
+      if (s > bs) {
+        bs = s;
+        best = u;
+      }
+    }
+    if (best) return { ...best, k: 0.7 };
+    // 夹在角里：空地最长的方向够 0.3 就往那滚，不然原地跳一下
+    let far = 0;
+    for (const u of dirs) {
+      const f = ray(u.x, u.z);
+      if (f > far) {
+        far = f;
+        best = u;
+      }
+    }
+    return far >= 0.3 && best ? { ...best, k: 0.5 } : { x: ux, z: uz, k: 0 };
   }
   private stepRoll(dt: number) {
     const r = this.roll!;
@@ -1093,6 +1178,15 @@ export class RoomScene {
       const h = dt / steps;
       const nx = r.x + r.vx * h;
       const nz = r.z + r.vz * h;
+      // 孩子点的球陷在挡板里（停在家具边的避让圈里）：先让它照 kickOut 挑的方向出来，出来了再按挡板弹（不然四面都“撞”、原地颠：测试员方案 C 第 12 轮）
+      if (r.escape) {
+        if (free(r.x, r.z)) r.escape = false;
+        else if (!hitsPet(nx, nz) && Math.abs(nx) <= mx && Math.abs(nz) <= mz) {
+          r.x = nx;
+          r.z = nz;
+          continue;
+        }
+      }
       // 玩皮球时撞到它不“哎哟”
       if (!r.bumped && !this.ballPlay?.active && hitsPet(nx, nz) && !hitsPet(r.x, r.z) && Math.hypot(r.vx, r.vz) > 1) {
         r.bumped = true;
