@@ -651,6 +651,9 @@ export class BallPlay {
       }
       if (!spots) {
         pet.setGagFace(this.yawTo(this.host.ball()!));
+        // 测试看的：够不着（传、拨、拉都没有站得到的地方），记一笔（项目经理 12-28 第 26 节）
+        const b = this.host.ball()!;
+        this.diag = [...this.diag.slice(-20), `unreachable@${b.x.toFixed(2)},${b.z.toFixed(2)}`];
         this.begin('stuck', 'ball-stuck');
         return;
       }
