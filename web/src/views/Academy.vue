@@ -427,14 +427,14 @@ function pick(n: KNode) {
         sel.value = null;
         // 点暗星：不弹卡片；前置星跳一下、连线亮一下，助手说先点亮旁边亮着的那颗
         const need = n.needs.filter((id) => !lit.value.includes(id));
-        bumped.value = need;
         // 说出先点哪颗：前置星自己能去就点名它；它也还暗着，就点名离亮着最近的那颗“能去”的（测试员 acad1：说“旁边亮着的那颗”，可它还没亮）
         const nameOf = (id: string) => nodes.value.find((x) => x.id === id)?.name ?? '';
         const openNeed = need.find((id) => { const x = nodes.value.find((y) => y.id === id); return !!x && stateOf(x) === 'open'; });
         const anyOpen = nodes.value.find((x) => stateOf(x) === 'open');
         const target = openNeed ? nameOf(openNeed) : (anyOpen?.name ?? '');
-        // 点名的那颗也跳一下，孩子一眼找得到（产品 12-29）
-        if (!openNeed && anyOpen) bumped.value = [...need, anyOpen.id];
+        // 只让点名的那颗跳一下（产品 12-29 第 2 轮：三颗一起跳，孩子不知道先去哪颗）
+        const targetId = openNeed ?? anyOpen?.id;
+        bumped.value = targetId ? [targetId] : [];
         flashEdges.value = n.needs.map((id) => `${id}-${n.id}`);
         setTimeout(() => {
             bumped.value = [];
@@ -475,7 +475,20 @@ watch(course, () => {
         const n = nodes.value.find((x) => x.id === pendingSel);
         pendingSel = '';
         if (n) setTimeout(() => pick(n), 0);
+        return;
     }
+    // 进星图说一句、点名推荐的那颗并让它跳一下（产品 12-29 第 2 轮）：接着学的“接着去闯「X」吧！”，没有就“从「X」出发吧！”；全亮了不说
+    const c = course.value;
+    if (!c) return;
+    const r = resume.value;
+    const go = r && r.course === c.key ? r.node : nodes.value.find((x) => stateOf(x) === 'open');
+    if (!go) return;
+    setTimeout(() => {
+        if (course.value?.key !== c.key || sel.value) return;
+        bumped.value = [go.id];
+        setTimeout(() => (bumped.value = []), 650);
+        say(r && r.course === c.key ? `接着去闯「${go.name}」吧！` : `从「${go.name}」出发吧！`, 4000);
+    }, 400);
 });
 
 // ---------------------------------------------------------------- 老面板（探索舱、知识库、复习卡、综合任务、组队）

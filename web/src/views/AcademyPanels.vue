@@ -19,7 +19,9 @@
                     @goto="(c: string, id: string) => emit('goto', c, id)"
                 />
                 <div v-else-if="panel === 'library' && kidCourse && libReady" class="ap-full">
-                    <StarLibrary kid :course="kidCourse!" :lit="lit" :read="read" :start="libStart" @close="emit('close')" @read="emit('read', $event)" @star="emit('star', $event)" />
+                    <StarLibrary kid :course="kidCourse!" :lit="lit" :read="read" :start="libStart" @close="emit('close')" @read="emit('read', $event)" @star="emit('star', $event)" >
+                    <template #icon><Planet :kind="kidCourse!.key as CourseKey" :size="24" class="lib-planet" /></template>
+                </StarLibrary>
                 </div>
                 <ReviewCards v-else-if="panel === 'review'" :child-id="childId" @close="emit('close')" />
                 <ProjectPlayer v-else-if="panel === 'project' && kidCourse" :child-id="childId" :course="kidCourse!" @close="emit('close')" />
@@ -43,6 +45,8 @@ import { useThemeStore } from '@/store/theme';
 import type { GameProgress, LabChallengeItem } from '@/api/lab';
 import type { Course, KNode } from '@/utils/academy';
 import './adminGlobals.css';
+import Planet from '@/academy/Planet.vue';
+import type { CourseKey } from '@/utils/academy';
 
 export type PanelKind = 'explore' | 'library' | 'review' | 'project' | 'team';
 
@@ -160,6 +164,27 @@ watch(
 }
 .kid-acad .layer {
     background: rgba(46, 53, 84, 0.6);
+}
+.kid-acad .lib .ttl-icon {
+    display: inline-flex;
+    vertical-align: middle;
+}
+/* 老面板按钮分主次（设计总监 12-29，STYLE 15.5.1）：主按钮 terracotta 底、3 px 黄铜边、奶油字、高 ≥ 56；次按钮奶油底、walnut 字、细边，放在主按钮下面 */
+.kid-acad .layer .box .go {
+    min-height: 56px;
+    padding: 0 28px;
+    border: 3px solid #c9a45c;
+    border-radius: 12px;
+    background: #d9785a;
+    color: #fffaf0;
+    font-size: 19px;
+    font-weight: 700;
+}
+.kid-acad .layer .box .go.minor {
+    min-height: 48px;
+    border: 1.5px solid #c9a45c;
+    background: #fffaf0;
+    color: #7a4a2a;
 }
 .kid-acad .layer .box {
     --c: #f5c542 !important;

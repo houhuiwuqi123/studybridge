@@ -32,14 +32,15 @@
                 <template v-else-if="failed">
                     <div class="big" aria-hidden="true">📡</div>
                     <b>没取到，等一下再试</b>
-                    <button type="button" class="go" @click="load">再试一次</button>
+                    <button type="button" class="go retry" @click="load">再试一次</button>
                 </template>
                 <template v-else>
                     <div class="big" aria-hidden="true">✨</div>
                     <b>今天没有要复习的</b>
                     <p class="muted">{{ nextAt ? `下一次复习在 ${formatDay(nextAt)}。` : '学完一颗星，2 天后会请你复习一次。' }}</p>
                 </template>
-                <button type="button" class="go" @click="emit('close')">好的</button>
+                <!-- 取失败时“好的”是次按钮，主按钮是“再试一次”（设计总监 12-29） -->
+                <button type="button" class="go ok" :class="{ minor: failed }" @click="emit('close')">好的</button>
             </div>
         </div>
     </div>

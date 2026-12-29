@@ -5,11 +5,12 @@
             <button type="button" class="menu" :aria-expanded="navOpen" aria-label="目录" @click="navOpen = !navOpen">☰</button>
             <div class="ttl">
                 <small v-if="!kid">{{ course.code }} · KNOWLEDGE BASE</small>
-                <b><span aria-hidden="true">{{ course.icon }}</span> {{ course.name }} · 知识库</b>
+                <!-- 孩子端标题前放这门课的星球小样（slot icon，设计总监 12-29：和首页对得上，不用写实 emoji） -->
+                <b><span aria-hidden="true" class="ttl-icon"><slot name="icon">{{ course.icon }}</slot></span> {{ course.name }} · 知识库</b>
             </div>
             <div class="tabs" role="tablist">
                 <button type="button" role="tab" :aria-selected="tab === 'toc'" :class="{ on: tab === 'toc' }" @click="tab = 'toc'">📚 目录</button>
-                <button type="button" role="tab" :aria-selected="tab === 'words'" :class="{ on: tab === 'words' }" @click="tab = 'words'">🔤 词典 {{ words.length }}</button>
+                <button type="button" role="tab" :aria-selected="tab === 'words'" :class="{ on: tab === 'words' }" @click="tab = 'words'">{{ kid ? '📖' : '🔤' }} 词典 {{ words.length }}</button>
             </div>
             <label class="search">
                 <span aria-hidden="true">⌕</span>
@@ -60,7 +61,7 @@
                     </button>
                     <div v-if="wordHits.length" class="words compact">
                         <div v-for="w in wordHits" :key="w.term" class="word-row">
-                            <b>{{ w.term }}</b> <small v-if="!kid">{{ w.en }}</small>
+                            <b>{{ termOf(w.term) }}</b> <small v-if="!kid">{{ w.en }}</small>
                             <p>{{ w.def }}</p>
                         </div>
                     </div>
@@ -73,7 +74,7 @@
                     <div class="words">
                         <button v-for="w in words" :key="w.term" type="button" class="flip" :class="{ on: flipped.has(w.term) }" @click="toggleFlip(w.term)">
                             <span class="face front">
-                                <b>{{ w.term }}</b>
+                                <b>{{ termOf(w.term) }}</b>
                                 <small v-if="!kid">{{ w.en }}</small>
                             </span>
                             <span class="face back">
@@ -146,7 +147,7 @@
                             <div class="words">
                                 <button v-for="w in cur.terms" :key="w.term" type="button" class="flip" :class="{ on: flipped.has(w.term) }" @click="toggleFlip(w.term)">
                                     <span class="face front">
-                                        <b>{{ w.term }}</b>
+                                        <b>{{ termOf(w.term) }}</b>
                                         <small v-if="!kid">{{ w.en }}</small>
                                     </span>
                                     <span class="face back"><span>{{ w.def }}</span></span>
@@ -209,6 +210,9 @@ import { lessonOf } from '@/utils/academyLessons';
 const props = defineProps<{ course: Course; lit: string[]; read: string[]; start?: string; kid?: boolean }>();
 const emit = defineEmits<{ close: []; read: [id: string]; star: [id: string] }>();
 
+// 孩子端英文词只留 AI、Bug 两个，Bug 后面紧跟中文（产品 12-29）
+const KID_GLOSS: Record<string, string> = { Bug: '程序里的小错误' };
+const termOf = (t: string) => (props.kid && KID_GLOSS[t] ? `${t}（${KID_GLOSS[t]}）` : t);
 const STATE: Record<NodeState, string> = { lit: '已点亮', open: '可以探索', locked: '还暗着' };
 const lib = computed(() => LIBRARIES[props.course.key]);
 const all = computed(() => libEntries(props.course.key));

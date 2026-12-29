@@ -612,6 +612,8 @@ export class RoomScene {
     if (this.petHouse) owner.set(this.petHouse, 'petHouse');
     owner.set(this.ring, 'ring');
     owner.set(this.amb.group, 'amb');
+    // 助手分开记（项目经理 12-29：这轮也改了助手的脚，要看清卡顿是屋里的东西还是助手带来的）
+    if (this.pet) owner.set(this.pet.group, 'pet');
     this.scene.traverse((o) => {
       const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
       if (!m) return;
