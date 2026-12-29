@@ -341,7 +341,8 @@ export class RoomFx {
     const sz = this.size(0.14, 12);
     const rH = 0.3 * H;
     const c = this._v.copy(head).addScaledVector(up, -0.25 - rH);
-    const d = rH + 4 / Math.max(1e-6, this.host.ppu()) + sz * 0.45;
+    // 测试员 polish2：按 0.45 倍滴子算，98～100% 的像素还压在头上（毛绒头比 0.3 H 大、偏上）——整颗推到轮廓外再留 4 px
+    const d = rH + 8 / Math.max(1e-6, this.host.ppu()) + sz * 1.45;
     const at = c.addScaledVector(up, d * 0.707).addScaledVector(right, -d * 0.707).clone();
     this.add(g, T.drop, at, sz / 1.25, this.reduced ? new THREE.Vector3() : up.clone().multiplyScalar(-0.05 * H), { aspect: 1.25, color: this.warmTint() });
   }

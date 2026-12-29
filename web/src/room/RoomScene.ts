@@ -480,7 +480,7 @@ export class RoomScene {
     clearTimeout(this.warmTimer);
     this.warmTimer = window.setTimeout(() => {
       if (this.gone) return;
-      this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+      const jobs: Promise<unknown>[] = [this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined)];
       // 再按开门过程中、开好以后的样子各编一遍：开门会让地上的家具（灯挂在上面）露出来、外墙藏起来、不再投影，
       // three 只数看得见的灯，上面那遍是按关着门 0 盏编的。直接把门摆到半开 / 全开（applyOpen），编完马上摆回去，
       // compileAsync 收灯、挑程序是同步做完的，不会画出来。
@@ -491,15 +491,19 @@ export class RoomScene {
           this.open = k;
           this.applyOpen();
           this.scene.updateMatrixWorld();
-          this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+          jobs.push(this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined));
         }
       } finally {
         this.open = saved;
         this.applyOpen();
       }
-      // 画阴影图用的 three 内部深度材质 compileAsync 编不到，下一帧真画一次（warmShadow）
-      this.shadowWarm = true;
-      this.warmHitSoon();
+      // 画阴影图用的 three 内部深度材质 compileAsync 编不到，下一帧真画一次（warmShadow）——等上面编完再画
+      //（架构师 12-29：马上真画会把还没编完的程序当场同步编完；支持并行编译的浏览器上这样才真在后台）
+      void Promise.all(jobs).then(() => {
+        if (this.gone) return;
+        this.shadowWarm = true;
+        this.warmHitSoon();
+      });
     }, ms);
   }
   /**
@@ -690,6 +694,12 @@ export class RoomScene {
             this.removeNode(slot.id);
             this.addNode(slot, style);
           }
+        }, (tex) => {
+          // 图回来了：先传上显卡，再按“有贴图”的样子预编一次（架构师 12-29：进屋那一帧现编 3 个程序 + 传 23 张图 4.4～5.8 s，
+          // 关着门时卡片藏着不画，程序数不变就不会重新预编；warmSoon 防抖，20 张图陆续回来只在最后一张后 300 ms 编一次）
+          if (this.gone) return;
+          this.renderer.initTexture(tex);
+          this.warmSoon(300);
         })
       : def.build(this.dyn);
     // 叠在插画上会变的东西（勋章、作品、钟的指针、宝箱上的字母块）：自己摆位置，卡片每帧转向时不动它们

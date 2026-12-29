@@ -532,3 +532,13 @@
   2. 加一个便宜的补救：学院首页显示 2 s 后，空闲时 `import()` 预取探索舱那一块（`navigator.connection?.saveData` 为真时不预取）。孩子多半先点探索舱，下载就挪到看首页的时候。不加依赖。
   3. 试玩开关默认打开前，或者第二版重写探索舱时，必须回到 ≤ 150：academyLessons 按课程拆，TalkPlayer（白板课）只在进白板课时取。
   - AdminShell 闭包 115.4 KB，开关关着走的就是它，模块组成没变，不用回归。
+- 2026-12-29（进屋那一帧 4.4～5.8 s，开关开 / 关、白天 / 夜里都有；测试员 polish1 8738172：programs 41 → 44，3 个新程序都只差第 34 段 numPointLights 0 → 2；贴图 +23，几何 +19；读代码判断，没量）：**最终版本前必须修。原因就是 12-25 第 (1) 条判过、一直没做的那件事。**
+  - **原因（可信度高）**：屋里地上的插画家具是 MeshBasicMaterial，门关着时藏着；它的图是后来才 `loader.load` 回来的，回来时设 `mat.map` 和 `needsUpdate`。warmSoon（第一帧画完后、按半开 / 全开各 compileAsync 一次）多半在图回来之前就跑了，编出来的是“没有 map、2 盏点光源”的版本。图回来以后，程序 key 变成“有 map”，可这些卡片藏着、不画，程序数不变，`progN` 不会触发重暖。等进屋第一次画到，就当场同步编“有 map、2 盏点光源”的 3 个程序，同时上传 23 张图。three 里 MeshBasicMaterial 的程序 key 也带灯数，所以第 34 段会从 0 变成 2。
+  - **改法（几行，不加依赖）**：
+    1. `buildArtCard(def, onFail, onReady?)`：loader 回调里设好 map 以后调 `onReady(tex)`。RoomScene 在 onReady 里先 `this.renderer.initTexture(tex)`（提前上传，不用等画），再 `this.warmSoon(300)`。warmSoon 本来就会防抖，20 张图陆续回来，只在最后一张之后 300 ms 暖一次。
+    2. warmSoon 里改成等 compileAsync 的 promise 全部 resolve 之后，再设 `shadowWarm = true`。现在是马上设，下一帧那次 1 × 1 的真画会把还没编完的程序当场同步编完。支持 KHR_parallel_shader_compile 的浏览器上，这样编译就真正放到后台。不支持的，至少落在院子里空闲的时候，不落在进屋那一下。
+  - **要量的**（测试员，开关开 / 关各一遍，白天、夜里各一张）：
+    - 进屋那一帧：没有 `T:program+`，prog-diff `added: []`，programs 不变；贴图数进屋前后差 ≤ 2（已经提前上传）；那一帧 render 分项和 longtask 回到和开门其他帧同一量级（云端 ≤ 300 ms 先当参考线）。
+    - 暖的那次长任务挪到了哪儿（院子里、图都回来以后），记下时长就行，不判；最后以 iPad 为准。
+    - 网很慢、图在进屋以后才回来的情况，不用专门测：图回来时 warmSoon 是按屋里的样子再暖一次。
+  - **学到的**：靠“画出来的程序数变了”来触发重暖，管不到**藏着的东西**的材质变化。材质 key 会变的地方（贴图回来、换 define）要自己主动叫暖。

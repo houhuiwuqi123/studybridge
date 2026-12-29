@@ -199,7 +199,7 @@ function noteTexture() {
  * 搭一件插画家具：返回的组和 3D 家具一样放进场景（位置、朝向由 RoomScene.place 定），
  * 每帧调 updateArtCard 让卡片正对镜头。图读不出来时调 onFail（RoomScene 换回 3D 积木）
  */
-export function buildArtCard(def: ArtDef, onFail: () => void) {
+export function buildArtCard(def: ArtDef, onFail: () => void, onReady?: (tex: THREE.Texture) => void) {
   const g = new THREE.Group();
   // 不走色调映射：图本身就是最后的颜色（映射一遍会更橙更暗，真机评审）
   const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0, toneMapped: false });
@@ -242,6 +242,7 @@ export function buildArtCard(def: ArtDef, onFail: () => void) {
         shadeMat.needsUpdate = true;
       }
       loadMask(def.src, tex.image as HTMLImageElement);
+      onReady?.(tex);
     },
     undefined,
     () => onFail(),

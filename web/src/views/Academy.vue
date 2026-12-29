@@ -229,8 +229,9 @@ watch(
 );
 const bubble = ref('');
 let bubbleT = 0;
-function say(text: string, ms = 0) {
-    bubble.value = text;
+function say(text: string, ms = 0, quiet = false) {
+    // quiet：只读不出气泡（卡片开着时卡片上已经有这句，测试员 acad1：气泡盖住星、同一句出现两遍）
+    bubble.value = quiet ? '' : text;
     clearTimeout(bubbleT);
     if (ms) bubbleT = window.setTimeout(() => bubble.value === text && (bubble.value = ''), ms);
     speak(text, { preset: (t) => helperClip(helperKind.value, t) });
@@ -328,16 +329,21 @@ function pick(n: KNode) {
         // 点暗星：不弹卡片；前置星跳一下、连线亮一下，助手说先点亮旁边亮着的那颗
         const need = n.needs.filter((id) => !lit.value.includes(id));
         bumped.value = need;
+        // 说出先点哪颗：前置星自己能去就点名它；它也还暗着，就点名离亮着最近的那颗“能去”的（测试员 acad1：说“旁边亮着的那颗”，可它还没亮）
+        const nameOf = (id: string) => nodes.value.find((x) => x.id === id)?.name ?? '';
+        const openNeed = need.find((id) => { const x = nodes.value.find((y) => y.id === id); return !!x && stateOf(x) === 'open'; });
+        const anyOpen = nodes.value.find((x) => stateOf(x) === 'open');
+        const target = openNeed ? nameOf(openNeed) : (anyOpen?.name ?? '');
         flashEdges.value = n.needs.map((id) => `${id}-${n.id}`);
         setTimeout(() => {
             bumped.value = [];
             flashEdges.value = [];
         }, 650);
-        say('先点亮旁边亮着的那颗，它就能亮啦！', 3500);
+        say(target ? `先去点亮「${target}」，这颗就会慢慢亮起来！` : '先点亮旁边的星星，它就能亮啦！', 3500);
         return;
     }
     sel.value = n;
-    say(n.desc);
+    say(n.desc, 0, true);
 }
 function stepState(n: KNode, i: number) {
     const done = stateOf(n) === 'lit' ? 3 : learnedOf(n) ? 1 : 0;
@@ -481,7 +487,7 @@ function runLitShow(id: string) {
         hideNodes.value = [];
         hideEdges.value = [];
         const names = fresh.map((f) => nodes.value.find((x) => x.id === f)?.name).filter(Boolean);
-        say(names.length ? `「${names[0]}」星也能去啦！` : `你点亮了「${n.name}」星！`, 4000);
+        say(names.length ? `${names.map((x) => `「${x}」`).join('和')}星也能去啦！` : `你点亮了「${n.name}」星！`, 4000);
     };
     show = { timers, end };
     // 镜头平移 0.4 s（星图整屏放得下，这里是卡片收起、星图回位）→ 亮起来 420 ms
