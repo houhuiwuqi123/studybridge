@@ -1302,6 +1302,11 @@ export class PetActor {
       }
       this.turning = true;
       this.turnWait = HEAD_LEAD;
+      // 每 60° 一步、向上取整（设计总监 15.2；测试员 fx2 F4：跟手指途中停下转 80° 只抬 1 次脚）；
+      // 跟手指起步转 ≤ 75° 可以在第一步里一次转完（设计总监 fx1）
+      const a = Math.abs(diff);
+      const n = this.following && a <= (75 * Math.PI) / 180 ? 1 : Math.max(1, Math.ceil(a / (Math.PI / 3) - 0.02));
+      this.strideStepA = Math.max(0.2, a / n);
     }
     if (this.turning) {
       if (Math.abs(diff) < TURN_DONE) this.turning = false;
@@ -1317,7 +1322,7 @@ export class PetActor {
         }
         const da = Math.min(Math.abs(diff), TURN * dt);
         this.heading += Math.sign(diff) * da;
-        g.phase += da / (Math.PI / 3.5);
+        g.phase += da / this.strideStepA;
         return true;
       }
     }
@@ -1390,14 +1395,35 @@ export class PetActor {
     let diff = want - this.heading;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     if (!this.idleTurn) {
-      if (Math.abs(diff) < min) return false;
+      if (Math.abs(diff) < min) {
+        this.turnLand = 0;
+        return false;
+      }
+      // 停下那一刻一只脚还在空中（测试员 fx2 F2：右脚刚抬起，转身一开始重置相位，脚一帧落地、再重新抬，多踏一步、走停到站定 1.15 s）：
+      // 先原地把它放下（推到刚落地就停），放脚的时间算进头先转的 0.1 s
+      if (this.pet.airborne() && this.turnLand < 0.5) {
+        this.turnLand += dt;
+        const g = this.gait;
+        g.dx = g.dz = 0;
+        g.k = 0.45;
+        g.turn = diff;
+        let adv = 0;
+        for (let i = 0; i < 2; i++) {
+          const u = (((g.phase + i) % 2) + 2) % 2;
+          if (u >= 1.05 && u < 1.95) adv = Math.max(adv, 1.96 - u);
+        }
+        g.phase += Math.min(adv, (TURN * dt) / (Math.PI / 3.5));
+        return true;
+      }
       this.idleTurn = true;
-      this.turnWait = HEAD_LEAD;
+      this.turnWait = Math.max(0, HEAD_LEAD - this.turnLand);
+      const landed = this.turnLand > 0;
+      this.turnLand = 0;
       // 每 60° 一步、向上取整，整段平均分（设计总监 15.2：测试员 d3f4d8e 停下转向镜头 88° 只抬 1 次脚，撑地的脚在地上拧过去）；
       // 站稳了才起转的从迈第一步开始（和 stride 起步一样），走着停下接着转的不重置相位
       const n = Math.max(1, Math.ceil(Math.abs(diff) / (Math.PI / 3) - 0.02));
       this.turnStepA = Math.abs(diff) / n;
-      if (!this.wasWalking && !this.wasStepTurn) this.gait.phase = 0.05;
+      if (!this.wasWalking && !this.wasStepTurn && !landed) this.gait.phase = 0.05;
     }
     if (Math.abs(diff) < 0.02) {
       this.heading = want;
@@ -1419,6 +1445,10 @@ export class PetActor {
   }
   /** 这次原地转身一步转多少（≤ 60°） */
   private turnStepA = Math.PI / 3;
+  /** 转身前放下空中那只脚用了多久 */
+  private turnLand = 0;
+  /** 走着路原地转身一步转多少 */
+  private strideStepA = Math.PI / 3;
   /** 只给测试用：每只脚的着地点画个小点（着地实心、抬起空心；设计总监 c5：不打滑的话实心点一步里不动） */
   testDots(on: boolean) {
     if (!on) {

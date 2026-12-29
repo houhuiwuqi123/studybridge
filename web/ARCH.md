@@ -514,3 +514,16 @@
   - **[低] 播的时候每帧分配**：`update` 末尾每帧 `groups.filter` 一次、`Math.max(0, ...pieces.map(...))` 一次；烟尘分支每片每帧调一次 `host.light()`（返回新对象）。改法：开组时把最大 delay 算好存在组上；`inside` 在循环外取一次；末尾换成原地删。只在特效那 0.4～0.8 s 里有，可以等。
   - **[低]** `take()` 每次都 `needsUpdate = true`，只在材质原来没有 map 时才需要；Sprite 设 `raycast = () => {}`，不进 hit() 的求交。
   - **要测试员顺带看**：第一次出 spark / dust / clap / sweat 时有没有 `T:program+`。我猜不会有：参数和院子云朵的 SpriteMaterial 一样（map、transparent、toneMapped false；depthWrite / depthTest 不影响程序），会共用一个程序。如果有，warmSoon 时把一个池里的 Sprite 放进场景（藏着也行，compile 会遍历到），编完再摘掉。
+- 2026-12-29（星辰学院 v1 的做法，开工前看方案，没量）：**行，有 4 处要改，第 3 条最要紧。**
+  1. **路由**：`/lab/hall` 写成 `component: () => playOn() ? import(Academy) : import(AdminShell)`，两个都动态 import，谁也不进 index。关着照旧。
+  2. **AcademyPanels**：
+     - `popHost.ts` 里的 PopLessonPlayer 必须是动态 import，点开一课才取。它后面挂着故事课、three-stage，静态引进来就会把 195 KB 拖进 Panels 块。
+     - 进 Panels 时 naive-ui 是新下载（开关开着的孩子不经过 AdminShell，缓存里没有）。build 后报三个数：Panels 自己的块、它拉进来的 naive-ui 块、三个 academy 数据文件，都用 gz。线：Panels 自己 ≤ 60 KB；第一次点进探索舱新下载合计 ≤ 150 KB，取的时候要显示加载状态。超了先把数据按课程拆开、点到哪门取哪门（8.7 原定），再把各面板分开做成异步组件。v1 先量，不先拆。
+  3. **助手头像：不要用离屏 render target 拍。**
+     - 原因：three 0.170 画到 WebGLRenderTarget 时，outputColorSpace 固定是线性、toneMapping 固定是 NoToneMapping，和画到屏幕时的程序 key 不一样。助手的每种材质（毛绒壳层很多）都会再编一套着色器，iPad 上是几百 ms 的卡顿，还多占程序内存。
+     - **先用插画**：PetArt 有这只助手的插画（helperArt）就直接用那张图做头像，零渲染。
+     - 没有插画才拍，照 warmShadow 的写法：同一个 rAF 里、正常画之前，scissor / viewport 设成 192 × 192；scene.background 临时设 null，清成透明（renderer 是 alpha: true）；只开助手所在的 layer，灯也要开这个 layer；阴影 needsUpdate 设 false；画一次，马上 `gl.readPixels`（还在同一帧、没合成，preserveDrawingBuffer 不用开），然后恢复设置正常画，整块会被盖掉，不闪。程序和屏幕上是同一套，不现编。readPixels 是一次同步读回，iPad 估计几毫秒（猜测），只在书屋空闲时做一次。
+     - 存储：Safari 的 `toDataURL('image/webp')` 多半会退回 PNG（猜测），要检查前缀。192 px 带透明的 PNG 约 40～60 KB，存之前限 ≤ 100 KB；QuotaExceeded 要 catch，存不下就不显示头像。键 = 助手种类 + 装扮。
+  4. **背景小星**：≤ 40 颗可以，但不要 40 个元素各自做动画（每个会变成一个合成层）。画在一张 SVG 或 canvas 里，分 ≤ 6 组，按组改 opacity / transform；有“减少动态”时停掉。星图连线、星球不做动画，或者只给当前那颗做。
+  - 回书屋的提示（sessionStorage + fx glint）：行。fx 只在开关开着时建，学院本来也只在开关开着时进，glint 和书屋用的是同一个程序。
+  - 做完 vite build 报：Academy 首屏块（≤ 120 KB gz，不含 index）、Panels 及它拉进来的块、开关关着时 index 和 AdminShell 块有没有变大（应该不变）。

@@ -2661,7 +2661,7 @@ export class RoomScene {
       pet.onFx = (e) => {
         if (e === 'clap') return fx.clap(pet.headWorld());
         // 睡懒觉站起来小跳落地：小云朵（大号烟尘）
-        fx.dust(pet.feetWorld(), e === 'wake');
+        fx.dust(pet.feetWorld(), e === 'wake', e === 'stop');
       };
     }
     if (!(this.ev.fxOk?.() ?? true)) fx.clear();

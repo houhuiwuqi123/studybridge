@@ -7,7 +7,8 @@ import * as THREE from 'three';
  */
 export type FxKind = 'spark' | 'dust' | 'cloud' | 'clap' | 'sweat';
 
-const MAX_PIECES = 12;
+// 16（设计总监 fx2：烟尘 6 + 小云朵 5 同屏时踢中反光也要 3 道）
+const MAX_PIECES = 16;
 const MAX_GROUPS = 3;
 const WALNUT = 'rgba(122,74,42,0.35)';
 
@@ -149,7 +150,18 @@ function textures() {
         g.restore();
       }
     });
-  texCache = { glint, puff, drop, arcR: arcs(false), arcL: arcs(true) };
+  // 刹停烟尘：边缘软的团（设计总监 fx2：实心圆在浅地板上像小毛球）
+  const soft = canvasTex(64, 64, (g) => {
+    const r = g.createRadialGradient(32, 32, 4, 32, 32, 30);
+    r.addColorStop(0, 'rgba(255,255,255,1)');
+    r.addColorStop(0.55, 'rgba(255,255,255,0.85)');
+    r.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = r;
+    g.beginPath();
+    g.arc(32, 32, 30, 0, Math.PI * 2);
+    g.fill();
+  });
+  texCache = { glint, puff, soft, drop, arcR: arcs(false), arcL: arcs(true) };
   return texCache;
 }
 
@@ -256,8 +268,9 @@ export class RoomFx {
   }
 
   /** 小烟尘（小跳 / 转圈落地、被撞刹停、快走急停）；big = 睡懒觉站起来落地的小云朵 */
-  dust(feet: { x: number; y: number; z: number }[], big = false) {
+  dust(feet: { x: number; y: number; z: number }[], big = false, stop = false) {
     if (this.reduced || !this.host.ok() || !feet.length) return;
+    if (stop && !big) return this.stopDust(feet);
     const T = textures();
     const g = this.open(big ? 'cloud' : 'dust', big ? 0.45 : 0.4);
     const H = this.host.petH();
@@ -274,6 +287,32 @@ export class RoomFx {
       const spread = (big ? 0.28 : 0.16) * H * (0.6 + 0.4 * Math.floor(i / 2));
       const at = new THREE.Vector3(cx + right.x * side * spread, fy + 0.02, cz + right.z * side * spread);
       this.add(g, T.puff, at, this.size(k, 4) * 2, new THREE.Vector3(0, 0.03 * H, 0), { grow: 1.6, color: col });
+    }
+  }
+
+  /**
+   * 刹停烟尘：每只脚 3 团（0.04 / 0.06 / 0.08 Hs，边缘软），往屏幕左右两边摆，至少 2 团露在身子轮廓外
+   *（设计总监 fx2：原来只看到脚后一团）
+   */
+  private stopDust(feet: { x: number; y: number; z: number }[]) {
+    const T = textures();
+    const g = this.open('dust', 0.4);
+    const H = this.host.petH();
+    const { right } = this.host.camAxes();
+    const inside = this.host.light().inside;
+    const col = this.tint(inside ? 0xe8dcc8 : 0xf6ead7);
+    const cx = feet.reduce((s, f) => s + f.x, 0) / feet.length;
+    const cz = feet.reduce((s, f) => s + f.z, 0) / feet.length;
+    const fy = Math.min(...feet.map((f) => f.y));
+    const ks = [0.08, 0.04, 0.06];
+    for (const side of [-1, 1]) {
+      ks.forEach((k, j) => {
+        // 身子半宽约 0.3 H：第 1 团挨着轮廓、后两团在外面
+        const d = (0.26 + 0.1 * j) * H;
+        const at = new THREE.Vector3(cx + right.x * side * d, fy + 0.02 + 0.015 * j * H, cz + right.z * side * d);
+        const move = new THREE.Vector3(right.x * side * 0.05 * H, 0.03 * H, right.z * side * 0.05 * H);
+        this.add(g, T.soft, at, this.size(k, 4) * 2, move, { grow: 1.6, color: col });
+      });
     }
   }
 
@@ -298,8 +337,13 @@ export class RoomFx {
     const g = this.open('sweat', 0.8);
     const H = this.host.petH();
     const { right, up } = this.host.camAxes();
-    const at = this._v.copy(head).addScaledVector(up, 0.32 * H).addScaledVector(right, -0.34 * H).clone();
-    this.add(g, T.drop, at, this.size(0.12, 10) / 1.25, this.reduced ? new THREE.Vector3() : up.clone().multiplyScalar(-0.05 * H), { aspect: 1.25, color: this.warmTint() });
+    // 贴着头：head 是头顶上 0.25（气泡锚点）；头半径约 0.3 H，滴子放在 10 点半方向、离轮廓 2～6 px（设计总监 fx2：原来离 30 px 像台灯上的水珠）
+    const sz = this.size(0.14, 12);
+    const rH = 0.3 * H;
+    const c = this._v.copy(head).addScaledVector(up, -0.25 - rH);
+    const d = rH + 4 / Math.max(1e-6, this.host.ppu()) + sz * 0.45;
+    const at = c.addScaledVector(up, d * 0.707).addScaledVector(right, -d * 0.707).clone();
+    this.add(g, T.drop, at, sz / 1.25, this.reduced ? new THREE.Vector3() : up.clone().multiplyScalar(-0.05 * H), { aspect: 1.25, color: this.warmTint() });
   }
 
   update(dt: number) {

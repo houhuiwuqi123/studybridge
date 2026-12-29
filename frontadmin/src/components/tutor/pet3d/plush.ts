@@ -1657,6 +1657,8 @@ export class PlushPet {
         const ky = p.kickYaw ?? 0;
         headY += (Math.abs(ky) < 0.05 ? 0 : Math.sign(ky) * 0.18) * u;
         mouth = 0.4;
+        // 收脚（换姿势头 0.2 s 按 smoothstep 收回）抬离地面，中段 0.023 H、按半个正弦（设计总监 fx2：原来贴着地拖回来）
+        if (at < 0.2 && Math.abs(this.kickFrom) > 0.03) kickUp = 0.26 * Math.sin((Math.PI * at) / 0.2);
         break;
       }
       // 球卡在墙边：歪头看球（产品 12-27 A）
@@ -1745,7 +1747,7 @@ export class PlushPet {
       const w = THREE.MathUtils.smoothstep(this.actionT, 0, blendT);
       this.kickNow = this.kickFrom + (kick - this.kickFrom) * w;
     } else this.kickNow = ballFoot ? kick : damp(this.kickNow, kick, 18, dt);
-    this.kickUpNow = a === 'ball-pull' ? kickUp : damp(this.kickUpNow, kickUp, 25, dt);
+    this.kickUpNow = a === 'ball-pull' || (a === 'ball-caught' && at < 0.2) ? kickUp : damp(this.kickUpNow, kickUp, 25, dt);
     // 伸着脚的时候方向不一帧转过去（收玩球时 kickAim 清掉，方向一下回到身子朝向，伸着的脚横着甩 0.13 H：测试员 18a2a97 ball-other O）；
     // 每帧转的角度让脚尖挪 ≤ 0.025 H（模型高约 3.4，按 60 帧 / s 折算）
     {
