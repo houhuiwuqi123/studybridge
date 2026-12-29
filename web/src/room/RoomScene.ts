@@ -545,21 +545,35 @@ export class RoomScene {
    * 1×1 的 scissor / viewport 带着阴影图画一次——阴影那一遍按开门时的灯数拿到深度程序，主画面只画 1 个像素（下面正常画会整块清掉重画，不闪）。
    * 不把灯一直留在场景里：那样院子里每个像素多算 2 盏灯，GPU 多约 8%（测试 c5-r20 gpuSync 1.078）
    */
+  /**
+   * 架构师 12-29（entry1 冬夜进屋那帧 8 s）：没有并行编译扩展时 compileAsync 不等链接就算完，链接要等第一次真用这个程序才做完。
+   * 所以门半开、门全开各真画一次，画的时候不按镜头剔除（镜头外的、屋里镜头才看得到的也都画到、用到），画完还原
+   */
   private warmShadow() {
     this.shadowWarm = false;
     const r = this.renderer;
     const saved = this.open;
+    const culled: THREE.Object3D[] = [];
     r.getViewport(this._vp);
     try {
-      this.open = saved < 0.5 ? 0.5 : 0;
-      this.applyOpen();
-      this.scene.updateMatrixWorld();
+      this.scene.traverse((o) => {
+        if (o.frustumCulled) {
+          o.frustumCulled = false;
+          culled.push(o);
+        }
+      });
       r.setScissorTest(true);
       r.setScissor(0, 0, 1, 1);
       r.setViewport(0, 0, 1, 1);
-      r.shadowMap.needsUpdate = true;
-      r.render(this.scene, this.camera);
+      for (const k of saved < 0.5 ? [0.5, 1] : [0]) {
+        this.open = k;
+        this.applyOpen();
+        this.scene.updateMatrixWorld();
+        r.shadowMap.needsUpdate = true;
+        r.render(this.scene, this.camera);
+      }
     } finally {
+      for (const o of culled) o.frustumCulled = true;
       r.setScissorTest(false);
       r.setViewport(this._vp);
       this.open = saved;
@@ -576,6 +590,25 @@ export class RoomScene {
   private progNames() {
     // 整条 cacheKey 比（测试 12-25：截到前 120 个字比，新程序只在后面不一样，全被当成旧的，列出来是空的）
     return (this.renderer.info.programs ?? []).map((p) => `${p.name}|${String((p as unknown as { cacheKey?: string }).cacheKey ?? '')}`);
+  }
+  /** 开发服务器（架构师 12-29）：每个程序第一次拿 uniforms（= 真用、链接做完）时打 T:prog-first，修好后进屋到进屋后 10 s 应没有 */
+  private progFirstSeen = new WeakSet<object>();
+  private progFirstWatch() {
+    for (const p of this.renderer.info.programs ?? []) {
+      if (this.progFirstSeen.has(p)) continue;
+      this.progFirstSeen.add(p);
+      const q = p as unknown as { name: string; getUniforms: () => unknown };
+      const orig = q.getUniforms;
+      let first = true;
+      q.getUniforms = function (this: unknown) {
+        if (!first) return orig.call(this);
+        first = false;
+        const t0 = performance.now();
+        const u = orig.call(this);
+        console.warn('T:prog-first', JSON.stringify({ name: q.name, ms: Math.round((performance.now() - t0) * 10) / 10, t: Math.round(performance.now()) }));
+        return u;
+      };
+    }
   }
   private progWatch() {
     if (!this.progBefore || this.open !== this.openTarget) return;
@@ -722,6 +755,8 @@ export class RoomScene {
     const n: Node = { slot, style, night: this.dyn.night, obj, art };
     if (slot.label) {
       n.tag = label(slot.label);
+      // 名字牌只在屋里显示，第一次显示才传贴图：先传上（架构师 12-29，entry1 进屋那帧贴图 +7）
+      if (n.tag.material.map) this.renderer.initTexture(n.tag.material.map);
       n.tag.userData.base = new THREE.Vector2(n.tag.scale.x, n.tag.scale.y);
       this.scene.add(n.tag);
     }
@@ -1932,6 +1967,8 @@ export class RoomScene {
     if (D) m = prof.lap('checkSettle', m);
     if (draw) {
       // 只在真画图的帧数阴影（测试 12-25：draw:false 时 three 不清 needsUpdate，按“这帧为 true”数会每帧都算）
+      // compileAsync 建好的程序在第一次真用之前包上（画完再包就漏了这一帧）
+      if (import.meta.env.DEV) this.progFirstWatch();
       if (this.shadowWarm) this.warmShadow();
       if (D && this.renderer.shadowMap.needsUpdate) prof.count('shadowDraw');
       this.renderer.render(this.scene, this.camera);
