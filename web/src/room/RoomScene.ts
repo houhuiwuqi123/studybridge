@@ -539,8 +539,11 @@ export class RoomScene {
     }
     this.primeN++;
   }
+  private primeRunning = false;
   private primeSoon() {
     this.primeFill();
+    // 上一串还在跑就只往队里加（测试员 r4：又起一串，T:prime-done 打两条）
+    if (this.primeRunning) return;
     if (!this.primeT0) {
       this.primeT0 = performance.now();
       this.primeN = 0;
@@ -556,13 +559,15 @@ export class RoomScene {
       }
       if (import.meta.env.DEV) console.warn('T:prime-done', JSON.stringify({ n: this.primeN, ms: Math.round(performance.now() - this.primeT0) }));
       this.primeT0 = 0;
-      this.warmBusy = false;
+      this.primeRunning = false;
+      if (!this.warmTimer) this.warmBusy = false;
     };
     if (!this.primeQ.length) {
       this.primeT0 = 0;
-      this.warmBusy = false;
+      if (!this.warmTimer) this.warmBusy = false;
       return;
     }
+    this.primeRunning = true;
     if (w.requestIdleCallback) w.requestIdleCallback(next, { timeout: 1000 });
     else window.setTimeout(next, 30);
   }
@@ -587,6 +592,7 @@ export class RoomScene {
     }
     this.primeFill();
     while (this.primeQ.length) this.primeOne();
+    // 阴影深度程序 renderer.compile 建不到：下一帧在 rAF 里、正常画之前真画一次（warmShadow），那一帧门先不动（见 step 里开门那段）
     this.shadowWarm = true;
     this.warmBusy = false;
     if (import.meta.env.DEV) console.warn('T:warm-now', JSON.stringify({ n: this.primeN }));
@@ -2060,7 +2066,9 @@ export class RoomScene {
       this.shadowDirty = false;
       this.shadowTick = 0;
     }
-    if (this.open !== this.openTarget) {
+    // 阴影那一遍还没画（warmShadow 在这一帧正常画之前做，会编阴影深度程序）：门先不动，等它画完下一帧再开——
+    // 卡顿落在点门那一下，不在开门动画里（测试员 r4：刚打开就进，开门第一帧又卡 1.2～1.4 s，新编 3 个 MeshDepthMaterial）
+    if (this.open !== this.openTarget && !this.shadowWarm) {
       this.open += Math.sign(this.openTarget - this.open) * Math.min(Math.abs(this.openTarget - this.open), dt * 0.9);
       this.applyOpen();
     }
