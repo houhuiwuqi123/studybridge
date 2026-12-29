@@ -540,36 +540,47 @@ export class RoomScene {
     this.primeN++;
   }
   private primeRunning = false;
+  private primeLast = 0;
+  private primeMax = 0;
+  private primeSum = 0;
+  private lastDownAt = 0;
+  /** 编完把还没用过的程序排进队，之后在 rAF 里一个一个用（primeTick） */
   private primeSoon() {
     this.primeFill();
-    // 上一串还在跑就只往队里加（测试员 r4：又起一串，T:prime-done 打两条）
-    if (this.primeRunning) return;
-    if (!this.primeT0) {
-      this.primeT0 = performance.now();
-      this.primeN = 0;
-    }
-    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
-    const next = () => {
-      if (this.gone) return;
-      this.primeOne();
-      if (this.primeQ.length) {
-        if (w.requestIdleCallback) w.requestIdleCallback(next, { timeout: 1000 });
-        else window.setTimeout(next, 30);
-        return;
-      }
-      if (import.meta.env.DEV) console.warn('T:prime-done', JSON.stringify({ n: this.primeN, ms: Math.round(performance.now() - this.primeT0) }));
-      this.primeT0 = 0;
-      this.primeRunning = false;
-      if (!this.warmTimer) this.warmBusy = false;
-    };
     if (!this.primeQ.length) {
+      if (!this.primeRunning && !this.warmTimer) this.warmBusy = false;
+      return;
+    }
+    if (!this.primeRunning) {
+      this.primeRunning = true;
+      this.primeT0 = performance.now();
+      this.primeN = this.primeMax = this.primeSum = 0;
+    }
+  }
+  /**
+   * 每次正常画完以后最多用 1 个程序，两次之间至少隔 250 ms；孩子正在点、门在动、球在滚 / 在玩球、敲屏幕 / 睡觉在演就跳过，下次再试
+   * （架构师 12-29：Safari 多半没有 requestIdleCallback，退到 setTimeout 会把几十个挤在头几秒、每 30 ms 顿一下，正好是孩子刚进书屋助手在走的时候）
+   */
+  private primeTick() {
+    if (!this.primeRunning) return;
+    const now = performance.now();
+    if (!this.primeQ.length) {
+      if (import.meta.env.DEV) console.warn('T:prime-done', JSON.stringify({ n: this.primeN, max: Math.round(this.primeMax), sum: Math.round(this.primeSum), ms: Math.round(now - this.primeT0) }));
+      this.primeRunning = false;
       this.primeT0 = 0;
       if (!this.warmTimer) this.warmBusy = false;
       return;
     }
-    this.primeRunning = true;
-    if (w.requestIdleCallback) w.requestIdleCallback(next, { timeout: 1000 });
-    else window.setTimeout(next, 30);
+    if (now - this.primeLast < 250) return;
+    if (this.down || now - this.lastDownAt < 300) return;
+    if (this.open !== this.openTarget || this.roll || this.moving || this.ballPlay?.active || this.knockShow?.active || this.napShow?.active) return;
+    const t0 = performance.now();
+    this.primeOne();
+    const ms = performance.now() - t0;
+    this.primeMax = Math.max(this.primeMax, ms);
+    this.primeSum += ms;
+    this.primeLast = performance.now();
+    if (import.meta.env.DEV) console.warn('T:prime', JSON.stringify({ ms: Math.round(ms * 10) / 10, left: this.primeQ.length }));
   }
   /**
    * 进屋时预编 / 用程序还没跑完（孩子在院子里待得短，架构师 12-29）：先同步跑完——编门全开那一份，再把剩下的程序全部用一遍，
@@ -592,6 +603,7 @@ export class RoomScene {
     }
     this.primeFill();
     while (this.primeQ.length) this.primeOne();
+    this.primeRunning = false;
     // 阴影深度程序 renderer.compile 建不到：下一帧在 rAF 里、正常画之前真画一次（warmShadow），那一帧门先不动（见 step 里开门那段）
     this.shadowWarm = true;
     this.warmBusy = false;
@@ -2134,6 +2146,7 @@ export class RoomScene {
       if (this.shadowWarm) this.warmShadow();
       if (D && this.renderer.shadowMap.needsUpdate) prof.count('shadowDraw');
       this.renderer.render(this.scene, this.camera);
+      this.primeTick();
       if (import.meta.env.DEV) this.progWatch();
       if (!this.warmed) {
         this.warmed = true;
@@ -2285,6 +2298,7 @@ export class RoomScene {
       }, 500);
     }
     this.down = d;
+    this.lastDownAt = performance.now();
   };
 
   private onMove = (e: PointerEvent) => {
