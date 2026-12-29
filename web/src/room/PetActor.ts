@@ -636,6 +636,19 @@ export class PetActor {
       this.fxPeakV = 0;
     }
   }
+  /** 探针（只给测试用，项目经理 12-29 动作收尾 ①②）：模型的落脚 / 并脚 / 踢脚状态 + 这边的转身状态 */
+  probe() {
+    return {
+      ...this.pet.probe(),
+      phase: +this.gait.phase.toFixed(3),
+      idleTurn: this.idleTurn,
+      turning: this.turning,
+      turnStepA: +this.turnStepA.toFixed(3),
+      strideStepA: +this.strideStepA.toFixed(3),
+      heading: +this.heading.toFixed(3),
+      v: +this.v.toFixed(3),
+    };
+  }
   /** 世界里多高（= 屏幕上 Hs 对应的长度） */
   get worldH() {
     return this.height * this.group.scale.x;

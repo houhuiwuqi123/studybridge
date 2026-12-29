@@ -1129,6 +1129,30 @@ export class PlushPet {
   poseDebug() {
     return { rootZ: +this.cur.rootZ.toFixed(4), lean: +this.cur.lean.toFixed(4), spin: +this.spin.toFixed(3), root: +this.root.position.y.toFixed(3), action: this.actionKey };
   }
+  /**
+   * 探针（项目经理 12-29：动作收尾 ①② 先查原因再改，只给测试用）：
+   * ① 转完身并脚——停下那一刻每只脚离原位多远（settleFrom，模型单位，H ≈ 3.4）、先收哪只、并脚走到哪；
+   * ② 接球那一帧脚跳——踢的那只脚伸多远（kickNow / kickFrom / kickUpNow）、方向、换姿势计时、每只脚钉地 / 摆动 / 抬多高 / 偏移
+   */
+  probe() {
+    const r3 = (v: THREE.Vector3) => [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)];
+    return {
+      action: this.actionKey,
+      actionT: +this.actionT.toFixed(3),
+      moving: this.wasMoving,
+      settleT: +this.settleT.toFixed(3),
+      settleFirst: this.settleFirst,
+      settleFrom: this.settleFrom.map((v) => +v.length().toFixed(3)),
+      footOff: this.footOff.map(r3),
+      footLift: this.footLift.map((x) => +x.toFixed(3)),
+      plant: [...this.plant],
+      swing: [...this.swing],
+      kickNow: +this.kickNow.toFixed(3),
+      kickFrom: +this.kickFrom.toFixed(3),
+      kickUpNow: +this.kickUpNow.toFixed(3),
+      kickYaw: +this.kickYaw.toFixed(3),
+    };
+  }
 
   /** 有只脚还在空中（起步前等它落地） */
   airborne() {
