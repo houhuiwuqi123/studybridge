@@ -478,7 +478,9 @@ export class RoomScene {
    */
   private warmSoon(ms = 300) {
     clearTimeout(this.warmTimer);
+    this.warmBusy = true;
     this.warmTimer = window.setTimeout(() => {
+      this.warmTimer = 0;
       if (this.gone) return;
       if (import.meta.env.DEV) this.devNameMaterials();
       const jobs: Promise<unknown>[] = [this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined)];
@@ -504,8 +506,89 @@ export class RoomScene {
         if (this.gone) return;
         this.shadowWarm = true;
         this.warmHitSoon();
+        this.primeSoon();
       });
     }, ms);
+  }
+  /**
+   * 把建好的程序挨个“用一遍”（架构师 12-29，进屋第 3 轮探针：卡住的都是早建好、第一次用才等链接的程序——藏着的名字牌、刚露出来的家具）：
+   * 没有并行编译扩展时 compileAsync 不等链接，第一次 getUniforms / getAttributes 才等。空闲时每次 1 个，和看不看得见、镜头无关
+   */
+  private primed = new WeakSet<object>();
+  private primeQ: { getUniforms: () => unknown; getAttributes: () => unknown }[] = [];
+  private primeT0 = 0;
+  private primeN = 0;
+  /** 预编 / 挨个用程序还没跑完（一开始就算没跑完：第一次 warmSoon 之前点门也先同步跑） */
+  private warmBusy = true;
+  private primeFill() {
+    for (const p of (this.renderer.info.programs ?? []) as unknown as { getUniforms: () => unknown; getAttributes: () => unknown }[]) {
+      if (this.primed.has(p) || this.primeQ.includes(p)) continue;
+      this.primeQ.push(p);
+    }
+  }
+  private primeOne() {
+    const p = this.primeQ.shift();
+    if (!p) return;
+    this.primed.add(p);
+    try {
+      p.getUniforms();
+      p.getAttributes();
+    } catch {
+      /* 程序已经释放 */
+    }
+    this.primeN++;
+  }
+  private primeSoon() {
+    this.primeFill();
+    if (!this.primeT0) {
+      this.primeT0 = performance.now();
+      this.primeN = 0;
+    }
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+    const next = () => {
+      if (this.gone) return;
+      this.primeOne();
+      if (this.primeQ.length) {
+        if (w.requestIdleCallback) w.requestIdleCallback(next, { timeout: 1000 });
+        else window.setTimeout(next, 30);
+        return;
+      }
+      if (import.meta.env.DEV) console.warn('T:prime-done', JSON.stringify({ n: this.primeN, ms: Math.round(performance.now() - this.primeT0) }));
+      this.primeT0 = 0;
+      this.warmBusy = false;
+    };
+    if (!this.primeQ.length) {
+      this.primeT0 = 0;
+      this.warmBusy = false;
+      return;
+    }
+    if (w.requestIdleCallback) w.requestIdleCallback(next, { timeout: 1000 });
+    else window.setTimeout(next, 30);
+  }
+  /**
+   * 进屋时预编 / 用程序还没跑完（孩子在院子里待得短，架构师 12-29）：先同步跑完——编门全开那一份，再把剩下的程序全部用一遍，
+   * 然后才开始门的动画：卡顿落在点门那一下，不在动画中间
+   */
+  private warmNow() {
+    if (!this.warmBusy) return;
+    clearTimeout(this.warmTimer);
+    this.warmTimer = 0;
+    const saved = this.open;
+    try {
+      this.open = 1;
+      this.applyOpen();
+      this.scene.updateMatrixWorld();
+      this.renderer.compile(this.scene, this.camera);
+    } finally {
+      this.open = saved;
+      this.applyOpen();
+      this.scene.updateMatrixWorld();
+    }
+    this.primeFill();
+    while (this.primeQ.length) this.primeOne();
+    this.shadowWarm = true;
+    this.warmBusy = false;
+    if (import.meta.env.DEV) console.warn('T:warm-now', JSON.stringify({ n: this.primeN }));
   }
   /**
    * 进屋、换布置后空闲时把射线热起来（架构师 ARCH 7：点球第一下 10～11.5 ms，tDown 4.5～6.1——three 射线第一次测到网格才现算包围球 / 盒，
@@ -547,34 +630,24 @@ export class RoomScene {
    * 不把灯一直留在场景里：那样院子里每个像素多算 2 盏灯，GPU 多约 8%（测试 c5-r20 gpuSync 1.078）
    */
   /**
-   * 架构师 12-29（entry1 冬夜进屋那帧 8 s）：没有并行编译扩展时 compileAsync 不等链接就算完，链接要等第一次真用这个程序才做完。
-   * 所以门半开、门全开各真画一次，画的时候不按镜头剔除（镜头外的、屋里镜头才看得到的也都画到、用到），画完还原
+   * 架构师 12-29（entry2 / r3 探针）：门半开真画一次，只为阴影深度那套内部材质；第一次用才等链接的程序交给 primeSoon 挨个用一遍
    */
   private warmShadow() {
     this.shadowWarm = false;
     const r = this.renderer;
     const saved = this.open;
-    const culled: THREE.Object3D[] = [];
     r.getViewport(this._vp);
     try {
-      this.scene.traverse((o) => {
-        if (o.frustumCulled) {
-          o.frustumCulled = false;
-          culled.push(o);
-        }
-      });
+      // 只留门半开那一次：阴影深度那套内部材质 compileAsync 建不到；别的程序靠 primeSoon 挨个用一遍（架构师 12-29：门全开那次和关视锥剔除删掉）
+      this.open = saved < 0.5 ? 0.5 : 0;
+      this.applyOpen();
+      this.scene.updateMatrixWorld();
       r.setScissorTest(true);
       r.setScissor(0, 0, 1, 1);
       r.setViewport(0, 0, 1, 1);
-      for (const k of saved < 0.5 ? [0.5, 1] : [0]) {
-        this.open = k;
-        this.applyOpen();
-        this.scene.updateMatrixWorld();
-        r.shadowMap.needsUpdate = true;
-        r.render(this.scene, this.camera);
-      }
+      r.shadowMap.needsUpdate = true;
+      r.render(this.scene, this.camera);
     } finally {
-      for (const o of culled) o.frustumCulled = true;
       r.setScissorTest(false);
       r.setViewport(this._vp);
       this.open = saved;
@@ -640,7 +713,8 @@ export class RoomScene {
   private progFirstWatch() {
     const progs = (this.renderer.info.programs ?? []) as unknown as { name: string; type?: string; cacheKey?: string; getUniforms: () => unknown }[];
     for (const p of progs) {
-      if (this.progFirstSeen.has(p)) continue;
+      // 已经挨个用过的不包（包上以后第一次调用只是拿缓存，会打一条几乎 0 ms 的假 T:prog-first）
+      if (this.progFirstSeen.has(p) || this.primed.has(p)) continue;
       this.progFirstSeen.add(p);
       const q = p;
       const orig = q.getUniforms;
@@ -1784,6 +1858,7 @@ export class RoomScene {
   setInside(on: boolean, instant = false) {
     const t = on ? 1 : 0;
     if (t === this.openTarget) return;
+    if (on && !instant) this.warmNow();
     // 开发服务器：记下开门前有哪些着色器程序，开完门打 T:prog-diff 列出新编的（测试 12-25：warm 后开门还多 12 个，要找出是哪些）
     if (import.meta.env.DEV) {
       this.progBefore = new Set(this.progNames());

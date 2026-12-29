@@ -11,7 +11,8 @@
 
             <template v-else-if="cur">
                 <div class="star">
-                    <span>{{ courseOf(cur.course)?.icon }} {{ courseOf(cur.course)?.name }}</span>
+                    <!-- 孩子端换成星球小样（slot icon，设计总监 12-29：不用写实 🧠） -->
+                    <span><slot name="icon" :course="cur.course">{{ courseOf(cur.course)?.icon }}</slot> {{ courseOf(cur.course)?.name }}</span>
                     <b>「{{ cur.name }}」</b>
                     <small class="muted">{{ cur.step ? `第 ${cur.step + 1} 次复习` : '学完以后第一次复习' }}</small>
                 </div>

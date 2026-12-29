@@ -97,7 +97,7 @@
                 </div>
                 <!-- 气泡跟着星图上的小助手出，尾巴指向头像（设计总监 12-29：原来漂在左下角看不出是谁说的） -->
                 <Transition name="bubble">
-                    <p v-if="bubble && buddyAt && avatar && buddySpot" class="bubble on-map" :class="buddySpot.left ? 'tail-r' : 'tail-l'" :style="mapBubbleStyle" @click.stop="say(bubble)">{{ bubble }}</p>
+                    <p v-if="bubble && buddyAt && avatar && buddySpot" class="bubble on-map" :class="`tail-${({ l: 'r', r: 'l', t: 'b', b: 't' } as const)[buddySpot.side]}`" :style="mapBubbleStyle" @click.stop="say(bubble)">{{ bubble }}</p>
                 </Transition>
             </div>
 
@@ -343,6 +343,7 @@ watch(mapEl, (el) => {
  * 气泡（按字数估大小）也放得下、不压星和名字牌、不出星图的那个最好；都不行就选头像能放下的、气泡收进星图里
  */
 type Rect = { l: number; t: number; r: number; b: number };
+type Side = 'l' | 'r' | 't' | 'b';
 const hitR = (a: Rect, b: Rect, pad: number) => a.l < b.r + pad && a.r > b.l - pad && a.t < b.b + pad && a.b > b.t - pad;
 function bubbleSize(text: string) {
     const per = Math.floor((300 - 32) / 19);
@@ -376,11 +377,28 @@ const buddyPlace = computed(() => {
         return segs.every((sg) => segDist(x, y, sg) >= 32 + 8);
     };
     const bs = bubbleSize(bubble.value || '「特征」和「指令」星也能去啦！');
-    const bubbleAt = (x: number, y: number, left: boolean): Rect => {
-        const l = left ? x - 40 - bs.w : x + 40;
-        return { l, t: y - 24, r: l + bs.w, b: y - 24 + bs.h };
+    // 气泡四种放法：头像右边 / 左边 / 下面 / 上面（测试员 r3：只试左右、都不行就取第一个，盖住了已亮的星）
+    const bubbleAt = (x: number, y: number, side: Side): Rect => {
+        const l = side === 'r' ? x + 40 : side === 'l' ? x - 40 - bs.w : Math.max(8, Math.min(w - 8 - bs.w, x - bs.w / 2));
+        const t = side === 'b' ? y + 44 : side === 't' ? y - 44 - bs.h : y - 24;
+        return { l, t, r: l + bs.w, b: t + bs.h };
     };
-    const bubbleFree = (r: Rect) => r.l >= 8 && r.t >= 8 && r.r <= w - 8 && r.b <= h - 8 && !blocks.some((b) => hitR(r, b, 4));
+    const overlap = (a: Rect, b: Rect, pad: number) =>
+        Math.max(0, Math.min(a.r, b.r + pad) - Math.max(a.l, b.l - pad)) * Math.max(0, Math.min(a.b, b.b + pad) - Math.max(a.t, b.t - pad));
+    // 盖住多少：出星图、压星 / 名字牌按面积算（压到就很重），压连线轻一点
+    const cost = (r: Rect) => {
+        let c = 0;
+        if (r.l < 8 || r.t < 8 || r.r > w - 8 || r.b > h - 8) c += 1e6;
+        for (const b of blocks) c += overlap(r, b, 4) * 100;
+        for (const [ax, ay, bx, by] of segs) {
+            for (let k = 0; k <= 8; k++) {
+                const px = ax + ((bx - ax) * k) / 8;
+                const py = ay + ((by - ay) * k) / 8;
+                if (px > r.l && px < r.r && py > r.t && py < r.b) c += 50;
+            }
+        }
+        return c;
+    };
     const dirs = [
         [-0.71, -0.71],
         [0.71, -0.71],
@@ -389,20 +407,25 @@ const buddyPlace = computed(() => {
         [0, -1],
         [-0.71, 0.71],
         [0.71, 0.71],
+        [0, 1],
     ];
-    let fallback: { x: number; y: number; left: boolean } | null = null;
+    let best: { x: number; y: number; side: Side } | null = null;
+    let bestC = Infinity;
     for (const D of [84, 108, 132]) {
         for (const [dx, dy] of dirs) {
             const x = c.x + dx * D;
             const y = c.y + dy * D;
             if (!avatarFree(x, y)) continue;
-            // 气泡往远离星的那边开：头像在星左边就往左开
-            const sides = dx < 0 ? [true, false] : dx > 0 ? [false, true] : [x > w / 2, x <= w / 2];
-            for (const left of sides) if (bubbleFree(bubbleAt(x, y, left))) return { x, y, left };
-            fallback ??= { x, y, left: sides[0] };
+            // 先往远离星的那边开
+            const sides: Side[] = dx < 0 ? ['l', 't', 'b', 'r'] : dx > 0 ? ['r', 't', 'b', 'l'] : dy < 0 ? ['t', 'l', 'r', 'b'] : ['b', 'l', 'r', 't'];
+            for (const side of sides) {
+                const k = cost(bubbleAt(x, y, side));
+                if (k === 0) return { x, y, side };
+                if (k < bestC) [best, bestC] = [{ x, y, side }, k];
+            }
         }
     }
-    return fallback ?? { x: c.x - 60, y: c.y - 60, left: true };
+    return best ?? { x: c.x - 60, y: c.y - 60, side: 'l' as Side };
 });
 const buddySpot = buddyPlace;
 const mapBubbleStyle = computed(() => {
@@ -410,9 +433,11 @@ const mapBubbleStyle = computed(() => {
     if (!s) return {};
     const { w, h } = mapSize.value;
     const bs = bubbleSize(bubble.value);
-    // 收进星图里，不出屏
-    const l = Math.max(8, Math.min(w - 8 - bs.w, s.left ? s.x - 40 - bs.w : s.x + 40));
-    const t = Math.max(8, Math.min(h - 8 - bs.h, s.y - 24));
+    // 收进星图里，不出屏（和 buddyPlace 的 bubbleAt 同一套算法）
+    const l0 = s.side === 'r' ? s.x + 40 : s.side === 'l' ? s.x - 40 - bs.w : s.x - bs.w / 2;
+    const t0 = s.side === 'b' ? s.y + 44 : s.side === 't' ? s.y - 44 - bs.h : s.y - 24;
+    const l = Math.max(8, Math.min(w - 8 - bs.w, l0));
+    const t = Math.max(8, Math.min(h - 8 - bs.h, t0));
     return { left: `${l}px`, top: `${t}px`, width: `${bs.w}px` };
 });
 /** 小助手站在哪颗旁边：第一颗“可以去”的星 */
@@ -1357,6 +1382,18 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey));
 .bubble.on-map.tail-r::before {
     right: -14px;
     border-left: 8px solid #fff4d6;
+}
+/* 气泡在头像下面 / 上面：尾巴在气泡顶上 / 底下，居中 */
+.bubble.on-map.tail-t::before {
+    top: -14px;
+    left: calc(50% - 8px);
+    border-bottom: 8px solid #fff4d6;
+}
+.bubble.on-map.tail-b::before {
+    top: auto;
+    bottom: -14px;
+    left: calc(50% - 8px);
+    border-top: 8px solid #fff4d6;
 }
 .bubble-enter-active,
 .bubble-leave-active {

@@ -877,7 +877,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     border: 1px solid var(--c);
     font-size: 12.5px;
     line-height: 1.6;
-    color: #f1f5f9;
+    color: var(--k-text, #f1f5f9);
 }
 .flip.on .front {
     transform: rotateY(-180deg);

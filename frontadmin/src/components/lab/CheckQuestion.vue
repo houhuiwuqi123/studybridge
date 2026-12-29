@@ -149,13 +149,13 @@ onBeforeUnmount(stopSpeak);
     margin: 0;
     font-size: 18px;
     line-height: 1.6;
-    color: #f8fafc;
+    color: var(--k-strong, #f8fafc);
 }
 .read {
     flex: none;
     border: 1px solid rgba(248, 250, 252, 0.16);
     background: transparent;
-    color: #f8fafc;
+    color: var(--k-strong, #f8fafc);
     border-radius: 8px;
     padding: 4px 8px;
     cursor: pointer;
@@ -180,7 +180,7 @@ onBeforeUnmount(stopSpeak);
     border-radius: 12px;
     border: 1px solid rgba(248, 250, 252, 0.14);
     background: rgba(248, 250, 252, 0.03);
-    color: #f8fafc;
+    color: var(--k-strong, #f8fafc);
     font: inherit;
     font-size: 15px;
     text-align: left;
@@ -196,7 +196,7 @@ onBeforeUnmount(stopSpeak);
 .opt i {
     font-style: normal;
     font: 600 12px ui-monospace, Consolas, monospace;
-    color: #94a3b8;
+    color: var(--k-muted, #94a3b8);
 }
 .opt.right {
     border-color: #34d399;
@@ -224,7 +224,7 @@ onBeforeUnmount(stopSpeak);
     border-radius: 12px;
 }
 .seq .ph {
-    color: #64748b;
+    color: var(--k-faint, #64748b);
     font-size: 14px;
     padding: 6px;
 }
@@ -237,7 +237,7 @@ onBeforeUnmount(stopSpeak);
     border-radius: 10px;
     border: 1px solid rgba(248, 250, 252, 0.16);
     background: color-mix(in srgb, var(--c) 14%, transparent);
-    color: #f8fafc;
+    color: var(--k-strong, #f8fafc);
     font: inherit;
     text-align: left;
     cursor: pointer;
@@ -262,7 +262,7 @@ onBeforeUnmount(stopSpeak);
     border-radius: 999px;
     border: 1px solid rgba(248, 250, 252, 0.2);
     background: rgba(248, 250, 252, 0.05);
-    color: #f8fafc;
+    color: var(--k-strong, #f8fafc);
     font: inherit;
     cursor: pointer;
 }
@@ -282,7 +282,7 @@ onBeforeUnmount(stopSpeak);
     border-radius: 10px;
     border: 1px solid rgba(248, 250, 252, 0.2);
     background: rgba(248, 250, 252, 0.05);
-    color: #f8fafc;
+    color: var(--k-strong, #f8fafc);
     font: inherit;
     font-size: 16px;
 }
@@ -335,7 +335,7 @@ onBeforeUnmount(stopSpeak);
 .ghost {
     border: 1px solid rgba(248, 250, 252, 0.2);
     background: transparent;
-    color: #f8fafc;
+    color: var(--k-strong, #f8fafc);
 }
 @keyframes shake {
     25% {

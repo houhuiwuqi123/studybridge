@@ -23,7 +23,9 @@
                     <template #icon><Planet :kind="kidCourse!.key as CourseKey" :size="24" class="lib-planet" /></template>
                 </StarLibrary>
                 </div>
-                <ReviewCards v-else-if="panel === 'review'" :child-id="childId" @close="emit('close')" />
+                <ReviewCards v-else-if="panel === 'review'" :child-id="childId" @close="emit('close')">
+                    <template #icon="{ course: ck }"><Planet :kind="ck as CourseKey" :size="18" class="lib-planet" /></template>
+                </ReviewCards>
                 <ProjectPlayer v-else-if="panel === 'project' && kidCourse" :child-id="childId" :course="kidCourse!" @close="emit('close')" />
                 <div v-else-if="panel === 'team'" class="ap-mask" @click.self="emit('close')">
                     <div class="ap-team">
