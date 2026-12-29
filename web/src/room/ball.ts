@@ -188,6 +188,8 @@ export class BallPlay {
   private backKick: { dx: number; dz: number; v: number } | null = null;
   /** 缩一下后往球迈的那一小步走到了 */
   private stepDone = false;
+  /** 这一脚的踢姿势从头开始了（两只脚都落地以后） */
+  private kickArmed = false;
   /** 迈到球后面以后那一脚（方向、速度） */
   private stepKick: { dx: number; dz: number; v: number } | null = null;
   /** 玩完的时间（场景时钟）：10 s 内孩子踢球还能接着传 */
@@ -733,6 +735,18 @@ export class BallPlay {
           this.host.brake(0.08);
           return;
         }
+        // 刚迈完步、两只脚还没都落地：先不摆踢的姿势，落稳了再从头起脚（设计总监 15.3“脚不跳位”：测试员 465e57f 迈一步后
+        // 踢的那只是支撑脚，钉在原地，落地那帧一下跳到球上 0.12～0.34）；最多等 0.35 s
+        if (k && !this.kickArmed) {
+          if (!pet.feetDown() && this.t < 0.35) {
+            pet.setGag('');
+            return;
+          }
+          this.kickArmed = true;
+          this.begin('kickBack', 'ball-kick');
+          this.prevGap = Infinity;
+          return;
+        }
         if (k) {
           // 脚伸到球边，碰到（或 0.12 s 到了、脚着地了）那一帧才踢：球先走、脚后到看着像没碰着（测试员 5d9f66a 碰球缝 0.14～0.35）；
           // 刚停步的等脚落稳（最多 0.35 s），不然支撑脚跟着身子滑（溜达中 0.103 H）
@@ -789,6 +803,7 @@ export class BallPlay {
 
   // ------------------------------------------------------------
   private begin(s: BallPlay['state'], gag = '') {
+    if (s !== this.state) this.kickArmed = false;
     this.state = s;
     this.t = 0;
     this.host.pet?.setGag(gag);

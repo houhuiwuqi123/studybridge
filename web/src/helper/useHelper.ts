@@ -364,6 +364,8 @@ export function useHelper(getScene: () => RoomScene | null) {
     // 走着不做、停步 1 s 内也不做（测试员屋里 G：全速走着转了一圈；设计总监：停步后 1 s 内不做小动作）
     if (!force && playOn() && a && (a.busy || a.stillFor < 1)) return;
     if (!tutor.config.antics && !force) return;
+    // 刚说过“球卡住啦”：10 s 内不插闲聊（设计总监 465e57f：那句只露 1 帧就被“点我一下，我们聊聊天吧～”盖掉）
+    if (!force && Date.now() < quietUntil) return;
     doAction(pickAction(mood.value));
     count++;
     if (force || mode.value === 'strict' || count % 2 === 0) {
@@ -697,24 +699,27 @@ export function useHelper(getScene: () => RoomScene | null) {
   };
   /** 试着自己玩一次皮球 */
   let stuckSaid = 0;
+  /** 到这之前闲着不插话（说完“球卡住啦”10 s） */
+  let quietUntil = 0;
+  const sayStuck = () => {
+    say(BALL_LINES.stuck, 2600);
+    quietUntil = Date.now() + 10000;
+    getScene()?.hintBall();
+  };
   const playBall = (force = false) => {
     const why = ballWhy(force);
     if (why) {
       // 孩子点的（菜单 / 开发地址）够不着：说一句，20 s 内不重复（开发地址每 0.5 s 重试）
       if (why === 'unreachable' && force && Date.now() - stuckSaid > 20000) {
         stuckSaid = Date.now();
-        say(BALL_LINES.stuck, 2400);
-        getScene()?.hintBall();
+        sayStuck();
       }
       return false;
     }
     return getScene()!.playBall(ballOpts());
   };
   const ballOpts = (): BallOpts => ({
-    say: (l) => {
-      say(BALL_LINES[l], 2400);
-      if (l === 'stuck') getScene()?.hintBall();
-    },
+    say: (l) => (l === 'stuck' ? sayStuck() : say(BALL_LINES[l], 2400)),
     sfx: (n) => sfx(n),
     done: () => undefined,
     // 从“发现”那一下起才扣次数、算间隔（离球远先溜达过去，途中被打断不算）

@@ -493,7 +493,37 @@ export class RoomScene {
       }
       // 画阴影图用的 three 内部深度材质 compileAsync 编不到，下一帧真画一次（warmShadow）
       this.shadowWarm = true;
+      this.warmHitSoon();
     }, ms);
+  }
+  /**
+   * 进屋、换布置后空闲时把射线热起来（架构师 ARCH 7：点球第一下 10～11.5 ms，tDown 4.5～6.1——three 射线第一次测到网格才现算包围球 / 盒，
+   * hit() 对整个场景递归，第一下全算上；射线代码也还没被 JIT 优化）：补算包围球 / 盒，再从画布中心空打一次 hit()
+   */
+  private warmHitSoon() {
+    const run = () => {
+      if (this.gone) return;
+      this.scene.traverse((o) => {
+        const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+        if (!g?.isBufferGeometry) return;
+        if (!g.boundingSphere) g.computeBoundingSphere();
+        if (!g.boundingBox) g.computeBoundingBox();
+      });
+      const r = this.renderer.domElement.getBoundingClientRect();
+      if (r.width > 0) this.hit({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 });
+    };
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+    if (w.requestIdleCallback) w.requestIdleCallback(run, { timeout: 2000 });
+    else window.setTimeout(run, 500);
+  }
+  /** 测试看的：场景里还没算包围球的几何体有几个（点下去那一下前数，修好应为 0） */
+  private noSphere() {
+    let n = 0;
+    this.scene.traverse((o) => {
+      const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+      if (g?.isBufferGeometry && !g.boundingSphere) n++;
+    });
+    return n;
   }
   private warmTimer = 0;
   private shadowWarm = false;
@@ -1975,6 +2005,7 @@ export class RoomScene {
       return;
     }
     // 测试看的（开发服务器 prof.on）：孩子按下那一下的射线（测试员 2ea25e0：点球那下有 3.6～6.6 ms 不在 tOther / tKick 里）
+    if (import.meta.env.DEV && prof.on) prof.val('noSphere', this.noSphere());
     const m0 = import.meta.env.DEV && prof.on ? performance.now() : 0;
     const hit = this.hit(e);
     if (m0) prof.lap('tDown', m0);
@@ -2510,16 +2541,33 @@ export class RoomScene {
       const m = HALF - 0.4;
       const base = Math.atan2(uz, ux);
       const order = Array.from({ length: 16 }, (_, i) => base + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 8)).slice(0, 16);
+      // 滚的路线离助手身子 < 0.75 的先不选：方向是替孩子挑的，不能挑到它身上（产品 12-29 定 A：测试员 465e57f slot 滚出来撞上它，“哎呀，踩到我的脚啦”）
+      const w = pet.where();
+      const toPet = (dx: number, dz: number, dist: number) => {
+        const t = dx * (w.x - p.x) + dz * (w.z - p.z);
+        return t > 0 && t < dist + 0.75 && Math.abs(dx * (w.z - p.z) - dz * (w.x - p.x)) < 0.75;
+      };
+      let hit: { x: number; z: number; v: number } | null = null;
       for (const a of order) {
         const dx = Math.cos(a);
         const dz = Math.sin(a);
         const free = freeAlongChecked(p, dx, dz, rects, m, 0.05, 3);
         if (free < 0.8) continue;
         const dist = Math.min(2.5, free - 0.2);
+        if (hit && toPet(dx, dz, dist)) continue;
         const q = { x: p.x + dx * dist, z: p.z + dz * dist };
         if (!ok(q)) continue;
+        const o = { x: dx, z: dz, v: Math.max(1.2, dist * 1.6) };
+        if (toPet(dx, dz, dist)) {
+          hit = o;
+          continue;
+        }
         this.ballPlayer().note(`kick:pocket>${dx.toFixed(2)},${dz.toFixed(2)}x${dist.toFixed(2)}`);
-        return { x: dx, z: dz, v: Math.max(1.2, dist * 1.6) };
+        return o;
+      }
+      if (hit) {
+        this.ballPlayer().note(`kick:pocket-pet>${hit.x.toFixed(2)},${hit.z.toFixed(2)}`);
+        return hit;
       }
       this.ballPlayer().note(`kick:pocket-none@${p.x.toFixed(2)},${p.z.toFixed(2)}`);
       return null;
