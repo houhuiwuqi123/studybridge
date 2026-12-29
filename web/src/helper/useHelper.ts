@@ -21,6 +21,20 @@ import { playOn } from '@/room/trial';
  *   点一下 → 互动菜单；双击 → 戳一戳；按住 → 拎起来放到院子别处；来回摸 → 摸摸头
  *   犯困（晚上）时自己回小屋睡觉，点小屋叫它出来
  */
+/** 今天点亮了、还没在书屋说过的那颗星（说过就记上，不再说） */
+function litToday(): string | null {
+  try {
+    const d = new Date();
+    const day = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+    const v = JSON.parse(localStorage.getItem('sb.litToday') || '{}') as { d?: string; names?: string[]; told?: boolean };
+    if (v.d !== day || v.told || !v.names?.length) return null;
+    localStorage.setItem('sb.litToday', JSON.stringify({ ...v, told: true }));
+    return v.names[v.names.length - 1];
+  } catch {
+    return null;
+  }
+}
+
 export function useHelper(getScene: () => RoomScene | null) {
   const tutor = useTutorStore();
   const kid = useKidStore();
@@ -907,7 +921,15 @@ export function useHelper(getScene: () => RoomScene | null) {
     window.addEventListener('online', onOnline);
     window.addEventListener('sb-celebrate', celebrate);
     void syncNow().then(loadProgress);
-    startTimer = window.setTimeout(() => act(), 2500);
+    // 今天在星辰学院点亮过新星（学院记在 sb.litToday）：回书屋先说一句、望远镜闪一下，只一次（产品 helper-play-1226 第六节 C，试玩开关后面）
+    const lit = playOn() ? litToday() : null;
+    if (lit) {
+      window.setTimeout(() => {
+        say(`你今天点亮了「${lit}」星！`, 3600);
+        getScene()?.fxGlintTelescope();
+      }, 1200);
+    }
+    startTimer = window.setTimeout(() => act(), lit ? 6000 : 2500);
     loop();
     clockTimer = window.setInterval(() => {
       now.value = new Date();

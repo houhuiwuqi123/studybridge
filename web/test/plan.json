@@ -6,7 +6,7 @@
     "dpr": 2
   },
   "timezone": "Asia/Shanghai",
-  "note": "polish1：A 特效参数按数验（汗滴 / 刹停烟尘 / 片池 16 / 拍手补拍）、B 动作收尾（接球收脚、走着原地转身 60° 一步、停下放脚再转）、C 夜里 4.56 s 那帧（开着 / 关着各记）；每张开头 note 写明试玩开关，日志 T:switch 核对",
+  "note": "polish2（polish1 的 p1-room / p1-yard 因测试脚本 GEO 把脚的坐标当 Vector3 传给 toPage 报错中断，修好重跑；接球复测）：A 特效参数按数验（汗滴 / 刹停烟尘 / 片池 16 / 拍手补拍）、B 动作收尾（接球收脚、走着原地转身 60° 一步、停下放脚再转）、C 夜里 4.56 s 那帧（开着 / 关着各记）；每张开头 note 写明试玩开关，日志 T:switch 核对 ｜ 星辰学院 v1（plan-acad1）：首页 / 星图横竖屏、点星球两下、三种星和连线、卡片和星图上移、点亮回来逐帧（虚拟时钟）、点一下跳到结束、减少动态、老面板（探索舱 / 知识库 / 复习 / 综合任务锁）、开关关着回归、回书屋那句话和望远镜反光；云端没后端：假设备凭证 + 孩子缓存，进度写进组件 setupState",
   "shots": [
     {
       "name": "p1-room",
@@ -52,7 +52,7 @@
         "(() => { window.__allow = 1; const ok = __helper.knock(true); window.__allow = 0; console.warn('T:knock ' + JSON.stringify({ ok })); return __fa('敲屏幕：走过去到“哎呀”', () => (__room.knockInfo() || {}).step === 'knock-oops' || !__room.knocking, 900); })()",
         "__fa('哎呀 0.15 s', () => (() => { const k = __room.knockInfo() || {}; return !__room.knocking || (k.step === 'knock-oops' && k.stepT >= 0.15); })(), 60)",
         "(() => { window.__clipS = (() => { const h = __room.pet.headWorld(); return window.__clipAt(h.x, h.y - 0.3, h.z, 380, 320); })(); window.__mkn = 0; window.__mk = () => { const k = window.__mkn++; const fx = __room.fxx(); for (const g of fx.groups) if (g.kind === 'sweat') for (const q of g.pieces) q.s.material.colorWrite = k === 0; const on = k < 2; __room.pet.group.traverse((o) => { if (on) { if (o.userData.__lm != null) o.layers.mask = o.userData.__lm; } else { if (o.userData.__lm == null) o.userData.__lm = o.layers.mask; o.layers.disableAll(); } }); __roomStep(1, 0); return window.__clipS; }; return 1; })()",
-        "(() => { const S = __room, fx = S.fxx(), p = S.pet; const V = S.camera.position.constructor; const up = new V(0, 1, 0).applyQuaternion(S.camera.quaternion); const g = fx && fx.groups.find((x) => x.kind === 'sweat'); const pg = (v) => S.toPage(v).map((n) => Math.round(n * 10) / 10);\n  const pieces = g ? g.pieces.map((q, i) => { const s = q.s; const c = pg(s.position); const tp = pg(s.position.clone().addScaledVector(up, s.scale.y / 2)); const r = Math.hypot(tp[0] - c[0], tp[1] - c[1]); return { i, c, hpx: +(2 * r).toFixed(1), wpx: +((2 * r * s.scale.x) / s.scale.y).toFixed(1), sH: +(s.scale.y / p.worldH).toFixed(4), sW: +(s.scale.x / p.worldH).toFixed(4), op: +s.material.opacity.toFixed(3), map: s.material.map ? s.material.map.uuid.slice(0, 8) : '', delay: q.delay }; }) : null;\n  const h = p.headWorld(); const w = p.where(); const b = document.querySelector('.bubble-box .bubble'); const br = b ? b.getBoundingClientRect() : null;\n  console.warn('T:geo ' + JSON.stringify({ tag: 'sweat', kind: 'sweat', gt: g ? +g.t.toFixed(3) : null, pieces, head: pg(h), headC: pg(h.clone().addScaledVector(up, -0.25 - 0.3 * p.worldH)), feet: p.feetWorld().map(pg), top: pg(h), ground: pg(new V(w.x, 0, w.z)), H: p.worldH, bubble: br ? [Math.round(br.left), Math.round(br.top), Math.round(br.right), Math.round(br.bottom)] : null, clip: window.__clipS, knock: (S.knockInfo() || {}).step || '', stepT: (S.knockInfo() || {}).stepT })); return 1; })()",
+        "(() => { const S = __room, fx = S.fxx(), p = S.pet; const V = S.camera.position.constructor; const up = new V(0, 1, 0).applyQuaternion(S.camera.quaternion); const g = fx && fx.groups.find((x) => x.kind === 'sweat'); const pg = (v) => S.toPage(v).map((n) => Math.round(n * 10) / 10);\n  const pieces = g ? g.pieces.map((q, i) => { const s = q.s; const c = pg(s.position); const tp = pg(s.position.clone().addScaledVector(up, s.scale.y / 2)); const r = Math.hypot(tp[0] - c[0], tp[1] - c[1]); return { i, c, hpx: +(2 * r).toFixed(1), wpx: +((2 * r * s.scale.x) / s.scale.y).toFixed(1), sH: +(s.scale.y / p.worldH).toFixed(4), sW: +(s.scale.x / p.worldH).toFixed(4), op: +s.material.opacity.toFixed(3), map: s.material.map ? s.material.map.uuid.slice(0, 8) : '', delay: q.delay }; }) : null;\n  const h = p.headWorld(); const w = p.where(); const b = document.querySelector('.bubble-box .bubble'); const br = b ? b.getBoundingClientRect() : null;\n  console.warn('T:geo ' + JSON.stringify({ tag: 'sweat', kind: 'sweat', gt: g ? +g.t.toFixed(3) : null, pieces, head: pg(h), headC: pg(h.clone().addScaledVector(up, -0.25 - 0.3 * p.worldH)), feet: p.feetWorld().map((f) => pg(new V(f.x, f.y, f.z))), top: pg(h), ground: pg(new V(w.x, 0, w.z)), H: p.worldH, bubble: br ? [Math.round(br.left), Math.round(br.top), Math.round(br.right), Math.round(br.bottom)] : null, clip: window.__clipS, knock: (S.knockInfo() || {}).step || '', stepT: (S.knockInfo() || {}).stepT })); return 1; })()",
         {
           "frames": {
             "name": "sweat",
@@ -68,7 +68,7 @@
         "(() => { const fx = __room.fxx(); for (const g of fx.groups) for (const q of g.pieces) q.s.material.colorWrite = true; __room.pet.group.traverse((o) => { if (o.userData.__lm != null) { o.layers.mask = o.userData.__lm; delete o.userData.__lm; } }); __roomStep(1, 0); return 1; })()",
         "__fa('哎呀 0.6 s', () => (() => { const k = __room.knockInfo() || {}; return !__room.knocking || (k.step === 'knock-oops' && k.stepT >= 0.6); })(), 60)",
         "(() => { window.__clipS = (() => { const h = __room.pet.headWorld(); return window.__clipAt(h.x, h.y - 0.3, h.z, 380, 320); })(); window.__mkn = 0; window.__mk = () => { const k = window.__mkn++; const fx = __room.fxx(); for (const g of fx.groups) if (g.kind === 'sweat') for (const q of g.pieces) q.s.material.colorWrite = k === 0; const on = k < 2; __room.pet.group.traverse((o) => { if (on) { if (o.userData.__lm != null) o.layers.mask = o.userData.__lm; } else { if (o.userData.__lm == null) o.userData.__lm = o.layers.mask; o.layers.disableAll(); } }); __roomStep(1, 0); return window.__clipS; }; return 1; })()",
-        "(() => { const S = __room, fx = S.fxx(), p = S.pet; const V = S.camera.position.constructor; const up = new V(0, 1, 0).applyQuaternion(S.camera.quaternion); const g = fx && fx.groups.find((x) => x.kind === 'sweat'); const pg = (v) => S.toPage(v).map((n) => Math.round(n * 10) / 10);\n  const pieces = g ? g.pieces.map((q, i) => { const s = q.s; const c = pg(s.position); const tp = pg(s.position.clone().addScaledVector(up, s.scale.y / 2)); const r = Math.hypot(tp[0] - c[0], tp[1] - c[1]); return { i, c, hpx: +(2 * r).toFixed(1), wpx: +((2 * r * s.scale.x) / s.scale.y).toFixed(1), sH: +(s.scale.y / p.worldH).toFixed(4), sW: +(s.scale.x / p.worldH).toFixed(4), op: +s.material.opacity.toFixed(3), map: s.material.map ? s.material.map.uuid.slice(0, 8) : '', delay: q.delay }; }) : null;\n  const h = p.headWorld(); const w = p.where(); const b = document.querySelector('.bubble-box .bubble'); const br = b ? b.getBoundingClientRect() : null;\n  console.warn('T:geo ' + JSON.stringify({ tag: 'sweat2', kind: 'sweat', gt: g ? +g.t.toFixed(3) : null, pieces, head: pg(h), headC: pg(h.clone().addScaledVector(up, -0.25 - 0.3 * p.worldH)), feet: p.feetWorld().map(pg), top: pg(h), ground: pg(new V(w.x, 0, w.z)), H: p.worldH, bubble: br ? [Math.round(br.left), Math.round(br.top), Math.round(br.right), Math.round(br.bottom)] : null, clip: window.__clipS, knock: (S.knockInfo() || {}).step || '', stepT: (S.knockInfo() || {}).stepT })); return 1; })()",
+        "(() => { const S = __room, fx = S.fxx(), p = S.pet; const V = S.camera.position.constructor; const up = new V(0, 1, 0).applyQuaternion(S.camera.quaternion); const g = fx && fx.groups.find((x) => x.kind === 'sweat'); const pg = (v) => S.toPage(v).map((n) => Math.round(n * 10) / 10);\n  const pieces = g ? g.pieces.map((q, i) => { const s = q.s; const c = pg(s.position); const tp = pg(s.position.clone().addScaledVector(up, s.scale.y / 2)); const r = Math.hypot(tp[0] - c[0], tp[1] - c[1]); return { i, c, hpx: +(2 * r).toFixed(1), wpx: +((2 * r * s.scale.x) / s.scale.y).toFixed(1), sH: +(s.scale.y / p.worldH).toFixed(4), sW: +(s.scale.x / p.worldH).toFixed(4), op: +s.material.opacity.toFixed(3), map: s.material.map ? s.material.map.uuid.slice(0, 8) : '', delay: q.delay }; }) : null;\n  const h = p.headWorld(); const w = p.where(); const b = document.querySelector('.bubble-box .bubble'); const br = b ? b.getBoundingClientRect() : null;\n  console.warn('T:geo ' + JSON.stringify({ tag: 'sweat2', kind: 'sweat', gt: g ? +g.t.toFixed(3) : null, pieces, head: pg(h), headC: pg(h.clone().addScaledVector(up, -0.25 - 0.3 * p.worldH)), feet: p.feetWorld().map((f) => pg(new V(f.x, f.y, f.z))), top: pg(h), ground: pg(new V(w.x, 0, w.z)), H: p.worldH, bubble: br ? [Math.round(br.left), Math.round(br.top), Math.round(br.right), Math.round(br.bottom)] : null, clip: window.__clipS, knock: (S.knockInfo() || {}).step || '', stepT: (S.knockInfo() || {}).stepT })); return 1; })()",
         {
           "frames": {
             "name": "sweat2",
@@ -84,7 +84,7 @@
         "(() => { const fx = __room.fxx(); for (const g of fx.groups) for (const q of g.pieces) q.s.material.colorWrite = true; __room.pet.group.traverse((o) => { if (o.userData.__lm != null) { o.layers.mask = o.userData.__lm; delete o.userData.__lm; } }); __roomStep(1, 0); return 1; })()",
         "__fa('好啦 0.32 s', () => (() => { const k = __room.knockInfo() || {}; return !__room.knocking || (k.step === 'knock-yay' && k.stepT >= 0.32); })(), 300)",
         "(() => { window.__clipS = (() => { const h = __room.pet.headWorld(); return window.__clipAt(h.x, h.y - 0.3, h.z, 380, 320); })(); return 1; })()",
-        "(() => { const S = __room, fx = S.fxx(), p = S.pet; const V = S.camera.position.constructor; const up = new V(0, 1, 0).applyQuaternion(S.camera.quaternion); const g = fx && fx.groups.find((x) => x.kind === 'clap'); const pg = (v) => S.toPage(v).map((n) => Math.round(n * 10) / 10);\n  const pieces = g ? g.pieces.map((q, i) => { const s = q.s; const c = pg(s.position); const tp = pg(s.position.clone().addScaledVector(up, s.scale.y / 2)); const r = Math.hypot(tp[0] - c[0], tp[1] - c[1]); return { i, c, hpx: +(2 * r).toFixed(1), wpx: +((2 * r * s.scale.x) / s.scale.y).toFixed(1), sH: +(s.scale.y / p.worldH).toFixed(4), sW: +(s.scale.x / p.worldH).toFixed(4), op: +s.material.opacity.toFixed(3), map: s.material.map ? s.material.map.uuid.slice(0, 8) : '', delay: q.delay }; }) : null;\n  const h = p.headWorld(); const w = p.where(); const b = document.querySelector('.bubble-box .bubble'); const br = b ? b.getBoundingClientRect() : null;\n  console.warn('T:geo ' + JSON.stringify({ tag: 'clap', kind: 'clap', gt: g ? +g.t.toFixed(3) : null, pieces, head: pg(h), headC: pg(h.clone().addScaledVector(up, -0.25 - 0.3 * p.worldH)), feet: p.feetWorld().map(pg), top: pg(h), ground: pg(new V(w.x, 0, w.z)), H: p.worldH, bubble: br ? [Math.round(br.left), Math.round(br.top), Math.round(br.right), Math.round(br.bottom)] : null, clip: window.__clipS, knock: (S.knockInfo() || {}).step || '', stepT: (S.knockInfo() || {}).stepT })); return 1; })()",
+        "(() => { const S = __room, fx = S.fxx(), p = S.pet; const V = S.camera.position.constructor; const up = new V(0, 1, 0).applyQuaternion(S.camera.quaternion); const g = fx && fx.groups.find((x) => x.kind === 'clap'); const pg = (v) => S.toPage(v).map((n) => Math.round(n * 10) / 10);\n  const pieces = g ? g.pieces.map((q, i) => { const s = q.s; const c = pg(s.position); const tp = pg(s.position.clone().addScaledVector(up, s.scale.y / 2)); const r = Math.hypot(tp[0] - c[0], tp[1] - c[1]); return { i, c, hpx: +(2 * r).toFixed(1), wpx: +((2 * r * s.scale.x) / s.scale.y).toFixed(1), sH: +(s.scale.y / p.worldH).toFixed(4), sW: +(s.scale.x / p.worldH).toFixed(4), op: +s.material.opacity.toFixed(3), map: s.material.map ? s.material.map.uuid.slice(0, 8) : '', delay: q.delay }; }) : null;\n  const h = p.headWorld(); const w = p.where(); const b = document.querySelector('.bubble-box .bubble'); const br = b ? b.getBoundingClientRect() : null;\n  console.warn('T:geo ' + JSON.stringify({ tag: 'clap', kind: 'clap', gt: g ? +g.t.toFixed(3) : null, pieces, head: pg(h), headC: pg(h.clone().addScaledVector(up, -0.25 - 0.3 * p.worldH)), feet: p.feetWorld().map((f) => pg(new V(f.x, f.y, f.z))), top: pg(h), ground: pg(new V(w.x, 0, w.z)), H: p.worldH, bubble: br ? [Math.round(br.left), Math.round(br.top), Math.round(br.right), Math.round(br.bottom)] : null, clip: window.__clipS, knock: (S.knockInfo() || {}).step || '', stepT: (S.knockInfo() || {}).stepT })); return 1; })()",
         {
           "frames": {
             "name": "clap",
@@ -102,7 +102,7 @@
         "(() => { const p = __room.pet; p.roomWalk([{ x: -1.2, z: 3.2 }]); return __fa('走 45 帧', null, 45); })()",
         "(() => { const p = __room.pet; console.warn('T:hardstop ' + JSON.stringify({ v: p.feet().v })); p.stopWalk(true); return __fa('刹停 4 帧', null, 4); })()",
         "(() => { window.__clipS = (() => { const w = __room.pet.where(); return window.__clipAt(w.x, 0.15, w.z, 420, 300); })(); window.__mkn = 0; window.__mk = () => { const k = window.__mkn++; const fx = __room.fxx(); for (const g of fx.groups) if (g.kind === 'dust') for (const q of g.pieces) q.s.material.colorWrite = k === 0; const on = k < 2; __room.pet.group.traverse((o) => { if (on) { if (o.userData.__lm != null) o.layers.mask = o.userData.__lm; } else { if (o.userData.__lm == null) o.userData.__lm = o.layers.mask; o.layers.disableAll(); } }); __roomStep(1, 0); return window.__clipS; }; return 1; })()",
-        "(() => { const S = __room, fx = S.fxx(), p = S.pet; const V = S.camera.position.constructor; const up = new V(0, 1, 0).applyQuaternion(S.camera.quaternion); const g = fx && fx.groups.find((x) => x.kind === 'dust'); const pg = (v) => S.toPage(v).map((n) => Math.round(n * 10) / 10);\n  const pieces = g ? g.pieces.map((q, i) => { const s = q.s; const c = pg(s.position); const tp = pg(s.position.clone().addScaledVector(up, s.scale.y / 2)); const r = Math.hypot(tp[0] - c[0], tp[1] - c[1]); return { i, c, hpx: +(2 * r).toFixed(1), wpx: +((2 * r * s.scale.x) / s.scale.y).toFixed(1), sH: +(s.scale.y / p.worldH).toFixed(4), sW: +(s.scale.x / p.worldH).toFixed(4), op: +s.material.opacity.toFixed(3), map: s.material.map ? s.material.map.uuid.slice(0, 8) : '', delay: q.delay }; }) : null;\n  const h = p.headWorld(); const w = p.where(); const b = document.querySelector('.bubble-box .bubble'); const br = b ? b.getBoundingClientRect() : null;\n  console.warn('T:geo ' + JSON.stringify({ tag: 'stop-dust', kind: 'dust', gt: g ? +g.t.toFixed(3) : null, pieces, head: pg(h), headC: pg(h.clone().addScaledVector(up, -0.25 - 0.3 * p.worldH)), feet: p.feetWorld().map(pg), top: pg(h), ground: pg(new V(w.x, 0, w.z)), H: p.worldH, bubble: br ? [Math.round(br.left), Math.round(br.top), Math.round(br.right), Math.round(br.bottom)] : null, clip: window.__clipS, knock: (S.knockInfo() || {}).step || '', stepT: (S.knockInfo() || {}).stepT })); return 1; })()",
+        "(() => { const S = __room, fx = S.fxx(), p = S.pet; const V = S.camera.position.constructor; const up = new V(0, 1, 0).applyQuaternion(S.camera.quaternion); const g = fx && fx.groups.find((x) => x.kind === 'dust'); const pg = (v) => S.toPage(v).map((n) => Math.round(n * 10) / 10);\n  const pieces = g ? g.pieces.map((q, i) => { const s = q.s; const c = pg(s.position); const tp = pg(s.position.clone().addScaledVector(up, s.scale.y / 2)); const r = Math.hypot(tp[0] - c[0], tp[1] - c[1]); return { i, c, hpx: +(2 * r).toFixed(1), wpx: +((2 * r * s.scale.x) / s.scale.y).toFixed(1), sH: +(s.scale.y / p.worldH).toFixed(4), sW: +(s.scale.x / p.worldH).toFixed(4), op: +s.material.opacity.toFixed(3), map: s.material.map ? s.material.map.uuid.slice(0, 8) : '', delay: q.delay }; }) : null;\n  const h = p.headWorld(); const w = p.where(); const b = document.querySelector('.bubble-box .bubble'); const br = b ? b.getBoundingClientRect() : null;\n  console.warn('T:geo ' + JSON.stringify({ tag: 'stop-dust', kind: 'dust', gt: g ? +g.t.toFixed(3) : null, pieces, head: pg(h), headC: pg(h.clone().addScaledVector(up, -0.25 - 0.3 * p.worldH)), feet: p.feetWorld().map((f) => pg(new V(f.x, f.y, f.z))), top: pg(h), ground: pg(new V(w.x, 0, w.z)), H: p.worldH, bubble: br ? [Math.round(br.left), Math.round(br.top), Math.round(br.right), Math.round(br.bottom)] : null, clip: window.__clipS, knock: (S.knockInfo() || {}).step || '', stepT: (S.knockInfo() || {}).stepT })); return 1; })()",
         {
           "frames": {
             "name": "stop-dust",
@@ -155,7 +155,7 @@
         "(() => { const p = __room.pet; window.__yseg = 'F'; window.__yrec = 1; p.follow(600000); return 1; })()",
         "(() => { __room.pet.setFollowPoint(12.5 + 0.7, 3.5 - 0.3); __yrun('F1 斜着走 → (12.5, 3.5)', 152, 152); return __fxflush('F1 斜着走 → (12.5, 3.5)'); })()",
         "(() => { window.__clipS = (() => { const w = __room.pet.where(); return window.__clipAt(w.x, 0.15, w.z, 420, 300); })(); window.__mkn = 0; window.__mk = () => { const k = window.__mkn++; const fx = __room.fxx(); for (const g of fx.groups) if (g.kind === 'dust') for (const q of g.pieces) q.s.material.colorWrite = k === 0; const on = k < 2; __room.pet.group.traverse((o) => { if (on) { if (o.userData.__lm != null) o.layers.mask = o.userData.__lm; } else { if (o.userData.__lm == null) o.userData.__lm = o.layers.mask; o.layers.disableAll(); } }); __roomStep(1, 0); return window.__clipS; }; return 1; })()",
-        "(() => { const S = __room, fx = S.fxx(), p = S.pet; const V = S.camera.position.constructor; const up = new V(0, 1, 0).applyQuaternion(S.camera.quaternion); const g = fx && fx.groups.find((x) => x.kind === 'dust'); const pg = (v) => S.toPage(v).map((n) => Math.round(n * 10) / 10);\n  const pieces = g ? g.pieces.map((q, i) => { const s = q.s; const c = pg(s.position); const tp = pg(s.position.clone().addScaledVector(up, s.scale.y / 2)); const r = Math.hypot(tp[0] - c[0], tp[1] - c[1]); return { i, c, hpx: +(2 * r).toFixed(1), wpx: +((2 * r * s.scale.x) / s.scale.y).toFixed(1), sH: +(s.scale.y / p.worldH).toFixed(4), sW: +(s.scale.x / p.worldH).toFixed(4), op: +s.material.opacity.toFixed(3), map: s.material.map ? s.material.map.uuid.slice(0, 8) : '', delay: q.delay }; }) : null;\n  const h = p.headWorld(); const w = p.where(); const b = document.querySelector('.bubble-box .bubble'); const br = b ? b.getBoundingClientRect() : null;\n  console.warn('T:geo ' + JSON.stringify({ tag: 'f1-stop-dust', kind: 'dust', gt: g ? +g.t.toFixed(3) : null, pieces, head: pg(h), headC: pg(h.clone().addScaledVector(up, -0.25 - 0.3 * p.worldH)), feet: p.feetWorld().map(pg), top: pg(h), ground: pg(new V(w.x, 0, w.z)), H: p.worldH, bubble: br ? [Math.round(br.left), Math.round(br.top), Math.round(br.right), Math.round(br.bottom)] : null, clip: window.__clipS, knock: (S.knockInfo() || {}).step || '', stepT: (S.knockInfo() || {}).stepT })); return 1; })()",
+        "(() => { const S = __room, fx = S.fxx(), p = S.pet; const V = S.camera.position.constructor; const up = new V(0, 1, 0).applyQuaternion(S.camera.quaternion); const g = fx && fx.groups.find((x) => x.kind === 'dust'); const pg = (v) => S.toPage(v).map((n) => Math.round(n * 10) / 10);\n  const pieces = g ? g.pieces.map((q, i) => { const s = q.s; const c = pg(s.position); const tp = pg(s.position.clone().addScaledVector(up, s.scale.y / 2)); const r = Math.hypot(tp[0] - c[0], tp[1] - c[1]); return { i, c, hpx: +(2 * r).toFixed(1), wpx: +((2 * r * s.scale.x) / s.scale.y).toFixed(1), sH: +(s.scale.y / p.worldH).toFixed(4), sW: +(s.scale.x / p.worldH).toFixed(4), op: +s.material.opacity.toFixed(3), map: s.material.map ? s.material.map.uuid.slice(0, 8) : '', delay: q.delay }; }) : null;\n  const h = p.headWorld(); const w = p.where(); const b = document.querySelector('.bubble-box .bubble'); const br = b ? b.getBoundingClientRect() : null;\n  console.warn('T:geo ' + JSON.stringify({ tag: 'f1-stop-dust', kind: 'dust', gt: g ? +g.t.toFixed(3) : null, pieces, head: pg(h), headC: pg(h.clone().addScaledVector(up, -0.25 - 0.3 * p.worldH)), feet: p.feetWorld().map((f) => pg(new V(f.x, f.y, f.z))), top: pg(h), ground: pg(new V(w.x, 0, w.z)), H: p.worldH, bubble: br ? [Math.round(br.left), Math.round(br.top), Math.round(br.right), Math.round(br.bottom)] : null, clip: window.__clipS, knock: (S.knockInfo() || {}).step || '', stepT: (S.knockInfo() || {}).stepT })); return 1; })()",
         {
           "frames": {
             "name": "f1-stop-dust",
@@ -263,143 +263,700 @@
       "note": "试玩开关：开（sb.play = 1，T:switch 核对）；传球：接住后收脚（头 0.2 s 半个正弦抬起、中段离地 0.02～0.03 H、≥ 0.15 s、相邻差 ≤ 0.03 H、第 1 帧不冲），Q5 从刹车起每帧一张"
     },
     {
-      "name": "p1-night-knock",
-      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；冬夜 20:30：同上轮，进屋后第一件事敲屏幕走过去到“哎呀”，记每帧耗时 / programs / 贴图 / longtask / 慢帧分项",
-      "path": "#/",
-      "time": "2026-12-21T20:30",
-      "wait": 6000,
+      "name": "a-home-l",
+      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；首页横屏 1024×768：第一次来（推荐“应用科学与工程”呼吸）、复习信封 3、伙伴 2；量四颗星球 / 进度弧 / 木牌 / 角钮 / 窗台 / 助手；背景小星只 1 组闪；2 s 后预取探索舱；点“应用科学与工程”第一下读名字 + 介绍（截图是点了一下的样子）",
+      "path": "#/lab/hall",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "wait": 4000,
       "storage": {
         "sb.play": "1",
-        "sb-knock": {
-          "day": "",
-          "n": 0,
-          "last": 0,
-          "met": true,
-          "visits": 3
-        },
-        "sb-nap": {
-          "day": "",
-          "open": "2026-07-10"
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
         }
       },
+      "time": "2026-07-10T10:00",
       "steps": [
         "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
-        "__w(() => window.__room && __room.pet && window.__helper && window.__roomStep, 30000)",
-        3000,
-        "(() => {\n  const S = __room, p = S.pet;\n  if (window.__FXH) return 0;\n  window.__FXH = 1;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  if (!window.__q) window.__q = q;\n  const V = S.camera.position.constructor;\n  window.__clipAt = (x, y, z, w, h) => { const c = S.toPage(new V(x, y, z)); return { x: Math.round(Math.min(Math.max(0, c[0] - w / 2), 1180 - w)), y: Math.round(Math.min(Math.max(0, c[1] - h / 2), 820 - h)), width: w, height: h }; };\n  const fx = playOnFx();\n  function playOnFx() { try { return S.fxx ? S.fxx() : null; } catch (e) { return null; } }\n  window.__TL = []; window.__sig = ''; window.__FXE = []; window.__FXR = []; window.__MS = []; window.__frec = 1; window.__fxMs = 0; window.__fxNow = []; window.__fxDraw = 0;\n  const st = () => ({ gag: p.gag || '', ball: (S.ballInfo() || {}).state || '', knock: (S.knockInfo() || {}).step || (S.knockInfo() || {}).state || '', nap: (S.napInfo() || {}).state || '', bubble: __helper.bubble.value || '', menu: !!__helper.menu.value, chat: !!(__helper.chat && __helper.chat.value) });\n  const ballNow = () => { const n = S.ballNode(); if (!n) return null; const rl = S.roll && S.roll.n === n ? S.roll : null; return rl ? [q(rl.x), q(rl.z), q(rl.vx), q(rl.vz)] : [q(n.obj.position.x), q(n.obj.position.z), 0, 0]; };\n  if (fx) {\n    for (const k of ['spark', 'dust', 'clap', 'sweat']) {\n      const o = fx[k].bind(fx);\n      fx[k] = (...a) => {\n        const t0 = performance.now();\n        const g0 = fx.debug();\n        const r = o(...a);\n        const ms = performance.now() - t0;\n        window.__fxMs += ms;\n        const g1 = fx.debug();\n        let arg;\n        if (k === 'spark') arg = { at: [q(a[0].x), q(a[0].y), q(a[0].z)], d: [q(a[1]), q(a[2])], slow: !!a[3] };\n        else if (k === 'dust') arg = { feet: a[0].map((f) => [q(f.x), q(f.y), q(f.z)]), big: !!a[1] };\n        else arg = { head: [q(a[0].x), q(a[0].y), q(a[0].z)] };\n        const w = p.where();\n        window.__FXE.push({ k, t: q(window.__ft), ms: q(ms), arg, ball: ballNow(), pet: [q(w.x), q(w.z)], v: q(p.feet().v || 0), H: q(p.worldH), ...st(), before: g0, after: g1 });\n        window.__fxNow.push(k + (k === 'dust' && a[1] ? ':big' : ''));\n        window.__fxDraw = 1;\n        return r;\n      };\n    }\n    const u = fx.update.bind(fx);\n    fx.update = (dt) => { const t0 = performance.now(); const r = u(dt); window.__fxMs += performance.now() - t0; return r; };\n  }\n  const R = S.renderer;\n  const o = S.frame;\n  S.frame = function (t, dt, draw, ...a) {\n    window.__ft = t; window.__fxMs = 0; window.__fxNow = [];\n    const force = window.__fxDraw;\n    const dr = window.__nodraw && !force ? false : draw;\n    if (dr) window.__fxDraw = 0;\n    const p0 = R.info.programs ? R.info.programs.length : 0;\n    const t0 = performance.now();\n    const res = o.call(this, t, dt, dr, ...a);\n    const ms = performance.now() - t0;\n    const p1 = R.info.programs ? R.info.programs.length : 0;\n    const d = fx ? fx.debug() : null; { const pl = p.pet || {}; const s0 = st(); const ki = S.knockInfo() || {}; const row = [pl.lands ?? null, pl.landBy ?? null, pl.actionKey ?? null, pl.jumpHops ?? null, s0.gag, s0.ball, ki.step || '', s0.bubble, s0.menu ? 1 : 0, s0.chat ? 1 : 0]; const sig = row.join('|'); if (sig !== window.__sig) { window.__sig = sig; window.__TL.push([q(t), ...row, q(ki.stepT ?? 0)]); } }\n    if (p1 > p0) console.warn('T:program+ ' + JSON.stringify({ from: p0, to: p1, t: q(t), ms: q(ms), draw: !!dr, forced: !!force, fxNow: window.__fxNow, groups: d ? d.groups.map((g) => g.kind) : null }));\n    if (window.__frec) {\n      if (!dr) window.__MS.push(ms);\n      const kn = (S.knockInfo() || {}).step || '';\n      const dom = kn === 'knock-wipe' || kn === 'knock-yay' ? [...document.querySelectorAll('.knock-layer svg')].filter((e) => +e.getAttribute('width') <= 20).map((e) => [+e.getAttribute('width'), e.style.transform, Math.round(parseFloat(e.style.left)), Math.round(parseFloat(e.style.top)), e.style.opacity || e.getAttribute('opacity') || '', (e.querySelectorAll('path')[1] || e.querySelector('path') || { getAttribute: () => '' }).getAttribute('fill')]) : null;\n      if ((d && (d.groups.length || window.__fxNow.length)) || (dom && dom.length)) {\n        const gs = fx ? fx.groups.map((g) => [g.kind, q(g.t), g.pieces.map((pc) => [q(pc.s.position.x), q(pc.s.position.y), q(pc.s.position.z), q(pc.s.material.opacity), q(pc.s.scale.x), pc.s.material.color.getHex().toString(16), q(pc.delay)])]) : null;\n        window.__FXR.push([q(t), q(ms), q(window.__fxMs), d ? d.pieces : null, dr ? 1 : 0, window.__fxNow, gs, kn, dom]);\n      }\n    }\n    return res;\n  };\n  window.__fxflush = (label) => { const m = window.__MS.splice(0).sort((x, y) => x - y); const pc = (k) => (m.length ? q(m[Math.min(m.length - 1, Math.floor(m.length * k))]) : null); console.warn('T:fxrows ' + JSON.stringify({ label, fx: S.fxDebug(), ...st(), ms: { n: m.length, p50: pc(0.5), p95: pc(0.95), max: m.length ? q(m[m.length - 1]) : null }, ev: window.__FXE.splice(0), tl: window.__TL.splice(0), rows: window.__FXR.splice(0) })); return 1; };\n  window.__fa = (label, pred, maxF) => { let n = 0; window.__nodraw = 1; try { while (n < maxF && !(pred && pred())) { __roomStep(1, 1 / 60); n++; } } finally { window.__nodraw = 0; } __roomStep(1, 0); console.warn('T:fa ' + JSON.stringify({ label, n })); return window.__fxflush(label); };\n  console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), helperArt: localStorage.getItem('sb-helper-art'), newWalk: !!p.feet().newWalk, artOn: !!p.artOn, fx: S.fxDebug(), light: S.layout && S.layout.light, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, mood: __helper.mood ? __helper.mood.value : null, url: location.href }));\n  return 1;\n})()",
-        "(() => { const S = __room, R = S.renderer; if (window.__PH) return 0; window.__PH = 1; window.__LT = [];\n  try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration), e.name, (e.attribution || []).map((a) => a.containerType + ':' + (a.containerSrc || a.containerName || ''))]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported ' + e); }\n  if (window.__prof) { __prof.on = true; __prof.reset(); }\n  window.__PF = []; window.__pfi = 0; const o = S.frame;\n  S.frame = function (t, dt, draw, ...a) { const P = window.__prof; const pf0 = P ? P.frame : -1; const p0 = R.info.programs ? R.info.programs.length : 0; const t0 = performance.now(); const r = o.call(this, t, dt, draw, ...a); const ms = performance.now() - t0; const p1 = R.info.programs ? R.info.programs.length : 0; const m = R.info.memory; window.__pfi++;\n    window.__PF.push([Math.round(t0), +ms.toFixed(1), draw ? 1 : 0, p1, m.textures, m.geometries, R.info.render.calls]);\n    if (ms > 50 || p1 !== p0) { const laps = {}; if (P && pf0 >= 0 && pf0 < 2048) P.names.forEach((nm, i) => { const k = pf0 * 96 + i; if (P.hit[k] && P.data[k] > 0.5) laps[nm] = +P.data[k].toFixed(1); }); const w = S.pet.where(); console.warn('T:slow ' + JSON.stringify({ i: window.__pfi, t0: Math.round(t0), ms: +ms.toFixed(1), draw: !!draw, programs: [p0, p1], mem: { tex: m.textures, geo: m.geometries }, laps, knock: (S.knockInfo() || {}).step || '', stepT: (S.knockInfo() || {}).stepT, pet: [+w.x.toFixed(2), +w.z.toFixed(2)], v: +(S.pet.feet().v || 0).toFixed(2), gag: S.pet.gag || '', bubble: __helper.bubble.value || '', inside: !!S.pet.inRoom })); }\n    return r; };\n  window.__pflush = (label) => { const a = window.__PF.splice(0); const ms = a.map((x) => x[1]).sort((x, y) => x - y); console.warn('T:perf ' + JSON.stringify({ label, n: a.length, p50: ms[a.length >> 1], p95: ms[Math.floor(a.length * 0.95)], max: ms[ms.length - 1], lt: window.__LT.splice(0), changes: a.filter((x, i) => i === 0 || x[3] !== a[i - 1][3] || x[4] !== a[i - 1][4] || x[5] !== a[i - 1][5]), slow: a.filter((x) => x[1] > 30) })); if (window.__prof) __prof.reset(); return 1; };\n  console.warn('T:perf-on ' + JSON.stringify({ prof: !!window.__prof, programs: R.info.programs ? R.info.programs.length : null, mem: R.info.memory })); return 1; })()",
-        "(() => { const S = __room, p = S.pet; if (S.__fxBlock) return 0; S.__fxBlock = 1; S.petRoam = () => (console.warn('T:roam-blocked'), false); p.wander = () => (console.warn('T:wander-blocked'), false); window.__allow = 0; for (const k of ['playBall', 'knock', 'startNap']) { const o = S[k].bind(S); S[k] = (...a) => { if (!window.__allow) { console.warn('T:blocked ' + k); return false; } return o(...a); }; } return 1; })()",
-        "(() => { const p = __room.pet; if (p.inside) p.comeOut(); return 1; })()",
-        "__w(() => !__room.pet.inside && !__room.pet.busy, 30000)",
-        "__room.setInside(true, true)",
-        4000,
-        "(() => { const S = __room, p = S.pet; S.petFinish(); S.testPet(1.8, 3); p.route = []; p.onArrive = null; __helper.bubble.value = ''; __helper.menu.value = false; return 1; })()",
+        "__w(() => document.querySelector('.acad') && window.__academy, 30000)",
+        "(() => { if (window.__AH) return 0; window.__AH = 1; const q = (v) => Math.round(v * 10) / 10;\n  window.__LT = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported'); }\n  window.__RF = []; let last = 0; const RAF = window.requestAnimationFrame.bind(window); const loop = (t) => { if (last) window.__RF.push(t - last); last = t; if (window.__rfOn) RAF(loop); }; window.__rfOn = 1; RAF(loop);\n  window.__apf = (label) => { const a = window.__RF.splice(0).sort((x, y) => x - y); console.warn('T:apf ' + JSON.stringify({ label, n: a.length, p50: a.length ? q(a[a.length >> 1]) : null, p95: a.length ? q(a[Math.floor(a.length * 0.95)]) : null, max: a.length ? q(a[a.length - 1]) : null, over50: a.filter((x) => x > 50).length, lt: window.__LT.splice(0) })); return 1; };\n  const cls = (e) => { if (!e) return ''; const c = typeof e.className === 'string' ? e.className : e.className && e.className.baseVal; const p = e.parentElement; const pc = p ? (typeof p.className === 'string' ? p.className : p.className && p.className.baseVal) : ''; return e.tagName.toLowerCase() + '.' + String(c || '').trim().replace(/\\s+/g, '.') + ' < ' + String(pc || '').trim().split(/\\s+/)[0]; };\n  window.__cls = cls;\n  window.__anims = (tag) => { const out = document.getAnimations().map((a) => { const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => ({ o: k.offset, t: k.transform, s: k.scale, op: k.opacity, f: k.filter, so: k.strokeOpacity, sw: k.strokeWidth, sd: k.strokeDashoffset, bs: k.boxShadow })); } catch (e) {} return { n: a.animationName || a.transitionProperty || '', tg: cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, dir: tm.direction, ease: tm.easing, ps: a.playState, ct: a.currentTime == null ? null : Math.round(a.currentTime), kf }; }); console.warn('T:anims ' + JSON.stringify({ tag, n: out.length, list: out })); return out.length; };\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { x: q(r.left), y: q(r.top), w: q(r.width), h: q(r.height), fs: cs.fontSize, fw: cs.fontWeight, bt: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor, bg: cs.backgroundColor, bgi: cs.backgroundImage.slice(0, 120), op: cs.opacity, fl: cs.filter, br: cs.borderRadius, sh: cs.boxShadow.slice(0, 120), col: cs.color, ol: cs.outline, tx: (e.textContent || '').trim().slice(0, 40), cl: cls(e), dis: cs.display, vis: cs.visibility }; };\n  window.__R = R;\n  window.__am = (tag, sels) => { const o = { tag, vw: innerWidth, vh: innerHeight, state: window.__academy ? __academy.state() : null }; for (const s of sels) o[s] = [...document.querySelectorAll(s)].map(R); console.warn('T:am ' + JSON.stringify(o)); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  window.__bub = []; let lb = ''; const t0 = performance.now(); const RSI = window.setInterval.bind(window); RSI(() => { const b = document.querySelector('.acad .bubble, .bubble-box .bubble'); const t = b ? b.textContent.trim() : ''; if (t !== lb) { lb = t; window.__bub.push([Math.round(performance.now() - t0), t, location.hash]); } }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__bub.splice(0) })); return 1; };\n  return 1; })()",
         1500,
-        "__w(() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; }, 20000)",
-        "__roomPause()",
-        "(() => __pflush('进屋到站好'))()",
-        "__roomResume()",
-        "(() => { const S = __room, p = S.pet; S.petFinish(); S.testPet(1.8, 3); p.route = []; p.onArrive = null; __helper.bubble.value = ''; __helper.menu.value = false; return 1; })()",
-        1500,
-        "__w(() => !__helper.bubble.value && !__helper.knockWhy(true) && !__room.pet.busy, 12000)",
-        "__roomPause()",
-        "(() => { const S = __room, p = S.pet, H = __helper; console.warn('T:busy ' + JSON.stringify({ tag: 'before-knock', why: H.knockWhy(true), held: H.held ? H.held.value : null, flying: !!p.flying, following: !!p.following, inside: !!p.inside, busy: !!p.busy, knocking: !!S.knocking, balling: !!S.balling, napping: !!S.napping, roll: !!S.roll, gag: p.gag || '', bubble: H.bubble.value || '', mood: H.mood ? H.mood.value : null })); return 1; })()",
-        "(() => __pflush('等敲屏幕'))()",
-        "(() => { window.__allow = 1; const ok = __helper.knock(true); window.__allow = 0; console.warn('T:knock ' + JSON.stringify({ ok })); return __fa('夜里 敲屏幕：走过去到“哎呀”', () => (__room.knockInfo() || {}).step === 'knock-oops' || !__room.knocking, 900); })()",
-        "(() => __pflush('走过去到哎呀'))()",
-        "__fa('夜里 敲屏幕收尾', () => !__room.knocking, 600)",
-        "(() => __pflush('敲屏幕后半'))()",
-        "__roomResume()"
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, vw: innerWidth, vh: innerHeight })); return 1; })()",
+        "(() => { const el = document.querySelector('.acad'); const i = el && el.__vueParentComponent; if (!i) { console.warn('T:acad-setup ' + JSON.stringify({ ok: false, need: !!document.querySelector('.need'), html: document.body.innerText.slice(0, 200) })); return 0; } window.__ai = i; window.__as = (k, v) => { i.setupState[k] = v; return 1; }; window.__ag = (k) => i.setupState[k];\n  i.setupState.games = { rover: {}, trainbot: { best: 0, examples: 0 }, stars: {}, thoughts: {}, learned: {}, cleared: {}, library: {} }; i.setupState.reviewDue = 3; i.setupState.plaza.rooms.value = [{ id: 'T1' }, { id: 'T2' }];\n  console.warn('T:acad-setup ' + JSON.stringify({ ok: true, need: !!document.querySelector('.need'), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, play: localStorage.getItem('sb.play'), state: __academy.state() })); return 1; })()",
+        800,
+        "__apf('首页 前 2 s')",
+        "__am('home-l', [\".planet-btn\",\".planet-btn .pl\",\".planet-btn .arc-star\",\".planet-btn .arc-star.on\",\".planet-btn .tag\",\".plaque\",\".home-btn\",\".corner-r .round\",\".envelope\",\".envelope .seal\",\".badge\",\".sill\",\".go-on\",\".go-on .pl, .go-on svg, .go-on canvas\",\".buddy\",\".buddy img\",\".acad .bubble\",\".sky circle\",\".loading\"])",
+        "(() => { const g = [...document.querySelectorAll('.sky-g')].map((e) => ({ cl: e.getAttribute('class'), n: e.querySelectorAll('circle').length, an: getComputedStyle(e).animationName, dur: getComputedStyle(e).animationDuration })); const c = [...document.querySelectorAll('.sky circle')].map((e) => +e.getAttribute('r')); console.warn('T:sky ' + JSON.stringify({ groups: g, total: c.length, rmin: Math.min(...c), rmax: Math.max(...c), op: [...document.querySelectorAll('.sky circle')].map((e) => +e.getAttribute('opacity')).sort()[0] })); return 1; })()",
+        "__anims('home-l')",
+        2500,
+        "(() => { const r = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /AcademyPanels|StarExplore|naive|StarLibrary|ReviewCards/.test(n)).map((n) => n.split('/').pop().slice(0, 60)); console.warn('T:prefetch ' + JSON.stringify(r)); return 1; })()",
+        "__apf('首页 2.5 s')",
+        {
+          "tap": "window.__tapEl('.planet-btn', 1)"
+        },
+        600,
+        "(() => { console.warn('T:st ' + JSON.stringify({ tag: 'tap1', state: __academy.state(), hash: location.hash, loading: !!document.querySelector('.loading'), panelText: (document.querySelector('.ap-full, .ap-mask, .n-modal, [class*=explore], [class*=Explore]') || { innerText: '' }).innerText.slice(0, 160) })); return 1; })()",
+        "__am('home-l-tap1', ['.acad .bubble', '.planet-btn.tapped', '.buddy'])",
+        "__bflush('首页')",
+        "__apf('点第一下')"
       ]
     },
     {
-      "name": "p1-night-walk",
-      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；冬夜 20:30：先普通走同一段（(1.8, 3) → (−1.53, 4.18)），再回去敲屏幕，看慢帧跟着“走到前面”还是跟着“敲屏幕”",
-      "path": "#/",
-      "time": "2026-12-21T20:30",
-      "wait": 6000,
+      "name": "a-home-p",
+      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；首页竖屏 768×1024：2 × 2 位置、大小；复习信封 / 伙伴",
+      "path": "#/lab/hall",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "wait": 4000,
       "storage": {
         "sb.play": "1",
-        "sb-knock": {
-          "day": "",
-          "n": 0,
-          "last": 0,
-          "met": true,
-          "visits": 3
-        },
-        "sb-nap": {
-          "day": "",
-          "open": "2026-07-10"
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
         }
       },
+      "time": "2026-07-10T10:00",
       "steps": [
         "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
-        "__w(() => window.__room && __room.pet && window.__helper && window.__roomStep, 30000)",
-        3000,
-        "(() => {\n  const S = __room, p = S.pet;\n  if (window.__FXH) return 0;\n  window.__FXH = 1;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  if (!window.__q) window.__q = q;\n  const V = S.camera.position.constructor;\n  window.__clipAt = (x, y, z, w, h) => { const c = S.toPage(new V(x, y, z)); return { x: Math.round(Math.min(Math.max(0, c[0] - w / 2), 1180 - w)), y: Math.round(Math.min(Math.max(0, c[1] - h / 2), 820 - h)), width: w, height: h }; };\n  const fx = playOnFx();\n  function playOnFx() { try { return S.fxx ? S.fxx() : null; } catch (e) { return null; } }\n  window.__TL = []; window.__sig = ''; window.__FXE = []; window.__FXR = []; window.__MS = []; window.__frec = 1; window.__fxMs = 0; window.__fxNow = []; window.__fxDraw = 0;\n  const st = () => ({ gag: p.gag || '', ball: (S.ballInfo() || {}).state || '', knock: (S.knockInfo() || {}).step || (S.knockInfo() || {}).state || '', nap: (S.napInfo() || {}).state || '', bubble: __helper.bubble.value || '', menu: !!__helper.menu.value, chat: !!(__helper.chat && __helper.chat.value) });\n  const ballNow = () => { const n = S.ballNode(); if (!n) return null; const rl = S.roll && S.roll.n === n ? S.roll : null; return rl ? [q(rl.x), q(rl.z), q(rl.vx), q(rl.vz)] : [q(n.obj.position.x), q(n.obj.position.z), 0, 0]; };\n  if (fx) {\n    for (const k of ['spark', 'dust', 'clap', 'sweat']) {\n      const o = fx[k].bind(fx);\n      fx[k] = (...a) => {\n        const t0 = performance.now();\n        const g0 = fx.debug();\n        const r = o(...a);\n        const ms = performance.now() - t0;\n        window.__fxMs += ms;\n        const g1 = fx.debug();\n        let arg;\n        if (k === 'spark') arg = { at: [q(a[0].x), q(a[0].y), q(a[0].z)], d: [q(a[1]), q(a[2])], slow: !!a[3] };\n        else if (k === 'dust') arg = { feet: a[0].map((f) => [q(f.x), q(f.y), q(f.z)]), big: !!a[1] };\n        else arg = { head: [q(a[0].x), q(a[0].y), q(a[0].z)] };\n        const w = p.where();\n        window.__FXE.push({ k, t: q(window.__ft), ms: q(ms), arg, ball: ballNow(), pet: [q(w.x), q(w.z)], v: q(p.feet().v || 0), H: q(p.worldH), ...st(), before: g0, after: g1 });\n        window.__fxNow.push(k + (k === 'dust' && a[1] ? ':big' : ''));\n        window.__fxDraw = 1;\n        return r;\n      };\n    }\n    const u = fx.update.bind(fx);\n    fx.update = (dt) => { const t0 = performance.now(); const r = u(dt); window.__fxMs += performance.now() - t0; return r; };\n  }\n  const R = S.renderer;\n  const o = S.frame;\n  S.frame = function (t, dt, draw, ...a) {\n    window.__ft = t; window.__fxMs = 0; window.__fxNow = [];\n    const force = window.__fxDraw;\n    const dr = window.__nodraw && !force ? false : draw;\n    if (dr) window.__fxDraw = 0;\n    const p0 = R.info.programs ? R.info.programs.length : 0;\n    const t0 = performance.now();\n    const res = o.call(this, t, dt, dr, ...a);\n    const ms = performance.now() - t0;\n    const p1 = R.info.programs ? R.info.programs.length : 0;\n    const d = fx ? fx.debug() : null; { const pl = p.pet || {}; const s0 = st(); const ki = S.knockInfo() || {}; const row = [pl.lands ?? null, pl.landBy ?? null, pl.actionKey ?? null, pl.jumpHops ?? null, s0.gag, s0.ball, ki.step || '', s0.bubble, s0.menu ? 1 : 0, s0.chat ? 1 : 0]; const sig = row.join('|'); if (sig !== window.__sig) { window.__sig = sig; window.__TL.push([q(t), ...row, q(ki.stepT ?? 0)]); } }\n    if (p1 > p0) console.warn('T:program+ ' + JSON.stringify({ from: p0, to: p1, t: q(t), ms: q(ms), draw: !!dr, forced: !!force, fxNow: window.__fxNow, groups: d ? d.groups.map((g) => g.kind) : null }));\n    if (window.__frec) {\n      if (!dr) window.__MS.push(ms);\n      const kn = (S.knockInfo() || {}).step || '';\n      const dom = kn === 'knock-wipe' || kn === 'knock-yay' ? [...document.querySelectorAll('.knock-layer svg')].filter((e) => +e.getAttribute('width') <= 20).map((e) => [+e.getAttribute('width'), e.style.transform, Math.round(parseFloat(e.style.left)), Math.round(parseFloat(e.style.top)), e.style.opacity || e.getAttribute('opacity') || '', (e.querySelectorAll('path')[1] || e.querySelector('path') || { getAttribute: () => '' }).getAttribute('fill')]) : null;\n      if ((d && (d.groups.length || window.__fxNow.length)) || (dom && dom.length)) {\n        const gs = fx ? fx.groups.map((g) => [g.kind, q(g.t), g.pieces.map((pc) => [q(pc.s.position.x), q(pc.s.position.y), q(pc.s.position.z), q(pc.s.material.opacity), q(pc.s.scale.x), pc.s.material.color.getHex().toString(16), q(pc.delay)])]) : null;\n        window.__FXR.push([q(t), q(ms), q(window.__fxMs), d ? d.pieces : null, dr ? 1 : 0, window.__fxNow, gs, kn, dom]);\n      }\n    }\n    return res;\n  };\n  window.__fxflush = (label) => { const m = window.__MS.splice(0).sort((x, y) => x - y); const pc = (k) => (m.length ? q(m[Math.min(m.length - 1, Math.floor(m.length * k))]) : null); console.warn('T:fxrows ' + JSON.stringify({ label, fx: S.fxDebug(), ...st(), ms: { n: m.length, p50: pc(0.5), p95: pc(0.95), max: m.length ? q(m[m.length - 1]) : null }, ev: window.__FXE.splice(0), tl: window.__TL.splice(0), rows: window.__FXR.splice(0) })); return 1; };\n  window.__fa = (label, pred, maxF) => { let n = 0; window.__nodraw = 1; try { while (n < maxF && !(pred && pred())) { __roomStep(1, 1 / 60); n++; } } finally { window.__nodraw = 0; } __roomStep(1, 0); console.warn('T:fa ' + JSON.stringify({ label, n })); return window.__fxflush(label); };\n  console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), helperArt: localStorage.getItem('sb-helper-art'), newWalk: !!p.feet().newWalk, artOn: !!p.artOn, fx: S.fxDebug(), light: S.layout && S.layout.light, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, mood: __helper.mood ? __helper.mood.value : null, url: location.href }));\n  return 1;\n})()",
-        "(() => { const S = __room, R = S.renderer; if (window.__PH) return 0; window.__PH = 1; window.__LT = [];\n  try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration), e.name, (e.attribution || []).map((a) => a.containerType + ':' + (a.containerSrc || a.containerName || ''))]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported ' + e); }\n  if (window.__prof) { __prof.on = true; __prof.reset(); }\n  window.__PF = []; window.__pfi = 0; const o = S.frame;\n  S.frame = function (t, dt, draw, ...a) { const P = window.__prof; const pf0 = P ? P.frame : -1; const p0 = R.info.programs ? R.info.programs.length : 0; const t0 = performance.now(); const r = o.call(this, t, dt, draw, ...a); const ms = performance.now() - t0; const p1 = R.info.programs ? R.info.programs.length : 0; const m = R.info.memory; window.__pfi++;\n    window.__PF.push([Math.round(t0), +ms.toFixed(1), draw ? 1 : 0, p1, m.textures, m.geometries, R.info.render.calls]);\n    if (ms > 50 || p1 !== p0) { const laps = {}; if (P && pf0 >= 0 && pf0 < 2048) P.names.forEach((nm, i) => { const k = pf0 * 96 + i; if (P.hit[k] && P.data[k] > 0.5) laps[nm] = +P.data[k].toFixed(1); }); const w = S.pet.where(); console.warn('T:slow ' + JSON.stringify({ i: window.__pfi, t0: Math.round(t0), ms: +ms.toFixed(1), draw: !!draw, programs: [p0, p1], mem: { tex: m.textures, geo: m.geometries }, laps, knock: (S.knockInfo() || {}).step || '', stepT: (S.knockInfo() || {}).stepT, pet: [+w.x.toFixed(2), +w.z.toFixed(2)], v: +(S.pet.feet().v || 0).toFixed(2), gag: S.pet.gag || '', bubble: __helper.bubble.value || '', inside: !!S.pet.inRoom })); }\n    return r; };\n  window.__pflush = (label) => { const a = window.__PF.splice(0); const ms = a.map((x) => x[1]).sort((x, y) => x - y); console.warn('T:perf ' + JSON.stringify({ label, n: a.length, p50: ms[a.length >> 1], p95: ms[Math.floor(a.length * 0.95)], max: ms[ms.length - 1], lt: window.__LT.splice(0), changes: a.filter((x, i) => i === 0 || x[3] !== a[i - 1][3] || x[4] !== a[i - 1][4] || x[5] !== a[i - 1][5]), slow: a.filter((x) => x[1] > 30) })); if (window.__prof) __prof.reset(); return 1; };\n  console.warn('T:perf-on ' + JSON.stringify({ prof: !!window.__prof, programs: R.info.programs ? R.info.programs.length : null, mem: R.info.memory })); return 1; })()",
-        "(() => { const S = __room, p = S.pet; if (S.__fxBlock) return 0; S.__fxBlock = 1; S.petRoam = () => (console.warn('T:roam-blocked'), false); p.wander = () => (console.warn('T:wander-blocked'), false); window.__allow = 0; for (const k of ['playBall', 'knock', 'startNap']) { const o = S[k].bind(S); S[k] = (...a) => { if (!window.__allow) { console.warn('T:blocked ' + k); return false; } return o(...a); }; } return 1; })()",
-        "(() => { const p = __room.pet; if (p.inside) p.comeOut(); return 1; })()",
-        "__w(() => !__room.pet.inside && !__room.pet.busy, 30000)",
-        "__room.setInside(true, true)",
-        4000,
-        "(() => { const S = __room, p = S.pet; S.petFinish(); S.testPet(1.8, 3); p.route = []; p.onArrive = null; __helper.bubble.value = ''; __helper.menu.value = false; return 1; })()",
+        "__w(() => document.querySelector('.acad') && window.__academy, 30000)",
+        "(() => { if (window.__AH) return 0; window.__AH = 1; const q = (v) => Math.round(v * 10) / 10;\n  window.__LT = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported'); }\n  window.__RF = []; let last = 0; const RAF = window.requestAnimationFrame.bind(window); const loop = (t) => { if (last) window.__RF.push(t - last); last = t; if (window.__rfOn) RAF(loop); }; window.__rfOn = 1; RAF(loop);\n  window.__apf = (label) => { const a = window.__RF.splice(0).sort((x, y) => x - y); console.warn('T:apf ' + JSON.stringify({ label, n: a.length, p50: a.length ? q(a[a.length >> 1]) : null, p95: a.length ? q(a[Math.floor(a.length * 0.95)]) : null, max: a.length ? q(a[a.length - 1]) : null, over50: a.filter((x) => x > 50).length, lt: window.__LT.splice(0) })); return 1; };\n  const cls = (e) => { if (!e) return ''; const c = typeof e.className === 'string' ? e.className : e.className && e.className.baseVal; const p = e.parentElement; const pc = p ? (typeof p.className === 'string' ? p.className : p.className && p.className.baseVal) : ''; return e.tagName.toLowerCase() + '.' + String(c || '').trim().replace(/\\s+/g, '.') + ' < ' + String(pc || '').trim().split(/\\s+/)[0]; };\n  window.__cls = cls;\n  window.__anims = (tag) => { const out = document.getAnimations().map((a) => { const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => ({ o: k.offset, t: k.transform, s: k.scale, op: k.opacity, f: k.filter, so: k.strokeOpacity, sw: k.strokeWidth, sd: k.strokeDashoffset, bs: k.boxShadow })); } catch (e) {} return { n: a.animationName || a.transitionProperty || '', tg: cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, dir: tm.direction, ease: tm.easing, ps: a.playState, ct: a.currentTime == null ? null : Math.round(a.currentTime), kf }; }); console.warn('T:anims ' + JSON.stringify({ tag, n: out.length, list: out })); return out.length; };\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { x: q(r.left), y: q(r.top), w: q(r.width), h: q(r.height), fs: cs.fontSize, fw: cs.fontWeight, bt: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor, bg: cs.backgroundColor, bgi: cs.backgroundImage.slice(0, 120), op: cs.opacity, fl: cs.filter, br: cs.borderRadius, sh: cs.boxShadow.slice(0, 120), col: cs.color, ol: cs.outline, tx: (e.textContent || '').trim().slice(0, 40), cl: cls(e), dis: cs.display, vis: cs.visibility }; };\n  window.__R = R;\n  window.__am = (tag, sels) => { const o = { tag, vw: innerWidth, vh: innerHeight, state: window.__academy ? __academy.state() : null }; for (const s of sels) o[s] = [...document.querySelectorAll(s)].map(R); console.warn('T:am ' + JSON.stringify(o)); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  window.__bub = []; let lb = ''; const t0 = performance.now(); const RSI = window.setInterval.bind(window); RSI(() => { const b = document.querySelector('.acad .bubble, .bubble-box .bubble'); const t = b ? b.textContent.trim() : ''; if (t !== lb) { lb = t; window.__bub.push([Math.round(performance.now() - t0), t, location.hash]); } }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__bub.splice(0) })); return 1; };\n  return 1; })()",
         1500,
-        "__w(() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; }, 20000)",
-        "__roomPause()",
-        "(() => __pflush('进屋到站好'))()",
-        "(() => { const p = __room.pet; const ok = p.roomWalk([{ x: -1.53, z: 4.18 }]); console.warn('T:walk ' + ok); return __fa('夜里 普通走到前面', () => !(p.route || []).length && !(p.feet().v > 0), 900); })()",
-        "(() => __pflush('普通走到前面'))()",
-        "__roomResume()",
-        "(() => { const S = __room, p = S.pet; S.petFinish(); S.testPet(1.8, 3); p.route = []; p.onArrive = null; __helper.bubble.value = ''; __helper.menu.value = false; return 1; })()",
-        1500,
-        "__w(() => !__helper.bubble.value && !__helper.knockWhy(true) && !__room.pet.busy, 12000)",
-        "__roomPause()",
-        "(() => { const S = __room, p = S.pet, H = __helper; console.warn('T:busy ' + JSON.stringify({ tag: 'before-knock', why: H.knockWhy(true), held: H.held ? H.held.value : null, flying: !!p.flying, following: !!p.following, inside: !!p.inside, busy: !!p.busy, knocking: !!S.knocking, balling: !!S.balling, napping: !!S.napping, roll: !!S.roll, gag: p.gag || '', bubble: H.bubble.value || '', mood: H.mood ? H.mood.value : null })); return 1; })()",
-        "(() => { window.__allow = 1; const ok = __helper.knock(true); window.__allow = 0; console.warn('T:knock ' + JSON.stringify({ ok })); return __fa('夜里 再敲屏幕：走过去到“哎呀”', () => (__room.knockInfo() || {}).step === 'knock-oops' || !__room.knocking, 900); })()",
-        "(() => __pflush('再敲：走过去到哎呀'))()",
-        "__roomResume()"
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, vw: innerWidth, vh: innerHeight })); return 1; })()",
+        "(() => { const el = document.querySelector('.acad'); const i = el && el.__vueParentComponent; if (!i) { console.warn('T:acad-setup ' + JSON.stringify({ ok: false, need: !!document.querySelector('.need'), html: document.body.innerText.slice(0, 200) })); return 0; } window.__ai = i; window.__as = (k, v) => { i.setupState[k] = v; return 1; }; window.__ag = (k) => i.setupState[k];\n  i.setupState.games = { rover: {}, trainbot: { best: 0, examples: 0 }, stars: {}, thoughts: {}, learned: {}, cleared: {}, library: {} }; i.setupState.reviewDue = 3; i.setupState.plaza.rooms.value = [{ id: 'T1' }, { id: 'T2' }];\n  console.warn('T:acad-setup ' + JSON.stringify({ ok: true, need: !!document.querySelector('.need'), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, play: localStorage.getItem('sb.play'), state: __academy.state() })); return 1; })()",
+        800,
+        "__am('home-p', [\".planet-btn\",\".planet-btn .pl\",\".planet-btn .arc-star\",\".planet-btn .arc-star.on\",\".planet-btn .tag\",\".plaque\",\".home-btn\",\".corner-r .round\",\".envelope\",\".envelope .seal\",\".badge\",\".sill\",\".go-on\",\".go-on .pl, .go-on svg, .go-on canvas\",\".buddy\",\".buddy img\",\".acad .bubble\",\".sky circle\",\".loading\"])",
+        "(() => { const g = [...document.querySelectorAll('.sky-g')].map((e) => ({ cl: e.getAttribute('class'), n: e.querySelectorAll('circle').length, an: getComputedStyle(e).animationName, dur: getComputedStyle(e).animationDuration })); const c = [...document.querySelectorAll('.sky circle')].map((e) => +e.getAttribute('r')); console.warn('T:sky ' + JSON.stringify({ groups: g, total: c.length, rmin: Math.min(...c), rmax: Math.max(...c), op: [...document.querySelectorAll('.sky circle')].map((e) => +e.getAttribute('opacity')).sort()[0] })); return 1; })()",
+        "__anims('home-p')",
+        "__bflush('首页竖屏')",
+        "__apf('首页竖屏')"
       ]
     },
     {
-      "name": "p1-night-off",
-      "note": "试玩开关：关（不写 sb.play，T:switch 核对 play = null、fx = null）；冬夜 20:30：敲屏幕走不了，普通走同一段，记同样的数",
-      "path": "#/",
-      "time": "2026-12-21T20:30",
-      "wait": 6000,
+      "name": "a-resume-l",
+      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；首页横屏：学过「训练」没点亮 → 底部“接着探险：「训练」”大按钮，推荐星球不呼吸、助手说“接着去「训练」吧！”",
+      "path": "#/lab/hall",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "wait": 4000,
       "storage": {
-        "sb-knock": {
-          "day": "",
-          "n": 0,
-          "last": 0,
-          "met": true,
-          "visits": 3
-        },
-        "sb-nap": {
-          "day": "",
-          "open": "2026-07-10"
+        "sb.play": "1",
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
         }
       },
+      "time": "2026-07-10T10:00",
       "steps": [
         "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
-        "__w(() => window.__room && __room.pet && window.__helper && window.__roomStep, 30000)",
-        3000,
-        "(() => {\n  const S = __room, p = S.pet;\n  if (window.__FXH) return 0;\n  window.__FXH = 1;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  if (!window.__q) window.__q = q;\n  const V = S.camera.position.constructor;\n  window.__clipAt = (x, y, z, w, h) => { const c = S.toPage(new V(x, y, z)); return { x: Math.round(Math.min(Math.max(0, c[0] - w / 2), 1180 - w)), y: Math.round(Math.min(Math.max(0, c[1] - h / 2), 820 - h)), width: w, height: h }; };\n  const fx = playOnFx();\n  function playOnFx() { try { return S.fxx ? S.fxx() : null; } catch (e) { return null; } }\n  window.__TL = []; window.__sig = ''; window.__FXE = []; window.__FXR = []; window.__MS = []; window.__frec = 1; window.__fxMs = 0; window.__fxNow = []; window.__fxDraw = 0;\n  const st = () => ({ gag: p.gag || '', ball: (S.ballInfo() || {}).state || '', knock: (S.knockInfo() || {}).step || (S.knockInfo() || {}).state || '', nap: (S.napInfo() || {}).state || '', bubble: __helper.bubble.value || '', menu: !!__helper.menu.value, chat: !!(__helper.chat && __helper.chat.value) });\n  const ballNow = () => { const n = S.ballNode(); if (!n) return null; const rl = S.roll && S.roll.n === n ? S.roll : null; return rl ? [q(rl.x), q(rl.z), q(rl.vx), q(rl.vz)] : [q(n.obj.position.x), q(n.obj.position.z), 0, 0]; };\n  if (fx) {\n    for (const k of ['spark', 'dust', 'clap', 'sweat']) {\n      const o = fx[k].bind(fx);\n      fx[k] = (...a) => {\n        const t0 = performance.now();\n        const g0 = fx.debug();\n        const r = o(...a);\n        const ms = performance.now() - t0;\n        window.__fxMs += ms;\n        const g1 = fx.debug();\n        let arg;\n        if (k === 'spark') arg = { at: [q(a[0].x), q(a[0].y), q(a[0].z)], d: [q(a[1]), q(a[2])], slow: !!a[3] };\n        else if (k === 'dust') arg = { feet: a[0].map((f) => [q(f.x), q(f.y), q(f.z)]), big: !!a[1] };\n        else arg = { head: [q(a[0].x), q(a[0].y), q(a[0].z)] };\n        const w = p.where();\n        window.__FXE.push({ k, t: q(window.__ft), ms: q(ms), arg, ball: ballNow(), pet: [q(w.x), q(w.z)], v: q(p.feet().v || 0), H: q(p.worldH), ...st(), before: g0, after: g1 });\n        window.__fxNow.push(k + (k === 'dust' && a[1] ? ':big' : ''));\n        window.__fxDraw = 1;\n        return r;\n      };\n    }\n    const u = fx.update.bind(fx);\n    fx.update = (dt) => { const t0 = performance.now(); const r = u(dt); window.__fxMs += performance.now() - t0; return r; };\n  }\n  const R = S.renderer;\n  const o = S.frame;\n  S.frame = function (t, dt, draw, ...a) {\n    window.__ft = t; window.__fxMs = 0; window.__fxNow = [];\n    const force = window.__fxDraw;\n    const dr = window.__nodraw && !force ? false : draw;\n    if (dr) window.__fxDraw = 0;\n    const p0 = R.info.programs ? R.info.programs.length : 0;\n    const t0 = performance.now();\n    const res = o.call(this, t, dt, dr, ...a);\n    const ms = performance.now() - t0;\n    const p1 = R.info.programs ? R.info.programs.length : 0;\n    const d = fx ? fx.debug() : null; { const pl = p.pet || {}; const s0 = st(); const ki = S.knockInfo() || {}; const row = [pl.lands ?? null, pl.landBy ?? null, pl.actionKey ?? null, pl.jumpHops ?? null, s0.gag, s0.ball, ki.step || '', s0.bubble, s0.menu ? 1 : 0, s0.chat ? 1 : 0]; const sig = row.join('|'); if (sig !== window.__sig) { window.__sig = sig; window.__TL.push([q(t), ...row, q(ki.stepT ?? 0)]); } }\n    if (p1 > p0) console.warn('T:program+ ' + JSON.stringify({ from: p0, to: p1, t: q(t), ms: q(ms), draw: !!dr, forced: !!force, fxNow: window.__fxNow, groups: d ? d.groups.map((g) => g.kind) : null }));\n    if (window.__frec) {\n      if (!dr) window.__MS.push(ms);\n      const kn = (S.knockInfo() || {}).step || '';\n      const dom = kn === 'knock-wipe' || kn === 'knock-yay' ? [...document.querySelectorAll('.knock-layer svg')].filter((e) => +e.getAttribute('width') <= 20).map((e) => [+e.getAttribute('width'), e.style.transform, Math.round(parseFloat(e.style.left)), Math.round(parseFloat(e.style.top)), e.style.opacity || e.getAttribute('opacity') || '', (e.querySelectorAll('path')[1] || e.querySelector('path') || { getAttribute: () => '' }).getAttribute('fill')]) : null;\n      if ((d && (d.groups.length || window.__fxNow.length)) || (dom && dom.length)) {\n        const gs = fx ? fx.groups.map((g) => [g.kind, q(g.t), g.pieces.map((pc) => [q(pc.s.position.x), q(pc.s.position.y), q(pc.s.position.z), q(pc.s.material.opacity), q(pc.s.scale.x), pc.s.material.color.getHex().toString(16), q(pc.delay)])]) : null;\n        window.__FXR.push([q(t), q(ms), q(window.__fxMs), d ? d.pieces : null, dr ? 1 : 0, window.__fxNow, gs, kn, dom]);\n      }\n    }\n    return res;\n  };\n  window.__fxflush = (label) => { const m = window.__MS.splice(0).sort((x, y) => x - y); const pc = (k) => (m.length ? q(m[Math.min(m.length - 1, Math.floor(m.length * k))]) : null); console.warn('T:fxrows ' + JSON.stringify({ label, fx: S.fxDebug(), ...st(), ms: { n: m.length, p50: pc(0.5), p95: pc(0.95), max: m.length ? q(m[m.length - 1]) : null }, ev: window.__FXE.splice(0), tl: window.__TL.splice(0), rows: window.__FXR.splice(0) })); return 1; };\n  window.__fa = (label, pred, maxF) => { let n = 0; window.__nodraw = 1; try { while (n < maxF && !(pred && pred())) { __roomStep(1, 1 / 60); n++; } } finally { window.__nodraw = 0; } __roomStep(1, 0); console.warn('T:fa ' + JSON.stringify({ label, n })); return window.__fxflush(label); };\n  console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), helperArt: localStorage.getItem('sb-helper-art'), newWalk: !!p.feet().newWalk, artOn: !!p.artOn, fx: S.fxDebug(), light: S.layout && S.layout.light, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, mood: __helper.mood ? __helper.mood.value : null, url: location.href }));\n  return 1;\n})()",
-        "(() => { const S = __room, R = S.renderer; if (window.__PH) return 0; window.__PH = 1; window.__LT = [];\n  try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration), e.name, (e.attribution || []).map((a) => a.containerType + ':' + (a.containerSrc || a.containerName || ''))]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported ' + e); }\n  if (window.__prof) { __prof.on = true; __prof.reset(); }\n  window.__PF = []; window.__pfi = 0; const o = S.frame;\n  S.frame = function (t, dt, draw, ...a) { const P = window.__prof; const pf0 = P ? P.frame : -1; const p0 = R.info.programs ? R.info.programs.length : 0; const t0 = performance.now(); const r = o.call(this, t, dt, draw, ...a); const ms = performance.now() - t0; const p1 = R.info.programs ? R.info.programs.length : 0; const m = R.info.memory; window.__pfi++;\n    window.__PF.push([Math.round(t0), +ms.toFixed(1), draw ? 1 : 0, p1, m.textures, m.geometries, R.info.render.calls]);\n    if (ms > 50 || p1 !== p0) { const laps = {}; if (P && pf0 >= 0 && pf0 < 2048) P.names.forEach((nm, i) => { const k = pf0 * 96 + i; if (P.hit[k] && P.data[k] > 0.5) laps[nm] = +P.data[k].toFixed(1); }); const w = S.pet.where(); console.warn('T:slow ' + JSON.stringify({ i: window.__pfi, t0: Math.round(t0), ms: +ms.toFixed(1), draw: !!draw, programs: [p0, p1], mem: { tex: m.textures, geo: m.geometries }, laps, knock: (S.knockInfo() || {}).step || '', stepT: (S.knockInfo() || {}).stepT, pet: [+w.x.toFixed(2), +w.z.toFixed(2)], v: +(S.pet.feet().v || 0).toFixed(2), gag: S.pet.gag || '', bubble: __helper.bubble.value || '', inside: !!S.pet.inRoom })); }\n    return r; };\n  window.__pflush = (label) => { const a = window.__PF.splice(0); const ms = a.map((x) => x[1]).sort((x, y) => x - y); console.warn('T:perf ' + JSON.stringify({ label, n: a.length, p50: ms[a.length >> 1], p95: ms[Math.floor(a.length * 0.95)], max: ms[ms.length - 1], lt: window.__LT.splice(0), changes: a.filter((x, i) => i === 0 || x[3] !== a[i - 1][3] || x[4] !== a[i - 1][4] || x[5] !== a[i - 1][5]), slow: a.filter((x) => x[1] > 30) })); if (window.__prof) __prof.reset(); return 1; };\n  console.warn('T:perf-on ' + JSON.stringify({ prof: !!window.__prof, programs: R.info.programs ? R.info.programs.length : null, mem: R.info.memory })); return 1; })()",
-        "(() => { const S = __room, p = S.pet; if (S.__fxBlock) return 0; S.__fxBlock = 1; S.petRoam = () => (console.warn('T:roam-blocked'), false); p.wander = () => (console.warn('T:wander-blocked'), false); window.__allow = 0; for (const k of ['playBall', 'knock', 'startNap']) { const o = S[k].bind(S); S[k] = (...a) => { if (!window.__allow) { console.warn('T:blocked ' + k); return false; } return o(...a); }; } return 1; })()",
-        "(() => { const p = __room.pet; if (p.inside) p.comeOut(); return 1; })()",
-        "__w(() => !__room.pet.inside && !__room.pet.busy, 30000)",
-        "__room.setInside(true, true)",
-        4000,
-        "(() => { const S = __room, p = S.pet; S.petFinish(); S.testPet(1.8, 3); p.route = []; p.onArrive = null; __helper.bubble.value = ''; __helper.menu.value = false; return 1; })()",
+        "__w(() => document.querySelector('.acad') && window.__academy, 30000)",
+        "(() => { if (window.__AH) return 0; window.__AH = 1; const q = (v) => Math.round(v * 10) / 10;\n  window.__LT = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported'); }\n  window.__RF = []; let last = 0; const RAF = window.requestAnimationFrame.bind(window); const loop = (t) => { if (last) window.__RF.push(t - last); last = t; if (window.__rfOn) RAF(loop); }; window.__rfOn = 1; RAF(loop);\n  window.__apf = (label) => { const a = window.__RF.splice(0).sort((x, y) => x - y); console.warn('T:apf ' + JSON.stringify({ label, n: a.length, p50: a.length ? q(a[a.length >> 1]) : null, p95: a.length ? q(a[Math.floor(a.length * 0.95)]) : null, max: a.length ? q(a[a.length - 1]) : null, over50: a.filter((x) => x > 50).length, lt: window.__LT.splice(0) })); return 1; };\n  const cls = (e) => { if (!e) return ''; const c = typeof e.className === 'string' ? e.className : e.className && e.className.baseVal; const p = e.parentElement; const pc = p ? (typeof p.className === 'string' ? p.className : p.className && p.className.baseVal) : ''; return e.tagName.toLowerCase() + '.' + String(c || '').trim().replace(/\\s+/g, '.') + ' < ' + String(pc || '').trim().split(/\\s+/)[0]; };\n  window.__cls = cls;\n  window.__anims = (tag) => { const out = document.getAnimations().map((a) => { const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => ({ o: k.offset, t: k.transform, s: k.scale, op: k.opacity, f: k.filter, so: k.strokeOpacity, sw: k.strokeWidth, sd: k.strokeDashoffset, bs: k.boxShadow })); } catch (e) {} return { n: a.animationName || a.transitionProperty || '', tg: cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, dir: tm.direction, ease: tm.easing, ps: a.playState, ct: a.currentTime == null ? null : Math.round(a.currentTime), kf }; }); console.warn('T:anims ' + JSON.stringify({ tag, n: out.length, list: out })); return out.length; };\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { x: q(r.left), y: q(r.top), w: q(r.width), h: q(r.height), fs: cs.fontSize, fw: cs.fontWeight, bt: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor, bg: cs.backgroundColor, bgi: cs.backgroundImage.slice(0, 120), op: cs.opacity, fl: cs.filter, br: cs.borderRadius, sh: cs.boxShadow.slice(0, 120), col: cs.color, ol: cs.outline, tx: (e.textContent || '').trim().slice(0, 40), cl: cls(e), dis: cs.display, vis: cs.visibility }; };\n  window.__R = R;\n  window.__am = (tag, sels) => { const o = { tag, vw: innerWidth, vh: innerHeight, state: window.__academy ? __academy.state() : null }; for (const s of sels) o[s] = [...document.querySelectorAll(s)].map(R); console.warn('T:am ' + JSON.stringify(o)); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  window.__bub = []; let lb = ''; const t0 = performance.now(); const RSI = window.setInterval.bind(window); RSI(() => { const b = document.querySelector('.acad .bubble, .bubble-box .bubble'); const t = b ? b.textContent.trim() : ''; if (t !== lb) { lb = t; window.__bub.push([Math.round(performance.now() - t0), t, location.hash]); } }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__bub.splice(0) })); return 1; };\n  return 1; })()",
         1500,
-        "__w(() => { const S = __room, p = S.pet; return !p.busy && !S.balling && !S.roll && !S.knocking; }, 20000)",
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, vw: innerWidth, vh: innerHeight })); return 1; })()",
+        "(() => { const el = document.querySelector('.acad'); const i = el && el.__vueParentComponent; if (!i) { console.warn('T:acad-setup ' + JSON.stringify({ ok: false, need: !!document.querySelector('.need'), html: document.body.innerText.slice(0, 200) })); return 0; } window.__ai = i; window.__as = (k, v) => { i.setupState[k] = v; return 1; }; window.__ag = (k) => i.setupState[k];\n  i.setupState.games = { rover: {}, trainbot: { best: 0, examples: 0 }, stars: {\"ai\":[\"data\",\"feature\"]}, thoughts: {}, learned: {\"ai\":[\"train\"]}, cleared: {}, library: {} }; \n  console.warn('T:acad-setup ' + JSON.stringify({ ok: true, need: !!document.querySelector('.need'), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, play: localStorage.getItem('sb.play'), state: __academy.state() })); return 1; })()",
+        1000,
+        "__am('resume-l', [\".planet-btn\",\".planet-btn .pl\",\".planet-btn .arc-star\",\".planet-btn .arc-star.on\",\".planet-btn .tag\",\".plaque\",\".home-btn\",\".corner-r .round\",\".envelope\",\".envelope .seal\",\".badge\",\".sill\",\".go-on\",\".go-on .pl, .go-on svg, .go-on canvas\",\".buddy\",\".buddy img\",\".acad .bubble\",\".sky circle\",\".loading\"])",
+        "__anims('resume-l')",
+        "__bflush('接着探险')"
+      ]
+    },
+    {
+      "name": "b-map-l",
+      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；星图横屏（人工智能与编程：数据 / 特征已点亮、训练学过、指令能去、别的暗）：星 / 点击区 / 名字牌 / 三种连线 / 顶上三钮和锁 / 进度星 / 回星空 / 助手站在能去的星旁边；点暗星「测试与偏差」（前置星跳、连线亮、助手说、不弹卡片）；点综合任务（没解锁的话）；点已点亮 / 没学过的看按钮字；最后点「训练」升起卡片（截图）",
+      "path": "#/lab/hall?course=ai",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "wait": 4000,
+      "storage": {
+        "sb.play": "1",
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
+        }
+      },
+      "time": "2026-07-10T10:00",
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => document.querySelector('.acad') && window.__academy, 30000)",
+        "(() => { if (window.__AH) return 0; window.__AH = 1; const q = (v) => Math.round(v * 10) / 10;\n  window.__LT = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported'); }\n  window.__RF = []; let last = 0; const RAF = window.requestAnimationFrame.bind(window); const loop = (t) => { if (last) window.__RF.push(t - last); last = t; if (window.__rfOn) RAF(loop); }; window.__rfOn = 1; RAF(loop);\n  window.__apf = (label) => { const a = window.__RF.splice(0).sort((x, y) => x - y); console.warn('T:apf ' + JSON.stringify({ label, n: a.length, p50: a.length ? q(a[a.length >> 1]) : null, p95: a.length ? q(a[Math.floor(a.length * 0.95)]) : null, max: a.length ? q(a[a.length - 1]) : null, over50: a.filter((x) => x > 50).length, lt: window.__LT.splice(0) })); return 1; };\n  const cls = (e) => { if (!e) return ''; const c = typeof e.className === 'string' ? e.className : e.className && e.className.baseVal; const p = e.parentElement; const pc = p ? (typeof p.className === 'string' ? p.className : p.className && p.className.baseVal) : ''; return e.tagName.toLowerCase() + '.' + String(c || '').trim().replace(/\\s+/g, '.') + ' < ' + String(pc || '').trim().split(/\\s+/)[0]; };\n  window.__cls = cls;\n  window.__anims = (tag) => { const out = document.getAnimations().map((a) => { const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => ({ o: k.offset, t: k.transform, s: k.scale, op: k.opacity, f: k.filter, so: k.strokeOpacity, sw: k.strokeWidth, sd: k.strokeDashoffset, bs: k.boxShadow })); } catch (e) {} return { n: a.animationName || a.transitionProperty || '', tg: cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, dir: tm.direction, ease: tm.easing, ps: a.playState, ct: a.currentTime == null ? null : Math.round(a.currentTime), kf }; }); console.warn('T:anims ' + JSON.stringify({ tag, n: out.length, list: out })); return out.length; };\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { x: q(r.left), y: q(r.top), w: q(r.width), h: q(r.height), fs: cs.fontSize, fw: cs.fontWeight, bt: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor, bg: cs.backgroundColor, bgi: cs.backgroundImage.slice(0, 120), op: cs.opacity, fl: cs.filter, br: cs.borderRadius, sh: cs.boxShadow.slice(0, 120), col: cs.color, ol: cs.outline, tx: (e.textContent || '').trim().slice(0, 40), cl: cls(e), dis: cs.display, vis: cs.visibility }; };\n  window.__R = R;\n  window.__am = (tag, sels) => { const o = { tag, vw: innerWidth, vh: innerHeight, state: window.__academy ? __academy.state() : null }; for (const s of sels) o[s] = [...document.querySelectorAll(s)].map(R); console.warn('T:am ' + JSON.stringify(o)); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  window.__bub = []; let lb = ''; const t0 = performance.now(); const RSI = window.setInterval.bind(window); RSI(() => { const b = document.querySelector('.acad .bubble, .bubble-box .bubble'); const t = b ? b.textContent.trim() : ''; if (t !== lb) { lb = t; window.__bub.push([Math.round(performance.now() - t0), t, location.hash]); } }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__bub.splice(0) })); return 1; };\n  return 1; })()",
+        1500,
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, vw: innerWidth, vh: innerHeight })); return 1; })()",
+        "(() => { const el = document.querySelector('.acad'); const i = el && el.__vueParentComponent; if (!i) { console.warn('T:acad-setup ' + JSON.stringify({ ok: false, need: !!document.querySelector('.need'), html: document.body.innerText.slice(0, 200) })); return 0; } window.__ai = i; window.__as = (k, v) => { i.setupState[k] = v; return 1; }; window.__ag = (k) => i.setupState[k];\n  i.setupState.games = { rover: {}, trainbot: { best: 0, examples: 0 }, stars: {\"ai\":[\"data\",\"feature\"]}, thoughts: {}, learned: {\"ai\":[\"train\"]}, cleared: {}, library: {} }; i.setupState.reviewDue = 2;\n  console.warn('T:acad-setup ' + JSON.stringify({ ok: true, need: !!document.querySelector('.need'), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, play: localStorage.getItem('sb.play'), state: __academy.state() })); return 1; })()",
+        800,
+        "__am('map-l', [\".back-btn\",\".row-stars i\",\".row-stars i.on\",\".tools .round\",\".tools .round small\",\".tools .lock\",\".star\",\".star .ball\",\".star .name\",\".star .gold\",\".edge\",\".buddy\",\".buddy img\",\".map\",\".card\",\".card h2\",\".card .desc\",\".card .ear\",\".card .step i\",\".card .step small\",\".card .brass-btn\",\".card-lib\",\".card-x\",\".acad .bubble\"])",
+        "(() => { const o = [...document.querySelectorAll('.edge')].map((e) => { const cs = getComputedStyle(e); return { cl: e.getAttribute('class'), st: cs.stroke, sw: cs.strokeWidth, so: cs.strokeOpacity, op: cs.opacity, da: cs.strokeDasharray }; }); console.warn('T:edges ' + JSON.stringify(o)); return 1; })()",
+        "__anims('map-l')",
+        "__apf('星图')",
+        "(() => { const i = __academy.state().nodes.findIndex((n) => n.id === 'bias'); window.__bi = i; return i; })()",
+        {
+          "tap": "window.__tapEl('.star', window.__bi)"
+        },
+        60,
+        "__anims('dark-tap')",
+        "(() => { console.warn('T:st ' + JSON.stringify({ tag: 'dark-tap', state: __academy.state(), hash: location.hash, loading: !!document.querySelector('.loading'), panelText: (document.querySelector('.ap-full, .ap-mask, .n-modal, [class*=explore], [class*=Explore]') || { innerText: '' }).innerText.slice(0, 160) })); return 1; })()",
+        "__am('dark-tap', ['.star.bump', '.edge.flash', '.card', '.acad .bubble'])",
+        900,
+        {
+          "tap": "window.__tapEl('.tools .round', 2)"
+        },
+        300,
+        "(() => { console.warn('T:st ' + JSON.stringify({ tag: 'project-tap', state: __academy.state(), hash: location.hash, loading: !!document.querySelector('.loading'), panelText: (document.querySelector('.ap-full, .ap-mask, .n-modal, [class*=explore], [class*=Explore]') || { innerText: '' }).innerText.slice(0, 160) })); return 1; })()",
+        "(() => { __academy.pick('data'); return 1; })()",
+        400,
+        "__am('pick-data', ['.card h2', '.card .brass-btn', '.card .step'])",
+        "(() => { __as('sel', null); return 1; })()",
+        500,
+        "(() => { __academy.pick('command'); return 1; })()",
+        400,
+        "__am('pick-command', ['.card h2', '.card .brass-btn', '.card .step'])",
+        "(() => { __as('sel', null); return 1; })()",
+        500,
+        "(() => { const i = __academy.state().nodes.findIndex((n) => n.id === 'train'); window.__ti = i; return i; })()",
+        {
+          "tap": "window.__tapEl('.star', window.__ti)"
+        },
+        30,
+        "__anims('card-rise')",
+        700,
+        "__am('card-l', [\".back-btn\",\".row-stars i\",\".row-stars i.on\",\".tools .round\",\".tools .round small\",\".tools .lock\",\".star\",\".star .ball\",\".star .name\",\".star .gold\",\".edge\",\".buddy\",\".buddy img\",\".map\",\".card\",\".card h2\",\".card .desc\",\".card .ear\",\".card .step i\",\".card .step small\",\".card .brass-btn\",\".card-lib\",\".card-x\",\".acad .bubble\"])",
+        "(() => { const o = [...document.querySelectorAll('.edge')].map((e) => { const cs = getComputedStyle(e); return { cl: e.getAttribute('class'), st: cs.stroke, sw: cs.strokeWidth, so: cs.strokeOpacity, op: cs.opacity, da: cs.strokeDasharray }; }); console.warn('T:edges ' + JSON.stringify(o)); return 1; })()",
+        "__anims('card-l')",
+        "(() => { console.warn('T:st ' + JSON.stringify({ tag: 'card-l', state: __academy.state(), hash: location.hash, loading: !!document.querySelector('.loading'), panelText: (document.querySelector('.ap-full, .ap-mask, .n-modal, [class*=explore], [class*=Explore]') || { innerText: '' }).innerText.slice(0, 160) })); return 1; })()",
+        "__bflush('星图')",
+        "__apf('卡片')"
+      ]
+    },
+    {
+      "name": "b-map-p",
+      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；竖屏：首页点「人工智能与编程」两下（第一下读、第二下进去）→ 星图竖屏 → 点「训练」升起卡片、星图上移（截图）",
+      "path": "#/lab/hall",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "wait": 4000,
+      "storage": {
+        "sb.play": "1",
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
+        }
+      },
+      "time": "2026-07-10T10:00",
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => document.querySelector('.acad') && window.__academy, 30000)",
+        "(() => { if (window.__AH) return 0; window.__AH = 1; const q = (v) => Math.round(v * 10) / 10;\n  window.__LT = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported'); }\n  window.__RF = []; let last = 0; const RAF = window.requestAnimationFrame.bind(window); const loop = (t) => { if (last) window.__RF.push(t - last); last = t; if (window.__rfOn) RAF(loop); }; window.__rfOn = 1; RAF(loop);\n  window.__apf = (label) => { const a = window.__RF.splice(0).sort((x, y) => x - y); console.warn('T:apf ' + JSON.stringify({ label, n: a.length, p50: a.length ? q(a[a.length >> 1]) : null, p95: a.length ? q(a[Math.floor(a.length * 0.95)]) : null, max: a.length ? q(a[a.length - 1]) : null, over50: a.filter((x) => x > 50).length, lt: window.__LT.splice(0) })); return 1; };\n  const cls = (e) => { if (!e) return ''; const c = typeof e.className === 'string' ? e.className : e.className && e.className.baseVal; const p = e.parentElement; const pc = p ? (typeof p.className === 'string' ? p.className : p.className && p.className.baseVal) : ''; return e.tagName.toLowerCase() + '.' + String(c || '').trim().replace(/\\s+/g, '.') + ' < ' + String(pc || '').trim().split(/\\s+/)[0]; };\n  window.__cls = cls;\n  window.__anims = (tag) => { const out = document.getAnimations().map((a) => { const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => ({ o: k.offset, t: k.transform, s: k.scale, op: k.opacity, f: k.filter, so: k.strokeOpacity, sw: k.strokeWidth, sd: k.strokeDashoffset, bs: k.boxShadow })); } catch (e) {} return { n: a.animationName || a.transitionProperty || '', tg: cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, dir: tm.direction, ease: tm.easing, ps: a.playState, ct: a.currentTime == null ? null : Math.round(a.currentTime), kf }; }); console.warn('T:anims ' + JSON.stringify({ tag, n: out.length, list: out })); return out.length; };\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { x: q(r.left), y: q(r.top), w: q(r.width), h: q(r.height), fs: cs.fontSize, fw: cs.fontWeight, bt: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor, bg: cs.backgroundColor, bgi: cs.backgroundImage.slice(0, 120), op: cs.opacity, fl: cs.filter, br: cs.borderRadius, sh: cs.boxShadow.slice(0, 120), col: cs.color, ol: cs.outline, tx: (e.textContent || '').trim().slice(0, 40), cl: cls(e), dis: cs.display, vis: cs.visibility }; };\n  window.__R = R;\n  window.__am = (tag, sels) => { const o = { tag, vw: innerWidth, vh: innerHeight, state: window.__academy ? __academy.state() : null }; for (const s of sels) o[s] = [...document.querySelectorAll(s)].map(R); console.warn('T:am ' + JSON.stringify(o)); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  window.__bub = []; let lb = ''; const t0 = performance.now(); const RSI = window.setInterval.bind(window); RSI(() => { const b = document.querySelector('.acad .bubble, .bubble-box .bubble'); const t = b ? b.textContent.trim() : ''; if (t !== lb) { lb = t; window.__bub.push([Math.round(performance.now() - t0), t, location.hash]); } }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__bub.splice(0) })); return 1; };\n  return 1; })()",
+        1500,
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, vw: innerWidth, vh: innerHeight })); return 1; })()",
+        "(() => { const el = document.querySelector('.acad'); const i = el && el.__vueParentComponent; if (!i) { console.warn('T:acad-setup ' + JSON.stringify({ ok: false, need: !!document.querySelector('.need'), html: document.body.innerText.slice(0, 200) })); return 0; } window.__ai = i; window.__as = (k, v) => { i.setupState[k] = v; return 1; }; window.__ag = (k) => i.setupState[k];\n  i.setupState.games = { rover: {}, trainbot: { best: 0, examples: 0 }, stars: {\"ai\":[\"data\",\"feature\"]}, thoughts: {}, learned: {\"ai\":[\"train\"]}, cleared: {}, library: {} }; \n  console.warn('T:acad-setup ' + JSON.stringify({ ok: true, need: !!document.querySelector('.need'), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, play: localStorage.getItem('sb.play'), state: __academy.state() })); return 1; })()",
+        800,
+        {
+          "tap": "window.__tapEl('.planet-btn', 0)"
+        },
+        500,
+        "(() => { console.warn('T:st ' + JSON.stringify({ tag: 'p-tap1', state: __academy.state(), hash: location.hash, loading: !!document.querySelector('.loading'), panelText: (document.querySelector('.ap-full, .ap-mask, .n-modal, [class*=explore], [class*=Explore]') || { innerText: '' }).innerText.slice(0, 160) })); return 1; })()",
+        {
+          "tap": "window.__tapEl('.planet-btn', 0)"
+        },
+        1200,
+        "(() => { console.warn('T:st ' + JSON.stringify({ tag: 'p-tap2', state: __academy.state(), hash: location.hash, loading: !!document.querySelector('.loading'), panelText: (document.querySelector('.ap-full, .ap-mask, .n-modal, [class*=explore], [class*=Explore]') || { innerText: '' }).innerText.slice(0, 160) })); return 1; })()",
+        400,
+        "__am('map-p', [\".back-btn\",\".row-stars i\",\".row-stars i.on\",\".tools .round\",\".tools .round small\",\".tools .lock\",\".star\",\".star .ball\",\".star .name\",\".star .gold\",\".edge\",\".buddy\",\".buddy img\",\".map\",\".card\",\".card h2\",\".card .desc\",\".card .ear\",\".card .step i\",\".card .step small\",\".card .brass-btn\",\".card-lib\",\".card-x\",\".acad .bubble\"])",
+        "(() => { const o = [...document.querySelectorAll('.edge')].map((e) => { const cs = getComputedStyle(e); return { cl: e.getAttribute('class'), st: cs.stroke, sw: cs.strokeWidth, so: cs.strokeOpacity, op: cs.opacity, da: cs.strokeDasharray }; }); console.warn('T:edges ' + JSON.stringify(o)); return 1; })()",
+        "__anims('map-p')",
+        "(() => { const i = __academy.state().nodes.findIndex((n) => n.id === 'train'); window.__ti = i; return i; })()",
+        {
+          "tap": "window.__tapEl('.star', window.__ti)"
+        },
+        900,
+        "__am('card-p', [\".back-btn\",\".row-stars i\",\".row-stars i.on\",\".tools .round\",\".tools .round small\",\".tools .lock\",\".star\",\".star .ball\",\".star .name\",\".star .gold\",\".edge\",\".buddy\",\".buddy img\",\".map\",\".card\",\".card h2\",\".card .desc\",\".card .ear\",\".card .step i\",\".card .step small\",\".card .brass-btn\",\".card-lib\",\".card-x\",\".acad .bubble\"])",
+        "(() => { const o = [...document.querySelectorAll('.edge')].map((e) => { const cs = getComputedStyle(e); return { cl: e.getAttribute('class'), st: cs.stroke, sw: cs.strokeWidth, so: cs.strokeOpacity, op: cs.opacity, da: cs.strokeDasharray }; }); console.warn('T:edges ' + JSON.stringify(o)); return 1; })()",
+        "__anims('card-p')",
+        "(() => { console.warn('T:st ' + JSON.stringify({ tag: 'card-p', state: __academy.state(), hash: location.hash, loading: !!document.querySelector('.loading'), panelText: (document.querySelector('.ap-full, .ap-mask, .n-modal, [class*=explore], [class*=Explore]') || { innerText: '' }).innerText.slice(0, 160) })); return 1; })()",
+        "__bflush('竖屏')",
+        "__apf('竖屏')"
+      ]
+    },
+    {
+      "name": "b-show-l",
+      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；点亮回来逐帧：fakeLit(数据) → 新能去的「特征」「指令」一颗一颗；虚拟时钟每 50 ms 一张共 4 s（量 0.4 / 0.42 / 0.5 / 0.6 s 节奏、合计 ≤ 4 s）",
+      "path": "#/lab/hall?course=ai",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "wait": 4000,
+      "storage": {
+        "sb.play": "1",
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
+        }
+      },
+      "time": "2026-07-10T10:00",
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => document.querySelector('.acad') && window.__academy, 30000)",
+        "(() => { if (window.__AH) return 0; window.__AH = 1; const q = (v) => Math.round(v * 10) / 10;\n  window.__LT = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported'); }\n  window.__RF = []; let last = 0; const RAF = window.requestAnimationFrame.bind(window); const loop = (t) => { if (last) window.__RF.push(t - last); last = t; if (window.__rfOn) RAF(loop); }; window.__rfOn = 1; RAF(loop);\n  window.__apf = (label) => { const a = window.__RF.splice(0).sort((x, y) => x - y); console.warn('T:apf ' + JSON.stringify({ label, n: a.length, p50: a.length ? q(a[a.length >> 1]) : null, p95: a.length ? q(a[Math.floor(a.length * 0.95)]) : null, max: a.length ? q(a[a.length - 1]) : null, over50: a.filter((x) => x > 50).length, lt: window.__LT.splice(0) })); return 1; };\n  const cls = (e) => { if (!e) return ''; const c = typeof e.className === 'string' ? e.className : e.className && e.className.baseVal; const p = e.parentElement; const pc = p ? (typeof p.className === 'string' ? p.className : p.className && p.className.baseVal) : ''; return e.tagName.toLowerCase() + '.' + String(c || '').trim().replace(/\\s+/g, '.') + ' < ' + String(pc || '').trim().split(/\\s+/)[0]; };\n  window.__cls = cls;\n  window.__anims = (tag) => { const out = document.getAnimations().map((a) => { const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => ({ o: k.offset, t: k.transform, s: k.scale, op: k.opacity, f: k.filter, so: k.strokeOpacity, sw: k.strokeWidth, sd: k.strokeDashoffset, bs: k.boxShadow })); } catch (e) {} return { n: a.animationName || a.transitionProperty || '', tg: cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, dir: tm.direction, ease: tm.easing, ps: a.playState, ct: a.currentTime == null ? null : Math.round(a.currentTime), kf }; }); console.warn('T:anims ' + JSON.stringify({ tag, n: out.length, list: out })); return out.length; };\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { x: q(r.left), y: q(r.top), w: q(r.width), h: q(r.height), fs: cs.fontSize, fw: cs.fontWeight, bt: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor, bg: cs.backgroundColor, bgi: cs.backgroundImage.slice(0, 120), op: cs.opacity, fl: cs.filter, br: cs.borderRadius, sh: cs.boxShadow.slice(0, 120), col: cs.color, ol: cs.outline, tx: (e.textContent || '').trim().slice(0, 40), cl: cls(e), dis: cs.display, vis: cs.visibility }; };\n  window.__R = R;\n  window.__am = (tag, sels) => { const o = { tag, vw: innerWidth, vh: innerHeight, state: window.__academy ? __academy.state() : null }; for (const s of sels) o[s] = [...document.querySelectorAll(s)].map(R); console.warn('T:am ' + JSON.stringify(o)); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  window.__bub = []; let lb = ''; const t0 = performance.now(); const RSI = window.setInterval.bind(window); RSI(() => { const b = document.querySelector('.acad .bubble, .bubble-box .bubble'); const t = b ? b.textContent.trim() : ''; if (t !== lb) { lb = t; window.__bub.push([Math.round(performance.now() - t0), t, location.hash]); } }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__bub.splice(0) })); return 1; };\n  return 1; })()",
+        1500,
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, vw: innerWidth, vh: innerHeight })); return 1; })()",
+        "(() => { const el = document.querySelector('.acad'); const i = el && el.__vueParentComponent; if (!i) { console.warn('T:acad-setup ' + JSON.stringify({ ok: false, need: !!document.querySelector('.need'), html: document.body.innerText.slice(0, 200) })); return 0; } window.__ai = i; window.__as = (k, v) => { i.setupState[k] = v; return 1; }; window.__ag = (k) => i.setupState[k];\n  i.setupState.games = { rover: {}, trainbot: { best: 0, examples: 0 }, stars: {}, thoughts: {}, learned: {}, cleared: {}, library: {} }; \n  console.warn('T:acad-setup ' + JSON.stringify({ ok: true, need: !!document.querySelector('.need'), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, play: localStorage.getItem('sb.play'), state: __academy.state() })); return 1; })()",
+        800,
+        "__am('show-pre', ['.star', '.edge'])",
+        "(() => { if (window.__V) return 0; const RST = window.setTimeout.bind(window); const P0 = performance.now.bind(performance); const base = P0(); const V = (window.__V = { now: 0, seq: 0, timers: [], raf: [], anims: new Map(), alog: [], slog: [], sig: '' });\n  window.setTimeout = (fn, ms, ...a) => { const id = 1e7 + ++V.seq; V.timers.push({ id, at: V.now + Math.max(0, +ms || 0), fn: typeof fn === 'function' ? () => fn(...a) : () => {} }); return id; };\n  window.setInterval = (fn, ms, ...a) => { const id = 1e7 + ++V.seq; const iv = Math.max(10, +ms || 0); V.timers.push({ id, at: V.now + iv, iv, fn: () => fn(...a) }); return id; };\n  window.clearTimeout = window.clearInterval = (id) => { V.timers = V.timers.filter((t) => t.id !== id); };\n  window.requestAnimationFrame = (fn) => { const id = 1e7 + ++V.seq; V.raf.push({ id, fn }); return id; };\n  window.cancelAnimationFrame = (id) => { V.raf = V.raf.filter((r) => r.id !== id); };\n  performance.now = () => base + V.now;\n  const tick = (ms) => { const end = V.now + ms; for (let g = 0; g < 500; g++) { V.timers.sort((a, b) => a.at - b.at || a.id - b.id); const t = V.timers[0]; if (!t || t.at > end) break; V.now = t.at; if (t.iv) t.at += t.iv; else V.timers.shift(); try { t.fn(); } catch (e) {} } V.now = end; const rs = V.raf.splice(0); for (const r of rs) { try { r.fn(base + V.now); } catch (e) {} } };\n  const sync = () => { for (const a of document.getAnimations()) { if (!V.anims.has(a)) { const ct = a.currentTime || 0; V.anims.set(a, V.now - ct); const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => [k.offset, k.transform || k.scale || '', k.opacity ?? '', k.strokeOpacity ?? '', k.filter || '', k.strokeDashoffset ?? '']); } catch (e) {} V.alog.push({ at: Math.round(V.now - ct), n: a.animationName || a.transitionProperty || '', tg: window.__cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, ease: tm.easing, kf }); } a.pause(); a.currentTime = Math.max(0, V.now - V.anims.get(a)); } };\n  const sigNow = () => { const s = window.__ag ? { popped: __ag('popped'), appearing: [...(__ag('appearing') || [])], draw: [...(__ag('drawEdges') || [])], hideN: [...(__ag('hideNodes') || [])], hideE: [...(__ag('hideEdges') || [])], bubble: __ag('bubble') } : {}; return JSON.stringify(s); };\n  const flush = () => new Promise((r) => RST(r, 0));\n  window.__roomStep = async (n, dt) => { const k = Math.max(1, n | 0); for (let i = 0; i < k; i++) { tick(n ? dt * 1000 : 0); await flush(); await flush(); sync(); const s = sigNow(); if (s !== V.sig) { V.sig = s; V.slog.push([Math.round(V.now), JSON.parse(s)]); } } return 1; };\n  window.__roomPause = () => 1; window.__roomResume = () => 1;\n  window.__vflush = (label) => { console.warn('T:vlog ' + JSON.stringify({ label, now: Math.round(V.now), anims: V.alog.splice(0), states: V.slog.splice(0) })); return 1; };\n  sync(); console.warn('T:vclock ' + JSON.stringify({ base: Math.round(base), anims: V.alog.length })); return 1; })()",
+        "(() => { const ok = __academy.fakeLit('data'); console.warn('T:fakeLit ' + ok); return 1; })()",
+        "__roomStep(1, 0)",
+        {
+          "frames": {
+            "name": "lit-show",
+            "n": 80,
+            "every": 3,
+            "dt": 0.016666666666666666,
+            "scale": 1,
+            "log": "(() => ({ v: Math.round(window.__V.now), popped: __ag('popped'), appearing: __ag('appearing'), hideN: __ag('hideNodes'), bubble: __ag('bubble'), show: __academy.state().show }))()"
+          }
+        },
+        "__vflush('演完')",
+        "(() => { console.warn('T:st ' + JSON.stringify({ tag: 'show-end', state: __academy.state(), hash: location.hash, loading: !!document.querySelector('.loading'), panelText: (document.querySelector('.ap-full, .ap-mask, .n-modal, [class*=explore], [class*=Explore]') || { innerText: '' }).innerText.slice(0, 160) })); return 1; })()"
+      ]
+    },
+    {
+      "name": "b-show-skip",
+      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；点亮回来演到 1.0 s 时点星图空白处一下：应直接跳到结束的样子（截图是点完再过 2 帧）",
+      "path": "#/lab/hall?course=ai",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "wait": 4000,
+      "storage": {
+        "sb.play": "1",
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
+        }
+      },
+      "time": "2026-07-10T10:00",
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => document.querySelector('.acad') && window.__academy, 30000)",
+        "(() => { if (window.__AH) return 0; window.__AH = 1; const q = (v) => Math.round(v * 10) / 10;\n  window.__LT = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported'); }\n  window.__RF = []; let last = 0; const RAF = window.requestAnimationFrame.bind(window); const loop = (t) => { if (last) window.__RF.push(t - last); last = t; if (window.__rfOn) RAF(loop); }; window.__rfOn = 1; RAF(loop);\n  window.__apf = (label) => { const a = window.__RF.splice(0).sort((x, y) => x - y); console.warn('T:apf ' + JSON.stringify({ label, n: a.length, p50: a.length ? q(a[a.length >> 1]) : null, p95: a.length ? q(a[Math.floor(a.length * 0.95)]) : null, max: a.length ? q(a[a.length - 1]) : null, over50: a.filter((x) => x > 50).length, lt: window.__LT.splice(0) })); return 1; };\n  const cls = (e) => { if (!e) return ''; const c = typeof e.className === 'string' ? e.className : e.className && e.className.baseVal; const p = e.parentElement; const pc = p ? (typeof p.className === 'string' ? p.className : p.className && p.className.baseVal) : ''; return e.tagName.toLowerCase() + '.' + String(c || '').trim().replace(/\\s+/g, '.') + ' < ' + String(pc || '').trim().split(/\\s+/)[0]; };\n  window.__cls = cls;\n  window.__anims = (tag) => { const out = document.getAnimations().map((a) => { const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => ({ o: k.offset, t: k.transform, s: k.scale, op: k.opacity, f: k.filter, so: k.strokeOpacity, sw: k.strokeWidth, sd: k.strokeDashoffset, bs: k.boxShadow })); } catch (e) {} return { n: a.animationName || a.transitionProperty || '', tg: cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, dir: tm.direction, ease: tm.easing, ps: a.playState, ct: a.currentTime == null ? null : Math.round(a.currentTime), kf }; }); console.warn('T:anims ' + JSON.stringify({ tag, n: out.length, list: out })); return out.length; };\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { x: q(r.left), y: q(r.top), w: q(r.width), h: q(r.height), fs: cs.fontSize, fw: cs.fontWeight, bt: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor, bg: cs.backgroundColor, bgi: cs.backgroundImage.slice(0, 120), op: cs.opacity, fl: cs.filter, br: cs.borderRadius, sh: cs.boxShadow.slice(0, 120), col: cs.color, ol: cs.outline, tx: (e.textContent || '').trim().slice(0, 40), cl: cls(e), dis: cs.display, vis: cs.visibility }; };\n  window.__R = R;\n  window.__am = (tag, sels) => { const o = { tag, vw: innerWidth, vh: innerHeight, state: window.__academy ? __academy.state() : null }; for (const s of sels) o[s] = [...document.querySelectorAll(s)].map(R); console.warn('T:am ' + JSON.stringify(o)); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  window.__bub = []; let lb = ''; const t0 = performance.now(); const RSI = window.setInterval.bind(window); RSI(() => { const b = document.querySelector('.acad .bubble, .bubble-box .bubble'); const t = b ? b.textContent.trim() : ''; if (t !== lb) { lb = t; window.__bub.push([Math.round(performance.now() - t0), t, location.hash]); } }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__bub.splice(0) })); return 1; };\n  return 1; })()",
+        1500,
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, vw: innerWidth, vh: innerHeight })); return 1; })()",
+        "(() => { const el = document.querySelector('.acad'); const i = el && el.__vueParentComponent; if (!i) { console.warn('T:acad-setup ' + JSON.stringify({ ok: false, need: !!document.querySelector('.need'), html: document.body.innerText.slice(0, 200) })); return 0; } window.__ai = i; window.__as = (k, v) => { i.setupState[k] = v; return 1; }; window.__ag = (k) => i.setupState[k];\n  i.setupState.games = { rover: {}, trainbot: { best: 0, examples: 0 }, stars: {}, thoughts: {}, learned: {}, cleared: {}, library: {} }; \n  console.warn('T:acad-setup ' + JSON.stringify({ ok: true, need: !!document.querySelector('.need'), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, play: localStorage.getItem('sb.play'), state: __academy.state() })); return 1; })()",
+        800,
+        "__am('show-pre', ['.star', '.edge'])",
+        "(() => { if (window.__V) return 0; const RST = window.setTimeout.bind(window); const P0 = performance.now.bind(performance); const base = P0(); const V = (window.__V = { now: 0, seq: 0, timers: [], raf: [], anims: new Map(), alog: [], slog: [], sig: '' });\n  window.setTimeout = (fn, ms, ...a) => { const id = 1e7 + ++V.seq; V.timers.push({ id, at: V.now + Math.max(0, +ms || 0), fn: typeof fn === 'function' ? () => fn(...a) : () => {} }); return id; };\n  window.setInterval = (fn, ms, ...a) => { const id = 1e7 + ++V.seq; const iv = Math.max(10, +ms || 0); V.timers.push({ id, at: V.now + iv, iv, fn: () => fn(...a) }); return id; };\n  window.clearTimeout = window.clearInterval = (id) => { V.timers = V.timers.filter((t) => t.id !== id); };\n  window.requestAnimationFrame = (fn) => { const id = 1e7 + ++V.seq; V.raf.push({ id, fn }); return id; };\n  window.cancelAnimationFrame = (id) => { V.raf = V.raf.filter((r) => r.id !== id); };\n  performance.now = () => base + V.now;\n  const tick = (ms) => { const end = V.now + ms; for (let g = 0; g < 500; g++) { V.timers.sort((a, b) => a.at - b.at || a.id - b.id); const t = V.timers[0]; if (!t || t.at > end) break; V.now = t.at; if (t.iv) t.at += t.iv; else V.timers.shift(); try { t.fn(); } catch (e) {} } V.now = end; const rs = V.raf.splice(0); for (const r of rs) { try { r.fn(base + V.now); } catch (e) {} } };\n  const sync = () => { for (const a of document.getAnimations()) { if (!V.anims.has(a)) { const ct = a.currentTime || 0; V.anims.set(a, V.now - ct); const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => [k.offset, k.transform || k.scale || '', k.opacity ?? '', k.strokeOpacity ?? '', k.filter || '', k.strokeDashoffset ?? '']); } catch (e) {} V.alog.push({ at: Math.round(V.now - ct), n: a.animationName || a.transitionProperty || '', tg: window.__cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, ease: tm.easing, kf }); } a.pause(); a.currentTime = Math.max(0, V.now - V.anims.get(a)); } };\n  const sigNow = () => { const s = window.__ag ? { popped: __ag('popped'), appearing: [...(__ag('appearing') || [])], draw: [...(__ag('drawEdges') || [])], hideN: [...(__ag('hideNodes') || [])], hideE: [...(__ag('hideEdges') || [])], bubble: __ag('bubble') } : {}; return JSON.stringify(s); };\n  const flush = () => new Promise((r) => RST(r, 0));\n  window.__roomStep = async (n, dt) => { const k = Math.max(1, n | 0); for (let i = 0; i < k; i++) { tick(n ? dt * 1000 : 0); await flush(); await flush(); sync(); const s = sigNow(); if (s !== V.sig) { V.sig = s; V.slog.push([Math.round(V.now), JSON.parse(s)]); } } return 1; };\n  window.__roomPause = () => 1; window.__roomResume = () => 1;\n  window.__vflush = (label) => { console.warn('T:vlog ' + JSON.stringify({ label, now: Math.round(V.now), anims: V.alog.splice(0), states: V.slog.splice(0) })); return 1; };\n  sync(); console.warn('T:vclock ' + JSON.stringify({ base: Math.round(base), anims: V.alog.length })); return 1; })()",
+        "(() => { __academy.fakeLit('data'); return 1; })()",
+        "__roomStep(60, 0.016666666666666666)",
+        "__vflush('点之前')",
+        "(() => { console.warn('T:st ' + JSON.stringify({ tag: 'before-skip', state: __academy.state(), hash: location.hash, loading: !!document.querySelector('.loading'), panelText: (document.querySelector('.ap-full, .ap-mask, .n-modal, [class*=explore], [class*=Explore]') || { innerText: '' }).innerText.slice(0, 160) })); return 1; })()",
+        {
+          "tap": "(() => [Math.round(innerWidth * 0.5), Math.round(innerHeight * 0.62)])()"
+        },
+        "__roomStep(2, 0.016666666666666666)",
+        "__vflush('点之后')",
+        "(() => { console.warn('T:st ' + JSON.stringify({ tag: 'after-skip', state: __academy.state(), hash: location.hash, loading: !!document.querySelector('.loading'), panelText: (document.querySelector('.ap-full, .ap-mask, .n-modal, [class*=explore], [class*=Explore]') || { innerText: '' }).innerText.slice(0, 160) })); return 1; })()",
+        "__am('after-skip', ['.star', '.acad .bubble'])"
+      ]
+    },
+    {
+      "name": "b-show-reduced",
+      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；减少动态：星图上能去的星是静止金圈（不呼吸）、点亮回来不缩放、每颗淡入 200 ms 隔 0.3 s；每 50 ms 一张共 2.6 s",
+      "path": "#/lab/hall?course=ai",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "wait": 4000,
+      "storage": {
+        "sb.play": "1",
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
+        }
+      },
+      "time": "2026-07-10T10:00",
+      "media": [
+        {
+          "name": "prefers-reduced-motion",
+          "value": "reduce"
+        }
+      ],
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => document.querySelector('.acad') && window.__academy, 30000)",
+        "(() => { if (window.__AH) return 0; window.__AH = 1; const q = (v) => Math.round(v * 10) / 10;\n  window.__LT = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported'); }\n  window.__RF = []; let last = 0; const RAF = window.requestAnimationFrame.bind(window); const loop = (t) => { if (last) window.__RF.push(t - last); last = t; if (window.__rfOn) RAF(loop); }; window.__rfOn = 1; RAF(loop);\n  window.__apf = (label) => { const a = window.__RF.splice(0).sort((x, y) => x - y); console.warn('T:apf ' + JSON.stringify({ label, n: a.length, p50: a.length ? q(a[a.length >> 1]) : null, p95: a.length ? q(a[Math.floor(a.length * 0.95)]) : null, max: a.length ? q(a[a.length - 1]) : null, over50: a.filter((x) => x > 50).length, lt: window.__LT.splice(0) })); return 1; };\n  const cls = (e) => { if (!e) return ''; const c = typeof e.className === 'string' ? e.className : e.className && e.className.baseVal; const p = e.parentElement; const pc = p ? (typeof p.className === 'string' ? p.className : p.className && p.className.baseVal) : ''; return e.tagName.toLowerCase() + '.' + String(c || '').trim().replace(/\\s+/g, '.') + ' < ' + String(pc || '').trim().split(/\\s+/)[0]; };\n  window.__cls = cls;\n  window.__anims = (tag) => { const out = document.getAnimations().map((a) => { const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => ({ o: k.offset, t: k.transform, s: k.scale, op: k.opacity, f: k.filter, so: k.strokeOpacity, sw: k.strokeWidth, sd: k.strokeDashoffset, bs: k.boxShadow })); } catch (e) {} return { n: a.animationName || a.transitionProperty || '', tg: cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, dir: tm.direction, ease: tm.easing, ps: a.playState, ct: a.currentTime == null ? null : Math.round(a.currentTime), kf }; }); console.warn('T:anims ' + JSON.stringify({ tag, n: out.length, list: out })); return out.length; };\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { x: q(r.left), y: q(r.top), w: q(r.width), h: q(r.height), fs: cs.fontSize, fw: cs.fontWeight, bt: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor, bg: cs.backgroundColor, bgi: cs.backgroundImage.slice(0, 120), op: cs.opacity, fl: cs.filter, br: cs.borderRadius, sh: cs.boxShadow.slice(0, 120), col: cs.color, ol: cs.outline, tx: (e.textContent || '').trim().slice(0, 40), cl: cls(e), dis: cs.display, vis: cs.visibility }; };\n  window.__R = R;\n  window.__am = (tag, sels) => { const o = { tag, vw: innerWidth, vh: innerHeight, state: window.__academy ? __academy.state() : null }; for (const s of sels) o[s] = [...document.querySelectorAll(s)].map(R); console.warn('T:am ' + JSON.stringify(o)); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  window.__bub = []; let lb = ''; const t0 = performance.now(); const RSI = window.setInterval.bind(window); RSI(() => { const b = document.querySelector('.acad .bubble, .bubble-box .bubble'); const t = b ? b.textContent.trim() : ''; if (t !== lb) { lb = t; window.__bub.push([Math.round(performance.now() - t0), t, location.hash]); } }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__bub.splice(0) })); return 1; };\n  return 1; })()",
+        1500,
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, vw: innerWidth, vh: innerHeight })); return 1; })()",
+        "(() => { const el = document.querySelector('.acad'); const i = el && el.__vueParentComponent; if (!i) { console.warn('T:acad-setup ' + JSON.stringify({ ok: false, need: !!document.querySelector('.need'), html: document.body.innerText.slice(0, 200) })); return 0; } window.__ai = i; window.__as = (k, v) => { i.setupState[k] = v; return 1; }; window.__ag = (k) => i.setupState[k];\n  i.setupState.games = { rover: {}, trainbot: { best: 0, examples: 0 }, stars: {}, thoughts: {}, learned: {}, cleared: {}, library: {} }; \n  console.warn('T:acad-setup ' + JSON.stringify({ ok: true, need: !!document.querySelector('.need'), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, play: localStorage.getItem('sb.play'), state: __academy.state() })); return 1; })()",
+        800,
+        "__anims('reduced-map')",
+        "__am('reduced-map', ['.star', '.star .ball'])",
+        "(() => { if (window.__V) return 0; const RST = window.setTimeout.bind(window); const P0 = performance.now.bind(performance); const base = P0(); const V = (window.__V = { now: 0, seq: 0, timers: [], raf: [], anims: new Map(), alog: [], slog: [], sig: '' });\n  window.setTimeout = (fn, ms, ...a) => { const id = 1e7 + ++V.seq; V.timers.push({ id, at: V.now + Math.max(0, +ms || 0), fn: typeof fn === 'function' ? () => fn(...a) : () => {} }); return id; };\n  window.setInterval = (fn, ms, ...a) => { const id = 1e7 + ++V.seq; const iv = Math.max(10, +ms || 0); V.timers.push({ id, at: V.now + iv, iv, fn: () => fn(...a) }); return id; };\n  window.clearTimeout = window.clearInterval = (id) => { V.timers = V.timers.filter((t) => t.id !== id); };\n  window.requestAnimationFrame = (fn) => { const id = 1e7 + ++V.seq; V.raf.push({ id, fn }); return id; };\n  window.cancelAnimationFrame = (id) => { V.raf = V.raf.filter((r) => r.id !== id); };\n  performance.now = () => base + V.now;\n  const tick = (ms) => { const end = V.now + ms; for (let g = 0; g < 500; g++) { V.timers.sort((a, b) => a.at - b.at || a.id - b.id); const t = V.timers[0]; if (!t || t.at > end) break; V.now = t.at; if (t.iv) t.at += t.iv; else V.timers.shift(); try { t.fn(); } catch (e) {} } V.now = end; const rs = V.raf.splice(0); for (const r of rs) { try { r.fn(base + V.now); } catch (e) {} } };\n  const sync = () => { for (const a of document.getAnimations()) { if (!V.anims.has(a)) { const ct = a.currentTime || 0; V.anims.set(a, V.now - ct); const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => [k.offset, k.transform || k.scale || '', k.opacity ?? '', k.strokeOpacity ?? '', k.filter || '', k.strokeDashoffset ?? '']); } catch (e) {} V.alog.push({ at: Math.round(V.now - ct), n: a.animationName || a.transitionProperty || '', tg: window.__cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, ease: tm.easing, kf }); } a.pause(); a.currentTime = Math.max(0, V.now - V.anims.get(a)); } };\n  const sigNow = () => { const s = window.__ag ? { popped: __ag('popped'), appearing: [...(__ag('appearing') || [])], draw: [...(__ag('drawEdges') || [])], hideN: [...(__ag('hideNodes') || [])], hideE: [...(__ag('hideEdges') || [])], bubble: __ag('bubble') } : {}; return JSON.stringify(s); };\n  const flush = () => new Promise((r) => RST(r, 0));\n  window.__roomStep = async (n, dt) => { const k = Math.max(1, n | 0); for (let i = 0; i < k; i++) { tick(n ? dt * 1000 : 0); await flush(); await flush(); sync(); const s = sigNow(); if (s !== V.sig) { V.sig = s; V.slog.push([Math.round(V.now), JSON.parse(s)]); } } return 1; };\n  window.__roomPause = () => 1; window.__roomResume = () => 1;\n  window.__vflush = (label) => { console.warn('T:vlog ' + JSON.stringify({ label, now: Math.round(V.now), anims: V.alog.splice(0), states: V.slog.splice(0) })); return 1; };\n  sync(); console.warn('T:vclock ' + JSON.stringify({ base: Math.round(base), anims: V.alog.length })); return 1; })()",
+        "(() => { __academy.fakeLit('data'); return 1; })()",
+        "__roomStep(1, 0)",
+        {
+          "frames": {
+            "name": "lit-reduced",
+            "n": 52,
+            "every": 3,
+            "dt": 0.016666666666666666,
+            "scale": 1,
+            "log": "(() => ({ v: Math.round(window.__V.now), popped: __ag('popped'), appearing: __ag('appearing'), hideN: __ag('hideNodes'), bubble: __ag('bubble'), show: __academy.state().show }))()"
+          }
+        },
+        "__vflush('减少动态演完')",
+        "(() => { console.warn('T:st ' + JSON.stringify({ tag: 'reduced-end', state: __academy.state(), hash: location.hash, loading: !!document.querySelector('.loading'), panelText: (document.querySelector('.ap-full, .ap-mask, .n-modal, [class*=explore], [class*=Explore]') || { innerText: '' }).innerText.slice(0, 160) })); return 1; })()"
+      ]
+    },
+    {
+      "name": "a-home-reduced",
+      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；减少动态首页：推荐星球不呼吸（静止 3 px 金圈）、背景小星不闪",
+      "path": "#/lab/hall",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "wait": 4000,
+      "storage": {
+        "sb.play": "1",
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
+        }
+      },
+      "time": "2026-07-10T10:00",
+      "media": [
+        {
+          "name": "prefers-reduced-motion",
+          "value": "reduce"
+        }
+      ],
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => document.querySelector('.acad') && window.__academy, 30000)",
+        "(() => { if (window.__AH) return 0; window.__AH = 1; const q = (v) => Math.round(v * 10) / 10;\n  window.__LT = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported'); }\n  window.__RF = []; let last = 0; const RAF = window.requestAnimationFrame.bind(window); const loop = (t) => { if (last) window.__RF.push(t - last); last = t; if (window.__rfOn) RAF(loop); }; window.__rfOn = 1; RAF(loop);\n  window.__apf = (label) => { const a = window.__RF.splice(0).sort((x, y) => x - y); console.warn('T:apf ' + JSON.stringify({ label, n: a.length, p50: a.length ? q(a[a.length >> 1]) : null, p95: a.length ? q(a[Math.floor(a.length * 0.95)]) : null, max: a.length ? q(a[a.length - 1]) : null, over50: a.filter((x) => x > 50).length, lt: window.__LT.splice(0) })); return 1; };\n  const cls = (e) => { if (!e) return ''; const c = typeof e.className === 'string' ? e.className : e.className && e.className.baseVal; const p = e.parentElement; const pc = p ? (typeof p.className === 'string' ? p.className : p.className && p.className.baseVal) : ''; return e.tagName.toLowerCase() + '.' + String(c || '').trim().replace(/\\s+/g, '.') + ' < ' + String(pc || '').trim().split(/\\s+/)[0]; };\n  window.__cls = cls;\n  window.__anims = (tag) => { const out = document.getAnimations().map((a) => { const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => ({ o: k.offset, t: k.transform, s: k.scale, op: k.opacity, f: k.filter, so: k.strokeOpacity, sw: k.strokeWidth, sd: k.strokeDashoffset, bs: k.boxShadow })); } catch (e) {} return { n: a.animationName || a.transitionProperty || '', tg: cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, dir: tm.direction, ease: tm.easing, ps: a.playState, ct: a.currentTime == null ? null : Math.round(a.currentTime), kf }; }); console.warn('T:anims ' + JSON.stringify({ tag, n: out.length, list: out })); return out.length; };\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { x: q(r.left), y: q(r.top), w: q(r.width), h: q(r.height), fs: cs.fontSize, fw: cs.fontWeight, bt: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor, bg: cs.backgroundColor, bgi: cs.backgroundImage.slice(0, 120), op: cs.opacity, fl: cs.filter, br: cs.borderRadius, sh: cs.boxShadow.slice(0, 120), col: cs.color, ol: cs.outline, tx: (e.textContent || '').trim().slice(0, 40), cl: cls(e), dis: cs.display, vis: cs.visibility }; };\n  window.__R = R;\n  window.__am = (tag, sels) => { const o = { tag, vw: innerWidth, vh: innerHeight, state: window.__academy ? __academy.state() : null }; for (const s of sels) o[s] = [...document.querySelectorAll(s)].map(R); console.warn('T:am ' + JSON.stringify(o)); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  window.__bub = []; let lb = ''; const t0 = performance.now(); const RSI = window.setInterval.bind(window); RSI(() => { const b = document.querySelector('.acad .bubble, .bubble-box .bubble'); const t = b ? b.textContent.trim() : ''; if (t !== lb) { lb = t; window.__bub.push([Math.round(performance.now() - t0), t, location.hash]); } }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__bub.splice(0) })); return 1; };\n  return 1; })()",
+        1500,
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, vw: innerWidth, vh: innerHeight })); return 1; })()",
+        "(() => { const el = document.querySelector('.acad'); const i = el && el.__vueParentComponent; if (!i) { console.warn('T:acad-setup ' + JSON.stringify({ ok: false, need: !!document.querySelector('.need'), html: document.body.innerText.slice(0, 200) })); return 0; } window.__ai = i; window.__as = (k, v) => { i.setupState[k] = v; return 1; }; window.__ag = (k) => i.setupState[k];\n  i.setupState.games = { rover: {}, trainbot: { best: 0, examples: 0 }, stars: {}, thoughts: {}, learned: {}, cleared: {}, library: {} }; \n  console.warn('T:acad-setup ' + JSON.stringify({ ok: true, need: !!document.querySelector('.need'), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, play: localStorage.getItem('sb.play'), state: __academy.state() })); return 1; })()",
+        800,
+        "__anims('home-reduced')",
+        "__am('home-reduced', ['.planet-btn.rec .pl', '.planet-btn .pl'])",
+        "(() => { const g = [...document.querySelectorAll('.sky-g')].map((e) => ({ cl: e.getAttribute('class'), n: e.querySelectorAll('circle').length, an: getComputedStyle(e).animationName, dur: getComputedStyle(e).animationDuration })); const c = [...document.querySelectorAll('.sky circle')].map((e) => +e.getAttribute('r')); console.warn('T:sky ' + JSON.stringify({ groups: g, total: c.length, rmin: Math.min(...c), rmax: Math.max(...c), op: [...document.querySelectorAll('.sky circle')].map((e) => +e.getAttribute('opacity')).sort()[0] })); return 1; })()"
+      ]
+    },
+    {
+      "name": "c-explore",
+      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；探索舱：星图点能去的「数据」→ 卡片“出发！”→“正在打开……”→ 老探索舱（立体书课应自己翻开；没有后端用内置课）；截图是 8 s 后",
+      "path": "#/lab/hall?course=ai",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "wait": 4000,
+      "storage": {
+        "sb.play": "1",
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
+        }
+      },
+      "time": "2026-07-10T10:00",
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => document.querySelector('.acad') && window.__academy, 30000)",
+        "(() => { if (window.__AH) return 0; window.__AH = 1; const q = (v) => Math.round(v * 10) / 10;\n  window.__LT = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported'); }\n  window.__RF = []; let last = 0; const RAF = window.requestAnimationFrame.bind(window); const loop = (t) => { if (last) window.__RF.push(t - last); last = t; if (window.__rfOn) RAF(loop); }; window.__rfOn = 1; RAF(loop);\n  window.__apf = (label) => { const a = window.__RF.splice(0).sort((x, y) => x - y); console.warn('T:apf ' + JSON.stringify({ label, n: a.length, p50: a.length ? q(a[a.length >> 1]) : null, p95: a.length ? q(a[Math.floor(a.length * 0.95)]) : null, max: a.length ? q(a[a.length - 1]) : null, over50: a.filter((x) => x > 50).length, lt: window.__LT.splice(0) })); return 1; };\n  const cls = (e) => { if (!e) return ''; const c = typeof e.className === 'string' ? e.className : e.className && e.className.baseVal; const p = e.parentElement; const pc = p ? (typeof p.className === 'string' ? p.className : p.className && p.className.baseVal) : ''; return e.tagName.toLowerCase() + '.' + String(c || '').trim().replace(/\\s+/g, '.') + ' < ' + String(pc || '').trim().split(/\\s+/)[0]; };\n  window.__cls = cls;\n  window.__anims = (tag) => { const out = document.getAnimations().map((a) => { const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => ({ o: k.offset, t: k.transform, s: k.scale, op: k.opacity, f: k.filter, so: k.strokeOpacity, sw: k.strokeWidth, sd: k.strokeDashoffset, bs: k.boxShadow })); } catch (e) {} return { n: a.animationName || a.transitionProperty || '', tg: cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, dir: tm.direction, ease: tm.easing, ps: a.playState, ct: a.currentTime == null ? null : Math.round(a.currentTime), kf }; }); console.warn('T:anims ' + JSON.stringify({ tag, n: out.length, list: out })); return out.length; };\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { x: q(r.left), y: q(r.top), w: q(r.width), h: q(r.height), fs: cs.fontSize, fw: cs.fontWeight, bt: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor, bg: cs.backgroundColor, bgi: cs.backgroundImage.slice(0, 120), op: cs.opacity, fl: cs.filter, br: cs.borderRadius, sh: cs.boxShadow.slice(0, 120), col: cs.color, ol: cs.outline, tx: (e.textContent || '').trim().slice(0, 40), cl: cls(e), dis: cs.display, vis: cs.visibility }; };\n  window.__R = R;\n  window.__am = (tag, sels) => { const o = { tag, vw: innerWidth, vh: innerHeight, state: window.__academy ? __academy.state() : null }; for (const s of sels) o[s] = [...document.querySelectorAll(s)].map(R); console.warn('T:am ' + JSON.stringify(o)); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  window.__bub = []; let lb = ''; const t0 = performance.now(); const RSI = window.setInterval.bind(window); RSI(() => { const b = document.querySelector('.acad .bubble, .bubble-box .bubble'); const t = b ? b.textContent.trim() : ''; if (t !== lb) { lb = t; window.__bub.push([Math.round(performance.now() - t0), t, location.hash]); } }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__bub.splice(0) })); return 1; };\n  return 1; })()",
+        1500,
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, vw: innerWidth, vh: innerHeight })); return 1; })()",
+        "(() => { const el = document.querySelector('.acad'); const i = el && el.__vueParentComponent; if (!i) { console.warn('T:acad-setup ' + JSON.stringify({ ok: false, need: !!document.querySelector('.need'), html: document.body.innerText.slice(0, 200) })); return 0; } window.__ai = i; window.__as = (k, v) => { i.setupState[k] = v; return 1; }; window.__ag = (k) => i.setupState[k];\n  i.setupState.games = { rover: {}, trainbot: { best: 0, examples: 0 }, stars: {}, thoughts: {}, learned: {}, cleared: {}, library: {} }; \n  console.warn('T:acad-setup ' + JSON.stringify({ ok: true, need: !!document.querySelector('.need'), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, play: localStorage.getItem('sb.play'), state: __academy.state() })); return 1; })()",
+        300,
+        "(() => { window.__LD = []; const t0 = performance.now(); new MutationObserver(() => { const l = !!document.querySelector('.loading'); const p = !!document.querySelector('.n-config-provider, .ap-full, .ap-mask'); const k = l + '|' + p; if (k !== window.__ldk) { window.__ldk = k; window.__LD.push([Math.round(performance.now() - t0), l, p]); } }).observe(document.body, { childList: true, subtree: true }); return 1; })()",
+        "(() => { __academy.pick('data'); return 1; })()",
+        500,
+        {
+          "tap": "window.__tapEl('.card .brass-btn', 0)"
+        },
+        100,
+        "(() => { console.warn('T:st ' + JSON.stringify({ tag: 'explore-0.1s', state: __academy.state(), hash: location.hash, loading: !!document.querySelector('.loading'), panelText: (document.querySelector('.ap-full, .ap-mask, .n-modal, [class*=explore], [class*=Explore]') || { innerText: '' }).innerText.slice(0, 160) })); return 1; })()",
+        2000,
+        "(() => { console.warn('T:st ' + JSON.stringify({ tag: 'explore-2s', state: __academy.state(), hash: location.hash, loading: !!document.querySelector('.loading'), panelText: (document.querySelector('.ap-full, .ap-mask, .n-modal, [class*=explore], [class*=Explore]') || { innerText: '' }).innerText.slice(0, 160) })); return 1; })()",
+        6000,
+        "(() => { const t = document.body.innerText; console.warn('T:explore ' + JSON.stringify({ ld: window.__LD, pop: [...document.querySelectorAll('[class*=pop], [class*=Pop], [class*=book], [class*=Book]')].slice(0, 12).map((e) => window.__cls(e)), text: t.slice(0, 400) })); return 1; })()",
+        "(() => { const r = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /AcademyPanels|StarExplore|naive|StarLibrary|ReviewCards/.test(n)).map((n) => n.split('/').pop().slice(0, 60)); console.warn('T:prefetch ' + JSON.stringify(r)); return 1; })()",
+        "__apf('探索舱')"
+      ]
+    },
+    {
+      "name": "c-library",
+      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；知识库：从「特征」卡片右上 📖 进，应翻到这颗星的第一条（截图）",
+      "path": "#/lab/hall?course=ai",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "wait": 4000,
+      "storage": {
+        "sb.play": "1",
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
+        }
+      },
+      "time": "2026-07-10T10:00",
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => document.querySelector('.acad') && window.__academy, 30000)",
+        "(() => { if (window.__AH) return 0; window.__AH = 1; const q = (v) => Math.round(v * 10) / 10;\n  window.__LT = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported'); }\n  window.__RF = []; let last = 0; const RAF = window.requestAnimationFrame.bind(window); const loop = (t) => { if (last) window.__RF.push(t - last); last = t; if (window.__rfOn) RAF(loop); }; window.__rfOn = 1; RAF(loop);\n  window.__apf = (label) => { const a = window.__RF.splice(0).sort((x, y) => x - y); console.warn('T:apf ' + JSON.stringify({ label, n: a.length, p50: a.length ? q(a[a.length >> 1]) : null, p95: a.length ? q(a[Math.floor(a.length * 0.95)]) : null, max: a.length ? q(a[a.length - 1]) : null, over50: a.filter((x) => x > 50).length, lt: window.__LT.splice(0) })); return 1; };\n  const cls = (e) => { if (!e) return ''; const c = typeof e.className === 'string' ? e.className : e.className && e.className.baseVal; const p = e.parentElement; const pc = p ? (typeof p.className === 'string' ? p.className : p.className && p.className.baseVal) : ''; return e.tagName.toLowerCase() + '.' + String(c || '').trim().replace(/\\s+/g, '.') + ' < ' + String(pc || '').trim().split(/\\s+/)[0]; };\n  window.__cls = cls;\n  window.__anims = (tag) => { const out = document.getAnimations().map((a) => { const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => ({ o: k.offset, t: k.transform, s: k.scale, op: k.opacity, f: k.filter, so: k.strokeOpacity, sw: k.strokeWidth, sd: k.strokeDashoffset, bs: k.boxShadow })); } catch (e) {} return { n: a.animationName || a.transitionProperty || '', tg: cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, dir: tm.direction, ease: tm.easing, ps: a.playState, ct: a.currentTime == null ? null : Math.round(a.currentTime), kf }; }); console.warn('T:anims ' + JSON.stringify({ tag, n: out.length, list: out })); return out.length; };\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { x: q(r.left), y: q(r.top), w: q(r.width), h: q(r.height), fs: cs.fontSize, fw: cs.fontWeight, bt: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor, bg: cs.backgroundColor, bgi: cs.backgroundImage.slice(0, 120), op: cs.opacity, fl: cs.filter, br: cs.borderRadius, sh: cs.boxShadow.slice(0, 120), col: cs.color, ol: cs.outline, tx: (e.textContent || '').trim().slice(0, 40), cl: cls(e), dis: cs.display, vis: cs.visibility }; };\n  window.__R = R;\n  window.__am = (tag, sels) => { const o = { tag, vw: innerWidth, vh: innerHeight, state: window.__academy ? __academy.state() : null }; for (const s of sels) o[s] = [...document.querySelectorAll(s)].map(R); console.warn('T:am ' + JSON.stringify(o)); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  window.__bub = []; let lb = ''; const t0 = performance.now(); const RSI = window.setInterval.bind(window); RSI(() => { const b = document.querySelector('.acad .bubble, .bubble-box .bubble'); const t = b ? b.textContent.trim() : ''; if (t !== lb) { lb = t; window.__bub.push([Math.round(performance.now() - t0), t, location.hash]); } }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__bub.splice(0) })); return 1; };\n  return 1; })()",
+        1500,
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, vw: innerWidth, vh: innerHeight })); return 1; })()",
+        "(() => { const el = document.querySelector('.acad'); const i = el && el.__vueParentComponent; if (!i) { console.warn('T:acad-setup ' + JSON.stringify({ ok: false, need: !!document.querySelector('.need'), html: document.body.innerText.slice(0, 200) })); return 0; } window.__ai = i; window.__as = (k, v) => { i.setupState[k] = v; return 1; }; window.__ag = (k) => i.setupState[k];\n  i.setupState.games = { rover: {}, trainbot: { best: 0, examples: 0 }, stars: {\"ai\":[\"data\"]}, thoughts: {}, learned: {}, cleared: {}, library: {} }; \n  console.warn('T:acad-setup ' + JSON.stringify({ ok: true, need: !!document.querySelector('.need'), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, play: localStorage.getItem('sb.play'), state: __academy.state() })); return 1; })()",
+        300,
+        "(() => { __academy.pick('feature'); return 1; })()",
+        500,
+        {
+          "tap": "window.__tapEl('.card-lib', 0)"
+        },
+        4000,
+        "(() => { console.warn('T:library ' + JSON.stringify({ state: __academy.state(), text: (document.querySelector('.ap-full') || document.body).innerText.slice(0, 500) })); return 1; })()"
+      ]
+    },
+    {
+      "name": "c-review",
+      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；复习：首页复习信封（3）点进去（没有后端，看打开的样子和报错不白屏；截图）",
+      "path": "#/lab/hall",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "wait": 4000,
+      "storage": {
+        "sb.play": "1",
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
+        }
+      },
+      "time": "2026-07-10T10:00",
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => document.querySelector('.acad') && window.__academy, 30000)",
+        "(() => { if (window.__AH) return 0; window.__AH = 1; const q = (v) => Math.round(v * 10) / 10;\n  window.__LT = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported'); }\n  window.__RF = []; let last = 0; const RAF = window.requestAnimationFrame.bind(window); const loop = (t) => { if (last) window.__RF.push(t - last); last = t; if (window.__rfOn) RAF(loop); }; window.__rfOn = 1; RAF(loop);\n  window.__apf = (label) => { const a = window.__RF.splice(0).sort((x, y) => x - y); console.warn('T:apf ' + JSON.stringify({ label, n: a.length, p50: a.length ? q(a[a.length >> 1]) : null, p95: a.length ? q(a[Math.floor(a.length * 0.95)]) : null, max: a.length ? q(a[a.length - 1]) : null, over50: a.filter((x) => x > 50).length, lt: window.__LT.splice(0) })); return 1; };\n  const cls = (e) => { if (!e) return ''; const c = typeof e.className === 'string' ? e.className : e.className && e.className.baseVal; const p = e.parentElement; const pc = p ? (typeof p.className === 'string' ? p.className : p.className && p.className.baseVal) : ''; return e.tagName.toLowerCase() + '.' + String(c || '').trim().replace(/\\s+/g, '.') + ' < ' + String(pc || '').trim().split(/\\s+/)[0]; };\n  window.__cls = cls;\n  window.__anims = (tag) => { const out = document.getAnimations().map((a) => { const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => ({ o: k.offset, t: k.transform, s: k.scale, op: k.opacity, f: k.filter, so: k.strokeOpacity, sw: k.strokeWidth, sd: k.strokeDashoffset, bs: k.boxShadow })); } catch (e) {} return { n: a.animationName || a.transitionProperty || '', tg: cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, dir: tm.direction, ease: tm.easing, ps: a.playState, ct: a.currentTime == null ? null : Math.round(a.currentTime), kf }; }); console.warn('T:anims ' + JSON.stringify({ tag, n: out.length, list: out })); return out.length; };\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { x: q(r.left), y: q(r.top), w: q(r.width), h: q(r.height), fs: cs.fontSize, fw: cs.fontWeight, bt: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor, bg: cs.backgroundColor, bgi: cs.backgroundImage.slice(0, 120), op: cs.opacity, fl: cs.filter, br: cs.borderRadius, sh: cs.boxShadow.slice(0, 120), col: cs.color, ol: cs.outline, tx: (e.textContent || '').trim().slice(0, 40), cl: cls(e), dis: cs.display, vis: cs.visibility }; };\n  window.__R = R;\n  window.__am = (tag, sels) => { const o = { tag, vw: innerWidth, vh: innerHeight, state: window.__academy ? __academy.state() : null }; for (const s of sels) o[s] = [...document.querySelectorAll(s)].map(R); console.warn('T:am ' + JSON.stringify(o)); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  window.__bub = []; let lb = ''; const t0 = performance.now(); const RSI = window.setInterval.bind(window); RSI(() => { const b = document.querySelector('.acad .bubble, .bubble-box .bubble'); const t = b ? b.textContent.trim() : ''; if (t !== lb) { lb = t; window.__bub.push([Math.round(performance.now() - t0), t, location.hash]); } }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__bub.splice(0) })); return 1; };\n  return 1; })()",
+        1500,
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, vw: innerWidth, vh: innerHeight })); return 1; })()",
+        "(() => { const el = document.querySelector('.acad'); const i = el && el.__vueParentComponent; if (!i) { console.warn('T:acad-setup ' + JSON.stringify({ ok: false, need: !!document.querySelector('.need'), html: document.body.innerText.slice(0, 200) })); return 0; } window.__ai = i; window.__as = (k, v) => { i.setupState[k] = v; return 1; }; window.__ag = (k) => i.setupState[k];\n  i.setupState.games = { rover: {}, trainbot: { best: 0, examples: 0 }, stars: {}, thoughts: {}, learned: {}, cleared: {}, library: {} }; i.setupState.reviewDue = 3;\n  console.warn('T:acad-setup ' + JSON.stringify({ ok: true, need: !!document.querySelector('.need'), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, play: localStorage.getItem('sb.play'), state: __academy.state() })); return 1; })()",
+        500,
+        {
+          "tap": "window.__tapEl('.envelope', 0)"
+        },
+        4000,
+        "(() => { console.warn('T:review ' + JSON.stringify({ state: __academy.state(), text: document.body.innerText.slice(0, 400) })); return 1; })()"
+      ]
+    },
+    {
+      "name": "d-off",
+      "note": "试玩开关：关（不写 sb.play，T:switch 核对）；/#/lab/hall 应还是老页面（AdminShell），没有 .acad",
+      "path": "#/lab/hall",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "wait": 8000,
+      "storage": {
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
+        }
+      },
+      "time": "2026-07-10T10:00",
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        1000,
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, text: document.body.innerText.slice(0, 300), cls: [...document.querySelectorAll('#app > *, #app > * > *')].slice(0, 6).map((e) => e.className) })); return 1; })()"
+      ]
+    },
+    {
+      "name": "e-room-back",
+      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；从学院回书屋：fakeLit(数据) 记 sb.litToday → 回星空 → 回书屋：1.2 s 左右助手说“你今天点亮了「数据」星！”、只一次（再去再回不说）；屋外不闪；进屋后手动叫一次望远镜反光看位置（1 道）",
+      "path": "#/lab/hall?course=ai",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "wait": 4000,
+      "storage": {
+        "sb.play": "1",
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
+        }
+      },
+      "time": "2026-07-10T10:00",
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => document.querySelector('.acad') && window.__academy, 30000)",
+        "(() => { if (window.__AH) return 0; window.__AH = 1; const q = (v) => Math.round(v * 10) / 10;\n  window.__LT = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported'); }\n  window.__RF = []; let last = 0; const RAF = window.requestAnimationFrame.bind(window); const loop = (t) => { if (last) window.__RF.push(t - last); last = t; if (window.__rfOn) RAF(loop); }; window.__rfOn = 1; RAF(loop);\n  window.__apf = (label) => { const a = window.__RF.splice(0).sort((x, y) => x - y); console.warn('T:apf ' + JSON.stringify({ label, n: a.length, p50: a.length ? q(a[a.length >> 1]) : null, p95: a.length ? q(a[Math.floor(a.length * 0.95)]) : null, max: a.length ? q(a[a.length - 1]) : null, over50: a.filter((x) => x > 50).length, lt: window.__LT.splice(0) })); return 1; };\n  const cls = (e) => { if (!e) return ''; const c = typeof e.className === 'string' ? e.className : e.className && e.className.baseVal; const p = e.parentElement; const pc = p ? (typeof p.className === 'string' ? p.className : p.className && p.className.baseVal) : ''; return e.tagName.toLowerCase() + '.' + String(c || '').trim().replace(/\\s+/g, '.') + ' < ' + String(pc || '').trim().split(/\\s+/)[0]; };\n  window.__cls = cls;\n  window.__anims = (tag) => { const out = document.getAnimations().map((a) => { const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => ({ o: k.offset, t: k.transform, s: k.scale, op: k.opacity, f: k.filter, so: k.strokeOpacity, sw: k.strokeWidth, sd: k.strokeDashoffset, bs: k.boxShadow })); } catch (e) {} return { n: a.animationName || a.transitionProperty || '', tg: cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, dir: tm.direction, ease: tm.easing, ps: a.playState, ct: a.currentTime == null ? null : Math.round(a.currentTime), kf }; }); console.warn('T:anims ' + JSON.stringify({ tag, n: out.length, list: out })); return out.length; };\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { x: q(r.left), y: q(r.top), w: q(r.width), h: q(r.height), fs: cs.fontSize, fw: cs.fontWeight, bt: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor, bg: cs.backgroundColor, bgi: cs.backgroundImage.slice(0, 120), op: cs.opacity, fl: cs.filter, br: cs.borderRadius, sh: cs.boxShadow.slice(0, 120), col: cs.color, ol: cs.outline, tx: (e.textContent || '').trim().slice(0, 40), cl: cls(e), dis: cs.display, vis: cs.visibility }; };\n  window.__R = R;\n  window.__am = (tag, sels) => { const o = { tag, vw: innerWidth, vh: innerHeight, state: window.__academy ? __academy.state() : null }; for (const s of sels) o[s] = [...document.querySelectorAll(s)].map(R); console.warn('T:am ' + JSON.stringify(o)); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  window.__bub = []; let lb = ''; const t0 = performance.now(); const RSI = window.setInterval.bind(window); RSI(() => { const b = document.querySelector('.acad .bubble, .bubble-box .bubble'); const t = b ? b.textContent.trim() : ''; if (t !== lb) { lb = t; window.__bub.push([Math.round(performance.now() - t0), t, location.hash]); } }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__bub.splice(0) })); return 1; };\n  return 1; })()",
+        1500,
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, vw: innerWidth, vh: innerHeight })); return 1; })()",
+        "(() => { const el = document.querySelector('.acad'); const i = el && el.__vueParentComponent; if (!i) { console.warn('T:acad-setup ' + JSON.stringify({ ok: false, need: !!document.querySelector('.need'), html: document.body.innerText.slice(0, 200) })); return 0; } window.__ai = i; window.__as = (k, v) => { i.setupState[k] = v; return 1; }; window.__ag = (k) => i.setupState[k];\n  i.setupState.games = { rover: {}, trainbot: { best: 0, examples: 0 }, stars: {}, thoughts: {}, learned: {}, cleared: {}, library: {} }; \n  console.warn('T:acad-setup ' + JSON.stringify({ ok: true, need: !!document.querySelector('.need'), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, play: localStorage.getItem('sb.play'), state: __academy.state() })); return 1; })()",
+        500,
+        "(() => { const ok = __academy.fakeLit('data'); console.warn('T:fakeLit ' + JSON.stringify({ ok, lit: localStorage.getItem('sb.litToday') })); return 1; })()",
+        4500,
+        "(() => { window.__t0back = performance.now(); return 1; })()",
+        {
+          "tap": "window.__tapEl('.back-btn', 0)"
+        },
+        1200,
+        {
+          "tap": "window.__tapEl('.home-btn', 0)"
+        },
+        "__w(() => window.__room && __room.pet, 30000)",
+        4500,
+        "(() => { console.warn('T:back ' + JSON.stringify({ lit: localStorage.getItem('sb.litToday'), inside: !!(__room.pet && __room.pet.inRoom), fx: __room.fxDebug(), sinceBack: Math.round(performance.now() - window.__t0back) })); return 1; })()",
+        "__bflush('回书屋')",
+        "(() => { location.hash = '#/lab/hall'; return 1; })()",
+        3000,
+        "(() => { location.hash = '#/'; return 1; })()",
+        5000,
+        "__bflush('再回一次（不该再说）')",
         "__roomPause()",
-        "(() => __pflush('关着 进屋到站好'))()",
-        "(() => { const p = __room.pet; const ok = p.roomWalk([{ x: -1.53, z: 4.18 }]); console.warn('T:walk ' + ok); return __fa('关着 夜里 普通走到前面', () => !(p.route || []).length && !(p.feet().v > 0), 900); })()",
-        "(() => __pflush('关着 普通走到前面'))()",
-        "__fa('关着 站 120 帧', null, 120)",
-        "(() => __pflush('关着 站着'))()",
+        "__room.setInside(true, true)",
+        "__roomResume()",
+        4000,
+        "__roomPause()",
+        "(() => { const S = __room; const n = S.nodes.get('telescope'); const ok = S.fxGlintTelescope(); const V = S.camera.position.constructor; let c = null; if (n) { const b = new (n.obj.position.constructor === V ? V : V)(); } const fx = S.fxx(); const g = fx && fx.groups.find((x) => x.kind === 'spark'); const p = g && g.pieces[0] ? S.toPage(g.pieces[0].s.position) : null; window.__clipT = p ? { x: Math.max(0, Math.round(p[0] - 160)), y: Math.max(0, Math.round(p[1] - 120)), width: 320, height: 240 } : null; console.warn('T:telescope ' + JSON.stringify({ ok, has: !!n, fx: S.fxDebug(), page: p, clip: window.__clipT })); return 1; })()",
+        {
+          "frames": {
+            "name": "scope-glint",
+            "n": 6,
+            "every": 2,
+            "dt": 0.016666666666666666,
+            "clip": "window.__clipT",
+            "scale": 2
+          }
+        },
+        "__roomPause()",
         "__roomResume()"
       ]
     }

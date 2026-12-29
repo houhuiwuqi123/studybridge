@@ -53,20 +53,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, provide, reactive, ref, shallowRef, watch, type Component } from 'vue';
+import { computed, defineAsyncComponent, onMounted, provide, ref, shallowRef, type Component } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { dateZhCN, zhCN } from 'naive-ui';
 import PopLessonPlayer from '@/book/PopLessonPlayer.vue';
-import { getTutorConfig } from '@/api/ai';
+import { usePopHost } from '@/book/popHost';
+import './adminGlobals.css';
 import { findPopLesson } from '@/book/lessons/observe';
 import { storyLesson } from '@/book/lessons/story';
 import { storyGet, storyList, type CourseStory } from '@/api/course';
-import { starLesson } from '@/book/academy';
 import { useThemeStore } from '@/store/theme';
 import { useKidStore } from '@/store/kid';
-import { courseOf, type CourseKey, type KNode } from '@/utils/academy';
-import type { Lesson } from '@/utils/academyLessons';
-import type { PopLesson } from '@/book/types';
 
 /**
  * 孩子端里的“原来的页面”：星辰学院、视频库、单词、课本、英语精读、故事馆、今天的任务——直接用 frontadmin 的页面和组件（同一份代码），
@@ -97,51 +94,7 @@ const meta = computed<PageMeta>(() => {
     return { ...m, page: cache.get(route.path)! };
 });
 
-const pop = shallowRef<{ lesson: PopLesson; emoji: string; sub: string; homework?: boolean; noHelper?: boolean; resolve: (done: boolean) => void } | null>(null);
-
-/** 立体书里讲课的是孩子自己的学习助手：名字、样子（自定义形象用图片）、声音 */
-const HELPER_EMOJI: Record<string, string> = { owl: '🦉', robot: '🤖', panda: '🐼', fox: '🦊', cat: '🐱', rabbit: '🐰', dino: '🦖' };
-const helper = reactive({ name: '学习助手', emoji: '🦉', image: '', voice: '', lecture: false });
-let helperFor = 0;
-async function loadHelper() {
-    const id = kid.childId;
-    if (!id || helperFor === id) return;
-    helperFor = id;
-    try {
-        const cfg = await getTutorConfig(id);
-        helper.name = cfg.name || '学习助手';
-        helper.emoji = HELPER_EMOJI[cfg.avatar] ?? '🦉';
-        helper.image = cfg.avatar === 'custom' ? cfg.avatar_url || '' : '';
-        helper.voice = cfg.tts_voice || '';
-        // 讲座模式家长在学习助手设置里开（2026-12-21 S7）
-        helper.lecture = !!cfg.lecture_mode;
-    } catch {
-        helperFor = 0; // 下次再试，先用猫头鹰
-    }
-}
-watch(() => kid.childId, () => void loadHelper(), { immediate: true });
-
-/** 翻开一颗星的立体书课；讲完返回 true，中途合上返回 false */
-function openPop(course: string, node: KNode, lesson: Lesson): Promise<boolean> {
-    const c = courseOf(course);
-    if (!c) return Promise.resolve(false);
-    return new Promise((resolve) => {
-        pop.value = {
-            lesson: starLesson(course as CourseKey, node, lesson),
-            // 星辰学院的书里不出现学习助手（字幕条上也不放它的头像）
-            noHelper: true,
-            emoji: c.icon,
-            sub: `${c.name} · 一颗知识星`,
-            resolve,
-        };
-    });
-}
-function finish(done: boolean) {
-    const p = pop.value;
-    pop.value = null;
-    p?.resolve(done);
-}
-provide('sb-pop-lesson', openPop);
+const { pop, helper, finish } = usePopHost();
 
 /**
  * 课本：这一课有图画书故事课（后台生成、确认过的，course_story）就翻开图画书讲，有手写样课（观察物体）的用样课，都没有用原来的白板课。
@@ -201,125 +154,6 @@ function retry() {
     void kid.load();
 }
 </script>
-
-<style>
-/*
- * 原来页面要用的全局样式：照抄 frontadmin/src/style.css 里的主题变量（跟着 data-sb-theme，家长选的装扮两边一致）和通用小样式（.muted 等）；
- * 不整个引入那个文件，免得它的 html / body 样式影响书屋。那边改了这里要跟着改
- */
-/*
- * 学习装扮：主题变量（store/theme.ts 在 <html> 上设置 data-sb-theme）
- *   页面样式只用这些变量，不写死品牌色；学科色、成功绿 / 信息蓝等状态色不随主题变化
- */
-:root,
-html[data-sb-theme='vivid'] {
-    --sb-primary: #f76707;
-    --sb-primary-strong: #d9480f;
-    --sb-primary-light: #ff922b;
-    --sb-primary-soft: #fff4e6;
-    --sb-primary-border: #ffd8a8;
-    --sb-paper: #fffdf8;
-    --sb-surface: #ffffff;
-    --sb-bg: #f5f7f9;
-    --sb-fill: #f1f3f5;
-    --sb-fill-2: #f8f9fa;
-    --sb-border: #efeff5;
-    --sb-border-strong: #dee2e6;
-    --sb-text: #212529;
-    --sb-text-2: #495057;
-    --sb-text-3: #868e96;
-    --sb-text-4: #adb5bd;
-    /* 辅助色：已掌握、重点词高亮 */
-    --sb-accent: #2f9e44;
-    --sb-accent-soft: #ebfbee;
-    --sb-highlight: #fff3bf;
-    --sb-highlight-strong: #f08c00;
-    --sb-font-en: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    --sb-radius-lg: 16px;
-}
-
-/* 清新紫：参考“词间”的柔和配色，英文用衬线体 */
-html[data-sb-theme='calm'] {
-    --sb-primary: #5b5bd6;
-    --sb-primary-strong: #4446a8;
-    --sb-primary-light: #8587e8;
-    --sb-primary-soft: #efeffc;
-    --sb-primary-border: #d6d7f5;
-    --sb-paper: #fcfbf7;
-    --sb-surface: #ffffff;
-    --sb-bg: #f6f6fa;
-    --sb-fill: #f1f1f6;
-    --sb-fill-2: #f7f7fa;
-    --sb-border: #ebebf2;
-    --sb-border-strong: #dcdce6;
-    --sb-text: #2b2d42;
-    --sb-text-2: #545670;
-    --sb-text-3: #8b8da0;
-    --sb-text-4: #b4b6c6;
-    --sb-accent: #6f8f5e;
-    --sb-accent-soft: #edf2e8;
-    --sb-highlight: #f6efd4;
-    --sb-highlight-strong: #a6802b;
-    --sb-font-en: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
-    --sb-radius-lg: 20px;
-}
-
-/* 只给读屏软件看的内容：不占位置、不撑开滚动区域（里面放表格也要用 div 包一层） */
-.sr-only {
-    position: absolute !important;
-    width: 1px !important;
-    height: 1px !important;
-    padding: 0 !important;
-    margin: -1px !important;
-    overflow: hidden !important;
-    clip: rect(0 0 0 0) !important;
-    clip-path: inset(50%) !important;
-    white-space: nowrap !important;
-    border: 0 !important;
-}
-
-/* 列表页通用：顶部筛选 + 工具栏 + 表格 */
-.page-card {
-    margin-bottom: 16px;
-}
-
-.search-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    align-items: center;
-}
-
-.search-bar .n-input,
-.search-bar .n-select,
-.search-bar .n-tree-select {
-    width: 200px;
-}
-
-.toolbar {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 12px;
-}
-
-.muted {
-    color: var(--sb-text-3);
-    font-size: 12px;
-}
-
-@media (max-width: 768px) {
-    .search-bar .n-input,
-    .search-bar .n-select,
-    .search-bar .n-tree-select {
-        width: 100%;
-    }
-}
-
-.batch-bar {
-    flex-wrap: wrap;
-    align-items: center;
-}
-</style>
 
 <style scoped>
 .kid-academy {

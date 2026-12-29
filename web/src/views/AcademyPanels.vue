@@ -1,0 +1,149 @@
+<template>
+    <!-- 孩子端新学院里的“老面板”：探索舱、知识库、复习卡、综合任务、组队广场还是 frontadmin 原来的组件（v1 先沿用），
+         它们要 Naive UI 的环境和立体书讲课（sb-pop-lesson），都包在这一块里，点进去才下载（架构师 ARCH 8.7） -->
+    <n-config-provider :locale="zhCN" :date-locale="dateZhCN" :theme-overrides="theme.overrides">
+        <n-message-provider>
+            <n-dialog-provider>
+                <StarExplore
+                    v-if="panel === 'explore' && course && node"
+                    :course="course"
+                    :node="node"
+                    :child-id="childId"
+                    :me="me"
+                    :games="games"
+                    :labs="labs"
+                    :join="join"
+                    @close="emit('close')"
+                    @changed="emit('changed', $event)"
+                    @lit="emit('lit', $event)"
+                    @goto="(c: string, id: string) => emit('goto', c, id)"
+                />
+                <div v-else-if="panel === 'library' && course && libReady" class="ap-full">
+                    <StarLibrary :course="course" :lit="lit" :read="read" :start="libStart" @close="emit('close')" @read="emit('read', $event)" @star="emit('star', $event)" />
+                </div>
+                <ReviewCards v-else-if="panel === 'review'" :child-id="childId" @close="emit('close')" />
+                <ProjectPlayer v-else-if="panel === 'project' && course" :child-id="childId" :course="course" @close="emit('close')" />
+                <div v-else-if="panel === 'team'" class="ap-mask" @click.self="emit('close')">
+                    <div class="ap-team">
+                        <button class="ap-x" aria-label="关上" @click="emit('close')">✕</button>
+                        <TeamPlaza :child-id="childId" />
+                    </div>
+                </div>
+                <PopLessonPlayer v-if="pop" :lesson="pop.lesson" :emoji="pop.emoji" :sub="pop.sub" cover-color="#2c3e66" :helper="pop.noHelper ? '' : helper.emoji" :buddy="helper.emoji" :buddy-image="helper.image" :lecture="helper.lecture" :voice="helper.voice" :homework="pop.homework" @done="finish(true)" @close="finish(false)" />
+            </n-dialog-provider>
+        </n-message-provider>
+    </n-config-provider>
+</template>
+
+<script setup lang="ts">
+import { defineAsyncComponent, h, ref, watch, type Component } from 'vue';
+import { dateZhCN, zhCN } from 'naive-ui';
+import { usePopHost } from '@/book/popHost';
+import { useThemeStore } from '@/store/theme';
+import type { GameProgress, LabChallengeItem } from '@/api/lab';
+import type { Course, KNode } from '@/utils/academy';
+import './adminGlobals.css';
+
+export type PanelKind = 'explore' | 'library' | 'review' | 'project' | 'team';
+
+const props = defineProps<{
+    panel: PanelKind;
+    childId: number;
+    course?: Course | null;
+    node?: KNode | null;
+    me: { name: string; avatar: string };
+    games: GameProgress | null;
+    labs: LabChallengeItem[];
+    join?: string;
+    lit: string[];
+    read: string[];
+    /** 知识库从哪一条开始（给了星的 id 就翻到和这颗星有关的第一条） */
+    libStar?: string;
+}>();
+const emit = defineEmits<{ close: []; changed: [GameProgress]; lit: [KNode]; goto: [string, string]; read: [string]; star: [string] }>();
+
+// 立体书播放器后面挂着故事课和 3D 舞台：翻开一课时才取（架构师：静态引会把约 195 KB 拖进这一块）
+const PopLessonPlayer = defineAsyncComponent(() => import('@/book/PopLessonPlayer.vue'));
+/** 取的时候显示“正在打开……”（架构师 v1 条件 1；探索舱第一次 +178 KB） */
+const Loading = { render: () => h('div', { class: 'ap-loading' }, '正在打开……') };
+const lazy = (loader: () => Promise<Component | { default: Component }>) => defineAsyncComponent({ loader: loader as () => Promise<Component>, loadingComponent: Loading, delay: 150 });
+// 各面板分开取（12-29 量：五个一起静态引 212 KB gz，综合任务 ProjectPlayer 一个就 91 KB）：点哪个取哪个
+const StarExplore = lazy(() => import('@/components/lab/StarExplore.vue'));
+const StarLibrary = lazy(() => import('@/components/lab/StarLibrary.vue'));
+const ReviewCards = lazy(() => import('@/components/lab/ReviewCards.vue'));
+const ProjectPlayer = lazy(() => import('@/components/lab/ProjectPlayer.vue'));
+const TeamPlaza = lazy(() => import('@/components/lab/TeamPlaza.vue'));
+const { pop, helper, finish } = usePopHost();
+const theme = useThemeStore();
+// 知识库从和这颗星有关的第一条开始：条目数据在 academyLibrary（大），打开知识库时才取
+const libStart = ref('');
+// StarLibrary 只在打开时读一次 start：等算好再放出来
+const libReady = ref(false);
+watch(
+    () => [props.panel, props.libStar, props.course?.key] as const,
+    async ([p, star, c]) => {
+        libStart.value = '';
+        libReady.value = false;
+        if (p !== 'library') return;
+        if (star && c) {
+            const { libEntriesOfStar } = await import('@/utils/academyLibrary');
+            libStart.value = libEntriesOfStar(c, star)[0]?.id ?? '';
+        }
+        libReady.value = true;
+    },
+    { immediate: true },
+);
+</script>
+
+<style scoped>
+.ap-full {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: #2e3554;
+}
+.ap-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(46, 53, 84, 0.55);
+    display: grid;
+    place-items: center;
+}
+.ap-team {
+    position: relative;
+    width: min(560px, 92vw);
+    max-height: 80vh;
+    overflow: auto;
+    border-radius: 18px;
+    background: #2e3554;
+    padding: 56px 16px 16px;
+}
+.ap-x {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 50%;
+    background: #fffaf0;
+    color: #5a4636;
+    font-size: 20px;
+}
+</style>
+
+<style>
+.ap-loading {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    padding: 14px 22px;
+    border-radius: 14px;
+    background: #fffaf0;
+    color: #3b2f2a;
+    font-size: 19px;
+    z-index: 70;
+}
+</style>

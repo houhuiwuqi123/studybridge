@@ -2679,6 +2679,16 @@ export class RoomScene {
     const fx = this.fxx();
     if (fx && this.pet) fx.sweat(this.pet.headWorld());
   }
+  /** 望远镜镜片闪一下反光（今天在星辰学院点亮过新星，回书屋时只闪一次；设计总监 15.5.1 第 6 条）；在屋外看不见就不闪 */
+  fxGlintTelescope() {
+    const fx = this.fxx();
+    const n = this.nodes.get('telescope');
+    if (!fx || !n || !this.inside) return false;
+    const b = new THREE.Box3().setFromObject(n.obj);
+    // 镜筒斜着朝左上：镜片在包围盒左上角往里一点
+    fx.spark({ x: b.min.x + (b.max.x - b.min.x) * 0.18, y: b.max.y - (b.max.y - b.min.y) * 0.08, z: (b.min.z + b.max.z) / 2 }, 0, 1, true);
+    return true;
+  }
   /** 测试看的：现在的特效 */
   fxDebug() {
     return this.fx?.debug() ?? null;

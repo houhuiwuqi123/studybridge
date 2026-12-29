@@ -1,5 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router';
 import { useKidStore } from '@/store/kid';
+import { playOn } from '@/room/trial';
 
 /**
  * 打开就是书屋（/）。没登录时用这台设备的体验账号，功能都能用；家长在 /setup 登录、把设备设置给孩子。
@@ -11,7 +12,9 @@ const router = createRouter({
     { path: '/', component: () => import('@/views/Room.vue') },
     { path: '/setup', component: () => import('@/views/Setup.vue') },
     // frontadmin 原来的页面（地址也和后台一样，页面之间互相跳转照样能用）；只有教学那一步翻开立体书
-    ...['/lab/hall', '/video/hall', '/english/words', '/english/read', '/course/book', '/story/hall', '/study/space'].map((path) => ({ path, component: () => import('@/views/AdminShell.vue') })),
+    // 星辰学院 v1 孩子端新样子在试玩开关后面（开关关着照旧原来的页面；架构师：两个都动态加载，不进 index）
+    { path: '/lab/hall', component: () => (playOn() ? import('@/views/Academy.vue') : import('@/views/AdminShell.vue')) },
+    ...['/video/hall', '/english/words', '/english/read', '/course/book', '/story/hall', '/study/space'].map((path) => ({ path, component: () => import('@/views/AdminShell.vue') })),
     // 图画书样课直达：不用课本数据，在 iPad 上看翻书和插图效果
     { path: '/sample', component: () => import('@/views/Sample.vue') },
     { path: '/academy', redirect: '/lab/hall' },

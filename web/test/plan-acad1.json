@@ -1,0 +1,710 @@
+{
+  "base": "http://127.0.0.1:5190/",
+  "viewport": {
+    "width": 1180,
+    "height": 820,
+    "dpr": 2
+  },
+  "timezone": "Asia/Shanghai",
+  "note": "星辰学院 v1（plan-acad1）：首页 / 星图横竖屏、点星球两下、三种星和连线、卡片和星图上移、点亮回来逐帧（虚拟时钟）、点一下跳到结束、减少动态、老面板（探索舱 / 知识库 / 复习 / 综合任务锁）、开关关着回归、回书屋那句话和望远镜反光；云端没后端：假设备凭证 + 孩子缓存，进度写进组件 setupState",
+  "shots": [
+    {
+      "name": "a-home-l",
+      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；首页横屏 1024×768：第一次来（推荐“应用科学与工程”呼吸）、复习信封 3、伙伴 2；量四颗星球 / 进度弧 / 木牌 / 角钮 / 窗台 / 助手；背景小星只 1 组闪；2 s 后预取探索舱；点“应用科学与工程”第一下读名字 + 介绍（截图是点了一下的样子）",
+      "path": "#/lab/hall",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "wait": 4000,
+      "storage": {
+        "sb.play": "1",
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
+        }
+      },
+      "time": "2026-07-10T10:00",
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => document.querySelector('.acad') && window.__academy, 30000)",
+        "(() => { if (window.__AH) return 0; window.__AH = 1; const q = (v) => Math.round(v * 10) / 10;\n  window.__LT = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported'); }\n  window.__RF = []; let last = 0; const RAF = window.requestAnimationFrame.bind(window); const loop = (t) => { if (last) window.__RF.push(t - last); last = t; if (window.__rfOn) RAF(loop); }; window.__rfOn = 1; RAF(loop);\n  window.__apf = (label) => { const a = window.__RF.splice(0).sort((x, y) => x - y); console.warn('T:apf ' + JSON.stringify({ label, n: a.length, p50: a.length ? q(a[a.length >> 1]) : null, p95: a.length ? q(a[Math.floor(a.length * 0.95)]) : null, max: a.length ? q(a[a.length - 1]) : null, over50: a.filter((x) => x > 50).length, lt: window.__LT.splice(0) })); return 1; };\n  const cls = (e) => { if (!e) return ''; const c = typeof e.className === 'string' ? e.className : e.className && e.className.baseVal; const p = e.parentElement; const pc = p ? (typeof p.className === 'string' ? p.className : p.className && p.className.baseVal) : ''; return e.tagName.toLowerCase() + '.' + String(c || '').trim().replace(/\\s+/g, '.') + ' < ' + String(pc || '').trim().split(/\\s+/)[0]; };\n  window.__cls = cls;\n  window.__anims = (tag) => { const out = document.getAnimations().map((a) => { const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => ({ o: k.offset, t: k.transform, s: k.scale, op: k.opacity, f: k.filter, so: k.strokeOpacity, sw: k.strokeWidth, sd: k.strokeDashoffset, bs: k.boxShadow })); } catch (e) {} return { n: a.animationName || a.transitionProperty || '', tg: cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, dir: tm.direction, ease: tm.easing, ps: a.playState, ct: a.currentTime == null ? null : Math.round(a.currentTime), kf }; }); console.warn('T:anims ' + JSON.stringify({ tag, n: out.length, list: out })); return out.length; };\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { x: q(r.left), y: q(r.top), w: q(r.width), h: q(r.height), fs: cs.fontSize, fw: cs.fontWeight, bt: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor, bg: cs.backgroundColor, bgi: cs.backgroundImage.slice(0, 120), op: cs.opacity, fl: cs.filter, br: cs.borderRadius, sh: cs.boxShadow.slice(0, 120), col: cs.color, ol: cs.outline, tx: (e.textContent || '').trim().slice(0, 40), cl: cls(e), dis: cs.display, vis: cs.visibility }; };\n  window.__R = R;\n  window.__am = (tag, sels) => { const o = { tag, vw: innerWidth, vh: innerHeight, state: window.__academy ? __academy.state() : null }; for (const s of sels) o[s] = [...document.querySelectorAll(s)].map(R); console.warn('T:am ' + JSON.stringify(o)); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  window.__bub = []; let lb = ''; const t0 = performance.now(); const RSI = window.setInterval.bind(window); RSI(() => { const b = document.querySelector('.acad .bubble, .bubble-box .bubble'); const t = b ? b.textContent.trim() : ''; if (t !== lb) { lb = t; window.__bub.push([Math.round(performance.now() - t0), t, location.hash]); } }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__bub.splice(0) })); return 1; };\n  return 1; })()",
+        1500,
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, vw: innerWidth, vh: innerHeight })); return 1; })()",
+        "(() => { const el = document.querySelector('.acad'); const i = el && el.__vueParentComponent; if (!i) { console.warn('T:acad-setup ' + JSON.stringify({ ok: false, need: !!document.querySelector('.need'), html: document.body.innerText.slice(0, 200) })); return 0; } window.__ai = i; window.__as = (k, v) => { i.setupState[k] = v; return 1; }; window.__ag = (k) => i.setupState[k];\n  i.setupState.games = { rover: {}, trainbot: { best: 0, examples: 0 }, stars: {}, thoughts: {}, learned: {}, cleared: {}, library: {} }; i.setupState.reviewDue = 3; i.setupState.plaza.rooms.value = [{ id: 'T1' }, { id: 'T2' }];\n  console.warn('T:acad-setup ' + JSON.stringify({ ok: true, need: !!document.querySelector('.need'), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, play: localStorage.getItem('sb.play'), state: __academy.state() })); return 1; })()",
+        800,
+        "__apf('首页 前 2 s')",
+        "__am('home-l', [\".planet-btn\",\".planet-btn .pl\",\".planet-btn .arc-star\",\".planet-btn .arc-star.on\",\".planet-btn .tag\",\".plaque\",\".home-btn\",\".corner-r .round\",\".envelope\",\".envelope .seal\",\".badge\",\".sill\",\".go-on\",\".go-on .pl, .go-on svg, .go-on canvas\",\".buddy\",\".buddy img\",\".acad .bubble\",\".sky circle\",\".loading\"])",
+        "(() => { const g = [...document.querySelectorAll('.sky-g')].map((e) => ({ cl: e.getAttribute('class'), n: e.querySelectorAll('circle').length, an: getComputedStyle(e).animationName, dur: getComputedStyle(e).animationDuration })); const c = [...document.querySelectorAll('.sky circle')].map((e) => +e.getAttribute('r')); console.warn('T:sky ' + JSON.stringify({ groups: g, total: c.length, rmin: Math.min(...c), rmax: Math.max(...c), op: [...document.querySelectorAll('.sky circle')].map((e) => +e.getAttribute('opacity')).sort()[0] })); return 1; })()",
+        "__anims('home-l')",
+        2500,
+        "(() => { const r = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /AcademyPanels|StarExplore|naive|StarLibrary|ReviewCards/.test(n)).map((n) => n.split('/').pop().slice(0, 60)); console.warn('T:prefetch ' + JSON.stringify(r)); return 1; })()",
+        "__apf('首页 2.5 s')",
+        {
+          "tap": "window.__tapEl('.planet-btn', 1)"
+        },
+        600,
+        "(() => { console.warn('T:st ' + JSON.stringify({ tag: 'tap1', state: __academy.state(), hash: location.hash, loading: !!document.querySelector('.loading'), panelText: (document.querySelector('.ap-full, .ap-mask, .n-modal, [class*=explore], [class*=Explore]') || { innerText: '' }).innerText.slice(0, 160) })); return 1; })()",
+        "__am('home-l-tap1', ['.acad .bubble', '.planet-btn.tapped', '.buddy'])",
+        "__bflush('首页')",
+        "__apf('点第一下')"
+      ]
+    },
+    {
+      "name": "a-home-p",
+      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；首页竖屏 768×1024：2 × 2 位置、大小；复习信封 / 伙伴",
+      "path": "#/lab/hall",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "wait": 4000,
+      "storage": {
+        "sb.play": "1",
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
+        }
+      },
+      "time": "2026-07-10T10:00",
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => document.querySelector('.acad') && window.__academy, 30000)",
+        "(() => { if (window.__AH) return 0; window.__AH = 1; const q = (v) => Math.round(v * 10) / 10;\n  window.__LT = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported'); }\n  window.__RF = []; let last = 0; const RAF = window.requestAnimationFrame.bind(window); const loop = (t) => { if (last) window.__RF.push(t - last); last = t; if (window.__rfOn) RAF(loop); }; window.__rfOn = 1; RAF(loop);\n  window.__apf = (label) => { const a = window.__RF.splice(0).sort((x, y) => x - y); console.warn('T:apf ' + JSON.stringify({ label, n: a.length, p50: a.length ? q(a[a.length >> 1]) : null, p95: a.length ? q(a[Math.floor(a.length * 0.95)]) : null, max: a.length ? q(a[a.length - 1]) : null, over50: a.filter((x) => x > 50).length, lt: window.__LT.splice(0) })); return 1; };\n  const cls = (e) => { if (!e) return ''; const c = typeof e.className === 'string' ? e.className : e.className && e.className.baseVal; const p = e.parentElement; const pc = p ? (typeof p.className === 'string' ? p.className : p.className && p.className.baseVal) : ''; return e.tagName.toLowerCase() + '.' + String(c || '').trim().replace(/\\s+/g, '.') + ' < ' + String(pc || '').trim().split(/\\s+/)[0]; };\n  window.__cls = cls;\n  window.__anims = (tag) => { const out = document.getAnimations().map((a) => { const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => ({ o: k.offset, t: k.transform, s: k.scale, op: k.opacity, f: k.filter, so: k.strokeOpacity, sw: k.strokeWidth, sd: k.strokeDashoffset, bs: k.boxShadow })); } catch (e) {} return { n: a.animationName || a.transitionProperty || '', tg: cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, dir: tm.direction, ease: tm.easing, ps: a.playState, ct: a.currentTime == null ? null : Math.round(a.currentTime), kf }; }); console.warn('T:anims ' + JSON.stringify({ tag, n: out.length, list: out })); return out.length; };\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { x: q(r.left), y: q(r.top), w: q(r.width), h: q(r.height), fs: cs.fontSize, fw: cs.fontWeight, bt: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor, bg: cs.backgroundColor, bgi: cs.backgroundImage.slice(0, 120), op: cs.opacity, fl: cs.filter, br: cs.borderRadius, sh: cs.boxShadow.slice(0, 120), col: cs.color, ol: cs.outline, tx: (e.textContent || '').trim().slice(0, 40), cl: cls(e), dis: cs.display, vis: cs.visibility }; };\n  window.__R = R;\n  window.__am = (tag, sels) => { const o = { tag, vw: innerWidth, vh: innerHeight, state: window.__academy ? __academy.state() : null }; for (const s of sels) o[s] = [...document.querySelectorAll(s)].map(R); console.warn('T:am ' + JSON.stringify(o)); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  window.__bub = []; let lb = ''; const t0 = performance.now(); const RSI = window.setInterval.bind(window); RSI(() => { const b = document.querySelector('.acad .bubble, .bubble-box .bubble'); const t = b ? b.textContent.trim() : ''; if (t !== lb) { lb = t; window.__bub.push([Math.round(performance.now() - t0), t, location.hash]); } }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__bub.splice(0) })); return 1; };\n  return 1; })()",
+        1500,
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, vw: innerWidth, vh: innerHeight })); return 1; })()",
+        "(() => { const el = document.querySelector('.acad'); const i = el && el.__vueParentComponent; if (!i) { console.warn('T:acad-setup ' + JSON.stringify({ ok: false, need: !!document.querySelector('.need'), html: document.body.innerText.slice(0, 200) })); return 0; } window.__ai = i; window.__as = (k, v) => { i.setupState[k] = v; return 1; }; window.__ag = (k) => i.setupState[k];\n  i.setupState.games = { rover: {}, trainbot: { best: 0, examples: 0 }, stars: {}, thoughts: {}, learned: {}, cleared: {}, library: {} }; i.setupState.reviewDue = 3; i.setupState.plaza.rooms.value = [{ id: 'T1' }, { id: 'T2' }];\n  console.warn('T:acad-setup ' + JSON.stringify({ ok: true, need: !!document.querySelector('.need'), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, play: localStorage.getItem('sb.play'), state: __academy.state() })); return 1; })()",
+        800,
+        "__am('home-p', [\".planet-btn\",\".planet-btn .pl\",\".planet-btn .arc-star\",\".planet-btn .arc-star.on\",\".planet-btn .tag\",\".plaque\",\".home-btn\",\".corner-r .round\",\".envelope\",\".envelope .seal\",\".badge\",\".sill\",\".go-on\",\".go-on .pl, .go-on svg, .go-on canvas\",\".buddy\",\".buddy img\",\".acad .bubble\",\".sky circle\",\".loading\"])",
+        "(() => { const g = [...document.querySelectorAll('.sky-g')].map((e) => ({ cl: e.getAttribute('class'), n: e.querySelectorAll('circle').length, an: getComputedStyle(e).animationName, dur: getComputedStyle(e).animationDuration })); const c = [...document.querySelectorAll('.sky circle')].map((e) => +e.getAttribute('r')); console.warn('T:sky ' + JSON.stringify({ groups: g, total: c.length, rmin: Math.min(...c), rmax: Math.max(...c), op: [...document.querySelectorAll('.sky circle')].map((e) => +e.getAttribute('opacity')).sort()[0] })); return 1; })()",
+        "__anims('home-p')",
+        "__bflush('首页竖屏')",
+        "__apf('首页竖屏')"
+      ]
+    },
+    {
+      "name": "a-resume-l",
+      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；首页横屏：学过「训练」没点亮 → 底部“接着探险：「训练」”大按钮，推荐星球不呼吸、助手说“接着去「训练」吧！”",
+      "path": "#/lab/hall",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "wait": 4000,
+      "storage": {
+        "sb.play": "1",
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
+        }
+      },
+      "time": "2026-07-10T10:00",
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => document.querySelector('.acad') && window.__academy, 30000)",
+        "(() => { if (window.__AH) return 0; window.__AH = 1; const q = (v) => Math.round(v * 10) / 10;\n  window.__LT = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported'); }\n  window.__RF = []; let last = 0; const RAF = window.requestAnimationFrame.bind(window); const loop = (t) => { if (last) window.__RF.push(t - last); last = t; if (window.__rfOn) RAF(loop); }; window.__rfOn = 1; RAF(loop);\n  window.__apf = (label) => { const a = window.__RF.splice(0).sort((x, y) => x - y); console.warn('T:apf ' + JSON.stringify({ label, n: a.length, p50: a.length ? q(a[a.length >> 1]) : null, p95: a.length ? q(a[Math.floor(a.length * 0.95)]) : null, max: a.length ? q(a[a.length - 1]) : null, over50: a.filter((x) => x > 50).length, lt: window.__LT.splice(0) })); return 1; };\n  const cls = (e) => { if (!e) return ''; const c = typeof e.className === 'string' ? e.className : e.className && e.className.baseVal; const p = e.parentElement; const pc = p ? (typeof p.className === 'string' ? p.className : p.className && p.className.baseVal) : ''; return e.tagName.toLowerCase() + '.' + String(c || '').trim().replace(/\\s+/g, '.') + ' < ' + String(pc || '').trim().split(/\\s+/)[0]; };\n  window.__cls = cls;\n  window.__anims = (tag) => { const out = document.getAnimations().map((a) => { const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => ({ o: k.offset, t: k.transform, s: k.scale, op: k.opacity, f: k.filter, so: k.strokeOpacity, sw: k.strokeWidth, sd: k.strokeDashoffset, bs: k.boxShadow })); } catch (e) {} return { n: a.animationName || a.transitionProperty || '', tg: cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, dir: tm.direction, ease: tm.easing, ps: a.playState, ct: a.currentTime == null ? null : Math.round(a.currentTime), kf }; }); console.warn('T:anims ' + JSON.stringify({ tag, n: out.length, list: out })); return out.length; };\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { x: q(r.left), y: q(r.top), w: q(r.width), h: q(r.height), fs: cs.fontSize, fw: cs.fontWeight, bt: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor, bg: cs.backgroundColor, bgi: cs.backgroundImage.slice(0, 120), op: cs.opacity, fl: cs.filter, br: cs.borderRadius, sh: cs.boxShadow.slice(0, 120), col: cs.color, ol: cs.outline, tx: (e.textContent || '').trim().slice(0, 40), cl: cls(e), dis: cs.display, vis: cs.visibility }; };\n  window.__R = R;\n  window.__am = (tag, sels) => { const o = { tag, vw: innerWidth, vh: innerHeight, state: window.__academy ? __academy.state() : null }; for (const s of sels) o[s] = [...document.querySelectorAll(s)].map(R); console.warn('T:am ' + JSON.stringify(o)); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  window.__bub = []; let lb = ''; const t0 = performance.now(); const RSI = window.setInterval.bind(window); RSI(() => { const b = document.querySelector('.acad .bubble, .bubble-box .bubble'); const t = b ? b.textContent.trim() : ''; if (t !== lb) { lb = t; window.__bub.push([Math.round(performance.now() - t0), t, location.hash]); } }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__bub.splice(0) })); return 1; };\n  return 1; })()",
+        1500,
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, vw: innerWidth, vh: innerHeight })); return 1; })()",
+        "(() => { const el = document.querySelector('.acad'); const i = el && el.__vueParentComponent; if (!i) { console.warn('T:acad-setup ' + JSON.stringify({ ok: false, need: !!document.querySelector('.need'), html: document.body.innerText.slice(0, 200) })); return 0; } window.__ai = i; window.__as = (k, v) => { i.setupState[k] = v; return 1; }; window.__ag = (k) => i.setupState[k];\n  i.setupState.games = { rover: {}, trainbot: { best: 0, examples: 0 }, stars: {\"ai\":[\"data\",\"feature\"]}, thoughts: {}, learned: {\"ai\":[\"train\"]}, cleared: {}, library: {} }; \n  console.warn('T:acad-setup ' + JSON.stringify({ ok: true, need: !!document.querySelector('.need'), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, play: localStorage.getItem('sb.play'), state: __academy.state() })); return 1; })()",
+        1000,
+        "__am('resume-l', [\".planet-btn\",\".planet-btn .pl\",\".planet-btn .arc-star\",\".planet-btn .arc-star.on\",\".planet-btn .tag\",\".plaque\",\".home-btn\",\".corner-r .round\",\".envelope\",\".envelope .seal\",\".badge\",\".sill\",\".go-on\",\".go-on .pl, .go-on svg, .go-on canvas\",\".buddy\",\".buddy img\",\".acad .bubble\",\".sky circle\",\".loading\"])",
+        "__anims('resume-l')",
+        "__bflush('接着探险')"
+      ]
+    },
+    {
+      "name": "b-map-l",
+      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；星图横屏（人工智能与编程：数据 / 特征已点亮、训练学过、指令能去、别的暗）：星 / 点击区 / 名字牌 / 三种连线 / 顶上三钮和锁 / 进度星 / 回星空 / 助手站在能去的星旁边；点暗星「测试与偏差」（前置星跳、连线亮、助手说、不弹卡片）；点综合任务（没解锁的话）；点已点亮 / 没学过的看按钮字；最后点「训练」升起卡片（截图）",
+      "path": "#/lab/hall?course=ai",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "wait": 4000,
+      "storage": {
+        "sb.play": "1",
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
+        }
+      },
+      "time": "2026-07-10T10:00",
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => document.querySelector('.acad') && window.__academy, 30000)",
+        "(() => { if (window.__AH) return 0; window.__AH = 1; const q = (v) => Math.round(v * 10) / 10;\n  window.__LT = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported'); }\n  window.__RF = []; let last = 0; const RAF = window.requestAnimationFrame.bind(window); const loop = (t) => { if (last) window.__RF.push(t - last); last = t; if (window.__rfOn) RAF(loop); }; window.__rfOn = 1; RAF(loop);\n  window.__apf = (label) => { const a = window.__RF.splice(0).sort((x, y) => x - y); console.warn('T:apf ' + JSON.stringify({ label, n: a.length, p50: a.length ? q(a[a.length >> 1]) : null, p95: a.length ? q(a[Math.floor(a.length * 0.95)]) : null, max: a.length ? q(a[a.length - 1]) : null, over50: a.filter((x) => x > 50).length, lt: window.__LT.splice(0) })); return 1; };\n  const cls = (e) => { if (!e) return ''; const c = typeof e.className === 'string' ? e.className : e.className && e.className.baseVal; const p = e.parentElement; const pc = p ? (typeof p.className === 'string' ? p.className : p.className && p.className.baseVal) : ''; return e.tagName.toLowerCase() + '.' + String(c || '').trim().replace(/\\s+/g, '.') + ' < ' + String(pc || '').trim().split(/\\s+/)[0]; };\n  window.__cls = cls;\n  window.__anims = (tag) => { const out = document.getAnimations().map((a) => { const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => ({ o: k.offset, t: k.transform, s: k.scale, op: k.opacity, f: k.filter, so: k.strokeOpacity, sw: k.strokeWidth, sd: k.strokeDashoffset, bs: k.boxShadow })); } catch (e) {} return { n: a.animationName || a.transitionProperty || '', tg: cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, dir: tm.direction, ease: tm.easing, ps: a.playState, ct: a.currentTime == null ? null : Math.round(a.currentTime), kf }; }); console.warn('T:anims ' + JSON.stringify({ tag, n: out.length, list: out })); return out.length; };\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { x: q(r.left), y: q(r.top), w: q(r.width), h: q(r.height), fs: cs.fontSize, fw: cs.fontWeight, bt: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor, bg: cs.backgroundColor, bgi: cs.backgroundImage.slice(0, 120), op: cs.opacity, fl: cs.filter, br: cs.borderRadius, sh: cs.boxShadow.slice(0, 120), col: cs.color, ol: cs.outline, tx: (e.textContent || '').trim().slice(0, 40), cl: cls(e), dis: cs.display, vis: cs.visibility }; };\n  window.__R = R;\n  window.__am = (tag, sels) => { const o = { tag, vw: innerWidth, vh: innerHeight, state: window.__academy ? __academy.state() : null }; for (const s of sels) o[s] = [...document.querySelectorAll(s)].map(R); console.warn('T:am ' + JSON.stringify(o)); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  window.__bub = []; let lb = ''; const t0 = performance.now(); const RSI = window.setInterval.bind(window); RSI(() => { const b = document.querySelector('.acad .bubble, .bubble-box .bubble'); const t = b ? b.textContent.trim() : ''; if (t !== lb) { lb = t; window.__bub.push([Math.round(performance.now() - t0), t, location.hash]); } }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__bub.splice(0) })); return 1; };\n  return 1; })()",
+        1500,
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, vw: innerWidth, vh: innerHeight })); return 1; })()",
+        "(() => { const el = document.querySelector('.acad'); const i = el && el.__vueParentComponent; if (!i) { console.warn('T:acad-setup ' + JSON.stringify({ ok: false, need: !!document.querySelector('.need'), html: document.body.innerText.slice(0, 200) })); return 0; } window.__ai = i; window.__as = (k, v) => { i.setupState[k] = v; return 1; }; window.__ag = (k) => i.setupState[k];\n  i.setupState.games = { rover: {}, trainbot: { best: 0, examples: 0 }, stars: {\"ai\":[\"data\",\"feature\"]}, thoughts: {}, learned: {\"ai\":[\"train\"]}, cleared: {}, library: {} }; i.setupState.reviewDue = 2;\n  console.warn('T:acad-setup ' + JSON.stringify({ ok: true, need: !!document.querySelector('.need'), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, play: localStorage.getItem('sb.play'), state: __academy.state() })); return 1; })()",
+        800,
+        "__am('map-l', [\".back-btn\",\".row-stars i\",\".row-stars i.on\",\".tools .round\",\".tools .round small\",\".tools .lock\",\".star\",\".star .ball\",\".star .name\",\".star .gold\",\".edge\",\".buddy\",\".buddy img\",\".map\",\".card\",\".card h2\",\".card .desc\",\".card .ear\",\".card .step i\",\".card .step small\",\".card .brass-btn\",\".card-lib\",\".card-x\",\".acad .bubble\"])",
+        "(() => { const o = [...document.querySelectorAll('.edge')].map((e) => { const cs = getComputedStyle(e); return { cl: e.getAttribute('class'), st: cs.stroke, sw: cs.strokeWidth, so: cs.strokeOpacity, op: cs.opacity, da: cs.strokeDasharray }; }); console.warn('T:edges ' + JSON.stringify(o)); return 1; })()",
+        "__anims('map-l')",
+        "__apf('星图')",
+        "(() => { const i = __academy.state().nodes.findIndex((n) => n.id === 'bias'); window.__bi = i; return i; })()",
+        {
+          "tap": "window.__tapEl('.star', window.__bi)"
+        },
+        60,
+        "__anims('dark-tap')",
+        "(() => { console.warn('T:st ' + JSON.stringify({ tag: 'dark-tap', state: __academy.state(), hash: location.hash, loading: !!document.querySelector('.loading'), panelText: (document.querySelector('.ap-full, .ap-mask, .n-modal, [class*=explore], [class*=Explore]') || { innerText: '' }).innerText.slice(0, 160) })); return 1; })()",
+        "__am('dark-tap', ['.star.bump', '.edge.flash', '.card', '.acad .bubble'])",
+        900,
+        {
+          "tap": "window.__tapEl('.tools .round', 2)"
+        },
+        300,
+        "(() => { console.warn('T:st ' + JSON.stringify({ tag: 'project-tap', state: __academy.state(), hash: location.hash, loading: !!document.querySelector('.loading'), panelText: (document.querySelector('.ap-full, .ap-mask, .n-modal, [class*=explore], [class*=Explore]') || { innerText: '' }).innerText.slice(0, 160) })); return 1; })()",
+        "(() => { __academy.pick('data'); return 1; })()",
+        400,
+        "__am('pick-data', ['.card h2', '.card .brass-btn', '.card .step'])",
+        "(() => { __as('sel', null); return 1; })()",
+        500,
+        "(() => { __academy.pick('command'); return 1; })()",
+        400,
+        "__am('pick-command', ['.card h2', '.card .brass-btn', '.card .step'])",
+        "(() => { __as('sel', null); return 1; })()",
+        500,
+        "(() => { const i = __academy.state().nodes.findIndex((n) => n.id === 'train'); window.__ti = i; return i; })()",
+        {
+          "tap": "window.__tapEl('.star', window.__ti)"
+        },
+        30,
+        "__anims('card-rise')",
+        700,
+        "__am('card-l', [\".back-btn\",\".row-stars i\",\".row-stars i.on\",\".tools .round\",\".tools .round small\",\".tools .lock\",\".star\",\".star .ball\",\".star .name\",\".star .gold\",\".edge\",\".buddy\",\".buddy img\",\".map\",\".card\",\".card h2\",\".card .desc\",\".card .ear\",\".card .step i\",\".card .step small\",\".card .brass-btn\",\".card-lib\",\".card-x\",\".acad .bubble\"])",
+        "(() => { const o = [...document.querySelectorAll('.edge')].map((e) => { const cs = getComputedStyle(e); return { cl: e.getAttribute('class'), st: cs.stroke, sw: cs.strokeWidth, so: cs.strokeOpacity, op: cs.opacity, da: cs.strokeDasharray }; }); console.warn('T:edges ' + JSON.stringify(o)); return 1; })()",
+        "__anims('card-l')",
+        "(() => { console.warn('T:st ' + JSON.stringify({ tag: 'card-l', state: __academy.state(), hash: location.hash, loading: !!document.querySelector('.loading'), panelText: (document.querySelector('.ap-full, .ap-mask, .n-modal, [class*=explore], [class*=Explore]') || { innerText: '' }).innerText.slice(0, 160) })); return 1; })()",
+        "__bflush('星图')",
+        "__apf('卡片')"
+      ]
+    },
+    {
+      "name": "b-map-p",
+      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；竖屏：首页点「人工智能与编程」两下（第一下读、第二下进去）→ 星图竖屏 → 点「训练」升起卡片、星图上移（截图）",
+      "path": "#/lab/hall",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "wait": 4000,
+      "storage": {
+        "sb.play": "1",
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
+        }
+      },
+      "time": "2026-07-10T10:00",
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => document.querySelector('.acad') && window.__academy, 30000)",
+        "(() => { if (window.__AH) return 0; window.__AH = 1; const q = (v) => Math.round(v * 10) / 10;\n  window.__LT = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported'); }\n  window.__RF = []; let last = 0; const RAF = window.requestAnimationFrame.bind(window); const loop = (t) => { if (last) window.__RF.push(t - last); last = t; if (window.__rfOn) RAF(loop); }; window.__rfOn = 1; RAF(loop);\n  window.__apf = (label) => { const a = window.__RF.splice(0).sort((x, y) => x - y); console.warn('T:apf ' + JSON.stringify({ label, n: a.length, p50: a.length ? q(a[a.length >> 1]) : null, p95: a.length ? q(a[Math.floor(a.length * 0.95)]) : null, max: a.length ? q(a[a.length - 1]) : null, over50: a.filter((x) => x > 50).length, lt: window.__LT.splice(0) })); return 1; };\n  const cls = (e) => { if (!e) return ''; const c = typeof e.className === 'string' ? e.className : e.className && e.className.baseVal; const p = e.parentElement; const pc = p ? (typeof p.className === 'string' ? p.className : p.className && p.className.baseVal) : ''; return e.tagName.toLowerCase() + '.' + String(c || '').trim().replace(/\\s+/g, '.') + ' < ' + String(pc || '').trim().split(/\\s+/)[0]; };\n  window.__cls = cls;\n  window.__anims = (tag) => { const out = document.getAnimations().map((a) => { const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => ({ o: k.offset, t: k.transform, s: k.scale, op: k.opacity, f: k.filter, so: k.strokeOpacity, sw: k.strokeWidth, sd: k.strokeDashoffset, bs: k.boxShadow })); } catch (e) {} return { n: a.animationName || a.transitionProperty || '', tg: cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, dir: tm.direction, ease: tm.easing, ps: a.playState, ct: a.currentTime == null ? null : Math.round(a.currentTime), kf }; }); console.warn('T:anims ' + JSON.stringify({ tag, n: out.length, list: out })); return out.length; };\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { x: q(r.left), y: q(r.top), w: q(r.width), h: q(r.height), fs: cs.fontSize, fw: cs.fontWeight, bt: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor, bg: cs.backgroundColor, bgi: cs.backgroundImage.slice(0, 120), op: cs.opacity, fl: cs.filter, br: cs.borderRadius, sh: cs.boxShadow.slice(0, 120), col: cs.color, ol: cs.outline, tx: (e.textContent || '').trim().slice(0, 40), cl: cls(e), dis: cs.display, vis: cs.visibility }; };\n  window.__R = R;\n  window.__am = (tag, sels) => { const o = { tag, vw: innerWidth, vh: innerHeight, state: window.__academy ? __academy.state() : null }; for (const s of sels) o[s] = [...document.querySelectorAll(s)].map(R); console.warn('T:am ' + JSON.stringify(o)); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  window.__bub = []; let lb = ''; const t0 = performance.now(); const RSI = window.setInterval.bind(window); RSI(() => { const b = document.querySelector('.acad .bubble, .bubble-box .bubble'); const t = b ? b.textContent.trim() : ''; if (t !== lb) { lb = t; window.__bub.push([Math.round(performance.now() - t0), t, location.hash]); } }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__bub.splice(0) })); return 1; };\n  return 1; })()",
+        1500,
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, vw: innerWidth, vh: innerHeight })); return 1; })()",
+        "(() => { const el = document.querySelector('.acad'); const i = el && el.__vueParentComponent; if (!i) { console.warn('T:acad-setup ' + JSON.stringify({ ok: false, need: !!document.querySelector('.need'), html: document.body.innerText.slice(0, 200) })); return 0; } window.__ai = i; window.__as = (k, v) => { i.setupState[k] = v; return 1; }; window.__ag = (k) => i.setupState[k];\n  i.setupState.games = { rover: {}, trainbot: { best: 0, examples: 0 }, stars: {\"ai\":[\"data\",\"feature\"]}, thoughts: {}, learned: {\"ai\":[\"train\"]}, cleared: {}, library: {} }; \n  console.warn('T:acad-setup ' + JSON.stringify({ ok: true, need: !!document.querySelector('.need'), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, play: localStorage.getItem('sb.play'), state: __academy.state() })); return 1; })()",
+        800,
+        {
+          "tap": "window.__tapEl('.planet-btn', 0)"
+        },
+        500,
+        "(() => { console.warn('T:st ' + JSON.stringify({ tag: 'p-tap1', state: __academy.state(), hash: location.hash, loading: !!document.querySelector('.loading'), panelText: (document.querySelector('.ap-full, .ap-mask, .n-modal, [class*=explore], [class*=Explore]') || { innerText: '' }).innerText.slice(0, 160) })); return 1; })()",
+        {
+          "tap": "window.__tapEl('.planet-btn', 0)"
+        },
+        1200,
+        "(() => { console.warn('T:st ' + JSON.stringify({ tag: 'p-tap2', state: __academy.state(), hash: location.hash, loading: !!document.querySelector('.loading'), panelText: (document.querySelector('.ap-full, .ap-mask, .n-modal, [class*=explore], [class*=Explore]') || { innerText: '' }).innerText.slice(0, 160) })); return 1; })()",
+        400,
+        "__am('map-p', [\".back-btn\",\".row-stars i\",\".row-stars i.on\",\".tools .round\",\".tools .round small\",\".tools .lock\",\".star\",\".star .ball\",\".star .name\",\".star .gold\",\".edge\",\".buddy\",\".buddy img\",\".map\",\".card\",\".card h2\",\".card .desc\",\".card .ear\",\".card .step i\",\".card .step small\",\".card .brass-btn\",\".card-lib\",\".card-x\",\".acad .bubble\"])",
+        "(() => { const o = [...document.querySelectorAll('.edge')].map((e) => { const cs = getComputedStyle(e); return { cl: e.getAttribute('class'), st: cs.stroke, sw: cs.strokeWidth, so: cs.strokeOpacity, op: cs.opacity, da: cs.strokeDasharray }; }); console.warn('T:edges ' + JSON.stringify(o)); return 1; })()",
+        "__anims('map-p')",
+        "(() => { const i = __academy.state().nodes.findIndex((n) => n.id === 'train'); window.__ti = i; return i; })()",
+        {
+          "tap": "window.__tapEl('.star', window.__ti)"
+        },
+        900,
+        "__am('card-p', [\".back-btn\",\".row-stars i\",\".row-stars i.on\",\".tools .round\",\".tools .round small\",\".tools .lock\",\".star\",\".star .ball\",\".star .name\",\".star .gold\",\".edge\",\".buddy\",\".buddy img\",\".map\",\".card\",\".card h2\",\".card .desc\",\".card .ear\",\".card .step i\",\".card .step small\",\".card .brass-btn\",\".card-lib\",\".card-x\",\".acad .bubble\"])",
+        "(() => { const o = [...document.querySelectorAll('.edge')].map((e) => { const cs = getComputedStyle(e); return { cl: e.getAttribute('class'), st: cs.stroke, sw: cs.strokeWidth, so: cs.strokeOpacity, op: cs.opacity, da: cs.strokeDasharray }; }); console.warn('T:edges ' + JSON.stringify(o)); return 1; })()",
+        "__anims('card-p')",
+        "(() => { console.warn('T:st ' + JSON.stringify({ tag: 'card-p', state: __academy.state(), hash: location.hash, loading: !!document.querySelector('.loading'), panelText: (document.querySelector('.ap-full, .ap-mask, .n-modal, [class*=explore], [class*=Explore]') || { innerText: '' }).innerText.slice(0, 160) })); return 1; })()",
+        "__bflush('竖屏')",
+        "__apf('竖屏')"
+      ]
+    },
+    {
+      "name": "b-show-l",
+      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；点亮回来逐帧：fakeLit(数据) → 新能去的「特征」「指令」一颗一颗；虚拟时钟每 50 ms 一张共 4 s（量 0.4 / 0.42 / 0.5 / 0.6 s 节奏、合计 ≤ 4 s）",
+      "path": "#/lab/hall?course=ai",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "wait": 4000,
+      "storage": {
+        "sb.play": "1",
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
+        }
+      },
+      "time": "2026-07-10T10:00",
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => document.querySelector('.acad') && window.__academy, 30000)",
+        "(() => { if (window.__AH) return 0; window.__AH = 1; const q = (v) => Math.round(v * 10) / 10;\n  window.__LT = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported'); }\n  window.__RF = []; let last = 0; const RAF = window.requestAnimationFrame.bind(window); const loop = (t) => { if (last) window.__RF.push(t - last); last = t; if (window.__rfOn) RAF(loop); }; window.__rfOn = 1; RAF(loop);\n  window.__apf = (label) => { const a = window.__RF.splice(0).sort((x, y) => x - y); console.warn('T:apf ' + JSON.stringify({ label, n: a.length, p50: a.length ? q(a[a.length >> 1]) : null, p95: a.length ? q(a[Math.floor(a.length * 0.95)]) : null, max: a.length ? q(a[a.length - 1]) : null, over50: a.filter((x) => x > 50).length, lt: window.__LT.splice(0) })); return 1; };\n  const cls = (e) => { if (!e) return ''; const c = typeof e.className === 'string' ? e.className : e.className && e.className.baseVal; const p = e.parentElement; const pc = p ? (typeof p.className === 'string' ? p.className : p.className && p.className.baseVal) : ''; return e.tagName.toLowerCase() + '.' + String(c || '').trim().replace(/\\s+/g, '.') + ' < ' + String(pc || '').trim().split(/\\s+/)[0]; };\n  window.__cls = cls;\n  window.__anims = (tag) => { const out = document.getAnimations().map((a) => { const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => ({ o: k.offset, t: k.transform, s: k.scale, op: k.opacity, f: k.filter, so: k.strokeOpacity, sw: k.strokeWidth, sd: k.strokeDashoffset, bs: k.boxShadow })); } catch (e) {} return { n: a.animationName || a.transitionProperty || '', tg: cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, dir: tm.direction, ease: tm.easing, ps: a.playState, ct: a.currentTime == null ? null : Math.round(a.currentTime), kf }; }); console.warn('T:anims ' + JSON.stringify({ tag, n: out.length, list: out })); return out.length; };\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { x: q(r.left), y: q(r.top), w: q(r.width), h: q(r.height), fs: cs.fontSize, fw: cs.fontWeight, bt: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor, bg: cs.backgroundColor, bgi: cs.backgroundImage.slice(0, 120), op: cs.opacity, fl: cs.filter, br: cs.borderRadius, sh: cs.boxShadow.slice(0, 120), col: cs.color, ol: cs.outline, tx: (e.textContent || '').trim().slice(0, 40), cl: cls(e), dis: cs.display, vis: cs.visibility }; };\n  window.__R = R;\n  window.__am = (tag, sels) => { const o = { tag, vw: innerWidth, vh: innerHeight, state: window.__academy ? __academy.state() : null }; for (const s of sels) o[s] = [...document.querySelectorAll(s)].map(R); console.warn('T:am ' + JSON.stringify(o)); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  window.__bub = []; let lb = ''; const t0 = performance.now(); const RSI = window.setInterval.bind(window); RSI(() => { const b = document.querySelector('.acad .bubble, .bubble-box .bubble'); const t = b ? b.textContent.trim() : ''; if (t !== lb) { lb = t; window.__bub.push([Math.round(performance.now() - t0), t, location.hash]); } }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__bub.splice(0) })); return 1; };\n  return 1; })()",
+        1500,
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, vw: innerWidth, vh: innerHeight })); return 1; })()",
+        "(() => { const el = document.querySelector('.acad'); const i = el && el.__vueParentComponent; if (!i) { console.warn('T:acad-setup ' + JSON.stringify({ ok: false, need: !!document.querySelector('.need'), html: document.body.innerText.slice(0, 200) })); return 0; } window.__ai = i; window.__as = (k, v) => { i.setupState[k] = v; return 1; }; window.__ag = (k) => i.setupState[k];\n  i.setupState.games = { rover: {}, trainbot: { best: 0, examples: 0 }, stars: {}, thoughts: {}, learned: {}, cleared: {}, library: {} }; \n  console.warn('T:acad-setup ' + JSON.stringify({ ok: true, need: !!document.querySelector('.need'), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, play: localStorage.getItem('sb.play'), state: __academy.state() })); return 1; })()",
+        800,
+        "__am('show-pre', ['.star', '.edge'])",
+        "(() => { if (window.__V) return 0; const RST = window.setTimeout.bind(window); const P0 = performance.now.bind(performance); const base = P0(); const V = (window.__V = { now: 0, seq: 0, timers: [], raf: [], anims: new Map(), alog: [], slog: [], sig: '' });\n  window.setTimeout = (fn, ms, ...a) => { const id = 1e7 + ++V.seq; V.timers.push({ id, at: V.now + Math.max(0, +ms || 0), fn: typeof fn === 'function' ? () => fn(...a) : () => {} }); return id; };\n  window.setInterval = (fn, ms, ...a) => { const id = 1e7 + ++V.seq; const iv = Math.max(10, +ms || 0); V.timers.push({ id, at: V.now + iv, iv, fn: () => fn(...a) }); return id; };\n  window.clearTimeout = window.clearInterval = (id) => { V.timers = V.timers.filter((t) => t.id !== id); };\n  window.requestAnimationFrame = (fn) => { const id = 1e7 + ++V.seq; V.raf.push({ id, fn }); return id; };\n  window.cancelAnimationFrame = (id) => { V.raf = V.raf.filter((r) => r.id !== id); };\n  performance.now = () => base + V.now;\n  const tick = (ms) => { const end = V.now + ms; for (let g = 0; g < 500; g++) { V.timers.sort((a, b) => a.at - b.at || a.id - b.id); const t = V.timers[0]; if (!t || t.at > end) break; V.now = t.at; if (t.iv) t.at += t.iv; else V.timers.shift(); try { t.fn(); } catch (e) {} } V.now = end; const rs = V.raf.splice(0); for (const r of rs) { try { r.fn(base + V.now); } catch (e) {} } };\n  const sync = () => { for (const a of document.getAnimations()) { if (!V.anims.has(a)) { const ct = a.currentTime || 0; V.anims.set(a, V.now - ct); const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => [k.offset, k.transform || k.scale || '', k.opacity ?? '', k.strokeOpacity ?? '', k.filter || '', k.strokeDashoffset ?? '']); } catch (e) {} V.alog.push({ at: Math.round(V.now - ct), n: a.animationName || a.transitionProperty || '', tg: window.__cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, ease: tm.easing, kf }); } a.pause(); a.currentTime = Math.max(0, V.now - V.anims.get(a)); } };\n  const sigNow = () => { const s = window.__ag ? { popped: __ag('popped'), appearing: [...(__ag('appearing') || [])], draw: [...(__ag('drawEdges') || [])], hideN: [...(__ag('hideNodes') || [])], hideE: [...(__ag('hideEdges') || [])], bubble: __ag('bubble') } : {}; return JSON.stringify(s); };\n  const flush = () => new Promise((r) => RST(r, 0));\n  window.__roomStep = async (n, dt) => { const k = Math.max(1, n | 0); for (let i = 0; i < k; i++) { tick(n ? dt * 1000 : 0); await flush(); await flush(); sync(); const s = sigNow(); if (s !== V.sig) { V.sig = s; V.slog.push([Math.round(V.now), JSON.parse(s)]); } } return 1; };\n  window.__roomPause = () => 1; window.__roomResume = () => 1;\n  window.__vflush = (label) => { console.warn('T:vlog ' + JSON.stringify({ label, now: Math.round(V.now), anims: V.alog.splice(0), states: V.slog.splice(0) })); return 1; };\n  sync(); console.warn('T:vclock ' + JSON.stringify({ base: Math.round(base), anims: V.alog.length })); return 1; })()",
+        "(() => { const ok = __academy.fakeLit('data'); console.warn('T:fakeLit ' + ok); return 1; })()",
+        "__roomStep(1, 0)",
+        {
+          "frames": {
+            "name": "lit-show",
+            "n": 80,
+            "every": 3,
+            "dt": 0.016666666666666666,
+            "scale": 1,
+            "log": "(() => ({ v: Math.round(window.__V.now), popped: __ag('popped'), appearing: __ag('appearing'), hideN: __ag('hideNodes'), bubble: __ag('bubble'), show: __academy.state().show }))()"
+          }
+        },
+        "__vflush('演完')",
+        "(() => { console.warn('T:st ' + JSON.stringify({ tag: 'show-end', state: __academy.state(), hash: location.hash, loading: !!document.querySelector('.loading'), panelText: (document.querySelector('.ap-full, .ap-mask, .n-modal, [class*=explore], [class*=Explore]') || { innerText: '' }).innerText.slice(0, 160) })); return 1; })()"
+      ]
+    },
+    {
+      "name": "b-show-skip",
+      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；点亮回来演到 1.0 s 时点星图空白处一下：应直接跳到结束的样子（截图是点完再过 2 帧）",
+      "path": "#/lab/hall?course=ai",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "wait": 4000,
+      "storage": {
+        "sb.play": "1",
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
+        }
+      },
+      "time": "2026-07-10T10:00",
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => document.querySelector('.acad') && window.__academy, 30000)",
+        "(() => { if (window.__AH) return 0; window.__AH = 1; const q = (v) => Math.round(v * 10) / 10;\n  window.__LT = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported'); }\n  window.__RF = []; let last = 0; const RAF = window.requestAnimationFrame.bind(window); const loop = (t) => { if (last) window.__RF.push(t - last); last = t; if (window.__rfOn) RAF(loop); }; window.__rfOn = 1; RAF(loop);\n  window.__apf = (label) => { const a = window.__RF.splice(0).sort((x, y) => x - y); console.warn('T:apf ' + JSON.stringify({ label, n: a.length, p50: a.length ? q(a[a.length >> 1]) : null, p95: a.length ? q(a[Math.floor(a.length * 0.95)]) : null, max: a.length ? q(a[a.length - 1]) : null, over50: a.filter((x) => x > 50).length, lt: window.__LT.splice(0) })); return 1; };\n  const cls = (e) => { if (!e) return ''; const c = typeof e.className === 'string' ? e.className : e.className && e.className.baseVal; const p = e.parentElement; const pc = p ? (typeof p.className === 'string' ? p.className : p.className && p.className.baseVal) : ''; return e.tagName.toLowerCase() + '.' + String(c || '').trim().replace(/\\s+/g, '.') + ' < ' + String(pc || '').trim().split(/\\s+/)[0]; };\n  window.__cls = cls;\n  window.__anims = (tag) => { const out = document.getAnimations().map((a) => { const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => ({ o: k.offset, t: k.transform, s: k.scale, op: k.opacity, f: k.filter, so: k.strokeOpacity, sw: k.strokeWidth, sd: k.strokeDashoffset, bs: k.boxShadow })); } catch (e) {} return { n: a.animationName || a.transitionProperty || '', tg: cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, dir: tm.direction, ease: tm.easing, ps: a.playState, ct: a.currentTime == null ? null : Math.round(a.currentTime), kf }; }); console.warn('T:anims ' + JSON.stringify({ tag, n: out.length, list: out })); return out.length; };\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { x: q(r.left), y: q(r.top), w: q(r.width), h: q(r.height), fs: cs.fontSize, fw: cs.fontWeight, bt: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor, bg: cs.backgroundColor, bgi: cs.backgroundImage.slice(0, 120), op: cs.opacity, fl: cs.filter, br: cs.borderRadius, sh: cs.boxShadow.slice(0, 120), col: cs.color, ol: cs.outline, tx: (e.textContent || '').trim().slice(0, 40), cl: cls(e), dis: cs.display, vis: cs.visibility }; };\n  window.__R = R;\n  window.__am = (tag, sels) => { const o = { tag, vw: innerWidth, vh: innerHeight, state: window.__academy ? __academy.state() : null }; for (const s of sels) o[s] = [...document.querySelectorAll(s)].map(R); console.warn('T:am ' + JSON.stringify(o)); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  window.__bub = []; let lb = ''; const t0 = performance.now(); const RSI = window.setInterval.bind(window); RSI(() => { const b = document.querySelector('.acad .bubble, .bubble-box .bubble'); const t = b ? b.textContent.trim() : ''; if (t !== lb) { lb = t; window.__bub.push([Math.round(performance.now() - t0), t, location.hash]); } }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__bub.splice(0) })); return 1; };\n  return 1; })()",
+        1500,
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, vw: innerWidth, vh: innerHeight })); return 1; })()",
+        "(() => { const el = document.querySelector('.acad'); const i = el && el.__vueParentComponent; if (!i) { console.warn('T:acad-setup ' + JSON.stringify({ ok: false, need: !!document.querySelector('.need'), html: document.body.innerText.slice(0, 200) })); return 0; } window.__ai = i; window.__as = (k, v) => { i.setupState[k] = v; return 1; }; window.__ag = (k) => i.setupState[k];\n  i.setupState.games = { rover: {}, trainbot: { best: 0, examples: 0 }, stars: {}, thoughts: {}, learned: {}, cleared: {}, library: {} }; \n  console.warn('T:acad-setup ' + JSON.stringify({ ok: true, need: !!document.querySelector('.need'), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, play: localStorage.getItem('sb.play'), state: __academy.state() })); return 1; })()",
+        800,
+        "__am('show-pre', ['.star', '.edge'])",
+        "(() => { if (window.__V) return 0; const RST = window.setTimeout.bind(window); const P0 = performance.now.bind(performance); const base = P0(); const V = (window.__V = { now: 0, seq: 0, timers: [], raf: [], anims: new Map(), alog: [], slog: [], sig: '' });\n  window.setTimeout = (fn, ms, ...a) => { const id = 1e7 + ++V.seq; V.timers.push({ id, at: V.now + Math.max(0, +ms || 0), fn: typeof fn === 'function' ? () => fn(...a) : () => {} }); return id; };\n  window.setInterval = (fn, ms, ...a) => { const id = 1e7 + ++V.seq; const iv = Math.max(10, +ms || 0); V.timers.push({ id, at: V.now + iv, iv, fn: () => fn(...a) }); return id; };\n  window.clearTimeout = window.clearInterval = (id) => { V.timers = V.timers.filter((t) => t.id !== id); };\n  window.requestAnimationFrame = (fn) => { const id = 1e7 + ++V.seq; V.raf.push({ id, fn }); return id; };\n  window.cancelAnimationFrame = (id) => { V.raf = V.raf.filter((r) => r.id !== id); };\n  performance.now = () => base + V.now;\n  const tick = (ms) => { const end = V.now + ms; for (let g = 0; g < 500; g++) { V.timers.sort((a, b) => a.at - b.at || a.id - b.id); const t = V.timers[0]; if (!t || t.at > end) break; V.now = t.at; if (t.iv) t.at += t.iv; else V.timers.shift(); try { t.fn(); } catch (e) {} } V.now = end; const rs = V.raf.splice(0); for (const r of rs) { try { r.fn(base + V.now); } catch (e) {} } };\n  const sync = () => { for (const a of document.getAnimations()) { if (!V.anims.has(a)) { const ct = a.currentTime || 0; V.anims.set(a, V.now - ct); const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => [k.offset, k.transform || k.scale || '', k.opacity ?? '', k.strokeOpacity ?? '', k.filter || '', k.strokeDashoffset ?? '']); } catch (e) {} V.alog.push({ at: Math.round(V.now - ct), n: a.animationName || a.transitionProperty || '', tg: window.__cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, ease: tm.easing, kf }); } a.pause(); a.currentTime = Math.max(0, V.now - V.anims.get(a)); } };\n  const sigNow = () => { const s = window.__ag ? { popped: __ag('popped'), appearing: [...(__ag('appearing') || [])], draw: [...(__ag('drawEdges') || [])], hideN: [...(__ag('hideNodes') || [])], hideE: [...(__ag('hideEdges') || [])], bubble: __ag('bubble') } : {}; return JSON.stringify(s); };\n  const flush = () => new Promise((r) => RST(r, 0));\n  window.__roomStep = async (n, dt) => { const k = Math.max(1, n | 0); for (let i = 0; i < k; i++) { tick(n ? dt * 1000 : 0); await flush(); await flush(); sync(); const s = sigNow(); if (s !== V.sig) { V.sig = s; V.slog.push([Math.round(V.now), JSON.parse(s)]); } } return 1; };\n  window.__roomPause = () => 1; window.__roomResume = () => 1;\n  window.__vflush = (label) => { console.warn('T:vlog ' + JSON.stringify({ label, now: Math.round(V.now), anims: V.alog.splice(0), states: V.slog.splice(0) })); return 1; };\n  sync(); console.warn('T:vclock ' + JSON.stringify({ base: Math.round(base), anims: V.alog.length })); return 1; })()",
+        "(() => { __academy.fakeLit('data'); return 1; })()",
+        "__roomStep(60, 0.016666666666666666)",
+        "__vflush('点之前')",
+        "(() => { console.warn('T:st ' + JSON.stringify({ tag: 'before-skip', state: __academy.state(), hash: location.hash, loading: !!document.querySelector('.loading'), panelText: (document.querySelector('.ap-full, .ap-mask, .n-modal, [class*=explore], [class*=Explore]') || { innerText: '' }).innerText.slice(0, 160) })); return 1; })()",
+        {
+          "tap": "(() => [Math.round(innerWidth * 0.5), Math.round(innerHeight * 0.62)])()"
+        },
+        "__roomStep(2, 0.016666666666666666)",
+        "__vflush('点之后')",
+        "(() => { console.warn('T:st ' + JSON.stringify({ tag: 'after-skip', state: __academy.state(), hash: location.hash, loading: !!document.querySelector('.loading'), panelText: (document.querySelector('.ap-full, .ap-mask, .n-modal, [class*=explore], [class*=Explore]') || { innerText: '' }).innerText.slice(0, 160) })); return 1; })()",
+        "__am('after-skip', ['.star', '.acad .bubble'])"
+      ]
+    },
+    {
+      "name": "b-show-reduced",
+      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；减少动态：星图上能去的星是静止金圈（不呼吸）、点亮回来不缩放、每颗淡入 200 ms 隔 0.3 s；每 50 ms 一张共 2.6 s",
+      "path": "#/lab/hall?course=ai",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "wait": 4000,
+      "storage": {
+        "sb.play": "1",
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
+        }
+      },
+      "time": "2026-07-10T10:00",
+      "media": [
+        {
+          "name": "prefers-reduced-motion",
+          "value": "reduce"
+        }
+      ],
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => document.querySelector('.acad') && window.__academy, 30000)",
+        "(() => { if (window.__AH) return 0; window.__AH = 1; const q = (v) => Math.round(v * 10) / 10;\n  window.__LT = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported'); }\n  window.__RF = []; let last = 0; const RAF = window.requestAnimationFrame.bind(window); const loop = (t) => { if (last) window.__RF.push(t - last); last = t; if (window.__rfOn) RAF(loop); }; window.__rfOn = 1; RAF(loop);\n  window.__apf = (label) => { const a = window.__RF.splice(0).sort((x, y) => x - y); console.warn('T:apf ' + JSON.stringify({ label, n: a.length, p50: a.length ? q(a[a.length >> 1]) : null, p95: a.length ? q(a[Math.floor(a.length * 0.95)]) : null, max: a.length ? q(a[a.length - 1]) : null, over50: a.filter((x) => x > 50).length, lt: window.__LT.splice(0) })); return 1; };\n  const cls = (e) => { if (!e) return ''; const c = typeof e.className === 'string' ? e.className : e.className && e.className.baseVal; const p = e.parentElement; const pc = p ? (typeof p.className === 'string' ? p.className : p.className && p.className.baseVal) : ''; return e.tagName.toLowerCase() + '.' + String(c || '').trim().replace(/\\s+/g, '.') + ' < ' + String(pc || '').trim().split(/\\s+/)[0]; };\n  window.__cls = cls;\n  window.__anims = (tag) => { const out = document.getAnimations().map((a) => { const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => ({ o: k.offset, t: k.transform, s: k.scale, op: k.opacity, f: k.filter, so: k.strokeOpacity, sw: k.strokeWidth, sd: k.strokeDashoffset, bs: k.boxShadow })); } catch (e) {} return { n: a.animationName || a.transitionProperty || '', tg: cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, dir: tm.direction, ease: tm.easing, ps: a.playState, ct: a.currentTime == null ? null : Math.round(a.currentTime), kf }; }); console.warn('T:anims ' + JSON.stringify({ tag, n: out.length, list: out })); return out.length; };\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { x: q(r.left), y: q(r.top), w: q(r.width), h: q(r.height), fs: cs.fontSize, fw: cs.fontWeight, bt: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor, bg: cs.backgroundColor, bgi: cs.backgroundImage.slice(0, 120), op: cs.opacity, fl: cs.filter, br: cs.borderRadius, sh: cs.boxShadow.slice(0, 120), col: cs.color, ol: cs.outline, tx: (e.textContent || '').trim().slice(0, 40), cl: cls(e), dis: cs.display, vis: cs.visibility }; };\n  window.__R = R;\n  window.__am = (tag, sels) => { const o = { tag, vw: innerWidth, vh: innerHeight, state: window.__academy ? __academy.state() : null }; for (const s of sels) o[s] = [...document.querySelectorAll(s)].map(R); console.warn('T:am ' + JSON.stringify(o)); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  window.__bub = []; let lb = ''; const t0 = performance.now(); const RSI = window.setInterval.bind(window); RSI(() => { const b = document.querySelector('.acad .bubble, .bubble-box .bubble'); const t = b ? b.textContent.trim() : ''; if (t !== lb) { lb = t; window.__bub.push([Math.round(performance.now() - t0), t, location.hash]); } }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__bub.splice(0) })); return 1; };\n  return 1; })()",
+        1500,
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, vw: innerWidth, vh: innerHeight })); return 1; })()",
+        "(() => { const el = document.querySelector('.acad'); const i = el && el.__vueParentComponent; if (!i) { console.warn('T:acad-setup ' + JSON.stringify({ ok: false, need: !!document.querySelector('.need'), html: document.body.innerText.slice(0, 200) })); return 0; } window.__ai = i; window.__as = (k, v) => { i.setupState[k] = v; return 1; }; window.__ag = (k) => i.setupState[k];\n  i.setupState.games = { rover: {}, trainbot: { best: 0, examples: 0 }, stars: {}, thoughts: {}, learned: {}, cleared: {}, library: {} }; \n  console.warn('T:acad-setup ' + JSON.stringify({ ok: true, need: !!document.querySelector('.need'), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, play: localStorage.getItem('sb.play'), state: __academy.state() })); return 1; })()",
+        800,
+        "__anims('reduced-map')",
+        "__am('reduced-map', ['.star', '.star .ball'])",
+        "(() => { if (window.__V) return 0; const RST = window.setTimeout.bind(window); const P0 = performance.now.bind(performance); const base = P0(); const V = (window.__V = { now: 0, seq: 0, timers: [], raf: [], anims: new Map(), alog: [], slog: [], sig: '' });\n  window.setTimeout = (fn, ms, ...a) => { const id = 1e7 + ++V.seq; V.timers.push({ id, at: V.now + Math.max(0, +ms || 0), fn: typeof fn === 'function' ? () => fn(...a) : () => {} }); return id; };\n  window.setInterval = (fn, ms, ...a) => { const id = 1e7 + ++V.seq; const iv = Math.max(10, +ms || 0); V.timers.push({ id, at: V.now + iv, iv, fn: () => fn(...a) }); return id; };\n  window.clearTimeout = window.clearInterval = (id) => { V.timers = V.timers.filter((t) => t.id !== id); };\n  window.requestAnimationFrame = (fn) => { const id = 1e7 + ++V.seq; V.raf.push({ id, fn }); return id; };\n  window.cancelAnimationFrame = (id) => { V.raf = V.raf.filter((r) => r.id !== id); };\n  performance.now = () => base + V.now;\n  const tick = (ms) => { const end = V.now + ms; for (let g = 0; g < 500; g++) { V.timers.sort((a, b) => a.at - b.at || a.id - b.id); const t = V.timers[0]; if (!t || t.at > end) break; V.now = t.at; if (t.iv) t.at += t.iv; else V.timers.shift(); try { t.fn(); } catch (e) {} } V.now = end; const rs = V.raf.splice(0); for (const r of rs) { try { r.fn(base + V.now); } catch (e) {} } };\n  const sync = () => { for (const a of document.getAnimations()) { if (!V.anims.has(a)) { const ct = a.currentTime || 0; V.anims.set(a, V.now - ct); const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => [k.offset, k.transform || k.scale || '', k.opacity ?? '', k.strokeOpacity ?? '', k.filter || '', k.strokeDashoffset ?? '']); } catch (e) {} V.alog.push({ at: Math.round(V.now - ct), n: a.animationName || a.transitionProperty || '', tg: window.__cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, ease: tm.easing, kf }); } a.pause(); a.currentTime = Math.max(0, V.now - V.anims.get(a)); } };\n  const sigNow = () => { const s = window.__ag ? { popped: __ag('popped'), appearing: [...(__ag('appearing') || [])], draw: [...(__ag('drawEdges') || [])], hideN: [...(__ag('hideNodes') || [])], hideE: [...(__ag('hideEdges') || [])], bubble: __ag('bubble') } : {}; return JSON.stringify(s); };\n  const flush = () => new Promise((r) => RST(r, 0));\n  window.__roomStep = async (n, dt) => { const k = Math.max(1, n | 0); for (let i = 0; i < k; i++) { tick(n ? dt * 1000 : 0); await flush(); await flush(); sync(); const s = sigNow(); if (s !== V.sig) { V.sig = s; V.slog.push([Math.round(V.now), JSON.parse(s)]); } } return 1; };\n  window.__roomPause = () => 1; window.__roomResume = () => 1;\n  window.__vflush = (label) => { console.warn('T:vlog ' + JSON.stringify({ label, now: Math.round(V.now), anims: V.alog.splice(0), states: V.slog.splice(0) })); return 1; };\n  sync(); console.warn('T:vclock ' + JSON.stringify({ base: Math.round(base), anims: V.alog.length })); return 1; })()",
+        "(() => { __academy.fakeLit('data'); return 1; })()",
+        "__roomStep(1, 0)",
+        {
+          "frames": {
+            "name": "lit-reduced",
+            "n": 52,
+            "every": 3,
+            "dt": 0.016666666666666666,
+            "scale": 1,
+            "log": "(() => ({ v: Math.round(window.__V.now), popped: __ag('popped'), appearing: __ag('appearing'), hideN: __ag('hideNodes'), bubble: __ag('bubble'), show: __academy.state().show }))()"
+          }
+        },
+        "__vflush('减少动态演完')",
+        "(() => { console.warn('T:st ' + JSON.stringify({ tag: 'reduced-end', state: __academy.state(), hash: location.hash, loading: !!document.querySelector('.loading'), panelText: (document.querySelector('.ap-full, .ap-mask, .n-modal, [class*=explore], [class*=Explore]') || { innerText: '' }).innerText.slice(0, 160) })); return 1; })()"
+      ]
+    },
+    {
+      "name": "a-home-reduced",
+      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；减少动态首页：推荐星球不呼吸（静止 3 px 金圈）、背景小星不闪",
+      "path": "#/lab/hall",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "wait": 4000,
+      "storage": {
+        "sb.play": "1",
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
+        }
+      },
+      "time": "2026-07-10T10:00",
+      "media": [
+        {
+          "name": "prefers-reduced-motion",
+          "value": "reduce"
+        }
+      ],
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => document.querySelector('.acad') && window.__academy, 30000)",
+        "(() => { if (window.__AH) return 0; window.__AH = 1; const q = (v) => Math.round(v * 10) / 10;\n  window.__LT = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported'); }\n  window.__RF = []; let last = 0; const RAF = window.requestAnimationFrame.bind(window); const loop = (t) => { if (last) window.__RF.push(t - last); last = t; if (window.__rfOn) RAF(loop); }; window.__rfOn = 1; RAF(loop);\n  window.__apf = (label) => { const a = window.__RF.splice(0).sort((x, y) => x - y); console.warn('T:apf ' + JSON.stringify({ label, n: a.length, p50: a.length ? q(a[a.length >> 1]) : null, p95: a.length ? q(a[Math.floor(a.length * 0.95)]) : null, max: a.length ? q(a[a.length - 1]) : null, over50: a.filter((x) => x > 50).length, lt: window.__LT.splice(0) })); return 1; };\n  const cls = (e) => { if (!e) return ''; const c = typeof e.className === 'string' ? e.className : e.className && e.className.baseVal; const p = e.parentElement; const pc = p ? (typeof p.className === 'string' ? p.className : p.className && p.className.baseVal) : ''; return e.tagName.toLowerCase() + '.' + String(c || '').trim().replace(/\\s+/g, '.') + ' < ' + String(pc || '').trim().split(/\\s+/)[0]; };\n  window.__cls = cls;\n  window.__anims = (tag) => { const out = document.getAnimations().map((a) => { const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => ({ o: k.offset, t: k.transform, s: k.scale, op: k.opacity, f: k.filter, so: k.strokeOpacity, sw: k.strokeWidth, sd: k.strokeDashoffset, bs: k.boxShadow })); } catch (e) {} return { n: a.animationName || a.transitionProperty || '', tg: cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, dir: tm.direction, ease: tm.easing, ps: a.playState, ct: a.currentTime == null ? null : Math.round(a.currentTime), kf }; }); console.warn('T:anims ' + JSON.stringify({ tag, n: out.length, list: out })); return out.length; };\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { x: q(r.left), y: q(r.top), w: q(r.width), h: q(r.height), fs: cs.fontSize, fw: cs.fontWeight, bt: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor, bg: cs.backgroundColor, bgi: cs.backgroundImage.slice(0, 120), op: cs.opacity, fl: cs.filter, br: cs.borderRadius, sh: cs.boxShadow.slice(0, 120), col: cs.color, ol: cs.outline, tx: (e.textContent || '').trim().slice(0, 40), cl: cls(e), dis: cs.display, vis: cs.visibility }; };\n  window.__R = R;\n  window.__am = (tag, sels) => { const o = { tag, vw: innerWidth, vh: innerHeight, state: window.__academy ? __academy.state() : null }; for (const s of sels) o[s] = [...document.querySelectorAll(s)].map(R); console.warn('T:am ' + JSON.stringify(o)); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  window.__bub = []; let lb = ''; const t0 = performance.now(); const RSI = window.setInterval.bind(window); RSI(() => { const b = document.querySelector('.acad .bubble, .bubble-box .bubble'); const t = b ? b.textContent.trim() : ''; if (t !== lb) { lb = t; window.__bub.push([Math.round(performance.now() - t0), t, location.hash]); } }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__bub.splice(0) })); return 1; };\n  return 1; })()",
+        1500,
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, vw: innerWidth, vh: innerHeight })); return 1; })()",
+        "(() => { const el = document.querySelector('.acad'); const i = el && el.__vueParentComponent; if (!i) { console.warn('T:acad-setup ' + JSON.stringify({ ok: false, need: !!document.querySelector('.need'), html: document.body.innerText.slice(0, 200) })); return 0; } window.__ai = i; window.__as = (k, v) => { i.setupState[k] = v; return 1; }; window.__ag = (k) => i.setupState[k];\n  i.setupState.games = { rover: {}, trainbot: { best: 0, examples: 0 }, stars: {}, thoughts: {}, learned: {}, cleared: {}, library: {} }; \n  console.warn('T:acad-setup ' + JSON.stringify({ ok: true, need: !!document.querySelector('.need'), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, play: localStorage.getItem('sb.play'), state: __academy.state() })); return 1; })()",
+        800,
+        "__anims('home-reduced')",
+        "__am('home-reduced', ['.planet-btn.rec .pl', '.planet-btn .pl'])",
+        "(() => { const g = [...document.querySelectorAll('.sky-g')].map((e) => ({ cl: e.getAttribute('class'), n: e.querySelectorAll('circle').length, an: getComputedStyle(e).animationName, dur: getComputedStyle(e).animationDuration })); const c = [...document.querySelectorAll('.sky circle')].map((e) => +e.getAttribute('r')); console.warn('T:sky ' + JSON.stringify({ groups: g, total: c.length, rmin: Math.min(...c), rmax: Math.max(...c), op: [...document.querySelectorAll('.sky circle')].map((e) => +e.getAttribute('opacity')).sort()[0] })); return 1; })()"
+      ]
+    },
+    {
+      "name": "c-explore",
+      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；探索舱：星图点能去的「数据」→ 卡片“出发！”→“正在打开……”→ 老探索舱（立体书课应自己翻开；没有后端用内置课）；截图是 8 s 后",
+      "path": "#/lab/hall?course=ai",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "wait": 4000,
+      "storage": {
+        "sb.play": "1",
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
+        }
+      },
+      "time": "2026-07-10T10:00",
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => document.querySelector('.acad') && window.__academy, 30000)",
+        "(() => { if (window.__AH) return 0; window.__AH = 1; const q = (v) => Math.round(v * 10) / 10;\n  window.__LT = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported'); }\n  window.__RF = []; let last = 0; const RAF = window.requestAnimationFrame.bind(window); const loop = (t) => { if (last) window.__RF.push(t - last); last = t; if (window.__rfOn) RAF(loop); }; window.__rfOn = 1; RAF(loop);\n  window.__apf = (label) => { const a = window.__RF.splice(0).sort((x, y) => x - y); console.warn('T:apf ' + JSON.stringify({ label, n: a.length, p50: a.length ? q(a[a.length >> 1]) : null, p95: a.length ? q(a[Math.floor(a.length * 0.95)]) : null, max: a.length ? q(a[a.length - 1]) : null, over50: a.filter((x) => x > 50).length, lt: window.__LT.splice(0) })); return 1; };\n  const cls = (e) => { if (!e) return ''; const c = typeof e.className === 'string' ? e.className : e.className && e.className.baseVal; const p = e.parentElement; const pc = p ? (typeof p.className === 'string' ? p.className : p.className && p.className.baseVal) : ''; return e.tagName.toLowerCase() + '.' + String(c || '').trim().replace(/\\s+/g, '.') + ' < ' + String(pc || '').trim().split(/\\s+/)[0]; };\n  window.__cls = cls;\n  window.__anims = (tag) => { const out = document.getAnimations().map((a) => { const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => ({ o: k.offset, t: k.transform, s: k.scale, op: k.opacity, f: k.filter, so: k.strokeOpacity, sw: k.strokeWidth, sd: k.strokeDashoffset, bs: k.boxShadow })); } catch (e) {} return { n: a.animationName || a.transitionProperty || '', tg: cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, dir: tm.direction, ease: tm.easing, ps: a.playState, ct: a.currentTime == null ? null : Math.round(a.currentTime), kf }; }); console.warn('T:anims ' + JSON.stringify({ tag, n: out.length, list: out })); return out.length; };\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { x: q(r.left), y: q(r.top), w: q(r.width), h: q(r.height), fs: cs.fontSize, fw: cs.fontWeight, bt: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor, bg: cs.backgroundColor, bgi: cs.backgroundImage.slice(0, 120), op: cs.opacity, fl: cs.filter, br: cs.borderRadius, sh: cs.boxShadow.slice(0, 120), col: cs.color, ol: cs.outline, tx: (e.textContent || '').trim().slice(0, 40), cl: cls(e), dis: cs.display, vis: cs.visibility }; };\n  window.__R = R;\n  window.__am = (tag, sels) => { const o = { tag, vw: innerWidth, vh: innerHeight, state: window.__academy ? __academy.state() : null }; for (const s of sels) o[s] = [...document.querySelectorAll(s)].map(R); console.warn('T:am ' + JSON.stringify(o)); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  window.__bub = []; let lb = ''; const t0 = performance.now(); const RSI = window.setInterval.bind(window); RSI(() => { const b = document.querySelector('.acad .bubble, .bubble-box .bubble'); const t = b ? b.textContent.trim() : ''; if (t !== lb) { lb = t; window.__bub.push([Math.round(performance.now() - t0), t, location.hash]); } }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__bub.splice(0) })); return 1; };\n  return 1; })()",
+        1500,
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, vw: innerWidth, vh: innerHeight })); return 1; })()",
+        "(() => { const el = document.querySelector('.acad'); const i = el && el.__vueParentComponent; if (!i) { console.warn('T:acad-setup ' + JSON.stringify({ ok: false, need: !!document.querySelector('.need'), html: document.body.innerText.slice(0, 200) })); return 0; } window.__ai = i; window.__as = (k, v) => { i.setupState[k] = v; return 1; }; window.__ag = (k) => i.setupState[k];\n  i.setupState.games = { rover: {}, trainbot: { best: 0, examples: 0 }, stars: {}, thoughts: {}, learned: {}, cleared: {}, library: {} }; \n  console.warn('T:acad-setup ' + JSON.stringify({ ok: true, need: !!document.querySelector('.need'), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, play: localStorage.getItem('sb.play'), state: __academy.state() })); return 1; })()",
+        300,
+        "(() => { window.__LD = []; const t0 = performance.now(); new MutationObserver(() => { const l = !!document.querySelector('.loading'); const p = !!document.querySelector('.n-config-provider, .ap-full, .ap-mask'); const k = l + '|' + p; if (k !== window.__ldk) { window.__ldk = k; window.__LD.push([Math.round(performance.now() - t0), l, p]); } }).observe(document.body, { childList: true, subtree: true }); return 1; })()",
+        "(() => { __academy.pick('data'); return 1; })()",
+        500,
+        {
+          "tap": "window.__tapEl('.card .brass-btn', 0)"
+        },
+        100,
+        "(() => { console.warn('T:st ' + JSON.stringify({ tag: 'explore-0.1s', state: __academy.state(), hash: location.hash, loading: !!document.querySelector('.loading'), panelText: (document.querySelector('.ap-full, .ap-mask, .n-modal, [class*=explore], [class*=Explore]') || { innerText: '' }).innerText.slice(0, 160) })); return 1; })()",
+        2000,
+        "(() => { console.warn('T:st ' + JSON.stringify({ tag: 'explore-2s', state: __academy.state(), hash: location.hash, loading: !!document.querySelector('.loading'), panelText: (document.querySelector('.ap-full, .ap-mask, .n-modal, [class*=explore], [class*=Explore]') || { innerText: '' }).innerText.slice(0, 160) })); return 1; })()",
+        6000,
+        "(() => { const t = document.body.innerText; console.warn('T:explore ' + JSON.stringify({ ld: window.__LD, pop: [...document.querySelectorAll('[class*=pop], [class*=Pop], [class*=book], [class*=Book]')].slice(0, 12).map((e) => window.__cls(e)), text: t.slice(0, 400) })); return 1; })()",
+        "(() => { const r = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /AcademyPanels|StarExplore|naive|StarLibrary|ReviewCards/.test(n)).map((n) => n.split('/').pop().slice(0, 60)); console.warn('T:prefetch ' + JSON.stringify(r)); return 1; })()",
+        "__apf('探索舱')"
+      ]
+    },
+    {
+      "name": "c-library",
+      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；知识库：从「特征」卡片右上 📖 进，应翻到这颗星的第一条（截图）",
+      "path": "#/lab/hall?course=ai",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "wait": 4000,
+      "storage": {
+        "sb.play": "1",
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
+        }
+      },
+      "time": "2026-07-10T10:00",
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => document.querySelector('.acad') && window.__academy, 30000)",
+        "(() => { if (window.__AH) return 0; window.__AH = 1; const q = (v) => Math.round(v * 10) / 10;\n  window.__LT = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported'); }\n  window.__RF = []; let last = 0; const RAF = window.requestAnimationFrame.bind(window); const loop = (t) => { if (last) window.__RF.push(t - last); last = t; if (window.__rfOn) RAF(loop); }; window.__rfOn = 1; RAF(loop);\n  window.__apf = (label) => { const a = window.__RF.splice(0).sort((x, y) => x - y); console.warn('T:apf ' + JSON.stringify({ label, n: a.length, p50: a.length ? q(a[a.length >> 1]) : null, p95: a.length ? q(a[Math.floor(a.length * 0.95)]) : null, max: a.length ? q(a[a.length - 1]) : null, over50: a.filter((x) => x > 50).length, lt: window.__LT.splice(0) })); return 1; };\n  const cls = (e) => { if (!e) return ''; const c = typeof e.className === 'string' ? e.className : e.className && e.className.baseVal; const p = e.parentElement; const pc = p ? (typeof p.className === 'string' ? p.className : p.className && p.className.baseVal) : ''; return e.tagName.toLowerCase() + '.' + String(c || '').trim().replace(/\\s+/g, '.') + ' < ' + String(pc || '').trim().split(/\\s+/)[0]; };\n  window.__cls = cls;\n  window.__anims = (tag) => { const out = document.getAnimations().map((a) => { const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => ({ o: k.offset, t: k.transform, s: k.scale, op: k.opacity, f: k.filter, so: k.strokeOpacity, sw: k.strokeWidth, sd: k.strokeDashoffset, bs: k.boxShadow })); } catch (e) {} return { n: a.animationName || a.transitionProperty || '', tg: cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, dir: tm.direction, ease: tm.easing, ps: a.playState, ct: a.currentTime == null ? null : Math.round(a.currentTime), kf }; }); console.warn('T:anims ' + JSON.stringify({ tag, n: out.length, list: out })); return out.length; };\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { x: q(r.left), y: q(r.top), w: q(r.width), h: q(r.height), fs: cs.fontSize, fw: cs.fontWeight, bt: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor, bg: cs.backgroundColor, bgi: cs.backgroundImage.slice(0, 120), op: cs.opacity, fl: cs.filter, br: cs.borderRadius, sh: cs.boxShadow.slice(0, 120), col: cs.color, ol: cs.outline, tx: (e.textContent || '').trim().slice(0, 40), cl: cls(e), dis: cs.display, vis: cs.visibility }; };\n  window.__R = R;\n  window.__am = (tag, sels) => { const o = { tag, vw: innerWidth, vh: innerHeight, state: window.__academy ? __academy.state() : null }; for (const s of sels) o[s] = [...document.querySelectorAll(s)].map(R); console.warn('T:am ' + JSON.stringify(o)); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  window.__bub = []; let lb = ''; const t0 = performance.now(); const RSI = window.setInterval.bind(window); RSI(() => { const b = document.querySelector('.acad .bubble, .bubble-box .bubble'); const t = b ? b.textContent.trim() : ''; if (t !== lb) { lb = t; window.__bub.push([Math.round(performance.now() - t0), t, location.hash]); } }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__bub.splice(0) })); return 1; };\n  return 1; })()",
+        1500,
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, vw: innerWidth, vh: innerHeight })); return 1; })()",
+        "(() => { const el = document.querySelector('.acad'); const i = el && el.__vueParentComponent; if (!i) { console.warn('T:acad-setup ' + JSON.stringify({ ok: false, need: !!document.querySelector('.need'), html: document.body.innerText.slice(0, 200) })); return 0; } window.__ai = i; window.__as = (k, v) => { i.setupState[k] = v; return 1; }; window.__ag = (k) => i.setupState[k];\n  i.setupState.games = { rover: {}, trainbot: { best: 0, examples: 0 }, stars: {\"ai\":[\"data\"]}, thoughts: {}, learned: {}, cleared: {}, library: {} }; \n  console.warn('T:acad-setup ' + JSON.stringify({ ok: true, need: !!document.querySelector('.need'), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, play: localStorage.getItem('sb.play'), state: __academy.state() })); return 1; })()",
+        300,
+        "(() => { __academy.pick('feature'); return 1; })()",
+        500,
+        {
+          "tap": "window.__tapEl('.card-lib', 0)"
+        },
+        4000,
+        "(() => { console.warn('T:library ' + JSON.stringify({ state: __academy.state(), text: (document.querySelector('.ap-full') || document.body).innerText.slice(0, 500) })); return 1; })()"
+      ]
+    },
+    {
+      "name": "c-review",
+      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；复习：首页复习信封（3）点进去（没有后端，看打开的样子和报错不白屏；截图）",
+      "path": "#/lab/hall",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "wait": 4000,
+      "storage": {
+        "sb.play": "1",
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
+        }
+      },
+      "time": "2026-07-10T10:00",
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => document.querySelector('.acad') && window.__academy, 30000)",
+        "(() => { if (window.__AH) return 0; window.__AH = 1; const q = (v) => Math.round(v * 10) / 10;\n  window.__LT = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported'); }\n  window.__RF = []; let last = 0; const RAF = window.requestAnimationFrame.bind(window); const loop = (t) => { if (last) window.__RF.push(t - last); last = t; if (window.__rfOn) RAF(loop); }; window.__rfOn = 1; RAF(loop);\n  window.__apf = (label) => { const a = window.__RF.splice(0).sort((x, y) => x - y); console.warn('T:apf ' + JSON.stringify({ label, n: a.length, p50: a.length ? q(a[a.length >> 1]) : null, p95: a.length ? q(a[Math.floor(a.length * 0.95)]) : null, max: a.length ? q(a[a.length - 1]) : null, over50: a.filter((x) => x > 50).length, lt: window.__LT.splice(0) })); return 1; };\n  const cls = (e) => { if (!e) return ''; const c = typeof e.className === 'string' ? e.className : e.className && e.className.baseVal; const p = e.parentElement; const pc = p ? (typeof p.className === 'string' ? p.className : p.className && p.className.baseVal) : ''; return e.tagName.toLowerCase() + '.' + String(c || '').trim().replace(/\\s+/g, '.') + ' < ' + String(pc || '').trim().split(/\\s+/)[0]; };\n  window.__cls = cls;\n  window.__anims = (tag) => { const out = document.getAnimations().map((a) => { const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => ({ o: k.offset, t: k.transform, s: k.scale, op: k.opacity, f: k.filter, so: k.strokeOpacity, sw: k.strokeWidth, sd: k.strokeDashoffset, bs: k.boxShadow })); } catch (e) {} return { n: a.animationName || a.transitionProperty || '', tg: cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, dir: tm.direction, ease: tm.easing, ps: a.playState, ct: a.currentTime == null ? null : Math.round(a.currentTime), kf }; }); console.warn('T:anims ' + JSON.stringify({ tag, n: out.length, list: out })); return out.length; };\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { x: q(r.left), y: q(r.top), w: q(r.width), h: q(r.height), fs: cs.fontSize, fw: cs.fontWeight, bt: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor, bg: cs.backgroundColor, bgi: cs.backgroundImage.slice(0, 120), op: cs.opacity, fl: cs.filter, br: cs.borderRadius, sh: cs.boxShadow.slice(0, 120), col: cs.color, ol: cs.outline, tx: (e.textContent || '').trim().slice(0, 40), cl: cls(e), dis: cs.display, vis: cs.visibility }; };\n  window.__R = R;\n  window.__am = (tag, sels) => { const o = { tag, vw: innerWidth, vh: innerHeight, state: window.__academy ? __academy.state() : null }; for (const s of sels) o[s] = [...document.querySelectorAll(s)].map(R); console.warn('T:am ' + JSON.stringify(o)); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  window.__bub = []; let lb = ''; const t0 = performance.now(); const RSI = window.setInterval.bind(window); RSI(() => { const b = document.querySelector('.acad .bubble, .bubble-box .bubble'); const t = b ? b.textContent.trim() : ''; if (t !== lb) { lb = t; window.__bub.push([Math.round(performance.now() - t0), t, location.hash]); } }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__bub.splice(0) })); return 1; };\n  return 1; })()",
+        1500,
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, vw: innerWidth, vh: innerHeight })); return 1; })()",
+        "(() => { const el = document.querySelector('.acad'); const i = el && el.__vueParentComponent; if (!i) { console.warn('T:acad-setup ' + JSON.stringify({ ok: false, need: !!document.querySelector('.need'), html: document.body.innerText.slice(0, 200) })); return 0; } window.__ai = i; window.__as = (k, v) => { i.setupState[k] = v; return 1; }; window.__ag = (k) => i.setupState[k];\n  i.setupState.games = { rover: {}, trainbot: { best: 0, examples: 0 }, stars: {}, thoughts: {}, learned: {}, cleared: {}, library: {} }; i.setupState.reviewDue = 3;\n  console.warn('T:acad-setup ' + JSON.stringify({ ok: true, need: !!document.querySelector('.need'), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, play: localStorage.getItem('sb.play'), state: __academy.state() })); return 1; })()",
+        500,
+        {
+          "tap": "window.__tapEl('.envelope', 0)"
+        },
+        4000,
+        "(() => { console.warn('T:review ' + JSON.stringify({ state: __academy.state(), text: document.body.innerText.slice(0, 400) })); return 1; })()"
+      ]
+    },
+    {
+      "name": "d-off",
+      "note": "试玩开关：关（不写 sb.play，T:switch 核对）；/#/lab/hall 应还是老页面（AdminShell），没有 .acad",
+      "path": "#/lab/hall",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "wait": 8000,
+      "storage": {
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
+        }
+      },
+      "time": "2026-07-10T10:00",
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        1000,
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, text: document.body.innerText.slice(0, 300), cls: [...document.querySelectorAll('#app > *, #app > * > *')].slice(0, 6).map((e) => e.className) })); return 1; })()"
+      ]
+    },
+    {
+      "name": "e-room-back",
+      "note": "试玩开关：开（sb.play = 1，T:switch 核对）；从学院回书屋：fakeLit(数据) 记 sb.litToday → 回星空 → 回书屋：1.2 s 左右助手说“你今天点亮了「数据」星！”、只一次（再去再回不说）；屋外不闪；进屋后手动叫一次望远镜反光看位置（1 道）",
+      "path": "#/lab/hall?course=ai",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "wait": 4000,
+      "storage": {
+        "sb.play": "1",
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
+        }
+      },
+      "time": "2026-07-10T10:00",
+      "steps": [
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => document.querySelector('.acad') && window.__academy, 30000)",
+        "(() => { if (window.__AH) return 0; window.__AH = 1; const q = (v) => Math.round(v * 10) / 10;\n  window.__LT = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('T:lt-unsupported'); }\n  window.__RF = []; let last = 0; const RAF = window.requestAnimationFrame.bind(window); const loop = (t) => { if (last) window.__RF.push(t - last); last = t; if (window.__rfOn) RAF(loop); }; window.__rfOn = 1; RAF(loop);\n  window.__apf = (label) => { const a = window.__RF.splice(0).sort((x, y) => x - y); console.warn('T:apf ' + JSON.stringify({ label, n: a.length, p50: a.length ? q(a[a.length >> 1]) : null, p95: a.length ? q(a[Math.floor(a.length * 0.95)]) : null, max: a.length ? q(a[a.length - 1]) : null, over50: a.filter((x) => x > 50).length, lt: window.__LT.splice(0) })); return 1; };\n  const cls = (e) => { if (!e) return ''; const c = typeof e.className === 'string' ? e.className : e.className && e.className.baseVal; const p = e.parentElement; const pc = p ? (typeof p.className === 'string' ? p.className : p.className && p.className.baseVal) : ''; return e.tagName.toLowerCase() + '.' + String(c || '').trim().replace(/\\s+/g, '.') + ' < ' + String(pc || '').trim().split(/\\s+/)[0]; };\n  window.__cls = cls;\n  window.__anims = (tag) => { const out = document.getAnimations().map((a) => { const tm = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; let kf = []; try { kf = a.effect.getKeyframes().map((k) => ({ o: k.offset, t: k.transform, s: k.scale, op: k.opacity, f: k.filter, so: k.strokeOpacity, sw: k.strokeWidth, sd: k.strokeDashoffset, bs: k.boxShadow })); } catch (e) {} return { n: a.animationName || a.transitionProperty || '', tg: cls(a.effect && a.effect.target), dur: tm.duration, delay: tm.delay, it: tm.iterations, dir: tm.direction, ease: tm.easing, ps: a.playState, ct: a.currentTime == null ? null : Math.round(a.currentTime), kf }; }); console.warn('T:anims ' + JSON.stringify({ tag, n: out.length, list: out })); return out.length; };\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { x: q(r.left), y: q(r.top), w: q(r.width), h: q(r.height), fs: cs.fontSize, fw: cs.fontWeight, bt: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor, bg: cs.backgroundColor, bgi: cs.backgroundImage.slice(0, 120), op: cs.opacity, fl: cs.filter, br: cs.borderRadius, sh: cs.boxShadow.slice(0, 120), col: cs.color, ol: cs.outline, tx: (e.textContent || '').trim().slice(0, 40), cl: cls(e), dis: cs.display, vis: cs.visibility }; };\n  window.__R = R;\n  window.__am = (tag, sels) => { const o = { tag, vw: innerWidth, vh: innerHeight, state: window.__academy ? __academy.state() : null }; for (const s of sels) o[s] = [...document.querySelectorAll(s)].map(R); console.warn('T:am ' + JSON.stringify(o)); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  window.__bub = []; let lb = ''; const t0 = performance.now(); const RSI = window.setInterval.bind(window); RSI(() => { const b = document.querySelector('.acad .bubble, .bubble-box .bubble'); const t = b ? b.textContent.trim() : ''; if (t !== lb) { lb = t; window.__bub.push([Math.round(performance.now() - t0), t, location.hash]); } }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__bub.splice(0) })); return 1; };\n  return 1; })()",
+        1500,
+        "(() => { console.warn('T:switch ' + JSON.stringify({ play: localStorage.getItem('sb.play'), url: location.href, acad: !!document.querySelector('.acad'), hook: !!window.__academy, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, vw: innerWidth, vh: innerHeight })); return 1; })()",
+        "(() => { const el = document.querySelector('.acad'); const i = el && el.__vueParentComponent; if (!i) { console.warn('T:acad-setup ' + JSON.stringify({ ok: false, need: !!document.querySelector('.need'), html: document.body.innerText.slice(0, 200) })); return 0; } window.__ai = i; window.__as = (k, v) => { i.setupState[k] = v; return 1; }; window.__ag = (k) => i.setupState[k];\n  i.setupState.games = { rover: {}, trainbot: { best: 0, examples: 0 }, stars: {}, thoughts: {}, learned: {}, cleared: {}, library: {} }; \n  console.warn('T:acad-setup ' + JSON.stringify({ ok: true, need: !!document.querySelector('.need'), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, play: localStorage.getItem('sb.play'), state: __academy.state() })); return 1; })()",
+        500,
+        "(() => { const ok = __academy.fakeLit('data'); console.warn('T:fakeLit ' + JSON.stringify({ ok, lit: localStorage.getItem('sb.litToday') })); return 1; })()",
+        4500,
+        "(() => { window.__t0back = performance.now(); return 1; })()",
+        {
+          "tap": "window.__tapEl('.back-btn', 0)"
+        },
+        1200,
+        {
+          "tap": "window.__tapEl('.home-btn', 0)"
+        },
+        "__w(() => window.__room && __room.pet, 30000)",
+        4500,
+        "(() => { console.warn('T:back ' + JSON.stringify({ lit: localStorage.getItem('sb.litToday'), inside: !!(__room.pet && __room.pet.inRoom), fx: __room.fxDebug(), sinceBack: Math.round(performance.now() - window.__t0back) })); return 1; })()",
+        "__bflush('回书屋')",
+        "(() => { location.hash = '#/lab/hall'; return 1; })()",
+        3000,
+        "(() => { location.hash = '#/'; return 1; })()",
+        5000,
+        "__bflush('再回一次（不该再说）')",
+        "__roomPause()",
+        "__room.setInside(true, true)",
+        "__roomResume()",
+        4000,
+        "__roomPause()",
+        "(() => { const S = __room; const n = S.nodes.get('telescope'); const ok = S.fxGlintTelescope(); const V = S.camera.position.constructor; let c = null; if (n) { const b = new (n.obj.position.constructor === V ? V : V)(); } const fx = S.fxx(); const g = fx && fx.groups.find((x) => x.kind === 'spark'); const p = g && g.pieces[0] ? S.toPage(g.pieces[0].s.position) : null; window.__clipT = p ? { x: Math.max(0, Math.round(p[0] - 160)), y: Math.max(0, Math.round(p[1] - 120)), width: 320, height: 240 } : null; console.warn('T:telescope ' + JSON.stringify({ ok, has: !!n, fx: S.fxDebug(), page: p, clip: window.__clipT })); return 1; })()",
+        {
+          "frames": {
+            "name": "scope-glint",
+            "n": 6,
+            "every": 2,
+            "dt": 0.016666666666666666,
+            "clip": "window.__clipT",
+            "scale": 2
+          }
+        },
+        "__roomPause()",
+        "__roomResume()"
+      ]
+    }
+  ]
+}

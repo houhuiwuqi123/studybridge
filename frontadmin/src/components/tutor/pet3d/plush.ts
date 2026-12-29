@@ -1658,7 +1658,8 @@ export class PlushPet {
         headY += (Math.abs(ky) < 0.05 ? 0 : Math.sign(ky) * 0.18) * u;
         mouth = 0.4;
         // 收脚（换姿势头 0.2 s 按 smoothstep 收回）抬离地面，中段 0.023 H、按半个正弦（设计总监 fx2：原来贴着地拖回来）
-        if (at < 0.2 && Math.abs(this.kickFrom) > 0.03) kickUp = 0.26 * Math.sin((Math.PI * at) / 0.2);
+        // 走着接住时这只脚本来就被步子抬着（测试员 polish1：叠起来离地 0.045 H）：只补到合计中段 0.023 H（0.078 / 0.3 换成 kickUp 的量）
+        if (at < 0.2 && Math.abs(this.kickFrom) > 0.03) kickUp = Math.max(0, 0.078 * Math.sin((Math.PI * at) / 0.2) - this.footLift[1]) / 0.3;
         break;
       }
       // 球卡在墙边：歪头看球（产品 12-27 A）
