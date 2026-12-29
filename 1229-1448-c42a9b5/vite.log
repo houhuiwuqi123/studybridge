@@ -1,0 +1,380 @@
+
+  [32m[1mVITE[22m v8.4.1[39m  [2mready in [0m[1m445[22m[2m[0m ms[22m
+
+  [32m➜[39m  [1mLocal[22m:   [36mhttp://localhost:[1m5190[22m/[39m
+  [32m➜[39m  [1mNetwork[22m: [36mhttp://10.1.0.240:[1m5190[22m/[39m  [2meth0[22m
+[2m6:35:45 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:39:46 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:41:39 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/guest[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:31 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/info[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:31 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/family/child/options[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:31 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/game/progress?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:31 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/hall?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:31 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/ai/tutor/config?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:31 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/plaza?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:31 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/review?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:41 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/info[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:41 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/family/child/options[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:41 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/game/progress?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:41 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/hall?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:41 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/ai/tutor/config?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:41 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/plaza?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:41 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/review?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:49 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/info[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:49 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/family/child/options[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:49 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/game/progress?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:49 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/hall?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:49 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/ai/tutor/config?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:49 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/plaza?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:49 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/review?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:56 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/info[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:56 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/family/child/options[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:56 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/game/progress?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:56 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/hall?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:56 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/ai/tutor/config?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:56 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/plaza?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:44:56 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/review?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:07 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/info[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:07 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/family/child/options[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:07 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/game/progress?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:07 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/hall?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:07 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/ai/tutor/config?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:07 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/plaza?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:07 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/review?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:16 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/info[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:16 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/family/child/options[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:16 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/game/progress?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:16 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/hall?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:16 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/ai/tutor/config?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:16 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/plaza?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:16 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/review?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:33 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/info[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:33 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/family/child/options[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:33 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/game/progress?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:33 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/hall?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:33 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/ai/tutor/config?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:33 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/plaza?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:33 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/review?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:41 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/info[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:41 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/family/child/options[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:41 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/game/progress?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:41 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/hall?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:41 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/ai/tutor/config?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:41 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/plaza?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:41 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/review?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:55 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/info[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:55 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/family/child/options[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:55 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/game/progress?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:55 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/hall?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:55 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/ai/tutor/config?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:55 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/plaza?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:45:55 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/review?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:02 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/info[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:02 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/family/child/options[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:02 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/game/progress?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:02 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/hall?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:02 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/ai/tutor/config?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:02 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/plaza?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:02 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/review?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:08 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/ai/tutor/config?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:08 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/star/lesson?child_id=1&course=ai&node=data[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:08 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/star/talk?child_id=1&course=ai&node=data[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:10 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/asset/pick?keys=academy.screen,decor.star[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:20 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/info[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:20 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/family/child/options[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:20 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/game/progress?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:20 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/hall?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:20 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/ai/tutor/config?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:20 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/plaza?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:20 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/review?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:26 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/ai/tutor/config?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:32 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/info[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:32 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/family/child/options[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:32 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/game/progress?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:32 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/hall?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:32 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/ai/tutor/config?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:32 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/plaza?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:32 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/review?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:38 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/ai/tutor/config?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:38 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/review?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:43 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/info[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:43 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/family/child/options[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:44 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/ai/tutor/config?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:44 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/plaza?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:44 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/hall?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:44 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/game/progress?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:52 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/plaza?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:54 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/auth/info[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:54 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/family/child/options[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:54 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/game/progress?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:54 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/hall?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:54 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/ai/tutor/config?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:54 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/plaza?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:46:54 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/review?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:47:14 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/ai/tutor/pet?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:47:15 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/ai/tutor/config?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:47:15 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/kid/room?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:47:15 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/task/today?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:47:15 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/badge/child?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:47:15 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/attempts?child_id=1&kind=make&page=1&page_size=20[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:47:30 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/game/progress?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:47:30 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/hall?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:47:30 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/ai/tutor/config?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:47:30 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/plaza?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:47:30 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/review?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:47:41 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/ai/tutor/pet?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:47:41 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/ai/tutor/config?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:47:41 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/kid/room?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:47:42 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/task/today?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:47:42 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/badge/child?child_id=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+[2m6:47:42 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/lab/attempts?child_id=1&kind=make&page=1&page_size=20[39m
+Error: connect ECONNREFUSED 127.0.0.1:8005
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
