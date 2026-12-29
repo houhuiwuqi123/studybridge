@@ -1154,6 +1154,11 @@ export class PlushPet {
     };
   }
 
+  /** 两只脚离站姿原位最远的那只差多少（inner 单位；原地转身转完看要不要在节奏里再迈一步并脚） */
+  footOffMax() {
+    return Math.max(this.footOff[0].length(), this.footOff[1].length());
+  }
+
   /** 有只脚还在空中（起步前等它落地） */
   airborne() {
     return this.footLift[0] > 0.005 || this.footLift[1] > 0.005;
@@ -1767,7 +1772,8 @@ export class PlushPet {
     // 从换之前伸着的位置过渡到姿势（踢 / 接 / 拉 0.1 s，别的姿势收脚 0.2 s），之后跟姿势。不做每帧限速——限速让脚落后于姿势，
     // 过渡一完一帧追上（测试员 18a2a97：压 5 帧再补 0.12 H）
     const ballFoot = a === 'ball-kick' || a === 'ball-pull' || a === 'ball-catch' || a === 'ball-catch-back';
-    const blendT = ballFoot ? 0.1 : 0.2;
+    // 伸脚接球 0.16 s（测试员 acad2 探针 ②：0.1 s 时最快一帧 0.12 H，要 ≤ 0.08 H）
+    const blendT = a === 'ball-catch' ? 0.16 : ballFoot ? 0.1 : 0.2;
     if (this.actionT < blendT) {
       const w = THREE.MathUtils.smoothstep(this.actionT, 0, blendT);
       this.kickNow = this.kickFrom + (kick - this.kickFrom) * w;
@@ -1779,7 +1785,10 @@ export class PlushPet {
       const ky = p.kickYaw ?? 0;
       const k = Math.abs(this.kickNow);
       if (k < 0.05) this.kickYaw = ky;
-      else {
+      // 接住以后伸着的脚顺着原来的方向收回来，不跟着转向镜头（测试员 acad2 探针 ②：换成 ball-caught 那帧方向 3 帧转 0.6 rad、停住那帧掉头，“跳过去又跳回来”）
+      else if (a === 'ball-caught') {
+        /* 方向不变 */
+      } else {
         const d = Math.atan2(Math.sin(ky - this.kickYaw), Math.cos(ky - this.kickYaw));
         const maxA = (0.025 * 3.4 * 60 * dt) / k;
         this.kickYaw += THREE.MathUtils.clamp(d, -maxA, maxA);

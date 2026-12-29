@@ -1043,7 +1043,10 @@ export class PetActor {
       if (this.newWalk) stepTurn = this.gagFace === null ? this.turnToward(Math.PI / 4, dt) : this.turnToward(this.gagFace, dt, 0.12);
       else this.heading = turn(this.heading, Math.PI / 4, dt * 3);
     }
-    if (!stepTurn) this.idleTurn = false;
+    if (!stepTurn) {
+      this.idleTurn = false;
+      this.closeLeft = -1;
+    }
     this.wasStepTurn = stepTurn;
     if (!this.fly) this.lift += (this.liftTarget - this.lift) * Math.min(1, dt * 12);
     if (this.testLiftH !== null) this.lift = this.testLiftH;
@@ -1438,12 +1441,32 @@ export class PetActor {
       this.turnStepA = Math.abs(diff) / n;
       if (!this.wasWalking && !this.wasStepTurn && !landed) this.gait.phase = 0.05;
     }
+    const g = this.gait;
     if (Math.abs(diff) < 0.02) {
       this.heading = want;
+      // 转完还有只脚踩在转身前的朝向上（离原位 > 0.12，测试员 acad2 探针 ①：5 次原地转身都差 0.13～0.66，停 0.07 s 再补一步并脚）：
+      // 不停顿，按转身的节奏让那只脚再迈一步落到原位，最后一步就落成并脚（设计总监 15.2）
+      if (this.closeLeft < 0 && this.pet.footOffMax() > 0.12) {
+        let adv = Infinity;
+        for (let i = 0; i < 2; i++) {
+          const u = (((g.phase + i) % 2) + 2) % 2;
+          if (u < 1.05) adv = Math.min(adv, 1.96 - u);
+        }
+        this.closeLeft = Number.isFinite(adv) ? adv : 0;
+      }
+      if (this.closeLeft > 0) {
+        g.dx = g.dz = 0;
+        g.k = 0.45;
+        g.turn = 0;
+        const step = Math.min(this.closeLeft, (IDLE_TURN * dt) / this.turnStepA);
+        g.phase += step;
+        this.closeLeft -= step;
+        if (this.closeLeft > 1e-4) return true;
+      }
+      this.closeLeft = -1;
       this.idleTurn = false;
       return false;
     }
-    const g = this.gait;
     g.dx = g.dz = 0;
     g.k = 0.45;
     g.turn = diff;
@@ -1456,6 +1479,8 @@ export class PetActor {
     g.phase += da / this.turnStepA;
     return true;
   }
+  /** 转完在节奏里补的那一步还剩多少相位（−1 = 还没看要不要补） */
+  private closeLeft = -1;
   /** 这次原地转身一步转多少（≤ 60°） */
   private turnStepA = Math.PI / 3;
   /** 转身前放下空中那只脚用了多久 */
