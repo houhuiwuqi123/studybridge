@@ -28,6 +28,12 @@
                     <b>今天的复习做完了！答对 {{ rights }} / {{ items.length }} 张</b>
                     <p class="muted">隔几天再复习一次，记得最牢。答错的那几颗，明天会再来。</p>
                 </template>
+                <!-- 取失败不能说成“没有”（产品 12-29：信封上写着 3、面板说没有，孩子会以为做完了） -->
+                <template v-else-if="failed">
+                    <div class="big" aria-hidden="true">📡</div>
+                    <b>没取到，等一下再试</b>
+                    <button type="button" class="go" @click="load">再试一次</button>
+                </template>
                 <template v-else>
                     <div class="big" aria-hidden="true">✨</div>
                     <b>今天没有要复习的</b>
@@ -67,15 +73,22 @@ const formatDay = (ts: number) => {
     return `${d.getMonth() + 1} 月 ${d.getDate()} 日`;
 };
 
-onMounted(async () => {
+const failed = ref(false);
+async function load() {
+    loading.value = true;
+    failed.value = false;
     try {
         const r = await reviewCards(props.childId);
+        if (!r) failed.value = true;
         items.value = r?.items ?? [];
         nextAt.value = r?.next_at ?? 0;
+    } catch {
+        failed.value = true;
     } finally {
         loading.value = false;
     }
-});
+}
+onMounted(load);
 
 const onAnswered = async (ok: boolean) => {
     const c = cur.value;

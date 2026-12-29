@@ -1,7 +1,7 @@
 <template>
     <!-- 程序画的星球（设计总监 STYLE 15.5.1 第 1 条）：哑光球 + 左上暖光 + 右下暗面 + 边光 + 纸纹 + 同色淡晕；以后换 ChatGPT 插画 -->
-    <span class="planet" :style="{ width: `${size}px`, height: `${size}px`, '--halo': P.base }" :class="{ dim }">
-        <svg viewBox="-60 -60 120 120" :width="size" :height="size" aria-hidden="true">
+    <span class="planet" :style="{ width: `${box}px`, height: `${box}px`, '--halo': P.base }" :class="{ dim }">
+        <svg viewBox="-60 -60 120 120" :width="box" :height="box" aria-hidden="true">
             <defs>
                 <radialGradient :id="`hi-${uid}`" cx="30%" cy="28%" r="60%">
                     <stop offset="0" stop-color="#fffaf0" stop-opacity="0.35" />
@@ -86,6 +86,8 @@ const COLORS: Record<CourseKey, { base: string; light: string; dark: string }> =
     ethics: { base: '#e8c26a', light: '#f3dca0', dark: '#a8863c' },
 };
 const P = computed(() => COLORS[props.kind]);
+/** size 是球体直径；画布连淡晕、环、卫星大一圈（viewBox 120、球半径 46） */
+const box = computed(() => Math.round((props.size * 120) / 92));
 
 /** 圆齿轮形大陆：齿数 k，内半径 r1、外半径 r2（圆润，不画尖齿） */
 function gear(cx: number, cy: number, r1: number, r2: number, k: number) {

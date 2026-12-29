@@ -5,7 +5,7 @@ import * as THREE from 'three';
  * 全部程序画：贴图开头画一次反复用；正对镜头的 3D 小贴片（Sprite），开深度测试，被家具挡住就跟着挡。
  * 同时最多 3 组、同一样最多 1 组（新的顶掉旧的）、同屏贴片 ≤ 12 片。
  */
-export type FxKind = 'spark' | 'dust' | 'cloud' | 'clap' | 'sweat';
+export type FxKind = 'spark' | 'dust' | 'cloud' | 'clap' | 'sweat' | 'lens';
 
 // 16（设计总监 fx2：烟尘 6 + 小云朵 5 同屏时踢中反光也要 3 道）
 const MAX_PIECES = 16;
@@ -267,6 +267,16 @@ export class RoomFx {
     });
   }
 
+  /** 镜片反光（望远镜，设计总监 15.5.1 第 6 条 12-29 改）：镜片左上一大一小 2 道，大的约 20 CSS px，0.6 s，只一次 */
+  lens(big: THREE.Vector3, small: THREE.Vector3) {
+    if (!this.host.ok()) return;
+    const T = textures();
+    const g = this.open('lens', 0.6);
+    const z = new THREE.Vector3();
+    this.add(g, T.glint, big, this.size(0, 20), z.clone(), { rot: (15 * Math.PI) / 180, color: this.warmTint() });
+    this.add(g, T.glint, small, this.size(0, 11), z.clone(), { rot: (15 * Math.PI) / 180, color: this.warmTint(), delay: 0.06 });
+  }
+
   /** 小烟尘（小跳 / 转圈落地、被撞刹停、快走急停）；big = 睡懒觉站起来落地的小云朵 */
   dust(feet: { x: number; y: number; z: number }[], big = false, stop = false) {
     if (this.reduced || !this.host.ok() || !feet.length) return;
@@ -370,6 +380,12 @@ export class RoomFx {
           a = t < 0.2 ? 1 : Math.max(0, 1 - (t - 0.2) / 0.2);
           p.s.material.rotation = p.rot * Math.min(1, t / 0.12);
           mv = 1 - (1 - u) * (1 - u);
+        } else if (g.kind === 'lens') {
+          // 0 → 1.1 → 1 用 120 ms、转 15°，停到 0.3 s，再 0.3 s 淡完
+          sc = t < 0.08 ? (t / 0.08) * 1.1 : t < 0.12 ? 1.1 - ((t - 0.08) / 0.04) * 0.1 : 1;
+          a = t < 0.3 ? 1 : Math.max(0, 1 - (t - 0.3) / 0.3);
+          p.s.material.rotation = p.rot * Math.min(1, t / 0.12);
+          mv = 0;
         } else if (g.kind === 'dust' || g.kind === 'cloud') {
           sc = 1 + (p.grow - 1) * (1 - (1 - u) * (1 - u));
           a = (1 - u) * (g.kind === 'dust' ? dustA : 0.7);

@@ -2694,9 +2694,14 @@ export class RoomScene {
     const fx = this.fxx();
     const n = this.nodes.get('telescope');
     if (!fx || !n || !this.inside) return false;
-    const b = new THREE.Box3().setFromObject(n.obj);
-    // 镜筒斜着朝左上：镜片在包围盒左上角往里一点
-    fx.spark({ x: b.min.x + (b.max.x - b.min.x) * 0.18, y: b.max.y - (b.max.y - b.min.y) * 0.08, z: (b.min.z + b.max.z) / 2 }, 0, 1, true);
+    // 镜片玻璃的左上四分之一（插画 438 × 709 上镜片中心约 (75, 90) px；设计总监 12-29：原来在镜筒上方的空处，看不出是镜片）：
+    // 按卡片网格自己的坐标算，卡片怎么转向镜头都跟着
+    const card = n.obj.children.find((c) => c.userData.artCard) as THREE.Mesh | undefined;
+    const def = n.obj.userData.art as { w: number; h: number; ppu: number } | undefined;
+    if (!card || !def) return false;
+    card.updateMatrixWorld();
+    const at = (px: number, py: number) => card.localToWorld(new THREE.Vector3((px - def.w / 2) / def.ppu, (def.h / 2 - py) / def.ppu, 0.02));
+    fx.lens(at(56, 66), at(88, 52));
     return true;
   }
   /** 测试看的：现在的特效 */

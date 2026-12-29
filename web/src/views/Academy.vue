@@ -37,7 +37,7 @@
                     @click.stop="tapPlanet(c)"
                 >
                     <Planet :kind="c.key" :size="pSize" class="pl" />
-                    <span class="arc" :style="{ width: `${pSize + 44}px`, height: `${pSize + 44}px` }">
+                    <span class="arc" :style="{ width: `${pSize + 44}px`, height: `${pSize + 44}px`, top: `${(pBox - pSize - 44) / 2}px` }">
                         <i v-for="k in 8" :key="k" class="arc-star" :class="{ on: k <= litOf(c.key).length }" :style="arcStar(k)">★</i>
                     </span>
                     <span class="tag">{{ c.name }}</span>
@@ -47,7 +47,6 @@
                 <Planet :kind="resume.course" :size="36" />
                 <span>接着探险：「{{ resume.node.name }}」</span>
             </button>
-            <div class="sill" />
         </template>
 
         <!-- ================================================================ 星图 -->
@@ -93,9 +92,13 @@
                     <span class="name">{{ n.name }}</span>
                 </button>
                 <!-- 星图上小助手站在“可以去”的那颗旁边（一屏只一个助手：角落那个收起来） -->
-                <div v-if="buddyAt && avatar" class="buddy small" :style="{ left: `calc(${buddyAt.x * 100}% + 40px)`, top: `calc(${buddyAt.y * 100}% - 70px)` }">
+                <div v-if="buddyAt && avatar && buddySpot" class="buddy small" :style="{ left: `${buddySpot.x - 32}px`, top: `${buddySpot.y - 32}px` }">
                     <img :src="avatar" alt="" />
                 </div>
+                <!-- 气泡跟着星图上的小助手出，尾巴指向头像（设计总监 12-29：原来漂在左下角看不出是谁说的） -->
+                <Transition name="bubble">
+                    <p v-if="bubble && buddyAt && avatar && buddySpot" class="bubble on-map" :class="buddySpot.left ? 'tail-r' : 'tail-l'" :style="mapBubbleStyle" @click.stop="say(bubble)">{{ bubble }}</p>
+                </Transition>
             </div>
 
             <Transition name="card">
@@ -120,7 +123,7 @@
             <img v-if="avatar" :src="avatar" alt="" />
         </div>
         <Transition name="bubble">
-            <p v-if="bubble" class="bubble" :class="{ high: !!(course && sel) }" @click.stop="say(bubble)">{{ bubble }}</p>
+            <p v-if="bubble && !(course && buddyAt && avatar && buddySpot)" class="bubble" :class="{ high: !!(course && sel) }" @click.stop="say(bubble)">{{ bubble }}</p>
         </Transition>
 
         <div v-if="panelLoading" class="loading">正在打开……</div>
@@ -245,8 +248,10 @@ const onResize = () => {
     vh.value = window.innerHeight;
 };
 const portrait = computed(() => vh.value > vw.value);
-/** 星球直径：150 pt，小屏最小 120 */
+/** 星球（球体本身）直径：150 pt，小屏最小 120（设计总监 12-29：原来按画布算，球体只有约 115） */
 const pSize = computed(() => Math.round(Math.max(120, Math.min(150, (portrait.value ? vw.value : vh.value) * 0.2))));
+/** 画布连淡晕比球体大（Planet 的 viewBox 120、球半径 46） */
+const pBox = computed(() => Math.round((pSize.value * 120) / 92));
 const POS_L = [
     { x: 16, y: 50 },
     { x: 39, y: 40 },
@@ -290,7 +295,8 @@ function tapPlanet(c: Course) {
         return;
     }
     tapped.value = c.key;
-    say(`${c.name}：${c.tagline}`, 5000);
+    // 产品 12-29：读完告诉孩子再点一下就进去（原来“名字：tagline”后半句太抽象）
+    say(`${c.name}星球，再点一下就出发！`, 5000);
 }
 function goResume() {
     const r = resume.value;
@@ -316,6 +322,67 @@ const edges = computed(() =>
         }),
     ),
 );
+const mapEl = ref<HTMLElement | null>(null);
+/** 星图的像素大小（放小助手要躲开星、名字牌、连线） */
+const mapSize = ref({ w: 0, h: 0 });
+let mapObs: ResizeObserver | null = null;
+watch(mapEl, (el) => {
+    mapObs?.disconnect();
+    if (!el) return;
+    mapObs = new ResizeObserver(() => (mapSize.value = { w: el.clientWidth, h: el.clientHeight }));
+    mapObs.observe(el);
+});
+/**
+ * 小助手放在那颗星 8 个方向里的空位：离别的星、名字牌、连线都 ≥ 8 pt，先左上、右上（设计总监 12-29：原来压在连线上）
+ * 返回头像中心（星图里的 px）；left = 在星的左边（气泡往右开就挡星，往左开）
+ */
+const buddySpot = computed(() => {
+    const n = buddyAt.value;
+    const { w, h } = mapSize.value;
+    if (!n || !w) return null;
+    const P = (k: KNode) => ({ x: k.x * w, y: k.y * h });
+    const c = P(n);
+    const D = 76;
+    const dirs = [
+        [-0.75, -0.75],
+        [0.75, -0.75],
+        [-1, 0],
+        [1, 0],
+        [0, -1],
+        [-0.75, 0.75],
+        [0.75, 0.75],
+    ];
+    const segDist = (px: number, py: number, ax: number, ay: number, bx: number, by: number) => {
+        const vx = bx - ax;
+        const vy = by - ay;
+        const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy || 1)));
+        return Math.hypot(px - (ax + vx * t), py - (ay + vy * t));
+    };
+    const free = (x: number, y: number) => {
+        if (x < 32 || y < 32 || x > w - 32 || y > h - 32) return false;
+        for (const k of nodes.value) {
+            const p = P(k);
+            // 星（64 × 64）和名字牌（约 96 × 30，在星下面 60～90）
+            if (Math.abs(x - p.x) < 32 + 32 + 8 && Math.abs(y - p.y) < 32 + 32 + 8) return false;
+            if (Math.abs(x - p.x) < 48 + 32 + 8 && y + 32 + 8 > p.y + 60 && y - 32 - 8 < p.y + 90) return false;
+        }
+        for (const e of edges.value) {
+            if (segDist(x, y, (e.x1 / 1000) * w, (e.y1 / 1000) * h, (e.x2 / 1000) * w, (e.y2 / 1000) * h) < 32 + 8) return false;
+        }
+        return true;
+    };
+    for (const [dx, dy] of dirs) {
+        const x = c.x + dx * D;
+        const y = c.y + dy * D;
+        if (free(x, y)) return { x, y, left: dx < 0 };
+    }
+    return { x: c.x - 0.75 * D, y: c.y - 0.75 * D, left: true };
+});
+const mapBubbleStyle = computed(() => {
+    const s = buddySpot.value;
+    if (!s) return {};
+    return s.left ? { right: `${mapSize.value.w - (s.x - 40)}px`, top: `${s.y - 24}px` } : { left: `${s.x + 40}px`, top: `${s.y - 24}px` };
+});
 /** 小助手站在哪颗旁边：第一颗“可以去”的星 */
 const buddyAt = computed(() => (course.value && !sel.value ? (nodes.value.find((n) => stateOf(n) === 'open') ?? null) : null));
 const sel = ref<KNode | null>(null);
@@ -334,12 +401,15 @@ function pick(n: KNode) {
         const openNeed = need.find((id) => { const x = nodes.value.find((y) => y.id === id); return !!x && stateOf(x) === 'open'; });
         const anyOpen = nodes.value.find((x) => stateOf(x) === 'open');
         const target = openNeed ? nameOf(openNeed) : (anyOpen?.name ?? '');
+        // 点名的那颗也跳一下，孩子一眼找得到（产品 12-29）
+        if (!openNeed && anyOpen) bumped.value = [...need, anyOpen.id];
         flashEdges.value = n.needs.map((id) => `${id}-${n.id}`);
         setTimeout(() => {
             bumped.value = [];
             flashEdges.value = [];
         }, 650);
-        say(target ? `先去点亮「${target}」，这颗就会慢慢亮起来！` : '先点亮旁边的星星，它就能亮啦！', 3500);
+        // 产品 12-29：不说“慢慢亮起来”（星不会自己亮）；前置星也暗着就说从哪颗开始
+        say(openNeed ? `先去点亮「${target}」，这颗星就能去啦！` : target ? `先从「${target}」开始，一颗一颗点亮，就能走到这里！` : '先点亮旁边的星星，它就能亮啦！', 3500);
         return;
     }
     sel.value = n;
@@ -357,7 +427,6 @@ function tapProject() {
     openPanel('project');
 }
 // 选中的星要露在卡片上沿之上 ≥ 24 pt：星图跟着往上挪
-const mapEl = ref<HTMLElement | null>(null);
 const lift = ref(0);
 watch(sel, (n) => {
     if (!n || !mapEl.value) return (lift.value = 0);
@@ -487,7 +556,9 @@ function runLitShow(id: string) {
         hideNodes.value = [];
         hideEdges.value = [];
         const names = fresh.map((f) => nodes.value.find((x) => x.id === f)?.name).filter(Boolean);
-        say(names.length ? `${names.map((x) => `「${x}」`).join('和')}星也能去啦！` : `你点亮了「${n.name}」星！`, 4000);
+        // 产品 12-29：两颗“「特征」和「指令」星也能去啦！”；三颗以上最多念两个名字
+        const line = names.length >= 3 ? `「${names[0]}」「${names[1]}」还有 ${names.length - 2} 颗星也能去啦！` : names.length ? `${names.map((x) => `「${x}」`).join('和')}星也能去啦！` : `你点亮了「${n.name}」星！`;
+        say(line, 4000);
     };
     show = { timers, end };
     // 镜头平移 0.4 s（星图整屏放得下，这里是卡片收起、星图回位）→ 亮起来 420 ms
@@ -558,6 +629,7 @@ onMounted(() => {
 let prefetchTimer = 0;
 onBeforeUnmount(() => {
     window.removeEventListener('resize', onResize);
+    mapObs?.disconnect();
     plaza.stop();
     show?.end();
     clearTimeout(bubbleT);
@@ -826,8 +898,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey));
 .arc {
     position: absolute;
     left: 50%;
-    top: 0;
-    transform: translate(-50%, calc(-22px));
+    transform: translateX(-50%);
     pointer-events: none;
 }
 .arc-star {
@@ -844,7 +915,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey));
     -webkit-text-stroke: 0;
 }
 .tag {
-    margin-top: 30px;
+    margin-top: 2px;
     padding: 4px 14px;
     border-radius: 10px;
     background: #fffaf0 var(--grain);
@@ -878,17 +949,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey));
     gap: 12px;
     z-index: 2;
 }
-.sill {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 32px;
-    background: #c98a55;
-    box-shadow: inset 0 3px 0 #e0a876, inset 0 -4px 0 #7a4a2a;
-    pointer-events: none;
-}
-
 /* ---------------------------------------------------------------- 星图 */
 .row-stars {
     position: absolute;
@@ -1233,6 +1293,26 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey));
 }
 .bubble.high {
     bottom: 270px;
+}
+.bubble.on-map {
+    left: auto;
+    bottom: auto;
+    max-width: 300px;
+    width: max-content;
+}
+.bubble.on-map::before {
+    content: '';
+    position: absolute;
+    top: 16px;
+    border: 8px solid transparent;
+}
+.bubble.on-map.tail-l::before {
+    left: -14px;
+    border-right: 8px solid #fff4d6;
+}
+.bubble.on-map.tail-r::before {
+    right: -14px;
+    border-left: 8px solid #fff4d6;
 }
 .bubble-enter-active,
 .bubble-leave-active {
