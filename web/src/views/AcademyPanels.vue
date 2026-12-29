@@ -24,7 +24,7 @@
                 </StarLibrary>
                 </div>
                 <ReviewCards v-else-if="panel === 'review'" :child-id="childId" @close="emit('close')">
-                    <template #icon="{ course: ck }"><Planet :kind="ck as CourseKey" :size="18" class="lib-planet" /></template>
+                    <template #icon="{ course: ck }"><Planet :kind="ck as CourseKey" :size="22" class="lib-planet" /></template>
                 </ReviewCards>
                 <ProjectPlayer v-else-if="panel === 'project' && kidCourse" :child-id="childId" :course="kidCourse!" @close="emit('close')" />
                 <div v-else-if="panel === 'team'" class="ap-mask" @click.self="emit('close')">
@@ -154,6 +154,41 @@ watch(
     --k-soft: rgba(255, 250, 240, 0.86);
     --k-muted: rgba(255, 250, 240, 0.72);
     --k-faint: rgba(255, 250, 240, 0.56);
+    /* 知识库半透明面板换奶油色（设计总监第 3 轮：原来冷白 248,250,252） */
+    --k-panel-rgb: 255, 250, 240;
+}
+/*
+ * 学院孩子端任何字都 ≥ 15 px（设计总监 12-29 第 3 轮，STYLE 15.5.1：9～12 px 6～8 岁读不了）。老面板和后台共用，只在 .kid-acad 里放大
+ */
+.kid-acad .lib :is(.tabs button, .search input, .read, .n-entry, .n-entry i, .n-ch-head, .n-ch-head em, .n-ch-head small, .crumb, .goals li, .continue small, .ch-card header small, .ch-card p, .chips button, .meta, .sec h3 i, .case small, .case p, .t-head, .front small, .from, .callout b, .callout p, .stars > b, .star-chips button, .star-chips small, .nav-btn, .nav-btn small, .got, .hit small, .hit span, .word-row small, .word-row p) {
+    font-size: 15px;
+}
+.kid-acad .lib .t-head small {
+    font-size: 15px;
+    color: var(--k-muted);
+}
+/* 面包屑和百分比孩子用不上（已经有“已读 0/14”）：藏掉 */
+.kid-acad .lib .entry > .crumb,
+.kid-acad .lib .ring i {
+    display: none;
+}
+.kid-acad .layer .box :is(.seq button b, .next, .answer, .res, .seq .ph) {
+    font-size: 15px;
+}
+.kid-acad .layer .box .opt i {
+    font-size: 17px;
+    color: var(--k-soft);
+}
+.kid-acad .layer .box header .muted,
+.kid-acad .layer .box .star small {
+    font-size: 15px;
+    color: var(--k-muted);
+}
+/* 复习卡课程名前的星球小样和字垂直居中（设计总监第 3 轮） */
+.kid-acad .layer .box .star > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
 }
 .kid-acad section.lib {
     background: #2e3554;

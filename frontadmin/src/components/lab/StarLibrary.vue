@@ -374,7 +374,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     align-items: center;
     gap: 14px;
     padding: 12px 16px;
-    border-bottom: 1px solid color-mix(in srgb, var(--c) 30%, rgba(248, 250, 252, 0.08));
+    border-bottom: 1px solid color-mix(in srgb, var(--c) 30%, rgba(var(--k-panel-rgb, 248, 250, 252), 0.08));
 }
 .menu {
     display: none;
@@ -398,7 +398,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     display: flex;
     padding: 3px;
     border-radius: 999px;
-    background: rgba(248, 250, 252, 0.06);
+    background: rgba(var(--k-panel-rgb, 248, 250, 252), 0.06);
 }
 .tabs button {
     border: none;
@@ -424,8 +424,8 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     margin-left: auto;
     padding: 6px 12px;
     border-radius: 999px;
-    border: 1px solid rgba(248, 250, 252, 0.14);
-    background: rgba(248, 250, 252, 0.04);
+    border: 1px solid rgba(var(--k-panel-rgb, 248, 250, 252), 0.14);
+    background: rgba(var(--k-panel-rgb, 248, 250, 252), 0.04);
     color: var(--k-muted, #94a3b8);
 }
 .search:focus-within {
@@ -457,7 +457,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     border-radius: 50%;
     display: grid;
     place-items: center;
-    background: conic-gradient(var(--c) calc(var(--p) * 360deg), rgba(248, 250, 252, 0.12) 0);
+    background: conic-gradient(var(--c) calc(var(--p) * 360deg), rgba(var(--k-panel-rgb, 248, 250, 252), 0.12) 0);
     transition: background 0.4s;
 }
 .ring i {
@@ -477,14 +477,14 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     height: 32px;
     border: none;
     border-radius: 10px;
-    background: rgba(248, 250, 252, 0.08);
+    background: rgba(var(--k-panel-rgb, 248, 250, 252), 0.08);
     color: var(--k-text, #e2e8f0);
     font-size: 15px;
     cursor: pointer;
 }
 .x:hover,
 .menu:hover {
-    background: rgba(248, 250, 252, 0.16);
+    background: rgba(var(--k-panel-rgb, 248, 250, 252), 0.16);
 }
 
 /* ---------------------------------------------------------------- 主体 */
@@ -497,7 +497,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
 .nav {
     overflow-y: auto;
     padding: 14px 10px 24px;
-    border-right: 1px solid rgba(248, 250, 252, 0.06);
+    border-right: 1px solid rgba(var(--k-panel-rgb, 248, 250, 252), 0.06);
     display: grid;
     align-content: start;
     gap: 14px;
@@ -522,7 +522,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
 }
 .n-home:hover,
 .n-entry:hover {
-    background: rgba(248, 250, 252, 0.06);
+    background: rgba(var(--k-panel-rgb, 248, 250, 252), 0.06);
 }
 .n-home.on,
 .n-entry.on {
@@ -562,7 +562,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     width: 16px;
     height: 16px;
     border-radius: 50%;
-    border: 1px solid rgba(248, 250, 252, 0.25);
+    border: 1px solid rgba(var(--k-panel-rgb, 248, 250, 252), 0.25);
     font-style: normal;
     font-size: 9px;
 }
@@ -667,8 +667,8 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     gap: 10px;
     padding: 16px;
     border-radius: 16px;
-    background: rgba(248, 250, 252, 0.04);
-    border: 1px solid rgba(248, 250, 252, 0.08);
+    background: rgba(var(--k-panel-rgb, 248, 250, 252), 0.04);
+    border: 1px solid rgba(var(--k-panel-rgb, 248, 250, 252), 0.08);
     animation: rise-in 0.4s var(--d) ease-out both;
 }
 @keyframes rise-in {
@@ -705,7 +705,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     width: 22px;
     height: 22px;
     border-radius: 50%;
-    background: conic-gradient(var(--c) calc(var(--p) * 360deg), rgba(248, 250, 252, 0.12) 0);
+    background: conic-gradient(var(--c) calc(var(--p) * 360deg), rgba(var(--k-panel-rgb, 248, 250, 252), 0.12) 0);
     -webkit-mask: radial-gradient(circle, transparent 6px, #000 7px);
     mask: radial-gradient(circle, transparent 6px, #000 7px);
 }
@@ -723,7 +723,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
 .chips button {
     padding: 4px 10px;
     border-radius: 999px;
-    border: 1px solid rgba(248, 250, 252, 0.14);
+    border: 1px solid rgba(var(--k-panel-rgb, 248, 250, 252), 0.14);
     background: none;
     color: var(--k-soft, #cbd5e1);
     font: inherit;
@@ -804,7 +804,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     gap: 6px;
     padding: 16px 18px;
     border-radius: 16px;
-    background: linear-gradient(135deg, color-mix(in srgb, var(--c) 16%, transparent), rgba(248, 250, 252, 0.03));
+    background: linear-gradient(135deg, color-mix(in srgb, var(--c) 16%, transparent), rgba(var(--k-panel-rgb, 248, 250, 252), 0.03));
     border: 1px solid color-mix(in srgb, var(--c) 35%, transparent);
 }
 .case small {
@@ -860,8 +860,8 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     transition: transform 0.45s;
 }
 .front {
-    background: rgba(248, 250, 252, 0.05);
-    border: 1px solid rgba(248, 250, 252, 0.12);
+    background: rgba(var(--k-panel-rgb, 248, 250, 252), 0.05);
+    border: 1px solid rgba(var(--k-panel-rgb, 248, 250, 252), 0.12);
 }
 .front b {
     font-size: 17px;
@@ -898,8 +898,8 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     gap: 4px;
     padding: 12px 16px;
     border-radius: 14px;
-    background: rgba(248, 250, 252, 0.04);
-    border: 1px dashed rgba(248, 250, 252, 0.18);
+    background: rgba(var(--k-panel-rgb, 248, 250, 252), 0.04);
+    border: 1px dashed rgba(var(--k-panel-rgb, 248, 250, 252), 0.18);
 }
 .callout b {
     font-size: 14px;
@@ -918,7 +918,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     display: grid;
     gap: 8px;
     padding-top: 12px;
-    border-top: 1px solid rgba(248, 250, 252, 0.08);
+    border-top: 1px solid rgba(var(--k-panel-rgb, 248, 250, 252), 0.08);
 }
 .stars > b {
     font-size: 14px;
@@ -934,8 +934,8 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     gap: 6px;
     padding: 6px 12px;
     border-radius: 999px;
-    border: 1px solid rgba(248, 250, 252, 0.16);
-    background: rgba(248, 250, 252, 0.04);
+    border: 1px solid rgba(var(--k-panel-rgb, 248, 250, 252), 0.16);
+    background: rgba(var(--k-panel-rgb, 248, 250, 252), 0.04);
     color: var(--k-text, #e2e8f0);
     font: inherit;
     font-size: 13px;
@@ -972,7 +972,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     text-align: left;
     padding: 8px 12px;
     border-radius: 12px;
-    border: 1px solid rgba(248, 250, 252, 0.1);
+    border: 1px solid rgba(var(--k-panel-rgb, 248, 250, 252), 0.1);
     background: none;
     color: var(--k-text, #e2e8f0);
     font: inherit;
@@ -1030,8 +1030,8 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     text-align: left;
     padding: 12px 16px;
     border-radius: 14px;
-    border: 1px solid rgba(248, 250, 252, 0.08);
-    background: rgba(248, 250, 252, 0.03);
+    border: 1px solid rgba(var(--k-panel-rgb, 248, 250, 252), 0.08);
+    background: rgba(var(--k-panel-rgb, 248, 250, 252), 0.03);
     color: var(--k-text, #e2e8f0);
     font: inherit;
     cursor: pointer;
@@ -1066,7 +1066,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
 .word-row {
     padding: 10px 14px;
     border-radius: 12px;
-    background: rgba(248, 250, 252, 0.04);
+    background: rgba(var(--k-panel-rgb, 248, 250, 252), 0.04);
 }
 .word-row small {
     color: var(--c);

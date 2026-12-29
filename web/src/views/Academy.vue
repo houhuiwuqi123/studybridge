@@ -1344,6 +1344,15 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey));
     width: 64px;
     height: 64px;
     z-index: 2;
+    /* 换站位缓动过去，不一帧跳（设计总监第 3 轮） */
+    transition:
+        left 0.3s ease,
+        top 0.3s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+    .buddy.small {
+        transition: none;
+    }
 }
 .bubble {
     position: absolute;
