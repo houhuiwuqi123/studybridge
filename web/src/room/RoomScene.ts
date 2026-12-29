@@ -1,3 +1,4 @@
+import { sfxDoor, unlockFx } from '@/book/fx-sound';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { SLOTS, styleOf, type Dyn, type Slot } from './catalog';
@@ -1858,6 +1859,12 @@ export class RoomScene {
   setInside(on: boolean, instant = false) {
     const t = on ? 1 : 0;
     if (t === this.openTarget) return;
+    // 点下去那一刻先出声（产品 12-29：要换场景、要等一会儿的地方按下就要有声音；架构师：放在 warmNow 之前，主线程卡着也响）
+    if (on && !instant && this.fxOn) {
+      unlockFx();
+      sfxDoor();
+      if (import.meta.env.DEV) console.warn('T:sfx-door', JSON.stringify({ t: Math.round(performance.now()) }));
+    }
     if (on && !instant) this.warmNow();
     // 开发服务器：记下开门前有哪些着色器程序，开完门打 T:prog-diff 列出新编的（测试 12-25：warm 后开门还多 12 个，要找出是哪些）
     if (import.meta.env.DEV) {

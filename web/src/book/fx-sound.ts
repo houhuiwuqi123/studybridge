@@ -117,6 +117,21 @@ export function sfxRight(full = true) {
   sparkle(c, out, t, full ? 0.1 : 0.08);
 }
 
+/**
+ * 进屋：木门门闩轻轻“嗒”一声 + 一点暖的轻风（门开了一条缝），约 0.28 s（产品 12-29：不要吱呀、不要敲门；比答对的叮铃轻）。
+ * 点下去那一刻放：WebAudio 在音频线程上，主线程卡着也照样响
+ */
+export function sfxDoor() {
+  const b = begin();
+  if (!b) return;
+  const [c, out, t] = b;
+  // 嗒：短促的木头声——高处一下细的“咔”，底下一下闷的木头
+  hiss(c, out, t, 0.025, 0.22, 'bandpass', 2400, undefined, 3);
+  tone(c, out, { type: 'triangle', f0: 210, f1: 150, at: t, dur: 0.07, gain: 0.12, attack: 0.002 });
+  // 轻风：低通噪声从闷到亮一点，慢进慢出
+  hiss(c, out, t + 0.04, 0.24, 0.07, 'lowpass', 500, 1400, 0.7);
+}
+
 export function sfxCard() {
   const b = begin();
   if (!b) return;
