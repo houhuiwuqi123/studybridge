@@ -1,12 +1,12 @@
 <template>
     <!-- 孩子端新学院里的“老面板”：探索舱、知识库、复习卡、综合任务、组队广场还是 frontadmin 原来的组件（v1 先沿用），
          它们要 Naive UI 的环境和立体书讲课（sb-pop-lesson），都包在这一块里，点进去才下载（架构师 ARCH 8.7） -->
-    <n-config-provider :locale="zhCN" :date-locale="dateZhCN" :theme-overrides="theme.overrides">
+    <n-config-provider :locale="zhCN" :date-locale="dateZhCN" :theme-overrides="theme.overrides" class="kid-acad">
         <n-message-provider>
             <n-dialog-provider>
                 <StarExplore
-                    v-if="panel === 'explore' && course && node"
-                    :course="course"
+                    v-if="panel === 'explore' && kidCourse && node"
+                    :course="kidCourse!"
                     :node="node"
                     :child-id="childId"
                     :me="me"
@@ -18,11 +18,11 @@
                     @lit="emit('lit', $event)"
                     @goto="(c: string, id: string) => emit('goto', c, id)"
                 />
-                <div v-else-if="panel === 'library' && course && libReady" class="ap-full">
-                    <StarLibrary :course="course" :lit="lit" :read="read" :start="libStart" @close="emit('close')" @read="emit('read', $event)" @star="emit('star', $event)" />
+                <div v-else-if="panel === 'library' && kidCourse && libReady" class="ap-full">
+                    <StarLibrary kid :course="kidCourse!" :lit="lit" :read="read" :start="libStart" @close="emit('close')" @read="emit('read', $event)" @star="emit('star', $event)" />
                 </div>
                 <ReviewCards v-else-if="panel === 'review'" :child-id="childId" @close="emit('close')" />
-                <ProjectPlayer v-else-if="panel === 'project' && course" :child-id="childId" :course="course" @close="emit('close')" />
+                <ProjectPlayer v-else-if="panel === 'project' && kidCourse" :child-id="childId" :course="kidCourse!" @close="emit('close')" />
                 <div v-else-if="panel === 'team'" class="ap-mask" @click.self="emit('close')">
                     <div class="ap-team">
                         <button class="ap-x" aria-label="关上" @click="emit('close')">✕</button>
@@ -36,7 +36,7 @@
 </template>
 
 <script setup lang="ts">
-import { defineAsyncComponent, h, ref, watch, type Component } from 'vue';
+import { computed, defineAsyncComponent, h, ref, watch, type Component } from 'vue';
 import { dateZhCN, zhCN } from 'naive-ui';
 import { usePopHost } from '@/book/popHost';
 import { useThemeStore } from '@/store/theme';
@@ -75,6 +75,9 @@ const ProjectPlayer = lazy(() => import('@/components/lab/ProjectPlayer.vue'));
 const TeamPlaza = lazy(() => import('@/components/lab/TeamPlaza.vue'));
 const { pop, helper, finish } = usePopHost();
 const theme = useThemeStore();
+/** 老面板的强调色换成学院星球色（原来是霓虹蓝紫，STYLE 15.5 禁） */
+const PLANET_COLOR: Record<string, string> = { ai: '#8fb3d9', science: '#d9785a', robot: '#8fb47a', ethics: '#e8c26a' };
+const kidCourse = computed(() => (props.course ? { ...props.course, color: PLANET_COLOR[props.course.key] ?? props.course.color } : null));
 // 知识库从和这颗星有关的第一条开始：条目数据在 academyLibrary（大），打开知识库时才取
 const libStart = ref('');
 // StarLibrary 只在打开时读一次 start：等算好再放出来
@@ -134,6 +137,27 @@ watch(
 </style>
 
 <style>
+/*
+ * 老面板（知识库、复习卡）在孩子端学院里换成学院色（设计总监 12-29：近黑底科技风是 15.5 禁的；第二版重写前先做便宜的）：
+ * 底 #2e3554、卡片 #3a3f63、字奶油色、强调 #f5c542。只在 .kid-acad 里生效，后台照旧
+ */
+.kid-acad section.lib {
+    background: #2e3554;
+    backdrop-filter: none;
+    color: #fffaf0;
+}
+.kid-acad .lib .ring i,
+.kid-acad .lib .back {
+    background: #3a3f63;
+}
+.kid-acad .layer {
+    background: rgba(46, 53, 84, 0.6);
+}
+.kid-acad .layer .box {
+    --c: #f5c542 !important;
+    background: #3a3f63;
+    color: #fffaf0;
+}
 .ap-loading {
     position: fixed;
     left: 50%;

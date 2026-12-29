@@ -4,7 +4,7 @@
         <header class="bar">
             <button type="button" class="menu" :aria-expanded="navOpen" aria-label="目录" @click="navOpen = !navOpen">☰</button>
             <div class="ttl">
-                <small>{{ course.code }} · KNOWLEDGE BASE</small>
+                <small v-if="!kid">{{ course.code }} · KNOWLEDGE BASE</small>
                 <b><span aria-hidden="true">{{ course.icon }}</span> {{ course.name }} · 知识库</b>
             </div>
             <div class="tabs" role="tablist">
@@ -60,7 +60,7 @@
                     </button>
                     <div v-if="wordHits.length" class="words compact">
                         <div v-for="w in wordHits" :key="w.term" class="word-row">
-                            <b>{{ w.term }}</b> <small>{{ w.en }}</small>
+                            <b>{{ w.term }}</b> <small v-if="!kid">{{ w.en }}</small>
                             <p>{{ w.def }}</p>
                         </div>
                     </div>
@@ -74,7 +74,7 @@
                         <button v-for="w in words" :key="w.term" type="button" class="flip" :class="{ on: flipped.has(w.term) }" @click="toggleFlip(w.term)">
                             <span class="face front">
                                 <b>{{ w.term }}</b>
-                                <small>{{ w.en }}</small>
+                                <small v-if="!kid">{{ w.en }}</small>
                             </span>
                             <span class="face back">
                                 <span>{{ w.def }}</span>
@@ -103,7 +103,7 @@
                                 <header>
                                     <em>{{ String(ci + 1).padStart(2, '0') }}</em>
                                     <div>
-                                        <small>{{ ch.en }}</small>
+                                        <small v-if="!kid">{{ ch.en }}</small>
                                         <b>{{ ch.title }}</b>
                                     </div>
                                     <span class="mini" :style="{ '--p': chapterRead(ci) / ch.entries.length }" :title="`已读 ${chapterRead(ci)}/${ch.entries.length}`" />
@@ -125,7 +125,7 @@
                         <p class="crumb">
                             <button type="button" class="link" @click="goHome">知识库</button> / 第 {{ cur.ci + 1 }} 章 · {{ cur.chapter.title }} / {{ cur.ei + 1 }}
                         </p>
-                        <small class="en">{{ cur.en }}</small>
+                        <small v-if="!kid" class="en">{{ cur.en }}</small>
                         <h2>{{ cur.title }}</h2>
                         <p class="meta">约 {{ readMinutes(cur) }} 分钟 · 关联 {{ cur.stars.length }} 颗知识星<template v-if="read.includes(cur.id)"> · <b class="ok">已读 ✓</b></template></p>
                         <p class="lead">{{ cur.lead }}</p>
@@ -147,7 +147,7 @@
                                 <button v-for="w in cur.terms" :key="w.term" type="button" class="flip" :class="{ on: flipped.has(w.term) }" @click="toggleFlip(w.term)">
                                     <span class="face front">
                                         <b>{{ w.term }}</b>
-                                        <small>{{ w.en }}</small>
+                                        <small v-if="!kid">{{ w.en }}</small>
                                     </span>
                                     <span class="face back"><span>{{ w.def }}</span></span>
                                 </button>
@@ -205,7 +205,8 @@ import { lessonOf } from '@/utils/academyLessons';
  *   每个条目底下列出相关的知识星，点了回到星图打开那颗星
  *   键盘：← → 上一条 / 下一条，/ 搜索，Esc 关闭
  */
-const props = defineProps<{ course: Course; lit: string[]; read: string[]; start?: string }>();
+// kid：孩子端学院里用，不出英文小标题 / 英文副名（设计总监 12-29：开关默认打开前）
+const props = defineProps<{ course: Course; lit: string[]; read: string[]; start?: string; kid?: boolean }>();
 const emit = defineEmits<{ close: []; read: [id: string]; star: [id: string] }>();
 
 const STATE: Record<NodeState, string> = { lit: '已点亮', open: '可以探索', locked: '还暗着' };
