@@ -334,30 +334,43 @@ export class KnockShow {
     if (g && g.fadeAt < 0) g.fadeAt = this.t;
   }
 
-  /** 四角闪光（奶油色、暖棕描边），放大一点后淡掉，400 ms */
+  /**
+   * 擦亮了：3 道“玻璃反光”（STYLE 15.6 + 产品：纯奶油白 #fffaf0、细长凹边四角、不描边不带黄边，不像奖励星；
+   * 散开摆、不排成整齐三角）。屏幕 px 14 / 10 / 8，每道隔 60 ms 弹出（0 → 1.15 → 1、转 20°），400 ms 内淡完；夜里 × 0.85、奶油降到 #f3e6cf
+   */
   private sparks(n: number) {
     const c = this.crack;
     if (!c) return;
-    for (let i = 0; i < n; i++) {
-      const a = -Math.PI / 2 + (i - (n - 1) / 2) * 1.1;
-      const d = n === 1 ? 0 : c.r * 0.28;
-      const x = c.x + Math.cos(a) * d;
-      const y = c.y + Math.sin(a) * d;
-      const s = i === 1 ? 26 : 18;
+    const night = this.host.night();
+    const fill = night ? '#f3e6cf' : '#fffaf0';
+    // 散开：角度和远近都错开，不对称
+    const spots = [
+      [-1.9, 0.34, 14],
+      [-0.35, 0.12, 10],
+      [0.95, 0.38, 8],
+    ];
+    for (let i = 0; i < Math.min(n, 3); i++) {
+      const [a, dr, s] = spots[i];
+      const x = c.x + Math.cos(a) * c.r * dr;
+      const y = c.y + Math.sin(a) * c.r * dr;
       const svg = document.createElementNS(SVG, 'svg');
       svg.setAttribute('width', String(s));
       svg.setAttribute('height', String(s));
       svg.setAttribute('viewBox', '-10 -10 20 20');
-      Object.assign(svg.style, { position: 'absolute', left: `${x - s / 2}px`, top: `${y - s / 2}px`, transform: 'scale(0.6)' });
+      Object.assign(svg.style, { position: 'absolute', left: `${x - s / 2}px`, top: `${y - s / 2}px`, transform: 'scale(0)', overflow: 'visible' });
+      const d = 'M0 -10 Q2.2 -2.2 7.2 0 Q2.2 2.2 0 10 Q-2.2 2.2 -7.2 0 Q-2.2 -2.2 0 -10 Z';
+      // 垫 1 px walnut 影（偏 1,1），浅玻璃上也看得出
+      const sh = document.createElementNS(SVG, 'path');
+      sh.setAttribute('d', d);
+      sh.setAttribute('fill', 'rgba(122,74,42,0.35)');
+      sh.setAttribute('transform', 'translate(1 1)');
+      svg.appendChild(sh);
       const p = document.createElementNS(SVG, 'path');
-      p.setAttribute('d', 'M0 -9 Q1.6 -1.6 9 0 Q1.6 1.6 0 9 Q-1.6 1.6 -9 0 Q-1.6 -1.6 0 -9 Z');
-      p.setAttribute('fill', CREAM);
-      p.setAttribute('stroke', BROWN);
-      p.setAttribute('stroke-width', '1');
-      p.setAttribute('stroke-linejoin', 'round');
+      p.setAttribute('d', d);
+      p.setAttribute('fill', fill);
       svg.appendChild(p);
       this.ensureLayer().appendChild(svg);
-      this.fx.push({ el: svg, t0: this.t, dur: 0.4, kind: 'spark' });
+      this.fx.push({ el: svg, t0: this.t + i * 0.06, dur: 0.4, kind: 'spark' });
     }
   }
 
@@ -374,8 +387,15 @@ export class KnockShow {
         c.setAttribute('r', String(12 + 12 * easeOut(u)));
         c.setAttribute('opacity', String(0.5 * (1 - u)));
       } else if (f.kind === 'spark') {
-        el.style.transform = `scale(${0.6 + 0.6 * easeOut(Math.min(1, u * 1.6))})`;
-        el.style.opacity = String(u < 0.5 ? 1 : 1 - (u - 0.5) * 2);
+        // 还没轮到（每道隔 60 ms）先藏着；0 → 1.15 → 1 用 0.12 s、转 20°，后半段淡完
+        const t = this.t - f.t0;
+        if (t < 0) {
+          el.style.opacity = '0';
+          return true;
+        }
+        const sc = t < 0.08 ? (t / 0.08) * 1.15 : t < 0.12 ? 1.15 - ((t - 0.08) / 0.04) * 0.15 : 1;
+        el.style.transform = `scale(${sc}) rotate(${20 * Math.min(1, t / 0.12)}deg)`;
+        el.style.opacity = String((u < 0.5 ? 1 : 1 - (u - 0.5) * 2) * (this.host.night() ? 0.85 : 1));
       } else {
         el.style.opacity = String(Math.sin(Math.PI * u) * 0.75);
         el.style.transform = `translateY(${-6 * u}px) scale(${0.8 + 0.3 * u})`;

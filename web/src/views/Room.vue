@@ -673,6 +673,8 @@ onMounted(async () => {
             },
             onPet: h.onPet,
             onBallAtPet: h.ballAtPet,
+            // 小特效：开着菜单 / 聊天 / 挑选卡片时不出（产品 PRODUCT：回来也不补放）
+            fxOk: () => !h.menu.value && !h.chat.value && !picker.value,
             onTapOther: () => {
                 h.menu.value = false;
                 picker.value = null;

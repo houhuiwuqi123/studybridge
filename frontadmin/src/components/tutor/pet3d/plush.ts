@@ -414,6 +414,8 @@ export class PlushPet {
   private vel = new THREE.Vector2();
   private lastXY: [number, number] | null = null;
   private landT = 9;
+  /** 落地过几次（跳起来 / 转圈 / 站起来落地：外面按这个出小烟尘） */
+  lands = 0;
   private wasAir = false;
   private facing = 0;
   private spin = 0;
@@ -1207,7 +1209,10 @@ export class PlushPet {
     const a = p.action;
     const at = this.actionT;
     // 落地：压扁再弹回
-    if (this.wasAir && !air) this.landT = 0;
+    if (this.wasAir && !air) {
+      this.landT = 0;
+      this.lands++;
+    }
     this.wasAir = air;
     this.landT += dt;
 

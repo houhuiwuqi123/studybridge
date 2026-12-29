@@ -531,7 +531,11 @@ export function useHelper(getScene: () => RoomScene | null) {
     const avoid = knockAvoid();
     if (PD) m0 = prof.lap('qAvoid', m0);
     const ok = sc.knock(avoid, {
-      say: (l) => say(KNOCK_LINES[l], l === 'gentle' ? 3200 : 2200),
+      say: (l) => {
+        say(KNOCK_LINES[l], l === 'gentle' ? 3200 : 2200);
+        // “哎呀！”：汗滴（STYLE 15.6）
+        if (l === 'oops') getScene()?.fxSweat();
+      },
       sfx: (n) => sfx(n),
       first: !knockLog().met,
       done: (how) => {

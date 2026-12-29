@@ -525,6 +525,8 @@ export class PetActor {
   /** 敲屏幕（knock.ts）这一段在演的动作：knock-peek / knock-tap …；'' 不演 */
   private gag = '';
   setGag(key: string) {
+    // 开心（玩完球、敲屏幕好啦）：每拍一下手出一组拍手动势线，最多 2 下（STYLE 15.6）
+    if (key === 'knock-yay' && this.gag !== 'knock-yay') this.yayT = 0;
     this.gag = key;
   }
   /** 正顺着路线走（还没站好） */
@@ -610,7 +612,42 @@ export class PetActor {
   }
   /** 不走了（玩皮球被点助手收掉：测试员皮球第 3 轮，菜单弹了还在往站位走） */
   /** hard：当帧停住，不再顺着余速滑（被球撞上缩一下、溜达中接球：测试员 1862843 溜达中被撞滑了 0.247，设计总监“身子不平移”） */
+  /** 小特效事件（RoomScene 接到 RoomFx） */
+  onFx: ((e: 'land' | 'stop' | 'clap') => void) | null = null;
+  private landsSeen = -1;
+  private yayT = -1;
+  private fxPeakV = 0;
+  private stepFxEvents(dt: number, walking: boolean) {
+    if (!this.onFx) return;
+    const n = this.pet.lands;
+    if (this.landsSeen >= 0 && n !== this.landsSeen && !this.held && !this.fly) this.onFx('land');
+    this.landsSeen = n;
+    if (this.yayT >= 0) {
+      const t0 = this.yayT;
+      this.yayT += dt;
+      for (const at of [0.2, 0.6]) if (t0 < at && this.yayT >= at && this.gag === 'knock-yay') this.onFx('clap');
+      if (this.yayT > 1) this.yayT = -1;
+    }
+    // 跟着手指快走（≥ 1.0 /s）停下：小烟尘（普通走路、普通停步不出）
+    if (walking) this.fxPeakV = Math.max(this.fxPeakV * Math.exp(-dt * 2), this.v);
+    else {
+      if (this.wasFollowing && this.fxPeakV >= 1.0) this.onFx('stop');
+      this.fxPeakV = 0;
+    }
+    this.wasFollowing = this.following;
+  }
+  private wasFollowing = false;
+  /** 世界里多高（= 屏幕上 Hs 对应的长度） */
+  get worldH() {
+    return this.height * this.group.scale.x;
+  }
+  /** 两只脚在世界里的位置 */
+  feetWorld() {
+    return this.pet.feet().map((f) => ({ x: f.at.x, y: f.at.y, z: f.at.z }));
+  }
   stopWalk(hard = false) {
+    // 被撞刹停：小烟尘
+    if (hard && this.v > 0.3) this.onFx?.('stop');
     // 0.1 s 内刹到 0（设计总监 15.3：一帧归 0 太硬）；刹的那几帧照常走步子，摆着的脚就近落下
     if (hard && this.v > 0) this.quickDec = this.v / 0.1;
     if (!this.route.length) return;
@@ -1027,6 +1064,7 @@ export class PetActor {
     });
     // 插画在用时毛绒模型藏着，不用每帧算它的动作（省 CPU）
     if (!this.art?.ready) this.pet.tick(dt);
+    this.stepFxEvents(dt, walking);
     if (this.dots) this.placeDots();
     if (this.card) this.poseCard(dt, walking);
     if (this.cardShadow) this.cardShadow.position.y = -this.lift + 0.012;
@@ -1356,6 +1394,11 @@ export class PetActor {
       if (Math.abs(diff) < min) return false;
       this.idleTurn = true;
       this.turnWait = HEAD_LEAD;
+      // 每 60° 一步、向上取整，整段平均分（设计总监 15.2：测试员 d3f4d8e 停下转向镜头 88° 只抬 1 次脚，撑地的脚在地上拧过去）；
+      // 站稳了才起转的从迈第一步开始（和 stride 起步一样），走着停下接着转的不重置相位
+      const n = Math.max(1, Math.ceil(Math.abs(diff) / (Math.PI / 3) - 0.02));
+      this.turnStepA = Math.abs(diff) / n;
+      if (!this.wasWalking && !this.wasStepTurn) this.gait.phase = 0.05;
     }
     if (Math.abs(diff) < 0.02) {
       this.heading = want;
@@ -1372,9 +1415,11 @@ export class PetActor {
     }
     const da = Math.min(Math.abs(diff), IDLE_TURN * dt);
     this.heading += Math.sign(diff) * da;
-    g.phase += da / (Math.PI / 3);
+    g.phase += da / this.turnStepA;
     return true;
   }
+  /** 这次原地转身一步转多少（≤ 60°） */
+  private turnStepA = Math.PI / 3;
   /** 只给测试用：每只脚的着地点画个小点（着地实心、抬起空心；设计总监 c5：不打滑的话实心点一步里不动） */
   testDots(on: boolean) {
     if (!on) {

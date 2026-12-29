@@ -508,3 +508,9 @@
   - **查法**：开发服务器在 tDown 前加一个计数，数一下场景里 boundingSphere 为 null 的几何体有多少个。修之前应该是几百个；修之后应为 0。修之后 tDown 还 > 4 ms，那就是 JIT / GC。
   - **线**：点球那一下 ≤ 8 ms 仍是硬线。修完以后第一下还超、第二下正常，并且 null 计数是 0，就改记软线（每次进书屋只有一次）。不单独量一轮，下次量皮球时一起看。
 - 2026-12-29（每页第一次敲屏幕开演，61c838d / 18a2a97 两页轮流有一页超：11.4 / 10.0 ms，超的分项不固定，qScene 一次、qSpot 一次；第二次都正常 1.4～5.8；测试员 test-ball10-1229.md）：**记软线，不做专门预热。** 尖子不落在固定的代码块上，第二次都正常，是第一次调用的 JIT / GC 加云端抖动（猜测）。这件事每次进书屋最多一次，而且在试玩开关后面；开演那一刻助手正走去敲的位置，不是在回应孩子的点，掉一帧几乎看不出来。空跑 knockSpot 有改动状态的风险，换来的又只是一次性的几毫秒，不值得。上一条的包围球预热落地以后，qScene 里的射线 / 投影冷启动会顺带消失，下次量的时候顺手看一眼；最终以 iPad 真机为准。
+- 2026-12-29（书屋小特效 v1，web/src/room/fx.ts + RoomScene.stepFx / fxSpark，本地未提交；读代码，没量）：**小改后通过。** 按 8.2 都在预算内：同屏最多 12 个 Sprite，就是最多 12 个 draw call（助手 ≤ 60）；5 张 64 px 贴图带 mipmap 合计约 0.1 MB；没有组时 update 直接 return；camAxes / tint 只在出特效那一下分配。
+  - **[中] 开关关着也每帧跑 `playOn()`**：`stepFx` 每帧调 `fxx()`，fx 还没建（开关关着就永远不建）时每帧都走一次 `playOn()`，也就是两次 `new URLSearchParams`、一次 `location.hash.split`、一次 `localStorage.getItem`。这是默认路径上每帧多出来的分配和存储读取，违反“关着照旧”。改法：RoomScene 里 `private readonly fxOn = playOn()`，和 PetActor.newWalk 一样只读一次；`fxx()` 先看 `fxOn`。
+  - **[低] 释放**：池里闲着的 Sprite 已经 `removeFromParent`，RoomScene 销毁场景时遍历不到它们，12 个 SpriteMaterial 每进一次书屋漏一份。加 `RoomFx.dispose()`（清组、dispose 池里的材质），在 RoomScene.dispose 里调。模块级的 5 张贴图可以留着（很小，换渲染器时会自动重新上传）。
+  - **[低] 播的时候每帧分配**：`update` 末尾每帧 `groups.filter` 一次、`Math.max(0, ...pieces.map(...))` 一次；烟尘分支每片每帧调一次 `host.light()`（返回新对象）。改法：开组时把最大 delay 算好存在组上；`inside` 在循环外取一次；末尾换成原地删。只在特效那 0.4～0.8 s 里有，可以等。
+  - **[低]** `take()` 每次都 `needsUpdate = true`，只在材质原来没有 map 时才需要；Sprite 设 `raycast = () => {}`，不进 hit() 的求交。
+  - **要测试员顺带看**：第一次出 spark / dust / clap / sweat 时有没有 `T:program+`。我猜不会有：参数和院子云朵的 SpriteMaterial 一样（map、transparent、toneMapped false；depthWrite / depthTest 不影响程序），会共用一个程序。如果有，warmSoon 时把一个池里的 Sprite 放进场景（藏着也行，compile 会遍历到），编完再摘掉。

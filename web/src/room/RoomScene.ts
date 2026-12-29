@@ -12,6 +12,8 @@ import { brace, vine, woodTex } from './cozy';
 import { KnockShow, type KnockOpts, type Rect as KnockRect } from './knock';
 import { BallPlay, ROLL_K, type BallOpts } from './ball';
 import { NapShow, napTest, type NapOpts } from './nap';
+import { RoomFx } from './fx';
+import { playOn } from './trial';
 
 /**
  * 3D 书屋场景（three.js），铺满整个屏幕：左边是房子，右边是院子，院子里有学习助手的小屋。
@@ -109,6 +111,8 @@ export interface SceneEvents {
    * 能接就给一份玩球的回调（接住踢回、顺势传球），不能接（睡懒觉、敲屏幕……）在里面让它缩一下说一句、返回 null（产品 12-29）
    */
   onBallAtPet?: (busy: boolean) => BallOpts | null;
+  /** 小特效现在能不能出（没开菜单 / 卡片 / 聊天；产品：书屋在显示时才出，回来不补放） */
+  fxOk?: () => boolean;
   /** 进屋 / 出门了 */
   onInside?: (inside: boolean) => void;
   /** 每画一帧（界面跟着更新气泡位置） */
@@ -1294,6 +1298,8 @@ export class RoomScene {
     }
     this.wobbles = this.wobbles.filter((w) => w.n !== n);
     this.roll = { n, x: p.x, z: p.z, y: 0, vx: ux * v, vz: uz * v, vy, bumped: false, escape, skipPet: atFeet, quiet, probe: { f: 0, s: '' } };
+    // 孩子点球踢出：碰球点（球朝孩子那侧）出反光，不画在球上（STYLE 15.6）
+    if (v > 0.3) this.fxSpark(p, ux, uz, v);
     // 测试看的（测试员 kickOut 第 2 轮探针）：点球前后助手离球多远、起点在不在它 0.7 的身体圈里、球在什么状态
     this.ballPlay?.note(`tap:pre d${pd.toFixed(2)}${atFeet ? '/inPet' : ''}/skip${atFeet ? 1 : 0}${back ? '/back' : ''} ${this.ballPlay.probe()}`);
     // 助手在玩、或刚玩完 10 s 内：孩子踢了就是传球（正冲着它点、它接住的上面已经交出去了）
@@ -1891,6 +1897,7 @@ export class RoomScene {
     this.stepBallHint(dt);
     if (D) mi = prof.lap('ballUpd', mi);
     this.napShow?.update(dt);
+    this.stepFx(dt);
     if (D) prof.lap('napUpd', mi);
     if (D) m = prof.lap('pet', m);
     if (this.wobbles.length) this.stepWobbles(dt);
@@ -2617,6 +2624,69 @@ export class RoomScene {
     h.n.obj.scale.copy(h.s).multiplyScalar(1 + 0.12 * Math.abs(Math.sin((h.t * Math.PI) / 0.4)));
   }
   private _gapV = new THREE.Vector3();
+  // ---------------------------------------------------------------- 小特效 v1（STYLE 15.6）
+  private fx: RoomFx | null = null;
+  /** 试玩开关只读一次（架构师：关着时每帧跑 playOn() 要读 URL 和存储） */
+  private readonly fxOn = playOn();
+  private fxBound: PetActor | null = null;
+  private napWokeAt = -1e9;
+  private wasNapping = false;
+  private fxx() {
+    if (!this.fx && this.fxOn) {
+      this.fx = new RoomFx(this.scene, {
+        ok: () => !this.gone && document.visibilityState === 'visible' && (this.ev.fxOk?.() ?? true),
+        petH: () => this.pet?.worldH ?? 3,
+        ppu: () => {
+          const c = this.camera;
+          const h = this.renderer.domElement.clientHeight || 1;
+          return h / ((c.top - c.bottom) / c.zoom);
+        },
+        camAxes: () => {
+          this.camera.updateMatrixWorld();
+          const m = this.camera.matrixWorld;
+          return { right: new THREE.Vector3().setFromMatrixColumn(m, 0).normalize(), up: new THREE.Vector3().setFromMatrixColumn(m, 1).normalize() };
+        },
+        light: () => ({ night: (this.layout?.light ?? 'day') === 'night', inside: this.inside }),
+      });
+    }
+    return this.fx;
+  }
+  private stepFx(dt: number) {
+    if (!this.fxOn) return;
+    const fx = this.fxx();
+    if (!fx) return;
+    const pet = this.pet;
+    if (pet && this.fxBound !== pet) {
+      this.fxBound = pet;
+      pet.onFx = (e) => {
+        if (e === 'clap') return fx.clap(pet.headWorld());
+        // 睡懒觉站起来小跳落地：小云朵（大号烟尘）
+        const big = e === 'land' && performance.now() - this.napWokeAt < 2500;
+        fx.dust(pet.feetWorld(), big);
+      };
+    }
+    const nap = this.napping;
+    if (this.wasNapping && !nap) this.napWokeAt = performance.now();
+    this.wasNapping = nap;
+    if (!(this.ev.fxOk?.() ?? true)) fx.clear();
+    fx.update(dt);
+  }
+  /** 踢中反光：碰球点在球朝脚（踢的反方向）那一侧 0.3、离地 0.3；慢球（滚 < 1 H）只出 1 颗 */
+  private fxSpark(p: { x: number; z: number }, dx: number, dz: number, v: number) {
+    const fx = this.fxx();
+    if (!fx) return;
+    const H = this.pet?.worldH ?? 3;
+    fx.spark({ x: p.x - dx * 0.34, y: 0.3, z: p.z - dz * 0.34 }, dx, dz, v / 1.6 < H);
+  }
+  /** 说“哎呀”时的汗滴（敲屏幕糟了等；被球碰到缩一下不出） */
+  fxSweat() {
+    const fx = this.fxx();
+    if (fx && this.pet) fx.sweat(this.pet.headWorld());
+  }
+  /** 测试看的：现在的特效 */
+  fxDebug() {
+    return this.fx?.debug() ?? null;
+  }
   private ballFroms() {
     const rects = this.blockers();
     const out = [ROOM_SPOT, { x: 0, z: 0 }, { x: 1.5, z: 1.5 }, { x: -1.5, z: 1.5 }, { x: 1.5, z: -1.5 }, { x: -1.5, z: -1.5 }]
@@ -2736,6 +2806,7 @@ export class RoomScene {
     this.wobbles = this.wobbles.filter((w) => w.n !== n);
     // fresh：踢到的那一帧只给速度、球不挪（测试员皮球第 13 轮：同一帧就滚出 0.04～0.10，画面上脚和球之间空着一步）
     this.roll = { n, x: p.x, z: p.z, y: 0, vx: dx * v, vz: dz * v, vy: 1.2, bumped: false, byPet: true, skipPet: true, fresh: true };
+    this.fxSpark(p, dx, dz, v);
   }
   /**
    * 走到踢球的站位：直着走过去不碰家具、离球 ≥ 0.6 就直着走；不行（站位在球那一边）就从球旁边绕一下：
@@ -3477,6 +3548,8 @@ export class RoomScene {
   }
 
   dispose() {
+    this.fx?.dispose();
+    this.fx = null;
     this.knockShow?.dispose();
     this.ballPlay?.dispose();
     this.napShow?.dispose();
