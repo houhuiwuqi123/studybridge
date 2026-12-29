@@ -257,6 +257,8 @@ export class RoomScene {
     skipPet?: boolean;
     /** 撞过一次走着的助手了（一次滚只算一次） */
     walkHit?: boolean;
+    /** 方向是替孩子挑的（兜里的球滚出来）：撞上助手不“哎哟”（产品 12-29：反应只留给孩子自己往它身上点） */
+    quiet?: boolean;
     fresh?: boolean;
     /** 测试看的：孩子点出去的头 3 帧，每小步走了哪支（C 接住清零 / E 陷着出来 / F 空 / X 只弹 x / Z 只弹 z / B 两个都反） */
     probe?: { f: number; s: string };
@@ -1251,8 +1253,10 @@ export class RoomScene {
     }
     // 球在助手从哪儿都够不着的兜里（电视 / 角落植物那片）：弹开方向优先朝兜口，一下滚到兜外它够得着的地方（产品 12-29 定 ②：
     // 测试员 8fa2e3a 孩子点了两下还在兜里，“点了等于没动”）。离孩子点的方向最近的那个先试；都不行照上面的
+    let quiet = false;
     if (!back) {
       const esc = this.pocketOut(n, p, ux, uz);
+      quiet = !!esc;
       if (esc) {
         ux = esc.x;
         uz = esc.z;
@@ -1289,7 +1293,7 @@ export class RoomScene {
       n.obj.userData.pivot = pivot;
     }
     this.wobbles = this.wobbles.filter((w) => w.n !== n);
-    this.roll = { n, x: p.x, z: p.z, y: 0, vx: ux * v, vz: uz * v, vy, bumped: false, escape, skipPet: atFeet, probe: { f: 0, s: '' } };
+    this.roll = { n, x: p.x, z: p.z, y: 0, vx: ux * v, vz: uz * v, vy, bumped: false, escape, skipPet: atFeet, quiet, probe: { f: 0, s: '' } };
     // 测试看的（测试员 kickOut 第 2 轮探针）：点球前后助手离球多远、起点在不在它 0.7 的身体圈里、球在什么状态
     this.ballPlay?.note(`tap:pre d${pd.toFixed(2)}${atFeet ? '/inPet' : ''}/skip${atFeet ? 1 : 0}${back ? '/back' : ''} ${this.ballPlay.probe()}`);
     // 助手在玩、或刚玩完 10 s 内：孩子踢了就是传球（正冲着它点、它接住的上面已经交出去了）
@@ -1483,14 +1487,32 @@ export class RoomScene {
         }
       }
       // 玩皮球时撞到它不“哎哟”
-      if (!r.bumped && !this.ballPlay?.active && hitsPet(nx, nz) && !hitsPet(r.x, r.z) && Math.hypot(r.vx, r.vz) > 1) {
+      // 兜里替孩子挑的方向滚着，它走过来挡在路上：不说踩到脚那组（测试员 3bf64cc slot：0.76 s 后冒“脚底板最怕痒了”盖掉“球卡住啦”）
+      if (!r.bumped && !r.quiet && !this.ballPlay?.active && hitsPet(nx, nz) && !hitsPet(r.x, r.z) && Math.hypot(r.vx, r.vz) > 1) {
         r.bumped = true;
         this.ev.onPet?.({ type: 'poke', part: 'foot' });
       }
-      if (catching && hitsPet(nx, nz)) {
-        r.vx = r.vz = 0;
-        if (r.probe) r.probe.s += 'C';
-        break;
+      // 接球：按迎上去那只脚离球多远停（缝 −0.03～+0.08 取 +0.02），不按离它身子中心固定 0.7（测试员 3bf64cc：快球停早 +0.122、慢球压进脚里 −0.084）；
+      // 脚够不着的（球从另一侧来）照身子圈 0.45 停
+      if (catching && pet && !r.skipPet) {
+        const dn = Math.hypot(nx - pet.x, nz - pet.z);
+        if (dn < 0.9) {
+          const g1 = this.pet!.footGap(this._gapV.set(nx, 0.32, nz), 0.32);
+          if (dn < 0.45 || (g1 !== null && g1 <= 0.02)) {
+            const g0 = this.pet!.footGap(this._gapV.set(r.x, 0.32, r.z), 0.32);
+            const f = dn >= 0.45 && g0 !== null && g1 !== null && g0 > g1 ? THREE.MathUtils.clamp((g0 - 0.02) / (g0 - g1), 0, 1) : 0;
+            r.x += (nx - r.x) * f;
+            r.z += (nz - r.z) * f;
+            r.vx = r.vz = 0;
+            if (r.probe) r.probe.s += 'C';
+            break;
+          }
+          if (dn < 0.7) {
+            r.x = nx;
+            r.z = nz;
+            continue;
+          }
+        }
       }
       const br = free(nx, nz) ? 'F' : free(r.x, nz) ? 'X' : free(nx, r.z) ? 'Z' : 'B';
       if (r.probe) r.probe.s += br;
@@ -2594,6 +2616,7 @@ export class RoomScene {
     }
     h.n.obj.scale.copy(h.s).multiplyScalar(1 + 0.12 * Math.abs(Math.sin((h.t * Math.PI) / 0.4)));
   }
+  private _gapV = new THREE.Vector3();
   private ballFroms() {
     const rects = this.blockers();
     const out = [ROOM_SPOT, { x: 0, z: 0 }, { x: 1.5, z: 1.5 }, { x: -1.5, z: 1.5 }, { x: 1.5, z: -1.5 }, { x: -1.5, z: -1.5 }]

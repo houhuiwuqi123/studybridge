@@ -89,7 +89,7 @@ export function useHelper(getScene: () => RoomScene | null) {
    * 这个记录跟着养成数据同步到服务器，几台设备不会重复发。第一次（没有记录）只记下不奖励
    */
   const rewardNewTasks = (done: number) => {
-    const today = new Date().toLocaleDateString('sv');
+    const today = ymd(new Date());
     const last = pet.tasks;
     if (last && last.day === today && last.done >= done) return;
     const n = !last ? 0 : last.day === today ? done - last.done : done;
@@ -458,6 +458,8 @@ export function useHelper(getScene: () => RoomScene | null) {
       return empty;
     }
   };
+  /** 本地日期 YYYY-MM-DD（和 toLocaleDateString('sv') 一样，不走 Intl：测试员 3bf64cc 敲屏幕开始那一下 qSave 2.8～3.2 ms） */
+  const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const saveKnock = (k: KnockLog) => {
     try {
       localStorage.setItem(KNOCK_KEY, JSON.stringify(k));
@@ -505,7 +507,7 @@ export function useHelper(getScene: () => RoomScene | null) {
     if (now - enteredAt < T.enter * 1000) return 'just-entered';
     if (now - lastActive < T.idle * 1000) return 'touched';
     if (now - lastBig < T.big * 1000) return 'big-gap';
-    if (k.day === new Date().toLocaleDateString('sv') && k.n >= T.day) return 'day-max';
+    if (k.day === ymd(new Date()) && k.n >= T.day) return 'day-max';
     if (now - k.last < T.gap * 1000) return 'gap';
     return '';
   };
@@ -540,11 +542,12 @@ export function useHelper(getScene: () => RoomScene | null) {
     if (!ok) return false;
     lastBig = Date.now();
     const k = knockLog();
-    const today = new Date().toLocaleDateString('sv');
+    const today = ymd(new Date());
     if (k.day !== today) Object.assign(k, { day: today, n: 0 });
     k.n++;
     k.last = Date.now();
-    saveKnock(k);
+    // 存档挪到下一轮事件里，不占开演那一帧
+    window.setTimeout(() => saveKnock(k), 0);
     if (PD) prof.lap('qSave', m0);
     return true;
   };
@@ -566,7 +569,7 @@ export function useHelper(getScene: () => RoomScene | null) {
       return empty;
     }
   };
-  const dayOf = (d: Date) => d.toLocaleDateString('sv');
+  const dayOf = (d: Date) => ymd(d);
   /** 测试用（__helper.napTest）：抽中的比例 */
   const napTestCfg = { chance: 1 / 3 };
   /**
@@ -678,7 +681,7 @@ export function useHelper(getScene: () => RoomScene | null) {
       if (now - lastActive < T.idle * 1000) return 'touched';
       if (now - lastBig < T.gap * 1000) return 'big-gap';
       if (ballInRoom >= T.room) return 'room-max';
-      if (k.day === new Date().toLocaleDateString('sv') && k.n >= T.day) return 'day-max';
+      if (k.day === ymd(new Date()) && k.n >= T.day) return 'day-max';
       if (now - k.last < T.gap * 1000) return 'gap';
     }
     // 球在助手够不着的地方（PROJECT 第 26 节；测试员方案 C 第 7 轮：点“玩球”没反应、也不说为什么）
@@ -746,7 +749,7 @@ export function useHelper(getScene: () => RoomScene | null) {
     lastBig = Date.now();
     ballInRoom++;
     const k = ballLog();
-    const today = new Date().toLocaleDateString('sv');
+    const today = ymd(new Date());
     if (k.day !== today) Object.assign(k, { day: today, n: 0 });
     k.n++;
     k.last = Date.now();

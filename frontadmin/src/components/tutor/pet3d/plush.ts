@@ -816,6 +816,8 @@ export class PlushPet {
   private footYaw = [0, 0];
   /** 踢球那只脚（右脚）现在挪了多少、抬多高、往哪个方向（placeFeet 加在右脚上） */
   private kickNow = 0;
+  /** 换姿势那一刻踢的那只脚伸着多少（从这儿过渡过去） */
+  private kickFrom = 0;
   private kickUpNow = 0;
   private kickYaw = 0;
   /** 坐着：两只脚往前伸了多少 */
@@ -1189,6 +1191,7 @@ export class PlushPet {
     if (p.action !== this.actionKey) {
       this.actionKey = p.action;
       this.actionT = 0;
+      this.kickFrom = this.kickNow;
       if (p.action === 'jump' || p.action === 'play') this.jumpHops = Math.random() < 0.5 ? 2 : 3;
     }
     this.actionT += dt;
@@ -1708,7 +1711,19 @@ export class PlushPet {
     this.root.rotation.set(0, this.facing + this.spin, 0);
     this.root.position.y = hop;
     // 踢那一下直接跟目标（damp 会把最快的那段抹平）
-    this.kickNow = a === 'ball-kick' || a === 'ball-pull' || a === 'ball-catch' || a === 'ball-catch-back' ? kick : damp(this.kickNow, kick, 18, dt);
+    // 踢的那只脚不跳位（设计总监 15.3：一帧 ≤ 0.03 H；测试员 3bf64cc：每次换进 ball-kick 那帧脚从原地一下跳到往后摆的位置 0.045～0.17 H，
+    // 打断收玩球时一帧弹回 0.11 H）：换进这几种姿势的头 0.1 s 从换之前的位置过渡过去；别的姿势收脚时每帧最多挪 0.025 H
+    const ballFoot = a === 'ball-kick' || a === 'ball-pull' || a === 'ball-catch' || a === 'ball-catch-back';
+    // 模型高约 3.4（头心 2.42 + 头半径约 1，和脚同一层的单位）；按 60 帧 / s 折成每秒，帧率不同也一样
+    const lim = 0.025 * 3.4 * 60 * dt;
+    if (ballFoot) {
+      const w = this.actionT < 0.1 ? THREE.MathUtils.smoothstep(this.actionT, 0, 0.1) : 1;
+      const want = this.kickFrom + (kick - this.kickFrom) * w;
+      this.kickNow = w < 1 ? this.kickNow + THREE.MathUtils.clamp(want - this.kickNow, -lim, lim) : want;
+    } else {
+      const want = damp(this.kickNow, kick, 18, dt);
+      this.kickNow += THREE.MathUtils.clamp(want - this.kickNow, -lim, lim);
+    }
     this.kickUpNow = a === 'ball-pull' ? kickUp : damp(this.kickUpNow, kickUp, 25, dt);
     this.kickYaw = p.kickYaw ?? 0;
     this.sitNow = a === 'nap-calm' ? sit : damp(this.sitNow, sit, a === 'nap-up' ? 30 : 10, dt);
