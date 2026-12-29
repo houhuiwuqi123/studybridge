@@ -638,6 +638,7 @@ export class PetActor {
   }
   /** 探针（只给测试用，项目经理 12-29 动作收尾 ①②）：模型的落脚 / 并脚 / 踢脚状态 + 这边的转身状态 */
   probe() {
+    if (!import.meta.env.DEV) return null;
     return {
       ...this.pet.probe(),
       phase: +this.gait.phase.toFixed(3),
@@ -1238,6 +1239,7 @@ export class PetActor {
    */
   private stall = { t: 0, x: 0, z: 0, said: false };
   private probeStall(dt: number) {
+    if (!import.meta.env.DEV) return;
     const s = this.stall;
     if (Math.hypot(this.pos.x - s.x, this.pos.y - s.z) >= 0.01) {
       s.t = 0;

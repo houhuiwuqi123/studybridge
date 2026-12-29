@@ -693,6 +693,8 @@ export class RoomScene {
    * T:prog-first 就看得出是谁（slot:id / tag:id / facade / house / yard / pet / fx / 其他按类型）
    */
   private devNameMaterials() {
+    // 生产包里整段去掉（定号清单第 5 项：测试钩子不进生产包）
+    if (!import.meta.env.DEV) return;
     const owner = new Map<THREE.Object3D, string>();
     for (const [id, n] of this.nodes) {
       owner.set(n.obj, `slot:${id}`);
@@ -721,6 +723,7 @@ export class RoomScene {
   /** 探针：现在看得见的网格 / Sprite（进屋那一刻记一份，卡住那帧再比） */
   private devVisible() {
     const out = new Set<string>();
+    if (!import.meta.env.DEV) return out;
     this.scene.traverseVisible((o) => {
       if ((o as THREE.Mesh).isMesh || (o as THREE.Sprite).isSprite) {
         const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[];
@@ -730,6 +733,7 @@ export class RoomScene {
     return out;
   }
   private progFirstWatch() {
+    if (!import.meta.env.DEV) return;
     const progs = (this.renderer.info.programs ?? []) as unknown as { name: string; type?: string; cacheKey?: string; getUniforms: () => unknown }[];
     for (const p of progs) {
       // 已经挨个用过的不包（包上以后第一次调用只是拿缓存，会打一条几乎 0 ms 的假 T:prog-first）
@@ -764,12 +768,15 @@ export class RoomScene {
           const now = self.devVisible();
           shown = [...now].filter((k) => !self.devSeen!.has(k)).slice(0, 20);
         }
+        // 不到 1 ms 的是读缓存（这帧刚编、下一帧才包上，架构师 12-29：不打）
+        if (ms < 1) return u;
         console.warn('T:prog-first', JSON.stringify({ name: q.name, type: q.type, ms, t: Math.round(performance.now()), sinceEnter: since, diff, shown }));
         return u;
       };
     }
   }
   private progWatch() {
+    if (!import.meta.env.DEV) return;
     if (!this.progBefore || this.open !== this.openTarget) return;
     const old = [...this.progBefore];
     const added = this.progNames()
@@ -1485,7 +1492,7 @@ export class RoomScene {
       if (idle && this.knockShow?.walking) this.knockShow.stop('other');
       if (idle) pet?.stopWalk(true);
       if (bp.kickBack(idle, { dx: ux, dz: uz, v })) {
-        bp.note(`tap:pre d${pd.toFixed(2)}${atFeet ? '/inPet' : ''}/back/held ${bp.probe()}`);
+        if (import.meta.env.DEV) bp.note(`tap:pre d${pd.toFixed(2)}${atFeet ? '/inPet' : ''}/back/held ${bp.probe()}`);
         return;
       }
     }
@@ -1507,10 +1514,10 @@ export class RoomScene {
     // 孩子点球踢出：碰球点（球朝孩子那侧）出反光，不画在球上（STYLE 15.6）
     if (v > 0.3) this.fxSpark(p, ux, uz, v);
     // 测试看的（测试员 kickOut 第 2 轮探针）：点球前后助手离球多远、起点在不在它 0.7 的身体圈里、球在什么状态
-    this.ballPlay?.note(`tap:pre d${pd.toFixed(2)}${atFeet ? '/inPet' : ''}/skip${atFeet ? 1 : 0}${back ? '/back' : ''} ${this.ballPlay.probe()}`);
+    if (import.meta.env.DEV) this.ballPlay?.note(`tap:pre d${pd.toFixed(2)}${atFeet ? '/inPet' : ''}/skip${atFeet ? 1 : 0}${back ? '/back' : ''} ${this.ballPlay.probe()}`);
     // 助手在玩、或刚玩完 10 s 内：孩子踢了就是传球（正冲着它点、它接住的上面已经交出去了）
     if (!back) this.ballPlay?.childKick();
-    this.ballPlay?.note(`tap:post ${this.ballPlay.probe()}`);
+    if (import.meta.env.DEV) this.ballPlay?.note(`tap:post ${this.ballPlay.probe()}`);
   }
   /**
    * 孩子点球的方向 0.3 以内就撞（或球已经陷在挡板里）：给弹开的方向和留几成速度（产品 12-28）。
@@ -1528,7 +1535,7 @@ export class RoomScene {
     // 测试看的：每次点球记一笔走了哪条（diag 里 kick:*），在哪些挡块里
     const tag = (why: string, r: { x: number; z: number; k: number; inside?: boolean } | null) => {
       const hit = rects.map((q, i) => (p.x > q.x0 && p.x < q.x1 && p.z > q.z0 && p.z < q.z1 ? i : -1)).filter((i) => i >= 0);
-      this.ballPlayer().note(`kick:${why}@${p.x.toFixed(2)},${p.z.toFixed(2)}${inGap ? '/gap' : ''}${hit.length ? '/in' + hit.join('.') + 'of' + rects.length : ''}${r ? `>${r.x.toFixed(2)},${r.z.toFixed(2)}x${r.k}` : ''}`);
+      if (import.meta.env.DEV) this.ballPlayer().note(`kick:${why}@${p.x.toFixed(2)},${p.z.toFixed(2)}${inGap ? '/gap' : ''}${hit.length ? '/in' + hit.join('.') + 'of' + rects.length : ''}${r ? `>${r.x.toFixed(2)},${r.z.toFixed(2)}x${r.k}` : ''}`);
       return r;
     };
     const ray = (dx: number, dz: number) => freeAlongChecked(p, dx, dz, rects, m, 0.05, 1.5);
@@ -1754,7 +1761,7 @@ export class RoomScene {
     r.vx *= k;
     r.vz *= k;
     if (r.probe) {
-      this.ballPlay?.note(`roll:${r.probe.f} ${r.probe.s} v${r.vx.toFixed(2)},${r.vz.toFixed(2)}${catching ? '/catch' : ''}${r.escape ? '/esc' : ''}`);
+      if (import.meta.env.DEV) this.ballPlay?.note(`roll:${r.probe.f} ${r.probe.s} v${r.vx.toFixed(2)},${r.vz.toFixed(2)}${catching ? '/catch' : ''}${r.escape ? '/esc' : ''}`);
       r.probe.s = '';
       if (++r.probe.f >= 3) r.probe = undefined;
     }
@@ -2816,14 +2823,14 @@ export class RoomScene {
           hit = o;
           continue;
         }
-        this.ballPlayer().note(`kick:pocket>${dx.toFixed(2)},${dz.toFixed(2)}x${dist.toFixed(2)}`);
+        if (import.meta.env.DEV) this.ballPlayer().note(`kick:pocket>${dx.toFixed(2)},${dz.toFixed(2)}x${dist.toFixed(2)}`);
         return o;
       }
       if (hit) {
-        this.ballPlayer().note(`kick:pocket-pet>${hit.x.toFixed(2)},${hit.z.toFixed(2)}`);
+        if (import.meta.env.DEV) this.ballPlayer().note(`kick:pocket-pet>${hit.x.toFixed(2)},${hit.z.toFixed(2)}`);
         return hit;
       }
-      this.ballPlayer().note(`kick:pocket-none@${p.x.toFixed(2)},${p.z.toFixed(2)}`);
+      if (import.meta.env.DEV) this.ballPlayer().note(`kick:pocket-none@${p.x.toFixed(2)},${p.z.toFixed(2)}`);
       return null;
     } finally {
       if (PD) prof.lap('kPocket', m0);
@@ -2941,7 +2948,7 @@ export class RoomScene {
     const play = this.ballPlayer();
     if (play.reach(at, pet.where())) return 'ok';
     if (this.ballFroms().some((f) => play.reach(at, f))) return 'far';
-    play.note(`unreachable@${at.x.toFixed(2)},${at.z.toFixed(2)}`);
+    if (import.meta.env.DEV) play.note(`unreachable@${at.x.toFixed(2)},${at.z.toFixed(2)}`);
     return 'stuck';
   }
   /**
@@ -2968,7 +2975,7 @@ export class RoomScene {
       const m = HALF - 0.4;
       const open = (x: number, z: number) => Math.abs(x) <= m && Math.abs(z) <= m && !rects.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1);
       if (open(p.x, p.z)) {
-        play.note(ok(p) ? 'enter:keep' : 'enter:keep/far');
+        if (import.meta.env.DEV) play.note(ok(p) ? 'enter:keep' : 'enter:keep/far');
         return null;
       }
       let near: { x: number; z: number } | null = null;
@@ -2979,11 +2986,13 @@ export class RoomScene {
           if (!open(q.x, q.z)) continue;
           near ??= q;
           if (ok(q)) {
-            play.note(`enter:move@${q.x.toFixed(2)},${q.z.toFixed(2)}`);
+            if (import.meta.env.DEV) play.note(`enter:move@${q.x.toFixed(2)},${q.z.toFixed(2)}`);
             return q;
           }
         }
-      if (near) play.note(`enter:move-open@${near.x.toFixed(2)},${near.z.toFixed(2)}`);
+      if (!import.meta.env.DEV) {
+        /* 诊断只在开发服务器上记 */
+      } else if (near) play.note(`enter:move-open@${near.x.toFixed(2)},${near.z.toFixed(2)}`);
       else play.note(`enter:none@${p.x.toFixed(2)},${p.z.toFixed(2)}/${froms.length}`);
       return near;
     } finally {

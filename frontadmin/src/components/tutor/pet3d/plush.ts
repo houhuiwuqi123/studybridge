@@ -1135,6 +1135,7 @@ export class PlushPet {
    * ② 接球那一帧脚跳——踢的那只脚伸多远（kickNow / kickFrom / kickUpNow）、方向、换姿势计时、每只脚钉地 / 摆动 / 抬多高 / 偏移
    */
   probe() {
+    if (!import.meta.env.DEV) return null;
     const r3 = (v: THREE.Vector3) => [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)];
     return {
       action: this.actionKey,

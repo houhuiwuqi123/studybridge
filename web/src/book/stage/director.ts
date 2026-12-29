@@ -264,6 +264,7 @@ export class StageDirector {
   }
   /** 立好以后再量一次（开发服务器只打日志 T:recentre，和进页前量的对一对；不再挪） */
   private recentreNow() {
+    if (!import.meta.env.DEV) return;
     if (!this.fit || !this.shot) return;
     const E = this.engine;
     const ids = [...this.placed].filter(([id, pl]) => typeof pl.item.x === 'number' && typeof pl.item.y === 'number' && this.shownNow(id)).map(([id]) => id);

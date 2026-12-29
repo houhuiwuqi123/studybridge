@@ -238,7 +238,7 @@ export class BallPlay {
     if (PD) m0 = prof.lap('bAlong', m0);
     if (!near && !R) {
       const b = this.host.ball()!;
-      this.note(`nostart@${b.x.toFixed(2)},${b.z.toFixed(2)}`);
+      if (import.meta.env.DEV) this.note(`nostart@${b.x.toFixed(2)},${b.z.toFixed(2)}`);
       return false;
     }
     this.opts = opts;
@@ -325,6 +325,8 @@ export class BallPlay {
   }
   /** 测试看的：diag 记一笔 */
   note(s: string) {
+    // 测试看的诊断只在开发服务器上记（定号清单第 6 项：诊断字符串不进生产包；调用处也都包了 DEV，模板字符串一起去掉）
+    if (!import.meta.env.DEV) return;
     this.diag = [...this.diag.slice(-40), s];
   }
   /** 测试看的：现在在哪个状态、传不传球、等不等接球、玩完几秒（孩子点球前后记一笔） */
@@ -379,7 +381,7 @@ export class BallPlay {
       this.backSaid = this.clock;
       this.opts?.say('back');
     }
-    this.note('kickback');
+    if (import.meta.env.DEV) this.note('kickback');
     return true;
   }
 
@@ -396,7 +398,7 @@ export class BallPlay {
     this.stepDone = false;
     this.begin('flinch');
     this.host.pet?.flinch();
-    this.note('bumpwalk');
+    if (import.meta.env.DEV) this.note('bumpwalk');
     return true;
   }
 
@@ -412,7 +414,7 @@ export class BallPlay {
     this.kicks++;
     this.countPass();
     this.begin('kickBack', 'ball-kick');
-    this.note(`bumpback>${o.dx.toFixed(2)},${o.dz.toFixed(2)}`);
+    if (import.meta.env.DEV) this.note(`bumpback>${o.dx.toFixed(2)},${o.dz.toFixed(2)}`);
     return true;
   }
   /**
@@ -664,11 +666,11 @@ export class BallPlay {
             this.host.kick(o.dx, o.dz, (1.2 * o.k) / ROLL_K);
             this.opts?.sfx('thump');
             this.opts?.say('mine');
-            this.note(`selfout@${ball.x.toFixed(2)},${ball.z.toFixed(2)}>${o.dx.toFixed(2)},${o.dz.toFixed(2)}x${o.k}`);
+            if (import.meta.env.DEV) this.note(`selfout@${ball.x.toFixed(2)},${ball.z.toFixed(2)}>${o.dx.toFixed(2)},${o.dz.toFixed(2)}x${o.k}`);
             this.begin('kickBack', 'ball-kick');
             return;
           }
-          this.note(`selfout:none@${ball.x.toFixed(2)},${ball.z.toFixed(2)}`);
+          if (import.meta.env.DEV) this.note(`selfout:none@${ball.x.toFixed(2)},${ball.z.toFixed(2)}`);
         }
         if (this.t >= 0.8) {
           // “球卡住啦，再踢一下～”：孩子点过以后球还在助手够不着的地方（进 stuck 就是够不着）、助手离球 > 0.9 就说，30 s 内最多一次；说了记 diag
@@ -677,8 +679,8 @@ export class BallPlay {
           if (d > 0.9 && this.tapAt && this.clock - this.stuckSaid > 30) {
             this.stuckSaid = this.clock;
             this.opts?.say('stuck');
-            this.note(`stuckline@${ball.x.toFixed(2)},${ball.z.toFixed(2)}`);
-          } else this.note(`stuck:quiet d${d.toFixed(2)} m${moved === Infinity ? '-' : moved.toFixed(2)}`);
+            if (import.meta.env.DEV) this.note(`stuckline@${ball.x.toFixed(2)},${ball.z.toFixed(2)}`);
+          } else if (import.meta.env.DEV) this.note(`stuck:quiet d${d.toFixed(2)} m${moved === Infinity ? '-' : moved.toFixed(2)}`);
           this.begin('waitChild', 'ball-watch');
         }
         return;
@@ -720,7 +722,7 @@ export class BallPlay {
           this.kicks++;
           this.countPass();
           this.begin('kickBack', 'ball-kick');
-          this.note(`bumpstep>${k.dx.toFixed(2)},${k.dz.toFixed(2)}`);
+          if (import.meta.env.DEV) this.note(`bumpstep>${k.dx.toFixed(2)},${k.dz.toFixed(2)}`);
           return;
         }
         if (this.quickBack(ball, pet.where())) return;
@@ -881,7 +883,7 @@ export class BallPlay {
           const why: string[] = [];
           // 往前查留 0.3 余量、真走放宽 0.3：停点估差几厘米也追得到（测试员方案 C 第 5 轮：FS1 往前查 2.97 过、真走 2.99 超 3.0，站着看）
           const r = this.trapRoute({ x: ball.x + c.d.dx * dist, z: ball.z + c.d.dz * dist }, c.to, why, ROUTE_MAX - 0.3);
-          this.diag.push(`${c.d.dx.toFixed(2)},${c.d.dz.toFixed(2)}@${dist.toFixed(2)}:${r ? 'ok' : why.join('/')}`);
+          if (import.meta.env.DEV) this.diag.push(`${c.d.dx.toFixed(2)},${c.d.dz.toFixed(2)}@${dist.toFixed(2)}:${r ? 'ok' : why.join('/')}`);
           if (!r) continue;
           ok.push({ ...c, dist });
           break;
@@ -976,7 +978,7 @@ export class BallPlay {
         pet.setGagFace(this.yawTo(this.host.ball()!));
         // 测试看的：够不着（传、拨、拉都没有站得到的地方），记一笔（项目经理 12-28 第 26 节）
         const b = this.host.ball()!;
-        this.note(`unreachable@${b.x.toFixed(2)},${b.z.toFixed(2)}`);
+        if (import.meta.env.DEV) this.note(`unreachable@${b.x.toFixed(2)},${b.z.toFixed(2)}`);
         this.begin('stuck', 'ball-stuck');
         return;
       }
@@ -1013,7 +1015,7 @@ export class BallPlay {
       this.begin('backoff');
       pet.setGagFace(null);
       if (pet.roomWalk([B], () => this.state === 'backoff' && this.plan())) {
-        this.note(`backoff@${B.x.toFixed(2)},${B.z.toFixed(2)}`);
+        if (import.meta.env.DEV) this.note(`backoff@${B.x.toFixed(2)},${B.z.toFixed(2)}`);
         return true;
       }
     }
