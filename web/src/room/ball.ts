@@ -188,6 +188,8 @@ export class BallPlay {
   private backKick: { dx: number; dz: number; v: number } | null = null;
   /** 缩一下后往球迈的那一小步走到了 */
   private stepDone = false;
+  /** 迈到球后面以后那一脚（方向、速度） */
+  private stepKick: { dx: number; dz: number; v: number } | null = null;
   /** 玩完的时间（场景时钟）：10 s 内孩子踢球还能接着传 */
   private doneAt = -1e9;
   private clock = 0;
@@ -410,6 +412,22 @@ export class BallPlay {
     this.begin('kickBack', 'ball-kick');
     this.note(`bumpback>${o.dx.toFixed(2)},${o.dz.toFixed(2)}`);
     return true;
+  }
+  /**
+   * 缩一下后迈一小步的站位：球后面离球 0.8，正对一个能传的方向（空地 ≥ 1.2、停处看得见、站得下），挑离它现在最近的；
+   * 返回站哪儿和到了那一脚
+   */
+  private stepSpot(ball: P, w: P) {
+    let best: { at: P; kick: { dx: number; dz: number; v: number }; cost: number } | null = null;
+    for (const d of this.host.kickDirs(ball, 'pass', false)) {
+      if (d.free < 1.2) continue;
+      const at = { x: ball.x - d.dx * 0.8, z: ball.z - d.dz * 0.8 };
+      const cost = Math.hypot(at.x - w.x, at.z - w.z);
+      if (cost > 1.6 || (best && cost >= best.cost)) continue;
+      if (!this.host.standOk(at) || !this.host.kickSeen(ball, d, 'pass')) continue;
+      best = { at, kick: { dx: d.dx, dz: d.dz, v: this.distFor(d, 'pass') / ROLL_K }, cost };
+    }
+    return best;
   }
   private quickPass(ball: P, w: P) {
     const ax = ball.x - w.x;
@@ -668,29 +686,41 @@ export class BallPlay {
         pet.setGagFace(this.yawTo(ball));
         // 缩完（0.36 s）先站稳 0.1 s 再动（设计总监 STYLE 15.3：缩完直接溜过去像在冰上滑）
         if (this.t < 0.46) return;
-        // 弹开的球还在滚：刹住（0.1 s），按停下的地方算（测试员 1862843：等它自己停，0.46～0.7 s 里滚出了 0.95）
-        if (this.host.rolling()) this.host.brake(0.1);
+        // 弹开的球还在滚：刹住（0.1 s），等真停了再按球在哪儿算（测试员 8fa2e3a：按刹车前估的停点站，站到离球 0.45～0.55，太近）
+        if (this.host.rolling()) {
+          this.host.brake(0.1);
+          if (this.t < 0.7) return;
+        }
         const w = pet.where();
-        const stop = this.host.ballStop() ?? ball;
-        const d = Math.hypot(stop.x - w.x, stop.z - w.z);
+        const d = Math.hypot(ball.x - w.x, ball.z - w.z);
         // 球就在脚边（≤ 0.95）：原地低头小踢传回，不走整套 go → face → ready（测试员 5d9f66a：撞上到踢回 2.5～10.7 s，线 ≤ 1.2）
-        if (d <= 0.95 && this.quickBack(stop, w)) return;
-        // 远一点（≤ 1.6）：往球迈一小步（站到离球 0.8）再原地传回
+        if (d <= 0.95 && this.quickBack(ball, w)) return;
+        // 远一点（≤ 1.6）或这一侧没地方传：迈一小步，站到球后面离球 0.8、正对一个能传的方向（测试员 8fa2e3a B6：贴床边站在里侧，往外找不到空地，退去拉球 3.5 s）
         if (d <= 1.6) {
-          const k = (d - 0.8) / d;
-          const to = { x: w.x + (stop.x - w.x) * k, z: w.z + (stop.z - w.z) * k };
-          if (this.host.standOk(to)) {
+          const s = this.stepSpot(ball, w);
+          if (s) {
             this.stepDone = false;
+            this.stepKick = s.kick;
             this.begin('bumpStep');
-            if (pet.roomWalk([to], () => (this.stepDone = true))) return;
+            if (pet.roomWalk([s.at], () => (this.stepDone = true))) return;
           }
         }
         return this.plan();
       }
       case 'bumpStep': {
         pet.setGagFace(this.yawTo(ball));
-        if (this.t > 1.2) return this.plan();
+        if (this.t > 1.5) return this.plan();
         if (!this.stepDone || this.host.rolling()) return;
+        const k = this.stepKick;
+        this.stepKick = null;
+        if (k) {
+          this.backKick = k;
+          this.kicks++;
+          this.countPass();
+          this.begin('kickBack', 'ball-kick');
+          this.note(`bumpstep>${k.dx.toFixed(2)},${k.dz.toFixed(2)}`);
+          return;
+        }
         if (this.quickBack(ball, pet.where())) return;
         return this.plan();
       }
@@ -710,7 +740,8 @@ export class BallPlay {
           if (this.t <= dt + 1e-6) this.prevGap = Infinity;
           // 碰到才踢（缝 −0.03～+0.03，设计总监 STYLE 15.3：脚碰到之前球不动）；脚落稳以前不出脚；0.5 s 还没碰到兜底踢
           const late = this.t >= 0.5;
-          if (late || (this.t > 0.03 && pet.feetDown() && touch(0.015))) {
+          // 不等两只脚都着地：踢的那只本来抬着，等它落地时已经伸进球里（测试员 8fa2e3a 缝 −0.04）；支撑脚靠被撞 / 接球时当帧停住稳住
+          if (late || (this.t > 0.03 && touch(0.015))) {
             this.backKick = null;
             const g = this.host.footGap();
             this.host.kick(k.dx, k.dz, k.v, g !== null ? Math.max(-0.1, -g) : 0);
@@ -1143,6 +1174,7 @@ export class BallPlay {
     // 溜达去靠近点的路上被打断：当普通溜达走完，不停步（产品 12-26）
     const strolling = this.state === 'approach';
     this.backKick = null;
+    this.stepKick = null;
     this.state = '';
     this.opts = null;
     window.removeEventListener('pointerdown', this.onDown, true);

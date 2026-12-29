@@ -611,7 +611,8 @@ export class PetActor {
   /** 不走了（玩皮球被点助手收掉：测试员皮球第 3 轮，菜单弹了还在往站位走） */
   /** hard：当帧停住，不再顺着余速滑（被球撞上缩一下、溜达中接球：测试员 1862843 溜达中被撞滑了 0.247，设计总监“身子不平移”） */
   stopWalk(hard = false) {
-    if (hard) this.v = 0;
+    // 0.1 s 内刹到 0（设计总监 15.3：一帧归 0 太硬）；刹的那几帧照常走步子，摆着的脚就近落下
+    if (hard && this.v > 0) this.quickDec = this.v / 0.1;
     if (!this.route.length) return;
     this.route = [];
     this.onArrive = null;
@@ -1324,10 +1325,15 @@ export class PetActor {
     return true;
   }
   /** 新走法到了以后顺着朝向收步：每帧减 DEC·dt（约平常速度 4%），多走 v²/2DEC（0.3 时约 1.4 cm） */
+  /** 被撞 / 接球时急刹的减速度（0 = 照常 DEC） */
+  private quickDec = 0;
   private coast(dt: number) {
     const g = this.gait;
-    this.v = Math.max(0, this.v - DEC * dt);
-    if (this.v <= COAST_MIN) return false;
+    this.v = Math.max(0, this.v - Math.max(DEC, this.quickDec) * dt);
+    if (this.v <= COAST_MIN) {
+      this.quickDec = 0;
+      return false;
+    }
     const s = this.v * dt;
     const hx = Math.sin(this.heading);
     const hz = Math.cos(this.heading);

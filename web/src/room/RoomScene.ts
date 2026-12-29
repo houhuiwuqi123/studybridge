@@ -1219,6 +1219,17 @@ export class RoomScene {
       v *= out.k;
       if (out.k === 0) vy = 4.5;
     }
+    // 球在助手从哪儿都够不着的兜里（电视 / 角落植物那片）：弹开方向优先朝兜口，一下滚到兜外它够得着的地方（产品 12-29 定 ②：
+    // 测试员 8fa2e3a 孩子点了两下还在兜里，“点了等于没动”）。离孩子点的方向最近的那个先试；都不行照上面的
+    if (!back) {
+      const esc = this.pocketOut(n, p, ux, uz);
+      if (esc) {
+        ux = esc.x;
+        uz = esc.z;
+        v = esc.v;
+        vy = 3.5;
+      }
+    }
     // 正冲着脚边的助手点：它接得住就当接住——球先不动，等它出脚碰到球再踢回去（测试员 5d9f66a：球在孩子点的那一帧就反着滚走，
     // 出脚 0.3 s 后才到，碰球缝 0.14～0.35）。闲着 / 溜达中的接住后开始传球；在演别的（睡懒觉、敲屏幕开演、被拎着……）只出声说一句，球照样反着滚走（产品 12-29 定 A）
     if (back && v > 0.3) {
@@ -1825,6 +1836,7 @@ export class RoomScene {
     this.knockShow?.update(dt);
     if (D) mi = prof.lap('knockUpd', mi);
     this.ballPlay?.update(dt);
+    this.stepBallHint(dt);
     if (D) mi = prof.lap('ballUpd', mi);
     this.napShow?.update(dt);
     if (D) prof.lap('napUpd', mi);
@@ -2480,6 +2492,60 @@ export class RoomScene {
    * 助手在屋里能从哪儿出发去球那里：进屋站的地方、屋子中间那一圈空地（它平时溜达会走到），在屋里再加上它现在的位置。
    * spotRoute 最多拐一个弯，只从一个点出发会把“得先走到别处再过去”的球也算成够不着（测试员方案 C 第 9 轮：进屋一次都没挪）
    */
+  /**
+   * 孩子点兜里的球：球现在助手够不着才找；16 个方向按离 (ux, uz) 的夹角从小到大，空地 ≥ 0.8、滚到的地方（空地减 0.2，最多 2.5）
+   * 助手够得着的第一个；速度按滚到那儿给（地上滚每秒少 1.6 倍速度）。找不到返回 null
+   */
+  private pocketOut(n: Node, p: { x: number; z: number }, ux: number, uz: number) {
+    const pet = this.pet;
+    if (!pet?.inRoom || this.ballPlay?.active) return null;
+    const PD = import.meta.env.DEV && prof.on;
+    const m0 = PD ? performance.now() : 0;
+    try {
+      const play = this.ballPlayer();
+      const froms = this.ballFroms();
+      const ok = (q: { x: number; z: number }) => play.reach(q, pet.where()) || froms.some((f) => play.reach(q, f));
+      if (ok(p)) return null;
+      const rects = this.ballRects(n);
+      const m = HALF - 0.4;
+      const base = Math.atan2(uz, ux);
+      const order = Array.from({ length: 16 }, (_, i) => base + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 8)).slice(0, 16);
+      for (const a of order) {
+        const dx = Math.cos(a);
+        const dz = Math.sin(a);
+        const free = freeAlongChecked(p, dx, dz, rects, m, 0.05, 3);
+        if (free < 0.8) continue;
+        const dist = Math.min(2.5, free - 0.2);
+        const q = { x: p.x + dx * dist, z: p.z + dz * dist };
+        if (!ok(q)) continue;
+        this.ballPlayer().note(`kick:pocket>${dx.toFixed(2)},${dz.toFixed(2)}x${dist.toFixed(2)}`);
+        return { x: dx, z: dz, v: Math.max(1.2, dist * 1.6) };
+      }
+      this.ballPlayer().note(`kick:pocket-none@${p.x.toFixed(2)},${p.z.toFixed(2)}`);
+      return null;
+    } finally {
+      if (PD) prof.lap('kPocket', m0);
+    }
+  }
+  /** 提醒孩子点哪个球：球一胀一缩 3 下（1.2 s），助手说“球卡住啦”时用（产品 12-29：不认字的孩子也知道去点哪个） */
+  private ballHint: { n: Node; t: number; s: THREE.Vector3 } | null = null;
+  hintBall() {
+    const n = this.ballNode();
+    if (!n) return;
+    if (this.ballHint) this.ballHint.n.obj.scale.copy(this.ballHint.s);
+    this.ballHint = { n, t: 0, s: n.obj.scale.clone() };
+  }
+  private stepBallHint(dt: number) {
+    const h = this.ballHint;
+    if (!h) return;
+    h.t += dt;
+    if (h.t >= 1.2 || h.n !== this.ballNode()) {
+      h.n.obj.scale.copy(h.s);
+      this.ballHint = null;
+      return;
+    }
+    h.n.obj.scale.copy(h.s).multiplyScalar(1 + 0.12 * Math.abs(Math.sin((h.t * Math.PI) / 0.4)));
+  }
   private ballFroms() {
     const rects = this.blockers();
     const out = [ROOM_SPOT, { x: 0, z: 0 }, { x: 1.5, z: 1.5 }, { x: -1.5, z: 1.5 }, { x: 1.5, z: -1.5 }, { x: -1.5, z: -1.5 }]

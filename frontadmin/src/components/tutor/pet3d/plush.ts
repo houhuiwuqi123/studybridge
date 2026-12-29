@@ -1566,14 +1566,15 @@ export class PlushPet {
       case 'ball-kick': {
         const reach = p.kickReach ?? 0.85;
         // 脚 0.12 s 越来越快往前，最快那一帧碰到球（测试员皮球第 2 轮：原来一开始最快、碰球时只剩 35%，还差 0.06 够不着）；身子跟着前倾 6°
+        // 出脚那只摆起来离地 0.03～0.05 H、碰球那帧落在球的下半，不贴地扫（设计总监 12-29 STYLE 15.3：贴地滑过去 0.21 像蹭地）
         if (at < 0.12) {
           const u = at / 0.12;
           kick = -0.35 + (reach + 0.35) * u * u;
-          kickUp = 0.15;
+          kickUp = 0.25 + 0.2 * Math.sin(Math.PI * Math.min(1, u * 1.25));
         } else {
           const u = Math.min(1, (at - 0.12) / 0.28);
           kick = reach * (1 - u);
-          kickUp = 0.15 * (1 - u);
+          kickUp = 0.25 * (1 - u) + 0.15 * Math.sin(Math.PI * u);
         }
         lean = 0.1;
         armLz = 1.0;

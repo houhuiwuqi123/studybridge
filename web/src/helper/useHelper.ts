@@ -704,13 +704,17 @@ export function useHelper(getScene: () => RoomScene | null) {
       if (why === 'unreachable' && force && Date.now() - stuckSaid > 20000) {
         stuckSaid = Date.now();
         say(BALL_LINES.stuck, 2400);
+        getScene()?.hintBall();
       }
       return false;
     }
     return getScene()!.playBall(ballOpts());
   };
   const ballOpts = (): BallOpts => ({
-    say: (l) => say(BALL_LINES[l], 2400),
+    say: (l) => {
+      say(BALL_LINES[l], 2400);
+      if (l === 'stuck') getScene()?.hintBall();
+    },
     sfx: (n) => sfx(n),
     done: () => undefined,
     // 从“发现”那一下起才扣次数、算间隔（离球远先溜达过去，途中被打断不算）
