@@ -517,6 +517,8 @@ export class RoomScene {
       });
       const r = this.renderer.domElement.getBoundingClientRect();
       if (r.width > 0) this.hit({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 });
+      // 特效贴图空闲时先画好、传上显卡（测试员 fx1：第一次出反光 3.2～4.8 ms）
+      this.fxx()?.warm(this.renderer);
     };
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
     if (w.requestIdleCallback) w.requestIdleCallback(run, { timeout: 2000 });
@@ -2629,8 +2631,6 @@ export class RoomScene {
   /** 试玩开关只读一次（架构师：关着时每帧跑 playOn() 要读 URL 和存储） */
   private readonly fxOn = playOn();
   private fxBound: PetActor | null = null;
-  private napWokeAt = -1e9;
-  private wasNapping = false;
   private fxx() {
     if (!this.fx && this.fxOn) {
       this.fx = new RoomFx(this.scene, {
@@ -2661,13 +2661,9 @@ export class RoomScene {
       pet.onFx = (e) => {
         if (e === 'clap') return fx.clap(pet.headWorld());
         // 睡懒觉站起来小跳落地：小云朵（大号烟尘）
-        const big = e === 'land' && performance.now() - this.napWokeAt < 2500;
-        fx.dust(pet.feetWorld(), big);
+        fx.dust(pet.feetWorld(), e === 'wake');
       };
     }
-    const nap = this.napping;
-    if (this.wasNapping && !nap) this.napWokeAt = performance.now();
-    this.wasNapping = nap;
     if (!(this.ev.fxOk?.() ?? true)) fx.clear();
     fx.update(dt);
   }

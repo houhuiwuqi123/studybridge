@@ -416,6 +416,10 @@ export class PlushPet {
   private landT = 9;
   /** 落地过几次（跳起来 / 转圈 / 站起来落地：外面按这个出小烟尘） */
   lands = 0;
+  /** 最近一次落地是哪个动作落的（'' = 被扔下来；nap-up = 睡懒觉站起来） */
+  landBy = '';
+  /** 上一帧动作里跳起多高（小跳 / 转圈 / 站起来的跳是动作里的，不走 held / flying） */
+  private prevHop = 0;
   private wasAir = false;
   private facing = 0;
   private spin = 0;
@@ -1212,6 +1216,7 @@ export class PlushPet {
     if (this.wasAir && !air) {
       this.landT = 0;
       this.lands++;
+      this.landBy = '';
     }
     this.wasAir = air;
     this.landT += dt;
@@ -1711,6 +1716,12 @@ export class PlushPet {
     c.lean = damp(c.lean, lean, 12, dt);
     // 站起来落地的压扁 0.95、约 100 ms 回弹是个短脉冲，平滑会抹平（测试员睡懒觉第 3 轮：只压到 0.98）
     // 落地压扁、回弹都是短脉冲，平滑会抹平：站起来落地、小跳、转圈落地不平滑
+    // 动作里的跳落地（上一帧还在空中、这一帧回到地上）：给外面出小烟尘（STYLE 15.6）
+    if (this.prevHop > 0.005 && hop < 0.002 && (a === 'jump' || a === 'play' || a === 'spin' || a === 'nap-up')) {
+      this.lands++;
+      this.landBy = a;
+    }
+    this.prevHop = hop;
     c.squash = (a === 'nap-up' && at >= 0.5) || a === 'jump' || a === 'play' || (a === 'spin' && at >= SPIN_DUR) ? squash : damp(c.squash, squash, 20, dt);
     c.eyeOpen = damp(c.eyeOpen, eyeOpen, 30, dt);
     c.mouth = damp(c.mouth, mouth, 18, dt);

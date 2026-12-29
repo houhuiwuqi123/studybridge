@@ -222,6 +222,10 @@ export class RoomFx {
     g.pieces.push({ s, x0: at.clone(), move, size, grow: o.grow ?? 1, delay: o.delay ?? 0, rot: o.rot ?? 0 });
     g.maxDelay = Math.max(g.maxDelay, o.delay ?? 0);
   }
+  /** 反光 / 汗滴 / 开心：夜里不吃场景夜色（白乘夜色是灰褐，像脏点），直接降到奶油 #f3e6cf（设计总监 fx1） */
+  private warmTint() {
+    return this.host.light().night ? 0xf3e6cf : 0xffffff;
+  }
   private tint(base = 0xffffff) {
     const l = this.host.light();
     if (!l.night) return base;
@@ -243,9 +247,11 @@ export class RoomFx {
     ];
     const base = Math.atan2(-dz, -dx);
     sizes.forEach(([k, px], i) => {
-      const a = base + (i - (sizes.length - 1) / 2) * 0.9;
+      // 第一帧就扇形散开：相邻夹角 43°、离碰球点 0.03～0.06 Hs（设计总监 fx1：叠在一起糊成一团）
+      const a = base + (i - (sizes.length - 1) / 2) * 0.75;
+      const r0 = sizes.length === 1 ? 0 : (0.03 + 0.015 * i) * H;
       const move = new THREE.Vector3(Math.cos(a), 0.4, Math.sin(a)).normalize().multiplyScalar(0.1 * H);
-      this.add(g, T.glint, new THREE.Vector3(at.x, at.y, at.z), this.size(k, px), move, { rot: (15 * Math.PI) / 180, color: this.tint() });
+      this.add(g, T.glint, new THREE.Vector3(at.x + Math.cos(a) * r0, at.y + 0.4 * r0, at.z + Math.sin(a) * r0), this.size(k, px), move, { rot: (15 * Math.PI) / 180, color: this.warmTint() });
     });
   }
 
@@ -281,7 +287,7 @@ export class RoomFx {
     const sz = this.size(0.08, 7) * 1.6;
     for (const side of [-1, 1]) {
       const at = this._v.copy(head).addScaledVector(up, -0.38 * H).addScaledVector(right, side * 0.42 * H).clone();
-      this.add(g, side > 0 ? T.arcR : T.arcL, at, sz, new THREE.Vector3(), { color: this.tint() });
+      this.add(g, side > 0 ? T.arcR : T.arcL, at, sz, new THREE.Vector3(), { color: this.warmTint() });
     }
   }
 
@@ -293,7 +299,7 @@ export class RoomFx {
     const H = this.host.petH();
     const { right, up } = this.host.camAxes();
     const at = this._v.copy(head).addScaledVector(up, 0.32 * H).addScaledVector(right, -0.34 * H).clone();
-    this.add(g, T.drop, at, this.size(0.12, 10) / 1.25, this.reduced ? new THREE.Vector3() : up.clone().multiplyScalar(-0.05 * H), { aspect: 1.25, color: this.tint() });
+    this.add(g, T.drop, at, this.size(0.12, 10) / 1.25, this.reduced ? new THREE.Vector3() : up.clone().multiplyScalar(-0.05 * H), { aspect: 1.25, color: this.warmTint() });
   }
 
   update(dt: number) {
@@ -348,6 +354,10 @@ export class RoomFx {
     }
   }
 
+  /** 空闲时先画好贴图、传上显卡（第一次出特效不卡） */
+  warm(renderer: THREE.WebGLRenderer) {
+    for (const t of Object.values(textures())) renderer.initTexture(t);
+  }
   /** 收掉全部（离开书屋、开菜单） */
   clear() {
     for (const g of this.groups) this.drop(g);

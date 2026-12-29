@@ -613,14 +613,14 @@ export class PetActor {
   /** 不走了（玩皮球被点助手收掉：测试员皮球第 3 轮，菜单弹了还在往站位走） */
   /** hard：当帧停住，不再顺着余速滑（被球撞上缩一下、溜达中接球：测试员 1862843 溜达中被撞滑了 0.247，设计总监“身子不平移”） */
   /** 小特效事件（RoomScene 接到 RoomFx） */
-  onFx: ((e: 'land' | 'stop' | 'clap') => void) | null = null;
+  onFx: ((e: 'land' | 'wake' | 'stop' | 'clap') => void) | null = null;
   private landsSeen = -1;
   private yayT = -1;
   private fxPeakV = 0;
   private stepFxEvents(dt: number, walking: boolean) {
     if (!this.onFx) return;
     const n = this.pet.lands;
-    if (this.landsSeen >= 0 && n !== this.landsSeen && !this.held && !this.fly) this.onFx('land');
+    if (this.landsSeen >= 0 && n !== this.landsSeen && !this.held && !this.fly) this.onFx(this.pet.landBy === 'nap-up' ? 'wake' : 'land');
     this.landsSeen = n;
     if (this.yayT >= 0) {
       const t0 = this.yayT;
@@ -628,15 +628,14 @@ export class PetActor {
       for (const at of [0.2, 0.6]) if (t0 < at && this.yayT >= at && this.gag === 'knock-yay') this.onFx('clap');
       if (this.yayT > 1) this.yayT = -1;
     }
-    // 跟着手指快走（≥ 1.0 /s）停下：小烟尘（普通走路、普通停步不出）
-    if (walking) this.fxPeakV = Math.max(this.fxPeakV * Math.exp(-dt * 2), this.v);
-    else {
-      if (this.wasFollowing && this.fxPeakV >= 1.0) this.onFx('stop');
+    // 跟着手指快走（这一趟最高 ≥ 1.0 /s）停下：小烟尘（普通走路、普通停步不出；测试员 fx1：原来峰速衰减，刹车 0.45 s 后只剩 0.61）
+    if (walking) {
+      if (this.following) this.fxPeakV = Math.max(this.fxPeakV, this.v);
+    } else {
+      if (this.fxPeakV >= 1.0) this.onFx('stop');
       this.fxPeakV = 0;
     }
-    this.wasFollowing = this.following;
   }
-  private wasFollowing = false;
   /** 世界里多高（= 屏幕上 Hs 对应的长度） */
   get worldH() {
     return this.height * this.group.scale.x;
