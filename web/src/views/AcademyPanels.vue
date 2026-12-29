@@ -141,6 +141,14 @@ watch(
  * 老面板（知识库、复习卡）在孩子端学院里换成学院色（设计总监 12-29：近黑底科技风是 15.5 禁的；第二版重写前先做便宜的）：
  * 底 #2e3554、卡片 #3a3f63、字奶油色、强调 #f5c542。只在 .kid-acad 里生效，后台照旧
  */
+/* 老面板的字色走变量（后台不设，照旧灰蓝）；孩子端换奶油色几档（测试员 acad2：大部分字还是灰蓝） */
+.kid-acad {
+    --k-strong: #fffaf0;
+    --k-text: #fffaf0;
+    --k-soft: rgba(255, 250, 240, 0.86);
+    --k-muted: rgba(255, 250, 240, 0.72);
+    --k-faint: rgba(255, 250, 240, 0.56);
+}
 .kid-acad section.lib {
     background: #2e3554;
     backdrop-filter: none;

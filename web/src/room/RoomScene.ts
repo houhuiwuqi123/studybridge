@@ -480,6 +480,7 @@ export class RoomScene {
     clearTimeout(this.warmTimer);
     this.warmTimer = window.setTimeout(() => {
       if (this.gone) return;
+      if (import.meta.env.DEV) this.devNameMaterials();
       const jobs: Promise<unknown>[] = [this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined)];
       // 再按开门过程中、开好以后的样子各编一遍：开门会让地上的家具（灯挂在上面）露出来、外墙藏起来、不再投影，
       // three 只数看得见的灯，上面那遍是按关着门 0 盏编的。直接把门摆到半开 / 全开（applyOpen），编完马上摆回去，
@@ -593,19 +594,82 @@ export class RoomScene {
   }
   /** 开发服务器（架构师 12-29）：每个程序第一次拿 uniforms（= 真用、链接做完）时打 T:prog-first，修好后进屋到进屋后 10 s 应没有 */
   private progFirstSeen = new WeakSet<object>();
+  private devEnterT = 0;
+  private devSeen: Set<string> | null = null;
+  /**
+   * 探针（架构师 / 项目经理 12-29，进屋第 3 轮只量不改）：给没名字的材质起开发用的名字（名字不进程序的 cacheKey，不会多编），
+   * T:prog-first 就看得出是谁（slot:id / tag:id / facade / house / yard / pet / fx / 其他按类型）
+   */
+  private devNameMaterials() {
+    const owner = new Map<THREE.Object3D, string>();
+    for (const [id, n] of this.nodes) {
+      owner.set(n.obj, `slot:${id}`);
+      if (n.tag) owner.set(n.tag, `tag:${id}`);
+    }
+    if (this.facade) owner.set(this.facade, 'facade');
+    if (this.house) owner.set(this.house, 'house');
+    if (this.yard) owner.set(this.yard, 'yard');
+    if (this.petHouse) owner.set(this.petHouse, 'petHouse');
+    owner.set(this.ring, 'ring');
+    owner.set(this.amb.group, 'amb');
+    this.scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      if (!m) return;
+      let who = '';
+      for (let p: THREE.Object3D | null = o; p && !who; p = p.parent) who = owner.get(p) ?? '';
+      if (!who) {
+        for (let p: THREE.Object3D | null = o; p && !who; p = p.parent) if (p.name) who = p.name;
+      }
+      const tag = `${who || o.parent?.type || 'scene'}/${o.type}${o.name ? ':' + o.name : ''}`;
+      for (const x of Array.isArray(m) ? m : [m]) if (!x.name) x.name = tag;
+    });
+  }
+  /** 探针：现在看得见的网格 / Sprite（进屋那一刻记一份，卡住那帧再比） */
+  private devVisible() {
+    const out = new Set<string>();
+    this.scene.traverseVisible((o) => {
+      if ((o as THREE.Mesh).isMesh || (o as THREE.Sprite).isSprite) {
+        const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[];
+        out.add(`${o.uuid.slice(0, 6)}|${(Array.isArray(m) ? m[0] : m)?.name || o.type}`);
+      }
+    });
+    return out;
+  }
   private progFirstWatch() {
-    for (const p of this.renderer.info.programs ?? []) {
+    const progs = (this.renderer.info.programs ?? []) as unknown as { name: string; type?: string; cacheKey?: string; getUniforms: () => unknown }[];
+    for (const p of progs) {
       if (this.progFirstSeen.has(p)) continue;
       this.progFirstSeen.add(p);
-      const q = p as unknown as { name: string; getUniforms: () => unknown };
+      const q = p;
       const orig = q.getUniforms;
       let first = true;
+      const self = this;
       q.getUniforms = function (this: unknown) {
         if (!first) return orig.call(this);
         first = false;
         const t0 = performance.now();
         const u = orig.call(this);
-        console.warn('T:prog-first', JSON.stringify({ name: q.name, ms: Math.round((performance.now() - t0) * 10) / 10, t: Math.round(performance.now()) }));
+        const ms = Math.round((performance.now() - t0) * 10) / 10;
+        // 和最像的已有程序比 cacheKey：哪几段不一样（段号:旧→新）
+        const parts = String(q.cacheKey ?? '').split(',');
+        let best: string[] | null = null;
+        let bestD = Infinity;
+        for (const o of (self.renderer.info.programs ?? []) as unknown as { cacheKey?: string }[]) {
+          if (o === (q as unknown) || !o.cacheKey) continue;
+          const op = o.cacheKey.split(',');
+          let d = Math.abs(op.length - parts.length);
+          for (let i = 0; i < Math.min(op.length, parts.length); i++) if (op[i] !== parts[i]) d++;
+          if (d < bestD) [best, bestD] = [op, d];
+        }
+        const diff = best ? parts.map((v, i) => (best![i] === v ? null : `${i}:${best![i] ?? '∅'}→${v}`)).filter(Boolean).slice(0, 12) : [];
+        const since = self.devEnterT ? Math.round(performance.now() - self.devEnterT) : -1;
+        // 进屋后 12 s 内：列出进屋以后才看得见的东西
+        let shown: string[] = [];
+        if (self.devSeen && since >= 0 && since < 12000) {
+          const now = self.devVisible();
+          shown = [...now].filter((k) => !self.devSeen!.has(k)).slice(0, 20);
+        }
+        console.warn('T:prog-first', JSON.stringify({ name: q.name, type: q.type, ms, t: Math.round(performance.now()), sinceEnter: since, diff, shown }));
         return u;
       };
     }
@@ -1719,7 +1783,13 @@ export class RoomScene {
     const t = on ? 1 : 0;
     if (t === this.openTarget) return;
     // 开发服务器：记下开门前有哪些着色器程序，开完门打 T:prog-diff 列出新编的（测试 12-25：warm 后开门还多 12 个，要找出是哪些）
-    if (import.meta.env.DEV) this.progBefore = new Set(this.progNames());
+    if (import.meta.env.DEV) {
+      this.progBefore = new Set(this.progNames());
+      if (on) {
+        this.devEnterT = performance.now();
+        this.devSeen = this.devVisible();
+      }
+    }
     this.openTarget = t;
     // 出屋 / 进屋：助手踢走的球回到孩子放的地方（不记位置的那种）
     if (!this.roll) {

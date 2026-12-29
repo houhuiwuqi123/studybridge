@@ -133,7 +133,7 @@ watch(i, () => {
     border-radius: 20px;
     background: radial-gradient(120% 80% at 100% 0%, color-mix(in srgb, var(--c) 16%, transparent), transparent 60%), linear-gradient(160deg, #0b1036, #070b24);
     border: 1px solid color-mix(in srgb, var(--c) 35%, rgba(248, 250, 252, 0.08));
-    color: #f8fafc;
+    color: var(--k-strong, #f8fafc);
 }
 header {
     display: flex;
@@ -147,7 +147,7 @@ header b {
     margin-left: auto;
     border: none;
     background: transparent;
-    color: #94a3b8;
+    color: var(--k-muted, #94a3b8);
     font-size: 18px;
     cursor: pointer;
 }
@@ -159,7 +159,7 @@ header b {
     color: var(--c);
 }
 .muted {
-    color: #94a3b8;
+    color: var(--k-muted, #94a3b8);
 }
 .next {
     margin: 0;

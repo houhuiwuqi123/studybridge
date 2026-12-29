@@ -307,6 +307,11 @@ function goResume() {
 
 // ---------------------------------------------------------------- 星图
 const course = computed(() => courseOf(String(route.query.course ?? '')));
+// 进出星图时收掉上一页的话（测试员 acad2：进图 2 s 还挂着“××星球，再点一下就出发！”）
+watch(course, () => {
+    clearTimeout(bubbleT);
+    bubble.value = '';
+});
 const PLANET_COLOR: Record<CourseKey, string> = { ai: '#8fb3d9', science: '#d9785a', robot: '#8fb47a', ethics: '#e8c26a' };
 const color = computed(() => (course.value ? PLANET_COLOR[course.value.key] : '#8fb3d9'));
 const nodes = computed<KNode[]>(() => (course.value ? GRAPHS[course.value.key] : []));
@@ -333,55 +338,82 @@ watch(mapEl, (el) => {
     mapObs.observe(el);
 });
 /**
- * 小助手放在那颗星 8 个方向里的空位：离别的星、名字牌、连线都 ≥ 8 pt，先左上、右上（设计总监 12-29：原来压在连线上）
- * 返回头像中心（星图里的 px）；left = 在星的左边（气泡往右开就挡星，往左开）
+ * 小助手放在那颗星旁边的空位，气泡跟着它（设计总监 12-29；测试员 acad2：离星 3.8 pt、离名字牌 0.1 pt、气泡盖住已亮的星、出屏 −76 px）：
+ * 头像（64 圆）离别的星（64 框）、名字牌（星心下 28～58 px，宽按字数）、连线都 ≥ 8 pt；先左上、右上，近的不行再远一点；
+ * 气泡（按字数估大小）也放得下、不压星和名字牌、不出星图的那个最好；都不行就选头像能放下的、气泡收进星图里
  */
-const buddySpot = computed(() => {
+type Rect = { l: number; t: number; r: number; b: number };
+const hitR = (a: Rect, b: Rect, pad: number) => a.l < b.r + pad && a.r > b.l - pad && a.t < b.b + pad && a.b > b.t - pad;
+function bubbleSize(text: string) {
+    const per = Math.floor((300 - 32) / 19);
+    const n = [...text].length;
+    return { w: Math.min(300, n * 19 + 32), h: Math.ceil(n / per) * 28 + 20 };
+}
+const buddyPlace = computed(() => {
     const n = buddyAt.value;
     const { w, h } = mapSize.value;
     if (!n || !w) return null;
     const P = (k: KNode) => ({ x: k.x * w, y: k.y * h });
     const c = P(n);
-    const D = 76;
-    const dirs = [
-        [-0.75, -0.75],
-        [0.75, -0.75],
-        [-1, 0],
-        [1, 0],
-        [0, -1],
-        [-0.75, 0.75],
-        [0.75, 0.75],
-    ];
-    const segDist = (px: number, py: number, ax: number, ay: number, bx: number, by: number) => {
+    const blocks: Rect[] = [];
+    for (const k of nodes.value) {
+        const p = P(k);
+        blocks.push({ l: p.x - 32, t: p.y - 32, r: p.x + 32, b: p.y + 32 });
+        const nw = [...k.name].length * 17 + 20;
+        blocks.push({ l: p.x - nw / 2, t: p.y + 28, r: p.x + nw / 2, b: p.y + 58 });
+    }
+    const segs = edges.value.map((e) => [(e.x1 / 1000) * w, (e.y1 / 1000) * h, (e.x2 / 1000) * w, (e.y2 / 1000) * h]);
+    const segDist = (px: number, py: number, [ax, ay, bx, by]: number[]) => {
         const vx = bx - ax;
         const vy = by - ay;
         const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy || 1)));
         return Math.hypot(px - (ax + vx * t), py - (ay + vy * t));
     };
-    const free = (x: number, y: number) => {
-        if (x < 32 || y < 32 || x > w - 32 || y > h - 32) return false;
-        for (const k of nodes.value) {
-            const p = P(k);
-            // 星（64 × 64）和名字牌（约 96 × 30，在星下面 60～90）
-            if (Math.abs(x - p.x) < 32 + 32 + 8 && Math.abs(y - p.y) < 32 + 32 + 8) return false;
-            if (Math.abs(x - p.x) < 48 + 32 + 8 && y + 32 + 8 > p.y + 60 && y - 32 - 8 < p.y + 90) return false;
-        }
-        for (const e of edges.value) {
-            if (segDist(x, y, (e.x1 / 1000) * w, (e.y1 / 1000) * h, (e.x2 / 1000) * w, (e.y2 / 1000) * h) < 32 + 8) return false;
-        }
-        return true;
+    const avatarFree = (x: number, y: number) => {
+        if (x < 40 || y < 40 || x > w - 40 || y > h - 40) return false;
+        const a = { l: x - 32, t: y - 32, r: x + 32, b: y + 32 };
+        if (blocks.some((b) => hitR(a, b, 8))) return false;
+        return segs.every((sg) => segDist(x, y, sg) >= 32 + 8);
     };
-    for (const [dx, dy] of dirs) {
-        const x = c.x + dx * D;
-        const y = c.y + dy * D;
-        if (free(x, y)) return { x, y, left: dx < 0 };
+    const bs = bubbleSize(bubble.value || '「特征」和「指令」星也能去啦！');
+    const bubbleAt = (x: number, y: number, left: boolean): Rect => {
+        const l = left ? x - 40 - bs.w : x + 40;
+        return { l, t: y - 24, r: l + bs.w, b: y - 24 + bs.h };
+    };
+    const bubbleFree = (r: Rect) => r.l >= 8 && r.t >= 8 && r.r <= w - 8 && r.b <= h - 8 && !blocks.some((b) => hitR(r, b, 4));
+    const dirs = [
+        [-0.71, -0.71],
+        [0.71, -0.71],
+        [-1, 0],
+        [1, 0],
+        [0, -1],
+        [-0.71, 0.71],
+        [0.71, 0.71],
+    ];
+    let fallback: { x: number; y: number; left: boolean } | null = null;
+    for (const D of [84, 108, 132]) {
+        for (const [dx, dy] of dirs) {
+            const x = c.x + dx * D;
+            const y = c.y + dy * D;
+            if (!avatarFree(x, y)) continue;
+            // 气泡往远离星的那边开：头像在星左边就往左开
+            const sides = dx < 0 ? [true, false] : dx > 0 ? [false, true] : [x > w / 2, x <= w / 2];
+            for (const left of sides) if (bubbleFree(bubbleAt(x, y, left))) return { x, y, left };
+            fallback ??= { x, y, left: sides[0] };
+        }
     }
-    return { x: c.x - 0.75 * D, y: c.y - 0.75 * D, left: true };
+    return fallback ?? { x: c.x - 60, y: c.y - 60, left: true };
 });
+const buddySpot = buddyPlace;
 const mapBubbleStyle = computed(() => {
     const s = buddySpot.value;
     if (!s) return {};
-    return s.left ? { right: `${mapSize.value.w - (s.x - 40)}px`, top: `${s.y - 24}px` } : { left: `${s.x + 40}px`, top: `${s.y - 24}px` };
+    const { w, h } = mapSize.value;
+    const bs = bubbleSize(bubble.value);
+    // 收进星图里，不出屏
+    const l = Math.max(8, Math.min(w - 8 - bs.w, s.left ? s.x - 40 - bs.w : s.x + 40));
+    const t = Math.max(8, Math.min(h - 8 - bs.h, s.y - 24));
+    return { left: `${l}px`, top: `${t}px`, width: `${bs.w}px` };
 });
 /** 小助手站在哪颗旁边：第一颗“可以去”的星 */
 const buddyAt = computed(() => (course.value && !sel.value ? (nodes.value.find((n) => stateOf(n) === 'open') ?? null) : null));
@@ -1298,7 +1330,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey));
     left: auto;
     bottom: auto;
     max-width: 300px;
-    width: max-content;
 }
 .bubble.on-map::before {
     content: '';

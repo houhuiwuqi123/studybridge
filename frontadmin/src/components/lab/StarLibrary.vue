@@ -353,7 +353,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     grid-template-rows: auto minmax(0, 1fr);
     background: rgba(6, 10, 32, 0.9);
     backdrop-filter: blur(14px);
-    color: #e2e8f0;
+    color: var(--k-text, #e2e8f0);
     animation: lib-in 0.35s ease-out both;
     outline: none;
 }
@@ -399,7 +399,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
 .tabs button {
     border: none;
     background: none;
-    color: #94a3b8;
+    color: var(--k-muted, #94a3b8);
     font: inherit;
     font-size: 13px;
     padding: 5px 12px;
@@ -409,7 +409,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
 }
 .tabs button.on {
     background: color-mix(in srgb, var(--c) 28%, transparent);
-    color: #f8fafc;
+    color: var(--k-strong, #f8fafc);
 }
 .search {
     flex: 1;
@@ -422,7 +422,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     border-radius: 999px;
     border: 1px solid rgba(248, 250, 252, 0.14);
     background: rgba(248, 250, 252, 0.04);
-    color: #94a3b8;
+    color: var(--k-muted, #94a3b8);
 }
 .search:focus-within {
     border-color: var(--c);
@@ -433,7 +433,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     border: none;
     outline: none;
     background: none;
-    color: #f8fafc;
+    color: var(--k-strong, #f8fafc);
     font: inherit;
     font-size: 13px;
 }
@@ -442,7 +442,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     align-items: center;
     gap: 8px;
     font-size: 12px;
-    color: #cbd5e1;
+    color: var(--k-soft, #cbd5e1);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
 }
@@ -474,7 +474,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     border: none;
     border-radius: 10px;
     background: rgba(248, 250, 252, 0.08);
-    color: #e2e8f0;
+    color: var(--k-text, #e2e8f0);
     font-size: 15px;
     cursor: pointer;
 }
@@ -508,7 +508,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     width: 100%;
     border: none;
     background: none;
-    color: #cbd5e1;
+    color: var(--k-soft, #cbd5e1);
     font: inherit;
     font-size: 13px;
     text-align: left;
@@ -523,7 +523,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
 .n-home.on,
 .n-entry.on {
     background: color-mix(in srgb, var(--c) 22%, transparent);
-    color: #f8fafc;
+    color: var(--k-strong, #f8fafc);
 }
 .n-ch {
     display: grid;
@@ -535,7 +535,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     gap: 8px;
     padding: 0 10px 4px;
     font-size: 12px;
-    color: #f8fafc;
+    color: var(--k-strong, #f8fafc);
     font-weight: 600;
 }
 .n-ch-head em {
@@ -548,7 +548,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
 }
 .n-ch-head small {
     font-weight: 400;
-    color: #64748b;
+    color: var(--k-faint, #64748b);
     font-variant-numeric: tabular-nums;
 }
 .n-entry i {
@@ -576,7 +576,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
 .crumb {
     margin: 0 0 6px;
     font-size: 12px;
-    color: #94a3b8;
+    color: var(--k-muted, #94a3b8);
 }
 .link {
     border: none;
@@ -588,7 +588,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
 }
 .empty {
     padding: 30px 0;
-    color: #94a3b8;
+    color: var(--k-muted, #94a3b8);
 }
 .h-page {
     margin: 0 0 8px;
@@ -605,7 +605,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     margin: 0;
     font-size: 16px;
     line-height: 1.9;
-    color: #e2e8f0;
+    color: var(--k-text, #e2e8f0);
 }
 .goals {
     list-style: none;
@@ -618,7 +618,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     display: flex;
     gap: 8px;
     font-size: 14px;
-    color: #cbd5e1;
+    color: var(--k-soft, #cbd5e1);
 }
 .goals span {
     color: var(--c);
@@ -632,7 +632,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     border-radius: 14px;
     border: 1px solid var(--c);
     background: color-mix(in srgb, var(--c) 16%, transparent);
-    color: #f8fafc;
+    color: var(--k-strong, #f8fafc);
     font: inherit;
     cursor: pointer;
     box-shadow: 0 0 24px color-mix(in srgb, var(--c) 25%, transparent);
@@ -691,7 +691,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
 .ch-card header small {
     font: 10px ui-monospace, Consolas, monospace;
     letter-spacing: 0.16em;
-    color: #64748b;
+    color: var(--k-faint, #64748b);
 }
 .ch-card header b {
     font-size: 16px;
@@ -709,7 +709,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     margin: 0;
     font-size: 13px;
     line-height: 1.7;
-    color: #94a3b8;
+    color: var(--k-muted, #94a3b8);
 }
 .chips {
     display: flex;
@@ -721,14 +721,14 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     border-radius: 999px;
     border: 1px solid rgba(248, 250, 252, 0.14);
     background: none;
-    color: #cbd5e1;
+    color: var(--k-soft, #cbd5e1);
     font: inherit;
     font-size: 12px;
     cursor: pointer;
 }
 .chips button:hover {
     border-color: var(--c);
-    color: #f8fafc;
+    color: var(--k-strong, #f8fafc);
 }
 .chips button.done {
     border-color: color-mix(in srgb, var(--c) 50%, transparent);
@@ -755,7 +755,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
 .meta {
     margin: -6px 0 0;
     font-size: 12px;
-    color: #94a3b8;
+    color: var(--k-muted, #94a3b8);
 }
 .ok {
     color: var(--c);
@@ -768,7 +768,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     background: color-mix(in srgb, var(--c) 10%, transparent);
     font-size: 17px;
     line-height: 1.8;
-    color: #f8fafc;
+    color: var(--k-strong, #f8fafc);
 }
 .sec h3 {
     display: flex;
@@ -793,7 +793,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     padding-left: 32px;
     font-size: 15px;
     line-height: 1.95;
-    color: #cbd5e1;
+    color: var(--k-soft, #cbd5e1);
 }
 .case {
     display: grid;
@@ -815,7 +815,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     margin: 0;
     font-size: 14px;
     line-height: 1.85;
-    color: #cbd5e1;
+    color: var(--k-soft, #cbd5e1);
 }
 .t-head {
     display: block;
@@ -824,7 +824,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
 }
 .t-head small {
     font-weight: 400;
-    color: #64748b;
+    color: var(--k-faint, #64748b);
     font-size: 12px;
 }
 .words {
@@ -904,7 +904,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     margin: 0;
     font-size: 14px;
     line-height: 1.8;
-    color: #cbd5e1;
+    color: var(--k-soft, #cbd5e1);
 }
 .callout.think {
     border-style: solid;
@@ -932,7 +932,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     border-radius: 999px;
     border: 1px solid rgba(248, 250, 252, 0.16);
     background: rgba(248, 250, 252, 0.04);
-    color: #e2e8f0;
+    color: var(--k-text, #e2e8f0);
     font: inherit;
     font-size: 13px;
     cursor: pointer;
@@ -946,7 +946,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
 }
 .star-chips small {
     font-size: 11px;
-    color: #94a3b8;
+    color: var(--k-muted, #94a3b8);
 }
 .star-chips .lit {
     border-color: color-mix(in srgb, var(--c) 60%, transparent);
@@ -970,7 +970,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     border-radius: 12px;
     border: 1px solid rgba(248, 250, 252, 0.1);
     background: none;
-    color: #e2e8f0;
+    color: var(--k-text, #e2e8f0);
     font: inherit;
     font-size: 13px;
     cursor: pointer;
@@ -986,7 +986,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
 }
 .nav-btn small {
     font-size: 11px;
-    color: #94a3b8;
+    color: var(--k-muted, #94a3b8);
 }
 .nav-btn:hover:not(:disabled) {
     border-color: var(--c);
@@ -1028,7 +1028,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
     border-radius: 14px;
     border: 1px solid rgba(248, 250, 252, 0.08);
     background: rgba(248, 250, 252, 0.03);
-    color: #e2e8f0;
+    color: var(--k-text, #e2e8f0);
     font: inherit;
     cursor: pointer;
 }
@@ -1037,19 +1037,19 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
 }
 .hit small {
     font-size: 11px;
-    color: #64748b;
+    color: var(--k-faint, #64748b);
 }
 .hit b {
     font-size: 15px;
 }
 .hit span {
     font-size: 13px;
-    color: #94a3b8;
+    color: var(--k-muted, #94a3b8);
     line-height: 1.7;
 }
 .hit :deep(mark) {
     background: color-mix(in srgb, var(--c) 40%, transparent);
-    color: #f8fafc;
+    color: var(--k-strong, #f8fafc);
     border-radius: 3px;
     padding: 0 2px;
 }
@@ -1071,7 +1071,7 @@ onMounted(() => nextTick(() => libEl.value?.focus()));
 .word-row p {
     margin: 4px 0 0;
     font-size: 13px;
-    color: #cbd5e1;
+    color: var(--k-soft, #cbd5e1);
 }
 
 /* 翻条目：往前翻从右边进，往回翻从左边进 */
