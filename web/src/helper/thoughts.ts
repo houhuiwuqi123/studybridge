@@ -11,7 +11,12 @@ export type AcadNext = { course: string; node: string; name: string; resume: boo
 /** 一天的次数：问了几次、讲了几次小知识、被拒绝 / 没人理几次 */
 export type ThinkLog = { day: string; ask: number; tip: number; refuse: number };
 
+/** 点亮过的星：名字和一句介绍（学院读到进度时存；书屋讲小知识“还记得「训练」吗？”用，不在书屋里引学院的大数据） */
+export type LitStar = { course: string; id: string; name: string; desc: string };
+
 const DESK_KEY = 'sb-desk-next';
+const LIT_KEY = 'sb-acad-lit';
+const SAID_KEY = 'sb-tip-said';
 const ACAD_KEY = 'sb-acad-next';
 const THINK_KEY = 'sb-think';
 
@@ -43,6 +48,20 @@ export function saveAcad(v: Omit<AcadNext, 'ts'> | null) {
     return;
   }
   write(ACAD_KEY, { ...v, ts: Date.now() });
+}
+
+export const readLit = () => read<LitStar[]>(LIT_KEY) ?? [];
+export const saveLit = (v: LitStar[]) => write(LIT_KEY, v.slice(0, 60));
+/** 小知识上次说的时间（按 id：星是 star:课程:id，好奇小知识是 tips 的 id）；7 天内不重复 */
+export function saidAt(id: string) {
+  return read<Record<string, number>>(SAID_KEY)?.[id] ?? 0;
+}
+export function markSaid(id: string) {
+  const m = read<Record<string, number>>(SAID_KEY) ?? {};
+  m[id] = Date.now();
+  // 只留 30 天内的
+  for (const k of Object.keys(m)) if (Date.now() - m[k] > 30 * 864e5) delete m[k];
+  write(SAID_KEY, m);
 }
 
 const ymd = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;

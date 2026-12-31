@@ -161,7 +161,7 @@ import { COURSES, GRAPHS, courseOf, nodeState, type Course, type CourseKey, type
 import { usePlaza } from '@/utils/plaza';
 import { speak } from '@/utils/speech';
 import { helperClip } from '@/helper/helperVoice';
-import { saveAcad } from '@/helper/thoughts';
+import { saveAcad, saveLit } from '@/helper/thoughts';
 import type { PanelKind } from './AcademyPanels.vue';
 
 const AcademyPanels = defineAsyncComponent({
@@ -292,6 +292,7 @@ watch(
     [resume, rec, games],
     () => {
         if (!games.value) return;
+        saveLit(COURSES.flatMap((c) => GRAPHS[c.key].filter((n) => litOf(c.key).includes(n.id)).map((n) => ({ course: c.key, id: n.id, name: n.name, desc: n.desc }))));
         const r = resume.value;
         if (r) return saveAcad({ course: r.course, node: r.node.id, name: r.node.name, resume: true });
         const n = GRAPHS[rec.value].find((x) => nodeState(x, litOf(rec.value)) === 'open');

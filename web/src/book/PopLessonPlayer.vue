@@ -62,7 +62,7 @@ import { lessonSpreads } from './chapters';
 import { useRunner, type BookApi, type Fx } from './lessons/runner';
 import { speak, stopSpeak } from '@/utils/speech';
 import { LEARNED_INVITE } from './lessons/runner';
-import { getProgress, saveProgress } from './progress';
+import { getProgress, saveProgress, saveRecall } from './progress';
 import type { PopLesson, Spread } from './types';
 
 /** 3D 纸艺舞台：用到时才加载（里面有单独一份 three.js 和纸艺工具包） */
@@ -93,6 +93,7 @@ const pages = shallowRef<Spread[]>(lessonSpreads(props.lesson, onHomework, { hom
 function onHomework() {
     finished = true;
     saveProgress(props.lesson.key, { si: 0, done: true });
+    saveRecall(props.lesson.key, props.lesson.title, props.lesson.learned);
     clearTimeout(doneTimer);
     doneTimer = window.setTimeout(() => emit('done'), 2500);
 }
@@ -173,6 +174,7 @@ const runner = useRunner(() => bookRef.value, {
             // 讲完了：回到原来的页面
             finished = true;
             saveProgress(props.lesson.key, { si: 0, done: true });
+            saveRecall(props.lesson.key, props.lesson.title, props.lesson.learned);
             doneTimer = window.setTimeout(() => emit('done'), 3000);
             return;
         }

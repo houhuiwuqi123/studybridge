@@ -14,7 +14,9 @@ import type { KnockLine, Rect as KnockRect } from '@/room/knock';
 import type { BallLine, BallOpts } from '@/room/ball';
 import type { NapLine } from '@/room/nap';
 import { playOn } from '@/room/trial';
-import { bumpThink, readAcad, readDesk, thinkLog } from './thoughts';
+import { bumpThink, markSaid, readAcad, readDesk, readLit, saidAt, thinkLog } from './thoughts';
+import { TIPS } from './tips';
+import { markRecallSaid, recalls } from '@/book/progress';
 
 /**
  * 学习助手的“大脑”：从 frontadmin/src/components/tutor/TutorWidget.vue 搬来（心情、养成、互动、小游戏、自己做动作和说话），
@@ -437,7 +439,7 @@ export function useHelper(getScene: () => RoomScene | null) {
           /* 敲屏幕（试玩开关后面） */
         } else if (a.inRoom) {
           // 小念头（试玩开关后面）：轮到屋里时先看能不能问“想学哪一个？”
-          if (!startAsk()) roomPlay();
+          if (!startThought()) roomPlay();
         }
         else if (tutor.config.antics && !reduced && mode.value === 'playful' && Math.random() < 0.45 && !a.busy) a.wander();
         else act();
@@ -1010,9 +1012,9 @@ export function useHelper(getScene: () => RoomScene | null) {
   /** 一个去处：书桌的课 / 星辰学院的星；name 印在选项卡上，go 是点了去哪 */
   type AskOpt = { kind: 'desk' | 'star'; name: string; go: { path: string; query?: Record<string, string> } };
   /** 测试用（__helper.askTest，或地址带 ?antic=ask）：没点屏幕几秒、进屋几秒、两个小念头间隔、大动作后几秒、等几秒没人点就收、一天问几次、被拒几次就不问 */
-  const askTest = { idle: 25, enter: 45, gap: 180, big: 40, wait: 12, dayAsk: 3, dayRefuse: 2 };
+  const askTest = { idle: 25, enter: 45, gap: 180, big: 40, wait: 12, dayAsk: 3, dayRefuse: 2, dayTip: 4 };
   try {
-    if (/[?&]antic=ask\b/.test(location.search + location.hash)) Object.assign(askTest, { idle: 2, enter: 3, gap: 5, big: 0, wait: 12 });
+    if (/[?&]antic=(ask|tip)\b/.test(location.search + location.hash)) Object.assign(askTest, { idle: 2, enter: 3, gap: 5, big: 0, wait: 12 });
   } catch {
     /* 不管 */
   }
@@ -1046,8 +1048,8 @@ export function useHelper(getScene: () => RoomScene | null) {
     const star = st ? `去点亮「${st.name}」` : '去星辰学院看看';
     return o.length > 1 ? `${ASK_Q}${desk}，还是${star}？` : `${ASK_Q}${o[0].kind === 'desk' ? desk : star}？`;
   };
-  /** 能不能问：第一个不满足的原因，'' = 可以（测试员按产品 B 节逐条验） */
-  const askWhy = (force = false) => {
+  /** 能不能出一个小念头（问 / 讲小知识）：第一个不满足的原因，'' = 可以（测试员按产品 B 节逐条验） */
+  const thinkWhy = (kind: 'ask' | 'tip', force = false) => {
     const c = gagCommon();
     // 问话不是动效：减少动态也问
     if (c && c !== 'reduced') return c;
@@ -1064,13 +1066,60 @@ export function useHelper(getScene: () => RoomScene | null) {
     if (m >= 21 * 60 + 30 || m < 6 * 60 + 30) return 'night';
     // 大动作（捣蛋、敲屏幕）开始的时间 + 演的时间：开始后 T.big 秒内不问
     if (now - lastBig < T.big * 1000) return 'big';
-    if (visitAsked) return 'asked-visit';
     if (visitThinks >= 2) return 'visit-cap';
     if (now - lastThink < T.gap * 1000) return 'gap';
     const k = thinkLog();
+    if (kind === 'tip') return k.tip >= T.dayTip ? 'day-cap' : '';
+    if (visitAsked) return 'asked-visit';
     if (k.ask >= T.dayAsk) return 'day-cap';
     if (k.refuse >= T.dayRefuse) return 'refused';
     return '';
+  };
+  const askWhy = (force = false) => thinkWhy('ask', force);
+  const tipWhy = (force = false) => thinkWhy('tip', force);
+  /**
+   * 挑一条小知识（产品 B 节“从哪儿来”）：① 讲完 ≥ 1 天的课里一句“今天我学会了”（隔得最久没提的先）
+   * ② 点亮过的星 ③ 好奇小知识（按年级，不知道年级只用低年级）；同一条 7 天内不重复
+   */
+  const pickTip = (): { text: string; mark: () => void } | null => {
+    const now = Date.now();
+    const week = 7 * 864e5;
+    const rs = Object.entries(recalls())
+      .filter(([, r]) => now - r.doneAt >= 864e5 && now - r.saidAt >= week && r.learned.length)
+      .sort((a, b) => a[1].saidAt - b[1].saidAt || a[1].doneAt - b[1].doneAt);
+    if (rs.length) {
+      const [key, r] = rs[0];
+      return { text: `还记得《${r.title}》吗？${r.learned[Math.floor(Math.random() * r.learned.length)]}`, mark: () => markRecallSaid(key) };
+    }
+    const stars = readLit().filter((s) => now - saidAt(`star:${s.course}:${s.id}`) >= week);
+    if (stars.length) {
+      const s = stars[Math.floor(Math.random() * stars.length)];
+      return { text: `还记得「${s.name}」吗？${s.desc}`, mark: () => markSaid(`star:${s.course}:${s.id}`) };
+    }
+    const g = kid.child?.grade ?? 0;
+    const pool = TIPS.filter((t) => (g >= 3 ? true : t.grade === 'low') && now - saidAt(t.id) >= week);
+    if (!pool.length) return null;
+    const t = pool[Math.floor(Math.random() * pool.length)];
+    return { text: t.text, mark: () => markSaid(t.id) };
+  };
+  /** 讲一条小知识：读出来，不放按钮，9 s 收 */
+  const startTip = (force = false) => {
+    if (tipWhy(force)) return false;
+    const t = pickTip();
+    if (!t) return false;
+    visitThinks++;
+    lastThink = Date.now();
+    bumpThink('tip');
+    t.mark();
+    say(t.text, 9000);
+    return true;
+  };
+  /** 轮到屋里时：能问又能讲就对半抽，只能讲就讲 */
+  const startThought = () => {
+    const canAsk = !askWhy();
+    const canTip = !tipWhy();
+    if (canAsk && (!canTip || Math.random() < 0.5)) return startAsk();
+    return canTip ? startTip() : false;
   };
   function dropAsk() {
     window.clearTimeout(askTimer);
@@ -1155,6 +1204,8 @@ export function useHelper(getScene: () => RoomScene | null) {
     ask,
     startAsk,
     askWhy,
+    startTip,
+    tipWhy,
     askTest,
     askPick,
     askLater,
