@@ -828,6 +828,8 @@ export class PlushPet {
   private kickYaw = 0;
   /** 坐着：两只脚往前伸了多少 */
   private sitNow = 0;
+  /** 躺着时瞳孔往上（0～1，pose 里每帧设） */
+  private pupilUp = 0;
   /** 脚尖在世界里的朝向（新走法） */
   private footYawW = [0, 0];
   private footHome: THREE.Vector3[] | null = null;
@@ -1264,6 +1266,7 @@ export class PlushPet {
     let rootZ = 0;
     /** 身子往前探（敲屏幕） */
     let lean = 0;
+    this.pupilUp = 0;
     /** 整只跳离地（连脚，转圈时） */
     let hop = 0;
     /** 踢球：右脚顺着 kickYaw 往前（+）/ 往后（−）挪多少、抬多高（inner 单位） */
@@ -1433,6 +1436,92 @@ export class PlushPet {
         armRx = -1.5;
         headX -= 0.15;
         break;
+      // 屋里躺一躺（孩子端书屋，产品 helper-talk-1231 A、设计总监 STYLE 15.7）：仰面躺、睁眼望天花板、两只脚翘着晃；和睡懒觉分开（不闭眼、不冒 Zzz）
+      case 'lie-down':
+      case 'lie-calm':
+      case 'lie':
+      case 'lie-still':
+      case 'lie-sleepy':
+      case 'lie-up':
+      case 'lie-quick':
+      case 'lie-calm-up': {
+        const ss = THREE.MathUtils.smoothstep;
+        // w：躺到多平（0 站 → 1 躺平）；sitW：坐着那一段；feetW：脚翘起
+        let w = 1;
+        let sitW = 0;
+        let feetW = 1;
+        let swing = a === 'lie';
+        if (a === 'lie-down') {
+          // 站定 → 坐下 0.5 → 往后倒 0.6 → 脚翘起 0.3
+          sitW = ss(at, 0, 0.5);
+          w = ss(at, 0.5, 1.1);
+          feetW = ss(at, 1.1, 1.4);
+          swing = false;
+        } else if (a === 'lie-calm') {
+          // 减少动态：0.4 s 平滑插过去，不压扁、不弹
+          w = feetW = ss(at, 0, 0.4);
+        } else if (a === 'lie-calm-up') {
+          w = feetW = 1 - ss(at, 0, 0.4);
+        } else if (a === 'lie-up' || a === 'lie-quick') {
+          // 坐起 → 小跳站起（→ 伸懒腰，被点时不伸）
+          const q = a === 'lie-quick';
+          const sitUp = ss(at, 0, q ? 0.45 : 0.5);
+          const stand = ss(at, q ? 0.45 : 0.5, q ? 0.8 : 0.9);
+          w = 1 - sitUp;
+          feetW = 1 - sitUp;
+          sitW = sitUp * (1 - stand);
+          hop = Math.sin(Math.PI * stand) * 0.12;
+          if (!q) {
+            const st = ss(at, 0.9, 1.3) * (1 - ss(at, 1.6, 1.9));
+            armLz = 0.32 + 2.4 * st;
+            armRz = -armLz;
+            squash = 1 + 0.06 * st;
+            mouth = 0.9 * st;
+          }
+          swing = false;
+        }
+        // 往后倒 80°（身子转轴在脚底，倒下后身子会沉进地里 0.73：抬回去 0.68，留 0.05 贴着地毯；设计总监 ≤ 0.05 H）
+        lean = -1.4 * w;
+        rootY = 0.68 * w - 0.3 * sitW * (1 - w);
+        sit = 0.32 * Math.max(sitW, w);
+        rootZ = 0;
+        // 头抬起 10°、朝镜头转 12°；瞳孔往上（下面写回眼睛时用 pupilUp）
+        headX += 0.17 * w;
+        headY = 0.2 * w + (1 - w) * headY;
+        this.pupilUp = w;
+        if (a !== 'lie-up' && a !== 'lie-quick') {
+          armLz = 0.32 + 0.55 * w;
+          armRz = -armLz;
+          armLx = armRx = -0.35 * w;
+        }
+        // 脚底离地约 0.1 H，晃 ±12°、0.8 Hz，晃 3～5 s 停 2～4 s（这里 4 s 晃、3 s 停）
+        let f = 1.0 * feetW;
+        let g2 = f;
+        if (swing && at % 7 < 4) {
+          const sw = 0.35 * Math.sin(at * Math.PI * 2 * 0.8);
+          f += sw;
+          g2 -= sw;
+        }
+        footL = f;
+        footR = g2;
+        tail = 0;
+        if (a === 'lie' || a === 'lie-still' || a === 'lie-sleepy') {
+          // 呼吸 1 ± 0.015、3.5 s 一次；每 8 s 左右转头看看屋里
+          squash = 1 + Math.sin((t * Math.PI * 2) / 3.5) * 0.015;
+          const g = at % 8;
+          if (g > 6 && g < 7.4) headY += 0.3 * Math.sin(((g - 6) / 1.4) * Math.PI);
+        }
+        if (a === 'lie-sleepy') {
+          // 犯困：上眼皮盖一半、脚基本不晃、中间打 1 个哈欠（不画牙）；不冒 Zzz
+          eyeOpen = 0.5;
+          const y = at - 8;
+          if (y > 0 && y < 1.6) {
+            mouth = Math.sin((y / 1.6) * Math.PI) * 1.3;
+            eyeOpen = 0.15;
+          }
+        }
+        break;
+      }
       // 睡懒觉（孩子端书屋院子，设计总监 helper-look 3.1）：坐在地上往一边歪睡 → 被点翻个身 → 伸懒腰 → 揉眼睛 → 站起来
       case 'nap':
       case 'nap-roll': {
@@ -1834,7 +1923,9 @@ export class PlushPet {
     this.exprDizzy.visible = expr === 'dizzy';
     this.exprSleep.visible = !expr && closed;
     this.eyeBalls.forEach((e) => (e.scale.y = Math.max(0.06, c.eyeOpen)));
-    this.pupils.forEach((pu) => pu.position.set(p.look.x * 0.07, -p.look.y * 0.055, 0));
+    // 躺着望天花板：瞳孔往上挪眼睛半径的 30%（设计总监 15.7）
+    const lookY = p.look.y * (1 - this.pupilUp) - 0.9 * this.pupilUp;
+    this.pupils.forEach((pu) => pu.position.set(p.look.x * 0.07 * (1 - this.pupilUp), -lookY * 0.055, 0));
     if (expr === 'love') this.exprLove.children.forEach((h) => h.scale.setScalar(1 + Math.sin(t * 9) * 0.12));
     if (expr === 'dizzy') {
       this.exprDizzy.children.forEach((d, i) => (d.rotation.z = t * (i ? -7 : 7)));

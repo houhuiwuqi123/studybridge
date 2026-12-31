@@ -1,0 +1,119 @@
+/**
+ * 屋里躺一躺（产品 helper-talk-1231 A，设计总监 STYLE 15.7；试玩开关后面）。时间跟场景时钟走（RoomScene 每帧调 update）。
+ *
+ * 在地毯上仰面躺着、睁眼望天花板、两只脚翘着晃；犯困时半闭眼、脚基本不晃、打 1 个哈欠。不冒 Zzz、不算睡着。
+ * - 躺下 1.6 s（站定 → 坐下 → 往后倒 → 脚翘起）；躺 20～40 s（犯困 30～60 s）；自己起来 ≤ 2.5 s（坐起 → 小跳站起 → 伸懒腰）
+ * - 点它：≤ 1 s 坐起来站好（不伸懒腰），useHelper 说“嗯？你叫我呀～”、弹菜单
+ * - 拎起来、孩子的球冲它踢过来、出门、进课：直接收掉（球那条：收掉后照常接球）
+ * - 减少动态：躺下、起来都用 0.4 s 平滑插过去（不一帧换姿势），躺着不晃脚（设计总监拍板）
+ */
+
+export type LieLine = 'down' | 'sleepy' | 'up';
+export type LieHow = 'self' | 'tap' | 'held' | 'ball' | 'lost';
+export type LieHost = {
+  pet: { setGag(k: string): void } | null;
+};
+export type LieOpts = {
+  reduced: boolean;
+  sleepy: boolean;
+  say: (line: LieLine) => void;
+  /** 收完了（how：self 自己起来、tap 被点、held 被拎、ball 球冲过来、lost 中途没了 / 出门） */
+  done: (how: LieHow) => void;
+};
+
+/** 测试用（__room.lieTest）：躺多久（秒，[最短, 最长]；犯困另一档） */
+export const lieTest = { dur: [20, 40] as [number, number], sleepyDur: [30, 60] as [number, number] };
+
+const DOWN = 1.6;
+const UP = 2.5;
+const QUICK = 0.9;
+const CALM = 0.4;
+
+export class LieShow {
+  private opts: LieOpts | null = null;
+  private state: '' | 'down' | 'lie' | 'up' = '';
+  private t = 0;
+  private dur = 0;
+  private upDur = 0;
+  private how: LieHow = 'self';
+
+  constructor(private host: LieHost) {}
+
+  get active() {
+    return this.state !== '';
+  }
+  /** 正躺着（不在躺下 / 起来的过程里）：这时可以讲小知识 */
+  get lying() {
+    return this.state === 'lie';
+  }
+
+  start(opts: LieOpts) {
+    if (this.state || !this.host.pet) return false;
+    this.opts = opts;
+    const [a, b] = opts.sleepy ? lieTest.sleepyDur : lieTest.dur;
+    this.dur = a + Math.random() * (b - a);
+    this.begin('down', opts.reduced ? 'lie-calm' : 'lie-down');
+    return true;
+  }
+
+  /** 孩子点 / 戳 / 摸它：一下就起来（≤ 1 s）。在躺返回 true */
+  tap() {
+    if (!this.state) return false;
+    if (this.state !== 'up') this.getUp('tap');
+    return true;
+  }
+  /** 拎起来、球冲过来、出门：马上收掉（不演起来） */
+  stop(how: LieHow = 'lost') {
+    if (this.state) this.end(how);
+  }
+
+  update(dt: number) {
+    if (!this.state) return;
+    if (!this.host.pet) return this.end('lost');
+    this.t += dt;
+    const reduced = !!this.opts?.reduced;
+    switch (this.state) {
+      case 'down':
+        if (this.t < (reduced ? CALM : DOWN)) return;
+        this.begin('lie', this.opts?.sleepy ? 'lie-sleepy' : reduced ? 'lie-still' : 'lie');
+        if (this.opts?.sleepy) this.opts.say('sleepy');
+        else if (Math.random() < 0.5) this.opts?.say('down');
+        return;
+      case 'lie':
+        if (this.t >= this.dur) this.getUp('self');
+        return;
+      case 'up':
+        if (this.t < this.upDur) return;
+        if (this.how === 'self' && Math.random() < 0.5) this.opts?.say('up');
+        return this.end(this.how);
+    }
+  }
+
+  dispose() {
+    this.stop('lost');
+  }
+
+  info() {
+    return { state: this.state, t: +this.t.toFixed(3), dur: +this.dur.toFixed(2), sleepy: !!this.opts?.sleepy, reduced: !!this.opts?.reduced };
+  }
+
+  // ------------------------------------------------------------
+  private begin(s: LieShow['state'], gag: string) {
+    this.state = s;
+    this.t = 0;
+    this.host.pet?.setGag(gag);
+  }
+  private getUp(how: 'self' | 'tap') {
+    this.how = how;
+    const reduced = !!this.opts?.reduced;
+    this.upDur = reduced ? CALM : how === 'tap' ? QUICK : UP;
+    this.begin('up', reduced ? 'lie-calm-up' : how === 'tap' ? 'lie-quick' : 'lie-up');
+  }
+  private end(how: LieHow) {
+    const opts = this.opts;
+    this.state = '';
+    this.opts = null;
+    this.host.pet?.setGag('');
+    opts?.done(how);
+  }
+}

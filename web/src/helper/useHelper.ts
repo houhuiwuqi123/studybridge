@@ -13,6 +13,7 @@ import type { RoomScene, PetEvent } from '@/room/RoomScene';
 import type { KnockLine, Rect as KnockRect } from '@/room/knock';
 import type { BallLine, BallOpts } from '@/room/ball';
 import type { NapLine } from '@/room/nap';
+import type { LieLine } from '@/room/lie';
 import { playOn } from '@/room/trial';
 import { bumpThink, markSaid, readAcad, readDesk, readLit, saidAt, thinkLog } from './thoughts';
 import { TIPS } from './tips';
@@ -408,7 +409,7 @@ export function useHelper(getScene: () => RoomScene | null) {
     const a = actor();
     if (chat.value || menu.value || held.value || a?.following || a?.inside || document.visibilityState !== 'visible') return;
     // 敲屏幕演着的时候不插小动作、不插话（测试员读代码：一段 8 s 约 20～35% 会撞上）
-    if (artSaying() || getScene()?.knocking || getScene()?.balling || getScene()?.napping) return;
+    if (artSaying() || getScene()?.knocking || getScene()?.balling || getScene()?.napping || getScene()?.lying) return;
     // 走着不做、停步 1 s 内也不做（测试员屋里 G：全速走着转了一圈；设计总监：停步后 1 s 内不做小动作）
     if (!force && playOn() && a && (a.busy || a.stillFor < 1)) return;
     if (!tutor.config.antics && !force) return;
@@ -428,18 +429,25 @@ export function useHelper(getScene: () => RoomScene | null) {
     loopTimer = window.setTimeout(() => {
       now.value = new Date();
       trackRoom();
+      // 躺着：别的都停，只有躺平时可能讲一条小知识
+      if (getScene()?.lying) {
+        if (getScene()?.lyingFlat) startTip();
+        return loop();
+      }
       const a = actor();
       if (a && !menu.value && !chat.value && !held.value && !a.following && !getScene()?.knocking && !getScene()?.balling && !getScene()?.napping) {
         if (mood.value === 'sleepy') {
-          // 屋里犯困：回不了小屋，就打哈欠、说犯困的话（不乱跑）
-          if (a.inRoom) act();
+          // 屋里犯困：回不了小屋，就打哈欠、说犯困的话（不乱跑）；试玩开关后 40% 的轮次躺下（产品 A）
+          if (a.inRoom) {
+            if (!maybeLie(true)) act();
+          }
           else if (!a.inside && !a.busy) a.goHome(() => a.setSleeping(true));
         } else if (a.inside) a.comeOut();
         else if (knock()) {
           /* 敲屏幕（试玩开关后面） */
         } else if (a.inRoom) {
           // 小念头（试玩开关后面）：轮到屋里时先看能不能问“想学哪一个？”
-          if (!startThought()) roomPlay();
+          if (!startThought() && !maybeLie()) roomPlay();
         }
         else if (tutor.config.antics && !reduced && mode.value === 'playful' && Math.random() < 0.45 && !a.busy) a.wander();
         else act();
@@ -464,7 +472,7 @@ export function useHelper(getScene: () => RoomScene | null) {
     const r = Math.random();
     // 越无聊越想捣蛋：半分钟没人理就有机会，两分钟以上一半的时候都在捣蛋
     // 试玩开关打开时，捣蛋和敲屏幕之间也隔 ≥ 3 分钟（产品第一节“节奏”）
-    const naughty = idle > 30 && r < Math.min(0.5, 0.15 + idle / 300) && (!playOn() || Date.now() - lastBig >= 180000);
+    const naughty = idle > 30 && r < Math.min(0.5, 0.15 + idle / 300) && (!playOn() || (Date.now() - lastBig >= 180000 && Date.now() - lieEndAt >= 20000));
     if (naughty) {
       const ok = sc.petRoam('mischief', (slot) => {
         if (!slot) return;
@@ -500,6 +508,8 @@ export function useHelper(getScene: () => RoomScene | null) {
   const enteredAt = Date.now();
   /** 上一次“大动作”（敲屏幕、捣蛋）：之间隔 ≥ 3 分钟 */
   let lastBig = 0;
+  /** 上一次躺完起来的时间：起来后 20 s 内不开始大动作（产品 A） */
+  let lieEndAt = 0;
   const KNOCK_KEY = 'sb-knock';
   type KnockLog = { day: string; n: number; last: number; met: boolean; visits: number };
   const knockLog = (): KnockLog => {
@@ -542,8 +552,9 @@ export function useHelper(getScene: () => RoomScene | null) {
     // 竖着拿、盖着“把平板横过来吧”（App.vue 同一条媒体查询）：不演（测试员敲屏幕第 2 轮：盖着还在演、“叮”照响）
     if (matchMedia('(orientation: portrait) and (pointer: coarse)').matches) return 'portrait';
     if (menu.value || chat.value || uiBusy()) return 'ui';
-    if (held.value || a.flying || a.following || a.inside || a.busy || sc.knocking || sc.balling || sc.napping) return 'pet-busy';
+    if (held.value || a.flying || a.following || a.inside || a.busy || sc.knocking || sc.balling || sc.napping || sc.lying) return 'pet-busy';
     if (bubble.value || artSaying()) return 'talking';
+    if (Date.now() - lieEndAt < 20000) return 'just-up';
     if (mood.value === 'sleepy') return 'sleepy';
     if (mode.value !== 'playful') return 'not-playful';
     return '';
@@ -870,6 +881,18 @@ export function useHelper(getScene: () => RoomScene | null) {
     const a = actor();
     // 敲屏幕演着的时候点助手：算帮着修（被你发现啦～），不开菜单
     if ((e.type === 'tap' || e.type === 'poke') && getScene()?.knockTouchPet()) return;
+    // 躺一躺：点、戳、摸一下就起来，说“嗯？你叫我呀～”，起好了弹菜单；拎起来马上收掉，下面照常说被拎的话（产品 A）
+    if (getScene()?.lying) {
+      if (e.type === 'grab') getScene()?.lieStop('held');
+      else if (e.type === 'tap' || e.type === 'poke' || e.type === 'pat') {
+        menu.value = false;
+        if (getScene()?.lieTap()) {
+          say('嗯？你叫我呀～', 2500);
+          window.setTimeout(() => !menu.value && !chat.value && openMenu(), 950);
+        }
+        return;
+      }
+    }
     // 睡懒觉：点、戳（双击）、摸都算一下，不弹菜单、不算转晕；拎起来直接醒，下面照常说被拎的话
     if (getScene()?.napping) {
       if (e.type === 'grab') getScene()?.napHeld();
@@ -1008,6 +1031,66 @@ export function useHelper(getScene: () => RoomScene | null) {
   };
 
 
+  // ---------------------------------------------------------------- 屋里躺一躺（产品 helper-talk-1231 A，设计 STYLE 15.7；试玩开关后面）
+  /** 测试用（__helper.lieCfg，或地址带 ?antic=lie）：没点几秒、进屋几秒、两次间隔、大动作后几秒 */
+  const lieCfg = { idle: 20, enter: 30, gap: 240, big: 50 };
+  try {
+    if (/[?&]antic=lie\b/.test(location.search + location.hash)) Object.assign(lieCfg, { idle: 2, enter: 3, gap: 5, big: 0 });
+  } catch {
+    /* 不管 */
+  }
+  let visitLies = 0;
+  let lastLie = 0;
+  const LIE_LINES: Record<LieLine, () => string> = {
+    down: () => rand(['躺一会儿，看看天花板～', '地毯上晒晒太阳～']),
+    sleepy: () => '好困……躺一下下……',
+    up: () => '好啦，休息够啦！',
+  };
+  /** 能不能躺：第一个不满足的原因 */
+  const lieWhy = (sleepy = false, force = false) => {
+    const c = gagCommon();
+    // 静态姿势不算动效：减少动态也躺；犯困那条另走
+    if (c && c !== 'reduced' && !(sleepy && c === 'sleepy')) return c;
+    const a = actor()!;
+    if (!a.inRoom) return 'not-room';
+    if (a.busy || a.stillFor < 1) return 'moving';
+    if (mood.value === 'worried') return 'worried';
+    if (force) return '';
+    const T = lieCfg;
+    const now = Date.now();
+    if (now - lastActive < T.idle * 1000) return 'touched';
+    if (!roomSince || now - roomSince < T.enter * 1000) return 'just-in';
+    if (now - lastBig < T.big * 1000) return 'big';
+    if (visitLies >= 2) return 'visit-cap';
+    if (now - lastLie < T.gap * 1000) return 'gap';
+    return '';
+  };
+  /** 抽中就走到地毯上（没地毯找块空地），站稳了躺下 */
+  const maybeLie = (sleepy = false, force = false) => {
+    if (!playOn() || lieWhy(sleepy, force)) return false;
+    if (!force && Math.random() >= (sleepy ? 0.4 : 0.15)) return false;
+    const lie = (n = 0) => {
+      const a = actor();
+      const sc = getScene();
+      if (!a || !sc || !a.inRoom) return;
+      if (a.busy || a.stillFor < 0.6) {
+        if (n < 20) window.setTimeout(() => lie(n + 1), 150);
+        return;
+      }
+      const ok = sc.startLie({
+        reduced,
+        sleepy,
+        say: (l) => say(LIE_LINES[l](), 3000),
+        done: () => (lieEndAt = Date.now()),
+      });
+      if (ok) {
+        visitLies++;
+        lastLie = Date.now();
+      }
+    };
+    return !!getScene()?.petRoam('play', () => lie());
+  };
+
   // ---------------------------------------------------------------- 小念头：问“想学哪一个？”（产品 helper-talk-1231 B，设计 STYLE 15.7；试玩开关后面）
   /** 一个去处：书桌的课 / 星辰学院的星；name 印在选项卡上，go 是点了去哪 */
   type AskOpt = { kind: 'desk' | 'star'; name: string; go: { path: string; query?: Record<string, string> } };
@@ -1030,6 +1113,7 @@ export function useHelper(getScene: () => RoomScene | null) {
     roomSince = Date.now();
     visitThinks = 0;
     visitAsked = false;
+    visitLies = 0;
   }
   /** 能给的去处（最多两个）：书桌停在哪一课、学院推荐哪颗星；没去过就给“去看看” */
   const askOpts = (): AskOpt[] => {
@@ -1051,11 +1135,13 @@ export function useHelper(getScene: () => RoomScene | null) {
   /** 能不能出一个小念头（问 / 讲小知识）：第一个不满足的原因，'' = 可以（测试员按产品 B 节逐条验） */
   const thinkWhy = (kind: 'ask' | 'tip', force = false) => {
     const c = gagCommon();
+    // 躺平着只讲小知识（产品 A / B）
+    const flat = kind === 'tip' && !!getScene()?.lyingFlat;
     // 问话不是动效：减少动态也问
-    if (c && c !== 'reduced') return c;
+    if (c && c !== 'reduced' && !(flat && c === 'pet-busy')) return c;
     const a = actor()!;
     if (!a.inRoom) return 'not-room';
-    if (a.busy || a.stillFor < 1) return 'moving';
+    if (!flat && (a.busy || a.stillFor < 1)) return 'moving';
     if (force) return '';
     const T = askTest;
     const now = Date.now();
@@ -1111,7 +1197,7 @@ export function useHelper(getScene: () => RoomScene | null) {
     lastThink = Date.now();
     bumpThink('tip');
     t.mark();
-    say(t.text, 9000);
+    say(getScene()?.lyingFlat ? `我躺着想到……${t.text}` : t.text, 9000);
     return true;
   };
   /** 轮到屋里时：能问又能讲就对半抽，只能讲就讲 */
@@ -1206,6 +1292,10 @@ export function useHelper(getScene: () => RoomScene | null) {
     askWhy,
     startTip,
     tipWhy,
+    /** 测试用：屋里躺一躺（force 不看门槛和抽签） */
+    maybeLie,
+    lieWhy,
+    lieCfg,
     askTest,
     askPick,
     askLater,

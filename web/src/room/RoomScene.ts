@@ -13,6 +13,7 @@ import { brace, vine, woodTex } from './cozy';
 import { KnockShow, type KnockOpts, type Rect as KnockRect } from './knock';
 import { BallPlay, ROLL_K, type BallOpts } from './ball';
 import { NapShow, napTest, type NapOpts } from './nap';
+import { LieShow, lieTest, type LieHow, type LieOpts } from './lie';
 import { RoomFx } from './fx';
 import { playOn } from './trial';
 
@@ -1487,6 +1488,7 @@ export class RoomScene {
       const bp = this.ballPlayer();
       const pet = this.pet;
       // 走着的不算忙；敲屏幕还在走去前面、没开演：当走着的助手（收掉敲屏幕，陪着玩；设计总监 12-29）
+      if (this.lieShow?.active) this.lieShow.stop('ball');
       const busy = !pet || pet.held || pet.flying || pet.following || this.napping || (!!this.knockShow?.active && !this.knockShow.walking);
       const idle = bp.active ? null : this.ev.onBallAtPet?.(busy) ?? null;
       if (idle && this.knockShow?.walking) this.knockShow.stop('other');
@@ -1884,6 +1886,7 @@ export class RoomScene {
   setInside(on: boolean, instant = false) {
     const t = on ? 1 : 0;
     if (t === this.openTarget) return;
+    if (!on) this.lieShow?.stop('lost');
     // 点下去那一刻先出声（产品 12-29：要换场景、要等一会儿的地方按下就要有声音；架构师：放在 warmNow 之前，主线程卡着也响）
     if (on && !instant && this.fxOn) {
       unlockFx();
@@ -2125,6 +2128,7 @@ export class RoomScene {
     this.stepBallHint(dt);
     if (D) mi = prof.lap('ballUpd', mi);
     this.napShow?.update(dt);
+    this.lieShow?.update(dt);
     this.stepFx(dt);
     if (D) prof.lap('napUpd', mi);
     if (D) m = prof.lap('pet', m);
@@ -2638,6 +2642,42 @@ export class RoomScene {
   /** 测试用：缩短 8 s 重来 / 60 s 自己醒 / 进屋 2 s */
   get napTest() {
     return napTest;
+  }
+  // ---------------------------------------------------------------- 屋里躺一躺（lie.ts，产品 helper-talk-1231 A）
+  private lieShow: LieShow | null = null;
+  /** 躺着或正在躺下 / 起来：点它算叫它起来 */
+  get lying() {
+    return !!this.lieShow?.active;
+  }
+  /** 正躺平着（不在过渡里）：这时可以讲小知识 */
+  get lyingFlat() {
+    return !!this.lieShow?.lying;
+  }
+  /** 在屋里站着、没在走的时候原地躺下（useHelper 先让它走到地毯上） */
+  startLie(opts: LieOpts) {
+    const pet = this.pet;
+    if (!pet || !pet.inRoom || pet.busy || !this.inside) return false;
+    const self = this;
+    this.lieShow ??= new LieShow({
+      get pet() {
+        return self.pet;
+      },
+    });
+    return this.lieShow.start(opts);
+  }
+  /** 点 / 戳 / 摸它：一下就起来；在躺返回 true */
+  lieTap() {
+    return !!this.lieShow?.tap();
+  }
+  lieStop(how: LieHow = 'lost') {
+    this.lieShow?.stop(how);
+  }
+  lieInfo() {
+    return this.lieShow?.info() ?? null;
+  }
+  /** 测试用：躺多久 */
+  get lieTest() {
+    return lieTest;
   }
 
   private ballPlay: BallPlay | null = null;
@@ -3817,6 +3857,7 @@ export class RoomScene {
     this.knockShow?.dispose();
     this.ballPlay?.dispose();
     this.napShow?.dispose();
+    this.lieShow?.dispose();
     this.gone = true;
     clearTimeout(this.warmTimer);
     cancelAnimationFrame(this.raf);
