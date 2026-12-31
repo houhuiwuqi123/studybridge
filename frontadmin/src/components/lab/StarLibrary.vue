@@ -76,10 +76,11 @@
                             <span class="face front">
                                 <b>{{ termOf(w.term) }}</b>
                                 <small v-if="!kid">{{ w.en }}</small>
+                                <i v-if="kid" class="tap-hint">↻ 点一下翻面</i>
                             </span>
-                            <span class="face back">
+                            <span class="face back" :class="{ long: kid && w.def.length > 26 }">
                                 <span>{{ w.def }}</span>
-                                <small v-if="w.from" class="from" role="link" tabindex="0" @click.stop="open(w.from.id)" @keydown.enter.stop="open(w.from.id)">出自《{{ w.from.title }}》→</small>
+                                <small v-if="w.from" class="from" role="link" tabindex="0" :title="kid ? `出自《${w.from.title}》` : undefined" @click.stop="open(w.from.id)" @keydown.enter.stop="open(w.from.id)">{{ kid ? '📖 去看这一课' : `出自《${w.from.title}》→` }}</small>
                             </span>
                         </button>
                     </div>
@@ -149,8 +150,9 @@
                                     <span class="face front">
                                         <b>{{ termOf(w.term) }}</b>
                                         <small v-if="!kid">{{ w.en }}</small>
+                                        <i v-if="kid" class="tap-hint">↻ 点一下翻面</i>
                                     </span>
-                                    <span class="face back"><span>{{ w.def }}</span></span>
+                                    <span class="face back" :class="{ long: kid && w.def.length > 26 }"><span>{{ w.def }}</span></span>
                                 </button>
                             </div>
                         </div>

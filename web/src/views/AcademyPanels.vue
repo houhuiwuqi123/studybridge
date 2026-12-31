@@ -163,6 +163,55 @@ watch(
 .kid-acad .lib :is(.tabs button, .search input, .read, .n-home, .n-entry, .back, .n-entry i, .n-ch-head, .n-ch-head em, .n-ch-head small, .crumb, .goals li, .continue small, .ch-card header small, .ch-card p, .chips button, .meta, .sec h3 i, .case small, .case p, .t-head, .front small, .from, .callout b, .callout p, .stars > b, .star-chips button, .star-chips small, .nav-btn, .nav-btn small, .got, .hit small, .hit span, .word-row small, .word-row p) {
     font-size: 15px;
 }
+/* 设计总监 12-31（STYLE 15.5.1，默认打开那版）：
+   背面奶油纸、深棕字，和深色正面一眼分得开；约 3 行以上的解释左对齐；“出自”换成背面最下面的奶油小钮“📖 去看这一课”（高 44、不折行）；
+   正面词放大到 23 px，下面一行“↻ 点一下翻面”；卡高按这一组最长的背面：词典 176、阅读页关键词 140 */
+.kid-acad .lib .terms .flip {
+    height: 140px;
+}
+.kid-acad .lib .front b {
+    font-size: 23px;
+}
+.kid-acad .lib .front .tap-hint {
+    font-size: 15px;
+    font-style: normal;
+    color: var(--k-faint);
+}
+.kid-acad .lib .back.long > span:first-child {
+    align-self: stretch;
+    text-align: left;
+}
+.kid-acad .lib .back .from {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 8px;
+    padding: 0 16px;
+    border-radius: 22px;
+    border: 1.5px solid #c9a45c;
+    background: #f3e3c3;
+    color: #7a4a2a;
+    font-size: 15px;
+    white-space: nowrap;
+}
+/* 测试员 final-c：背面放不下时下沿直接切断、没有“还能往下滑”的提示。滚动阴影：还有内容的那一头冒一道浅影，滚到头就被奶油色盖住 */
+.kid-acad .lib .back {
+    background:
+        linear-gradient(#fffaf0 30%, rgba(255, 250, 240, 0)) center top / 100% 28px no-repeat local,
+        linear-gradient(rgba(255, 250, 240, 0), #fffaf0 70%) center bottom / 100% 28px no-repeat local,
+        radial-gradient(farthest-side at 50% 0, rgba(59, 47, 42, 0.22), rgba(59, 47, 42, 0)) center top / 100% 10px no-repeat scroll,
+        radial-gradient(farthest-side at 50% 100%, rgba(59, 47, 42, 0.22), rgba(59, 47, 42, 0)) center bottom / 100% 10px no-repeat scroll,
+        #fffaf0;
+    color: #3b2f2a;
+    border-color: #c9a45c;
+}
+/* 复习卡读题钮：图标画到 21 px、钮 ≥ 44（设计总监 12-31：13.3 px 看不出是喇叭） */
+.kid-acad .cq .read {
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 21px;
+    line-height: 1;
+}
 /* 词典卡背面字放到 15 px 后卡片加高（原来 104 px 只放得下 12.5 px 三行半；最长那张“程序里的错误。1947 年……”），万一还长就卡内滚动 */
 .kid-acad .lib .flip {
     height: 176px;
@@ -215,8 +264,7 @@ watch(
     backdrop-filter: none;
     color: #fffaf0;
 }
-.kid-acad .lib .ring i,
-.kid-acad .lib .back {
+.kid-acad .lib .ring i {
     background: #3a3f63;
 }
 .kid-acad .layer {
