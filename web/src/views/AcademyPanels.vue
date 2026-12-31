@@ -160,8 +160,15 @@ watch(
 /*
  * 学院孩子端任何字都 ≥ 15 px（设计总监 12-29 第 3 轮，STYLE 15.5.1：9～12 px 6～8 岁读不了）。老面板和后台共用，只在 .kid-acad 里放大
  */
-.kid-acad .lib :is(.tabs button, .search input, .read, .n-entry, .n-entry i, .n-ch-head, .n-ch-head em, .n-ch-head small, .crumb, .goals li, .continue small, .ch-card header small, .ch-card p, .chips button, .meta, .sec h3 i, .case small, .case p, .t-head, .front small, .from, .callout b, .callout p, .stars > b, .star-chips button, .star-chips small, .nav-btn, .nav-btn small, .got, .hit small, .hit span, .word-row small, .word-row p) {
+.kid-acad .lib :is(.tabs button, .search input, .read, .n-home, .n-entry, .back, .n-entry i, .n-ch-head, .n-ch-head em, .n-ch-head small, .crumb, .goals li, .continue small, .ch-card header small, .ch-card p, .chips button, .meta, .sec h3 i, .case small, .case p, .t-head, .front small, .from, .callout b, .callout p, .stars > b, .star-chips button, .star-chips small, .nav-btn, .nav-btn small, .got, .hit small, .hit span, .word-row small, .word-row p) {
     font-size: 15px;
+}
+/* 词典卡背面字放到 15 px 后卡片加高（原来 104 px 只放得下 12.5 px 三行半；最长那张“程序里的错误。1947 年……”），万一还长就卡内滚动 */
+.kid-acad .lib .flip {
+    height: 176px;
+}
+.kid-acad .lib .back {
+    overflow-y: auto;
 }
 .kid-acad .lib .t-head small {
     font-size: 15px;
