@@ -169,6 +169,17 @@ watch(
 }
 .kid-acad .lib .back {
     overflow-y: auto;
+    /* 原来 grid + place-content:center：字比卡高时上面那截会溢出到滚动区外面、滚不回来（测试员 final-c 提的）。
+       改成 flex 列 + 上下 auto margin：放得下照样居中，放不下从顶上开始、往下滚。不用 safe center，旧 iPad Safari 不认 */
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+.kid-acad .lib .back > :first-child {
+    margin-top: auto;
+}
+.kid-acad .lib .back > :last-child {
+    margin-bottom: auto;
 }
 .kid-acad .lib .t-head small {
     font-size: 15px;
