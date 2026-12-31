@@ -229,6 +229,20 @@ watch(
 .kid-acad .lib .back > :first-child {
     margin-top: auto;
 }
+/* 滚下去以后顶上被切的那行：16 px 从奶油色淡到透明（设计总监 15.5.1；底下那头原来的滚动阴影留着）。
+   粘在滚动区顶上；上边距 -10 抵掉卡的上内边距，下边距 -6 让它不占位（不挤字） */
+.kid-acad .lib .back.scrolled::before {
+    content: '';
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    flex-shrink: 0;
+    align-self: stretch;
+    height: 16px;
+    margin: -10px -12px -6px;
+    background: linear-gradient(#fffaf0, rgba(255, 250, 240, 0));
+    pointer-events: none;
+}
 .kid-acad .lib .back > :last-child {
     margin-bottom: auto;
 }

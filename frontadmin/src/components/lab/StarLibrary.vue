@@ -78,7 +78,7 @@
                                 <small v-if="!kid">{{ w.en }}</small>
                                 <i v-if="kid" class="tap-hint">↻ 点一下翻面</i>
                             </span>
-                            <span class="face back" :class="{ long: kid && w.def.length > 26 }">
+                            <span class="face back" :class="{ long: kid && w.def.length > 26 }" @scroll="onBackScroll">
                                 <span>{{ w.def }}</span>
                                 <small v-if="w.from" class="from" role="link" tabindex="0" :title="kid ? `出自《${w.from.title}》` : undefined" @click.stop="open(w.from.id)" @keydown.enter.stop="open(w.from.id)">{{ kid ? '📖 去看这一课' : `出自《${w.from.title}》→` }}</small>
                             </span>
@@ -152,7 +152,7 @@
                                         <small v-if="!kid">{{ w.en }}</small>
                                         <i v-if="kid" class="tap-hint">↻ 点一下翻面</i>
                                     </span>
-                                    <span class="face back" :class="{ long: kid && w.def.length > 26 }"><span>{{ w.def }}</span></span>
+                                    <span class="face back" :class="{ long: kid && w.def.length > 26 }" @scroll="onBackScroll"><span>{{ w.def }}</span></span>
                                 </button>
                             </div>
                         </div>
@@ -348,6 +348,11 @@ const onKey = (e: KeyboardEvent) => {
 const libEl = ref<HTMLElement | null>(null);
 // 打开后把焦点放进来，键盘马上能用
 onMounted(() => nextTick(() => libEl.value?.focus()));
+/** 孩子端词卡背面滚下去以后顶上被切的那行加淡出（设计总监 STYLE 15.5.1）：滚过 2 px 才加 scrolled */
+function onBackScroll(e: Event) {
+    const el = e.target as HTMLElement;
+    el.classList.toggle('scrolled', el.scrollTop > 2);
+}
 </script>
 
 <style scoped>
