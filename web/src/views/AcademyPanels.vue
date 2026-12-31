@@ -234,7 +234,8 @@ watch(
 .kid-acad .lib .back.scrolled::before {
     content: '';
     position: sticky;
-    top: 0;
+    /* 粘的位置按滚动框内容区算（让出了上内边距 10）：−10 贴到卡顶（测试员 c7c：top 0 时离卡顶 10 px，被切那行露在上面） */
+    top: -10px;
     z-index: 1;
     flex-shrink: 0;
     align-self: stretch;

@@ -35,6 +35,8 @@ const TURN_WALK = Math.PI * 0.85;
 /** 方向差超过这么多先原地转身，转到差这么多以内才迈出去（测试 c5-r24：走着拐最快 297°/s、朝向和走的方向差 17～24°） */
 const TURN_IN_PLACE = Math.PI / 3;
 const TURN_DONE = 0.12;
+/** 原地转完还有只脚离原位多远就在节奏里补一步（毛绒并脚门槛 SETTLE_MIN1 是 0.12，这里低一点先收掉） */
+const CLOSE_MIN = 0.1;
 /** 原地转身前头先转多久（设计总监 15.2：头早 80～120 ms） */
 const HEAD_LEAD = 0.1;
 /** 停下后转向镜头：差 ≥ 这么多才迈步转（小于它不转，免得原地扭），转的速度 */
@@ -44,6 +46,8 @@ const IDLE_TURN_MIN = 0.52;
 const IDLE_TURN = 4.2;
 /** 起步 / 慢速时方向差超过这么多先原地转 */
 const START_TURN = 0.26;
+/** 原地转身后起步前，脚尖和身子差多少以内算对齐（15°，测试员 c7a / c7c） */
+const ALIGN_MAX = 0.26;
 /** 收步收到这么慢才停（第 5 轮：0.1 时最后一帧 0.15 → 0 占 10.1%） */
 const COAST_MIN = 0.05;
 /** 拐角弧的半径（身高的倍数；设计总监 ≥ 0.5 H） */
@@ -1043,12 +1047,16 @@ export class PetActor {
     if (!walking && !this.held && !this.fly) {
       // 停下来就慢慢转向镜头；新走法迈小步转、头先转（测试走路第 2 轮：原来两脚贴地跟着转，滑 0.02～0.08 H）
       // 玩皮球时朝球 / 要踢的方向（差 7° 以上就迈步转），平时转向镜头
-      if (this.newWalk) stepTurn = this.gagFace === null ? this.turnToward(Math.PI / 4, dt) : this.turnToward(this.gagFace, dt, 0.12);
+      // 伸着脚接球（ball-catch / ball-catch-back）时差 0.6 rad 以内不迈步转：迈步时毛绒按步子摆脚、不管伸脚，伸着的脚一帧缩回、转完又一帧伸出
+      // （测试员 r3 动作 ② Q4：catchBrake 里按球转 0.25 rad，kickNow 0.47 → 0 → 0.378，脚进球 0.026 H）。小的偏差由脚的方向（kickAim）跟球
+      const catching = this.gag === 'ball-catch' || this.gag === 'ball-catch-back';
+      if (this.newWalk) stepTurn = this.gagFace === null ? this.turnToward(Math.PI / 4, dt) : this.turnToward(this.gagFace, dt, catching && !this.idleTurn ? 0.6 : 0.12);
       else this.heading = turn(this.heading, Math.PI / 4, dt * 3);
     }
     if (!stepTurn) {
       this.idleTurn = false;
       this.closeLeft = -1;
+      this.closeSteps = 0;
     }
     this.wasStepTurn = stepTurn;
     if (!this.fly) this.lift += (this.liftTarget - this.lift) * Math.min(1, dt * 12);
@@ -1290,6 +1298,8 @@ export class PetActor {
   private onArc = false;
   /** 起步前等空中的脚落地，最多等 0.5 s */
   private landWait = 0;
+  /** 原地转身转到了、等脚尖对齐用了多久 */
+  private alignT = 0;
   private stride(t: Point, dt: number, near: number, stopAt: number, cap?: { v: number; at: number }) {
     const dx = t.x - this.pos.x;
     const dz = t.z - this.pos.y;
@@ -1321,6 +1331,7 @@ export class PetActor {
         return true;
       }
       this.turning = true;
+      this.alignT = 0;
       this.turnWait = HEAD_LEAD;
       // 每 60° 一步、向上取整（设计总监 15.2；测试员 fx2 F4：跟手指途中停下转 80° 只抬 1 次脚）；
       // 跟手指起步转 ≤ 75° 可以在第一步里一次转完（设计总监 fx1）
@@ -1329,8 +1340,21 @@ export class PetActor {
       this.strideStepA = Math.max(0.2, a / n);
     }
     if (this.turning) {
-      if (Math.abs(diff) < TURN_DONE) this.turning = false;
-      else {
+      if (Math.abs(diff) < TURN_DONE) {
+        // 转到了，可还有只着地的脚尖朝着转身前（测试员 c7c 院子 YA / YC：差 57～60°、起步后 21～23 帧才换过去）：
+        // 原地按转身的节奏再迈，迈的脚尖对到身子朝向，两只都差 ≤ 15° 再起步（最多 0.6 s）
+        if (this.alignT < 0.6 && this.pet.footYawOffMax() > ALIGN_MAX) {
+          this.alignT += dt;
+          this.v = 0;
+          g.dx = g.dz = 0;
+          g.k = 0.45;
+          g.turn = 0;
+          g.phase += (TURN * dt) / this.strideStepA;
+          return true;
+        }
+        this.turning = false;
+        this.alignT = 0;
+      } else {
         // 原地转身：不往前走，头先转过去，脚一抬一放跟着转（180° 约 3～4 步）
         this.v = 0;
         g.dx = g.dz = 0;
@@ -1450,13 +1474,17 @@ export class PetActor {
       this.heading = want;
       // 转完还有只脚踩在转身前的朝向上（离原位 > 0.12，测试员 acad2 探针 ①：5 次原地转身都差 0.13～0.66，停 0.07 s 再补一步并脚）：
       // 不停顿，按转身的节奏让那只脚再迈一步落到原位，最后一步就落成并脚（设计总监 15.2）
-      if (this.closeLeft < 0 && this.pet.footOffMax() > 0.12) {
+      // 测试员 r3 动作 ①：5 次里 3 次转完另外收脚（停 0.1～0.18 s）——结束那帧刚好 0.12 没过线（毛绒那边并脚门槛也是 0.12、落地后才算成 0.14），
+      // 或者补完一步另一只脚还差着。改成：门槛放到 0.1（比毛绒的 0.12 低一点，毛绒会收的这里都先收）；补完一步再看一次，最多补 2 步
+      const need = () => this.pet.footOffMax() > CLOSE_MIN && this.closeSteps < 2;
+      if (this.closeLeft <= 1e-4 && need()) {
         let adv = Infinity;
         for (let i = 0; i < 2; i++) {
           const u = (((g.phase + i) % 2) + 2) % 2;
           if (u < 1.05) adv = Math.min(adv, 1.96 - u);
         }
         this.closeLeft = Number.isFinite(adv) ? adv : 0;
+        this.closeSteps++;
       }
       if (this.closeLeft > 0) {
         g.dx = g.dz = 0;
@@ -1465,9 +1493,10 @@ export class PetActor {
         const step = Math.min(this.closeLeft, (IDLE_TURN * dt) / this.turnStepA);
         g.phase += step;
         this.closeLeft -= step;
-        if (this.closeLeft > 1e-4) return true;
+        if (this.closeLeft > 1e-4 || need()) return true;
       }
       this.closeLeft = -1;
+      this.closeSteps = 0;
       this.idleTurn = false;
       return false;
     }
@@ -1485,6 +1514,8 @@ export class PetActor {
   }
   /** 转完在节奏里补的那一步还剩多少相位（−1 = 还没看要不要补） */
   private closeLeft = -1;
+  /** 这次转完已经补了几步（最多 2） */
+  private closeSteps = 0;
   /** 这次原地转身一步转多少（≤ 60°） */
   private turnStepA = Math.PI / 3;
   /** 转身前放下空中那只脚用了多久 */

@@ -2675,7 +2675,7 @@ export class RoomScene {
     const pet = this.pet;
     if (!pet) return null;
     const sc = this.stopSceneNow();
-    const { r, ppu, page, tags } = sc;
+    const { r, ppu, page, tags, furn } = sc;
     const H = pet.height;
     const y0 = pet.group.position.y;
     const at = pet.where();
@@ -2713,6 +2713,13 @@ export class RoomScene {
       const g = { l: body.l - 12, r: body.r + 12, t: body.t - 12, b: body.b + 12 };
       if (tags.some((q) => g.l < q.r && g.r > q.l && g.t < q.b && g.b > q.t)) {
         why.push(`${side}:tag`);
+        continue;
+      }
+      // 前面的家具挡住躺着的身子不能超过 3 成（13.6 看得见 ≥ 70%；测试员 c7c：玩的点在床头后面，床卡片盖住 3530 px²）
+      const bodyA = (body.r - body.l) * (body.b - body.t);
+      const hid = furn.reduce((n, q) => n + Math.max(0, Math.min(body.r, q.r) - Math.max(body.l, q.l)) * Math.max(0, Math.min(body.b, q.b) - Math.max(body.t, q.t)), 0);
+      if (hid > 0.3 * bodyA) {
+        why.push(`${side}:hidden`);
         continue;
       }
       const [px, py] = pts[3];

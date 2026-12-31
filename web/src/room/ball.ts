@@ -547,6 +547,9 @@ export class BallPlay {
         // 传球时孩子踢过来的球滚向助手：抬脚迎上去接（设计总监皮球第 1 轮：原来离 0.70 一下停住，像撞墙）
         if (this.pass && this.incoming()) {
           const H = this.host.height();
+          // 还在走（走过去捡球时孩子又踢过来）：先刹住（0.1 s），站着伸脚接；走着时毛绒按步子摆脚、不伸脚，刹不住走进球里
+          // （测试员 r3 动作 ② 走着接：kickNow 一直 0，停下时身子离球心 0.23，之后原地转身脚在球里 0.24）
+          pet.stopWalk(true);
           pet.setKickReach(this.host.kickReach(0, 0, 0, H * 0.13));
           this.begin('catchUp', 'ball-catch');
           return;
