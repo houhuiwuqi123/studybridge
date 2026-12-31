@@ -620,6 +620,17 @@ const onGameDone = async () => {
 };
 const labShow = ref(false);
 const labCur = computed(() => (active.value ? (labOf(active.value) ?? null) : null));
+// 到了挑战那一步就先取这一张卡要用的那一块（实验 / 哪个游戏），孩子点进去时不再等一次往返（架构师 ARCH 10.5）；白板课不预取
+watch(
+    active,
+    (c) => {
+        if (!c) return;
+        if (labOf(c)) void import('./LabPlayer.vue');
+        else if (c.ch.type === 'game' && c.ch.game === 'trainbot') void import('./TrainBot.vue');
+        else if (c.ch.type === 'game') void import('./RoverGame.vue');
+    },
+    { immediate: true },
+);
 const onLabChange = async () => {
     const r = await labHall(props.childId);
     if (r.list.find((x) => x.id === labCur.value?.id)?.completed) {
