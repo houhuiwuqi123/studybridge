@@ -333,14 +333,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, inject, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useMessage } from 'naive-ui';
-import TrainBot from './TrainBot.vue';
-import RoverGame from './RoverGame.vue';
-import LabPlayer from './LabPlayer.vue';
+// 探索舱第一次打开 ≤ 150 KB（架构师 ARCH 第 10 节，候选 7）：游戏、实验只在用到时才取；白板课孩子端永远走立体书、用不到
+const TrainBot = defineAsyncComponent(() => import('./TrainBot.vue'));
+const RoverGame = defineAsyncComponent(() => import('./RoverGame.vue'));
+const LabPlayer = defineAsyncComponent(() => import('./LabPlayer.vue'));
 import { aiScenario, labGameProgress, labHall, learnStar, lightStar, logRoom, starLesson, starTalk, starTalkSource, type AiScenario, type GameProgress, type LabChallengeItem } from '@/api/lab';
 import type { Talk, TalkCheck } from '@/api/course';
-import TalkPlayer from '@/components/course/talk/TalkPlayer.vue';
+const TalkPlayer = defineAsyncComponent(() => import('@/components/course/talk/TalkPlayer.vue'));
 import StarCheck from './StarCheck.vue';
 import MentorChat from './MentorChat.vue';
 import TryitRecord from './TryitRecord.vue';
