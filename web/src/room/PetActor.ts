@@ -348,8 +348,11 @@ export class PetActor {
   }
   /** 正在说话（气泡开着） */
   private talking = false;
+  /** 新走法背对着走时要说话：先停下、迈步转回来、站着说，气泡收了再接着走（测试员 c7a：边说边往远处走成了倒着走） */
+  private talkHold = false;
   setTalking(on: boolean) {
     this.talking = on;
+    if (!on) this.talkHold = false;
   }
 
   /**
@@ -1009,7 +1012,7 @@ export class PetActor {
         const c = clampYard(this.pos.x, this.pos.y, this.where());
         this.pos.set(c.x, c.z);
       }
-    } else if (this.route.length && !this.held) {
+    } else if (this.route.length && !this.held && !this.holdForTalk()) {
       this.gait.ahead = 0;
       let moving = this.newWalk ? this.routeStep(dt) : this.stepTo(this.route[0], dt, 0.06);
       // 新走法：到了中间的路点接着走下一段，不在这一帧停住（停住会把速度清零）
@@ -1572,8 +1575,12 @@ export class PetActor {
     if (!this.newWalk) return void (this.faceOff = want);
     // 新走法：身子跟着走的方向整个转（不再卡 ±0.75），最快 3.5 rad / s；按最近的那一边转，过了正后方也不绕一大圈
     const w = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+    const gap = w(want - this.faceOff);
+    // heading 本身是平滑转的：差得不多就直接跟上（原地转身时身子不落后，测试员 c7a：起步时撑地脚还朝转身前、差 74～78°）；
+    // 差得多（说完话松开 ±0.75 那一下）才按 3.5 rad / s 转过去
+    if (Math.abs(gap) < 0.6) return void (this.faceOff = want);
     const lim = 3.5 * dt;
-    this.faceOff = w(this.faceOff + Math.max(-lim, Math.min(lim, w(want - this.faceOff))));
+    this.faceOff = w(this.faceOff + Math.max(-lim, Math.min(lim, gap)));
   }
   /**
    * 身子离面朝镜头该偏多少：老走法卡在 ±FACE_MAX，新走法就是走的方向；
@@ -1581,7 +1588,17 @@ export class PetActor {
    */
   private faceWant() {
     const d = Math.atan2(Math.sin(this.heading - CAM), Math.cos(this.heading - CAM));
-    return this.newWalk && !this.talking ? d : Math.max(-FACE_MAX, Math.min(FACE_MAX, d));
+    // 停下来说话时脚在迈步转向镜头：身子跟着 heading 转，不卡 ±0.75（卡了脸和脚又会拧开）
+    return this.newWalk && (!this.talking || this.talkHold) ? d : Math.max(-FACE_MAX, Math.min(FACE_MAX, d));
+  }
+  /** 新走法、在说话、走着背对镜头：停住，直到说完 */
+  private holdForTalk() {
+    if (!this.newWalk || !this.talking) return false;
+    if (!this.talkHold) {
+      const d = Math.atan2(Math.sin(this.heading - CAM), Math.cos(this.heading - CAM));
+      if (Math.abs(d) > FACE_MAX + 0.05) this.talkHold = true;
+    }
+    return this.talkHold;
   }
   /** 脸看得到（身子离面朝镜头 ≤ FACE_MAX）：出气泡前等它。插画 / 自定义立牌本来就正对镜头 */
   get faceShown() {

@@ -372,7 +372,7 @@ export function useHelper(getScene: () => RoomScene | null) {
       bubbleTimer = window.setTimeout(() => (bubble.value = ''), ms);
       voice(spoken ?? text);
     };
-    // 试玩（新走法身子会整个转过去）：背对着就先转回正脸再出气泡、出声（设计总监 STYLE 15.7，12-31），最多等 1.2 s
+    // 试玩（新走法身子会整个转过去）：背对着就先转回正脸再出气泡、出声（设计总监 STYLE 15.7，12-31），最多等 1.8 s（走着背对时先停下迈步转过来）
     const a = actor();
     if (!playOn() || !a || a.faceShown) return show();
     a.setTalking(true);
@@ -380,7 +380,7 @@ export function useHelper(getScene: () => RoomScene | null) {
     const wait = () => {
       if (id !== sayId) return;
       const b = actor();
-      if (!b || b.faceShown || performance.now() - t0 > 1200) show();
+      if (!b || b.faceShown || performance.now() - t0 > 1800) show();
       else requestAnimationFrame(wait);
     };
     requestAnimationFrame(wait);
@@ -547,7 +547,6 @@ export function useHelper(getScene: () => RoomScene | null) {
     if (!a || !sc) return 'no-pet';
     if (!playOn()) return 'play-off';
     if (!tutor.config.antics) return 'antics-off';
-    if (reduced) return 'reduced';
     if (document.visibilityState !== 'visible') return 'hidden';
     // 竖着拿、盖着“把平板横过来吧”（App.vue 同一条媒体查询）：不演（测试员敲屏幕第 2 轮：盖着还在演、“叮”照响）
     if (matchMedia('(orientation: portrait) and (pointer: coarse)').matches) return 'portrait';
@@ -557,6 +556,8 @@ export function useHelper(getScene: () => RoomScene | null) {
     if (Date.now() - lieEndAt < 20000) return 'just-up';
     if (mood.value === 'sleepy') return 'sleepy';
     if (mode.value !== 'playful') return 'not-playful';
+    // 放最后：问话、小知识、躺一躺把 reduced 当可以，前面那些（菜单、气泡、忙着）照样要查（测试员 c7a 读代码）
+    if (reduced) return 'reduced';
     return '';
   };
   const knockWhy = (force = false) => {
