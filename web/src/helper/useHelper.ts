@@ -471,6 +471,8 @@ export function useHelper(getScene: () => RoomScene | null) {
     const a = actor();
     const sc = getScene();
     if (artSaying()) return;
+    // 问着、讲小知识（或别的话还开着）时不走开、不插话（测试员 c7b 读代码：roomPlay 只看 artSaying，问句约 30% 会被它顶掉）
+    if (bubble.value || Date.now() < quietUntil) return;
     if (!a || !sc || a.busy || !tutor.config.antics || reduced || mode.value !== 'playful') return act();
     const idle = (Date.now() - lastActive) / 1000;
     // 试玩开关打开：轮到“屋里玩”时约 1/4 自己玩皮球

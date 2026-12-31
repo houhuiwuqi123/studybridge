@@ -1,0 +1,676 @@
+{
+  "base": "http://127.0.0.1:5190/",
+  "viewport": {
+    "width": 1180,
+    "height": 820,
+    "dpr": 2
+  },
+  "timezone": "Asia/Shanghai",
+  "note": "plan-c7d：c7b 复测（6cf1e1d）——问着 / 讲着不插闲聊（12 s 收、roomPlay 探针）、记账等气泡出来（被顶掉不记）、问句气泡量法改在入场后（transform）、换停靠点后减少动态和 5 个站位的遮挡；c7b 没测到的：门槛逐条（等 roomSince）、点星星选中开着的「数据」；小知识来源链复跑。试玩开关全开",
+  "shots": [
+    {
+      "name": "a8-ask-auto",
+      "note": "试玩开关：开（sb.play = 1，T:sw 核对）；问句复测：自然触发（?antic=ask），等它自己问（≤ 55 s）；问句出来后 0.5 s、2 s 各量一次：transform 应是 none / 单位矩阵（主 Claude：c7b 的 0.9 是入场 0.3 s 动画里量的）、卡片 96 高、“等会儿”≥ 88 × 44、离书桌 / 望远镜 ≥ 12、不压名字牌、不压助手（T:askm2）；sb-think.ask 问句出来后才 +1；截图是问着 2.2 s",
+      "path": "#/?antic=ask",
+      "time": "2026-07-10T10:00",
+      "wait": 6000,
+      "storage": {
+        "sb.play": "1",
+        "sb-knock": {
+          "day": "",
+          "n": 0,
+          "last": 0,
+          "met": true,
+          "visits": 3
+        },
+        "sb-nap": {
+          "day": "",
+          "open": "2026-07-10"
+        },
+        "sb-desk-next": {
+          "book": 3,
+          "lesson": "认识钟表",
+          "started": true,
+          "ts": 1783645200000
+        },
+        "sb-acad-next": {
+          "course": "ai",
+          "node": "train",
+          "name": "训练",
+          "resume": false,
+          "ts": 1783645200000
+        },
+        "sb-think": {
+          "day": "2026-7-10",
+          "ask": 0,
+          "tip": 4,
+          "refuse": 0
+        }
+      },
+      "steps": [
+        "(() => { console.warn('T:sw ' + JSON.stringify({ play: localStorage.getItem('sb.play'), port: location.port, url: location.href, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches })); return 1; })()",
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => window.__room && __room.pet && __room.pet.feet && window.__helper && window.__roomStep, 30000)",
+        3000,
+        "(function hook(keep) {\n  const S = window.__room, p = S.pet, H = window.__helper;\n  if (window.__HK) return 0;\n  window.__HK = 1;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  // 不让它自己乱跑、敲屏幕、玩球、睡觉（这些会让 thinkWhy 卡在 moving / pet-busy）；小动作（antics）照开，小念头靠它\n  if (!keep) {\n    S.petRoam = () => (console.warn('T:roam-blocked'), false);\n    p.wander = () => (console.warn('T:wander-blocked'), false);\n    for (const k of ['playBall', 'knock', 'startNap']) if (typeof S[k] === 'function') S[k] = () => (console.warn('T:blocked ' + k), false);\n  }\n  window.addEventListener('error', (e) => console.warn('T:err ' + JSON.stringify({ m: String(e.message), f: e.filename ? e.filename.split('/').pop() : '', l: e.lineno })));\n  window.addEventListener('unhandledrejection', (e) => console.warn('T:rej ' + JSON.stringify({ m: String(e.reason && (e.reason.message || e.reason)).slice(0, 200) })));\n  // 有没有真的出声（只放提前合成好的 mp3）\n  const play = HTMLMediaElement.prototype.play;\n  HTMLMediaElement.prototype.play = function () { console.warn('T:audio ' + JSON.stringify({ src: String(this.currentSrc || this.src).split('/').slice(-2).join('/'), bubble: H.bubble.value })); return play.call(this); };\n  // 气泡 / 选项卡每次变化：时间、文字、选项、当时身子离面朝镜头多少\n  const t0 = performance.now();\n  window.__B = [];\n  let lb = null;\n  setInterval(() => {\n    const b = H.bubble.value || '';\n    const a = H.ask && H.ask.value ? H.ask.value.map((o) => o.name).join('|') : '';\n    const k = b + '#' + a;\n    if (k === lb) return;\n    lb = k;\n    window.__B.push([Math.round(performance.now() - t0), b, a, q(p.feet().faceOff), p.faceShown ? 1 : 0, location.hash]);\n  }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__B.splice(0) })); return 1; };\n  const think = () => { try { return JSON.parse(localStorage.getItem('sb-think')); } catch (e) { return null; } };\n  window.__why = (label) => { console.warn('T:why ' + JSON.stringify({ label, ask: H.askWhy(), tip: H.tipWhy ? H.tipWhy() : 'n/a', askF: H.askWhy(true), tipF: H.tipWhy ? H.tipWhy(true) : 'n/a', think: think(), inRoom: p.inRoom, busy: p.busy, still: q(p.stillFor), bubble: H.bubble.value, asking: !!(H.ask && H.ask.value), menu: H.menu ? H.menu.value : null, hash: location.hash, test: H.askTest })); return 1; };\n  window.__WL = [];\n  let lw = '';\n  window.__whyOn = () => { window.__wlT = setInterval(() => { const s = H.askWhy() + '|' + (H.tipWhy ? H.tipWhy() : ''); if (s !== lw) { lw = s; window.__WL.push([Math.round(performance.now() - t0), s]); } }, 250); return 1; };\n  window.__whyOff = (label) => { clearInterval(window.__wlT); console.warn('T:whyline ' + JSON.stringify({ label, list: window.__WL.splice(0) })); return 1; };\n  window.__stor = (label) => { const g = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return localStorage.getItem(k); } }; console.warn('T:stor ' + JSON.stringify({ label, now: Date.now(), think: g('sb-think'), said: g('sb-tip-said'), recall: g('sb-lesson-recall'), lit: g('sb-acad-lit'), desk: g('sb-desk-next'), acad: g('sb-acad-next') })); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  console.warn('T:hook ' + JSON.stringify({ startAsk: typeof H.startAsk, startTip: typeof H.startTip, tipWhy: typeof H.tipWhy, askTest: H.askTest, newWalk: p.feet().newWalk, inRoom: p.inRoom, antics: H.tutor && H.tutor.config ? H.tutor.config.antics : null }));\n  return 1;\n})()",
+        "__room.setInside(true, true)",
+        4000,
+        "(() => { const S = __room, p = S.pet; if (S.petFinish) S.petFinish(); S.testPet(1.8, 4.0); p.route = []; p.onArrive = null; console.warn('T:place ' + JSON.stringify({ inRoom: p.inRoom, pos: [p.pos.x, p.pos.y], inside: S.inside })); return 1; })()",
+        1500,
+        "(() => { __helper.bubble.value = ''; return 1; })()",
+        1300,
+        "window.__petVis = function petVis(tag) {\n  const S = window.__room, p = S.pet, cam = S.camera;\n  const V = cam.position.constructor;\n  const q = (v) => Math.round(v * 1000) / 1000;\n  p.group.updateMatrixWorld(true);\n  const visOk = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };\n  const mine = (o) => { for (let x = o; x; x = x.parent) if (x === p.group) return true; return false; };\n  const all = [];\n  p.group.traverse((m) => { if (!m.isMesh || m.isSprite || !visOk(m) || !m.geometry || !m.geometry.attributes.position) return; const mat = Array.isArray(m.material) ? m.material[0] : m.material; if (mat && mat.transparent && mat.opacity < 0.6) return; all.push(m); });\n  let total = 0;\n  for (const m of all) total += m.geometry.attributes.position.count;\n  const step = Math.max(1, Math.floor(total / 120));\n  const pts = [];\n  let k = 0;\n  for (const m of all) { const g = m.geometry.attributes.position; for (let i = 0; i < g.count; i++, k++) if (k % step === 0) pts.push(new V().fromBufferAttribute(g, i).applyMatrix4(m.matrixWorld)); }\n  const ray = S.seenRay;\n  const objs = S.scene.children;\n  const W0 = S.renderer.domElement.getBoundingClientRect();\n  let vis = 0, visNC = 0;\n  const bb = { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity };\n  const who = {};\n  for (const v of pts) {\n    const n = v.clone().project(cam);\n    const sx = W0.left + ((n.x + 1) / 2) * W0.width, sy = W0.top + ((1 - n.y) / 2) * W0.height;\n    bb.l = Math.min(bb.l, sx); bb.r = Math.max(bb.r, sx); bb.t = Math.min(bb.t, sy); bb.b = Math.max(bb.b, sy);\n    ray.setFromCamera({ x: n.x, y: n.y }, cam);\n    const d = v.clone().sub(ray.ray.origin).dot(ray.ray.direction);\n    let occ = null, occNC = null;\n    for (const h of ray.intersectObjects(objs, true)) {\n      if (h.distance >= d - 0.04) break;\n      if (mine(h.object) || !visOk(h.object)) continue;\n      if (!occ) occ = h.object;\n      if (!h.object.userData.artCard) { occNC = h.object; break; }\n    }\n    if (!occ) vis++;\n    if (!occNC) visNC++;\n    if (occ) { const key = (occ.parent && occ.parent.userData && occ.parent.userData.slot) || occ.name || occ.type; who[key] = (who[key] || 0) + 1; }\n  }\n  const tr = S.tagRects ? S.tagRects() : [];\n  const gap = tr.length ? Math.min(...tr.map((R) => Math.max(R.l - bb.r, bb.l - R.r, R.t - bb.b, bb.t - R.b))) : null;\n  const o = { tag, pos: [q(p.pos.x), q(p.pos.y)], n: pts.length, frac: q(vis / pts.length), fracNoCard: q(visNC / pts.length), who, tagGap: gap === null ? null : Math.round(gap), bb: { l: Math.round(bb.l), t: Math.round(bb.t), r: Math.round(bb.r), b: Math.round(bb.b) }, stopOk: S.stopOk({ x: p.pos.x, z: p.pos.y }) };\n  if (tag) console.warn('T:petvis ' + JSON.stringify(o));\n  return o;\n}; 1",
+        "(() => { window.__askAt = 0; window.__askT = setInterval(() => { if (!window.__askAt && __helper.bubble.value === '想学哪一个？' && __helper.ask.value) window.__askAt = performance.now(); }, 20); return 1; })()",
+        "__whyOn()",
+        "__w(() => __helper.ask.value, 55000)",
+        "__whyOff(\"等问\")",
+        "new Promise((r) => { const t0 = Date.now(); const f = () => { if (window.__askAt && performance.now() - window.__askAt >= 500) return r(1); if (Date.now() - t0 > 60000) { console.warn('T:after TIMEOUT 500'); return r(0); } setTimeout(f, 20); }; f(); })",
+        "(function askm2(tag) {\n  const H = window.__helper, S = window.__room, p = S.pet;\n  const q = (v) => Math.round(v * 10) / 10;\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { l: q(r.left), t: q(r.top), r: q(r.right), b: q(r.bottom), w: q(r.width), h: q(r.height) }; };\n  const b = document.querySelector('.bubble');\n  const cs = b ? getComputedStyle(b) : null;\n  const cards = [...document.querySelectorAll('.ask-card')].map((c) => { const n = c.querySelector('b'); const ncs = getComputedStyle(n); return { r: R(c), name: n.textContent, nfs: ncs.fontSize, lines: Math.round(n.getBoundingClientRect().height / parseFloat(ncs.lineHeight)), nClip: n.scrollHeight > n.clientHeight + 1, ico: R(c.querySelector('.ask-ico')) }; });\n  const later = document.querySelector('.ask-later');\n  const fr = (id) => { const r = S.cardRect(id); return r ? { l: q(r.l), t: q(r.t), r: q(r.r), b: q(r.b) } : null; };\n  const gap = (A, B) => (A && B ? q(Math.max(B.l - A.r, A.l - B.r, B.t - A.b, A.t - B.b)) : null);\n  const over = (A, B) => (A && B ? Math.round(Math.max(0, Math.min(A.r, B.r) - Math.max(A.l, B.l)) * Math.max(0, Math.min(A.b, B.b) - Math.max(A.t, B.t))) : null);\n  const br = R(b), desk = fr('desk'), tel = fr('telescope');\n  const tags = (S.tagRects ? S.tagRects() : []).map((t) => ({ l: q(t.l), t: q(t.t), r: q(t.r), b: q(t.b) }));\n  const tagGaps = tags.map((t) => gap(br, t));\n  const pv = window.__petVis ? window.__petVis('') : null;\n  const pb = pv ? pv.bb : null;\n  const box = document.querySelector('.bubble-box');\n  const o = {\n    tag, bubble: H.bubble.value, names: (H.ask.value || []).map((x) => x.name), br, offW: b && b.offsetWidth, offH: b && b.offsetHeight, bw: b && b.style.width, bfs: cs && cs.fontSize,\n    transform: cs && cs.transform, opacity: cs && cs.opacity, cls: b ? b.className : null, boxCls: box ? box.className : null,\n    cards, later: later ? { r: R(later), offW: later.offsetWidth, offH: later.offsetHeight, fs: getComputedStyle(later).fontSize, tx: later.textContent.trim() } : null,\n    desk, tel, gapDesk: gap(br, desk), gapTel: gap(br, tel), overDesk: over(br, desk), overTel: over(br, tel),\n    tagMinGap: tagGaps.length ? Math.min(...tagGaps.filter((x) => x !== null)) : null, tagOver: tags.map((t) => over(br, t)).reduce((a, x) => a + (x || 0), 0), tags,\n    pet: pb, petOver: pb ? over(br, pb) : null, petGap: pb ? gap(br, pb) : null, pos: [q(p.pos.x), q(p.pos.y)],\n    inView: br ? br.l >= 0 && br.t >= 0 && br.r <= innerWidth && br.b <= innerHeight : null, face: p.feet().faceOff, shown: p.faceShown, think: localStorage.getItem('sb-think'),\n  };\n  console.warn('T:askm2 ' + JSON.stringify(o));\n  return 1;\n})(\"出来 0.5 s\")",
+        "new Promise((r) => { const t0 = Date.now(); const f = () => { if (window.__askAt && performance.now() - window.__askAt >= 2000) return r(1); if (Date.now() - t0 > 60000) { console.warn('T:after TIMEOUT 2000'); return r(0); } setTimeout(f, 20); }; f(); })",
+        "(function askm2(tag) {\n  const H = window.__helper, S = window.__room, p = S.pet;\n  const q = (v) => Math.round(v * 10) / 10;\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { l: q(r.left), t: q(r.top), r: q(r.right), b: q(r.bottom), w: q(r.width), h: q(r.height) }; };\n  const b = document.querySelector('.bubble');\n  const cs = b ? getComputedStyle(b) : null;\n  const cards = [...document.querySelectorAll('.ask-card')].map((c) => { const n = c.querySelector('b'); const ncs = getComputedStyle(n); return { r: R(c), name: n.textContent, nfs: ncs.fontSize, lines: Math.round(n.getBoundingClientRect().height / parseFloat(ncs.lineHeight)), nClip: n.scrollHeight > n.clientHeight + 1, ico: R(c.querySelector('.ask-ico')) }; });\n  const later = document.querySelector('.ask-later');\n  const fr = (id) => { const r = S.cardRect(id); return r ? { l: q(r.l), t: q(r.t), r: q(r.r), b: q(r.b) } : null; };\n  const gap = (A, B) => (A && B ? q(Math.max(B.l - A.r, A.l - B.r, B.t - A.b, A.t - B.b)) : null);\n  const over = (A, B) => (A && B ? Math.round(Math.max(0, Math.min(A.r, B.r) - Math.max(A.l, B.l)) * Math.max(0, Math.min(A.b, B.b) - Math.max(A.t, B.t))) : null);\n  const br = R(b), desk = fr('desk'), tel = fr('telescope');\n  const tags = (S.tagRects ? S.tagRects() : []).map((t) => ({ l: q(t.l), t: q(t.t), r: q(t.r), b: q(t.b) }));\n  const tagGaps = tags.map((t) => gap(br, t));\n  const pv = window.__petVis ? window.__petVis('') : null;\n  const pb = pv ? pv.bb : null;\n  const box = document.querySelector('.bubble-box');\n  const o = {\n    tag, bubble: H.bubble.value, names: (H.ask.value || []).map((x) => x.name), br, offW: b && b.offsetWidth, offH: b && b.offsetHeight, bw: b && b.style.width, bfs: cs && cs.fontSize,\n    transform: cs && cs.transform, opacity: cs && cs.opacity, cls: b ? b.className : null, boxCls: box ? box.className : null,\n    cards, later: later ? { r: R(later), offW: later.offsetWidth, offH: later.offsetHeight, fs: getComputedStyle(later).fontSize, tx: later.textContent.trim() } : null,\n    desk, tel, gapDesk: gap(br, desk), gapTel: gap(br, tel), overDesk: over(br, desk), overTel: over(br, tel),\n    tagMinGap: tagGaps.length ? Math.min(...tagGaps.filter((x) => x !== null)) : null, tagOver: tags.map((t) => over(br, t)).reduce((a, x) => a + (x || 0), 0), tags,\n    pet: pb, petOver: pb ? over(br, pb) : null, petGap: pb ? gap(br, pb) : null, pos: [q(p.pos.x), q(p.pos.y)],\n    inView: br ? br.l >= 0 && br.t >= 0 && br.r <= innerWidth && br.b <= innerHeight : null, face: p.feet().faceOff, shown: p.faceShown, think: localStorage.getItem('sb-think'),\n  };\n  console.warn('T:askm2 ' + JSON.stringify(o));\n  return 1;\n})(\"出来 2 s\")",
+        "__bflush(\"自然触发\")",
+        200
+      ]
+    },
+    {
+      "name": "a8-ask-timeout",
+      "note": "试玩开关：开（sb.play = 1，T:sw 核对）；问句 12 s 没人点（c7b 被闲聊 2 s 盖掉）：这张不挡乱跑、敲屏幕、玩球（hook keep），小动作照常轮询；问句应一直在到约 12 s 收掉，中间不换别的话、助手不走开（T:move）；收掉后 refuse +1、ask 只记 1 次；截图是收掉以后",
+      "path": "#/?antic=ask",
+      "time": "2026-07-10T10:00",
+      "wait": 6000,
+      "storage": {
+        "sb.play": "1",
+        "sb-knock": {
+          "day": "",
+          "n": 0,
+          "last": 0,
+          "met": true,
+          "visits": 3
+        },
+        "sb-nap": {
+          "day": "",
+          "open": "2026-07-10"
+        },
+        "sb-desk-next": {
+          "book": 3,
+          "lesson": "认识钟表",
+          "started": true,
+          "ts": 1783645200000
+        },
+        "sb-acad-next": {
+          "course": "ai",
+          "node": "train",
+          "name": "训练",
+          "resume": false,
+          "ts": 1783645200000
+        },
+        "sb-think": {
+          "day": "2026-7-10",
+          "ask": 0,
+          "tip": 4,
+          "refuse": 0
+        }
+      },
+      "steps": [
+        "(() => { console.warn('T:sw ' + JSON.stringify({ play: localStorage.getItem('sb.play'), port: location.port, url: location.href, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches })); return 1; })()",
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => window.__room && __room.pet && __room.pet.feet && window.__helper && window.__roomStep, 30000)",
+        3000,
+        "(function hook(keep) {\n  const S = window.__room, p = S.pet, H = window.__helper;\n  if (window.__HK) return 0;\n  window.__HK = 1;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  // 不让它自己乱跑、敲屏幕、玩球、睡觉（这些会让 thinkWhy 卡在 moving / pet-busy）；小动作（antics）照开，小念头靠它\n  if (!keep) {\n    S.petRoam = () => (console.warn('T:roam-blocked'), false);\n    p.wander = () => (console.warn('T:wander-blocked'), false);\n    for (const k of ['playBall', 'knock', 'startNap']) if (typeof S[k] === 'function') S[k] = () => (console.warn('T:blocked ' + k), false);\n  }\n  window.addEventListener('error', (e) => console.warn('T:err ' + JSON.stringify({ m: String(e.message), f: e.filename ? e.filename.split('/').pop() : '', l: e.lineno })));\n  window.addEventListener('unhandledrejection', (e) => console.warn('T:rej ' + JSON.stringify({ m: String(e.reason && (e.reason.message || e.reason)).slice(0, 200) })));\n  // 有没有真的出声（只放提前合成好的 mp3）\n  const play = HTMLMediaElement.prototype.play;\n  HTMLMediaElement.prototype.play = function () { console.warn('T:audio ' + JSON.stringify({ src: String(this.currentSrc || this.src).split('/').slice(-2).join('/'), bubble: H.bubble.value })); return play.call(this); };\n  // 气泡 / 选项卡每次变化：时间、文字、选项、当时身子离面朝镜头多少\n  const t0 = performance.now();\n  window.__B = [];\n  let lb = null;\n  setInterval(() => {\n    const b = H.bubble.value || '';\n    const a = H.ask && H.ask.value ? H.ask.value.map((o) => o.name).join('|') : '';\n    const k = b + '#' + a;\n    if (k === lb) return;\n    lb = k;\n    window.__B.push([Math.round(performance.now() - t0), b, a, q(p.feet().faceOff), p.faceShown ? 1 : 0, location.hash]);\n  }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__B.splice(0) })); return 1; };\n  const think = () => { try { return JSON.parse(localStorage.getItem('sb-think')); } catch (e) { return null; } };\n  window.__why = (label) => { console.warn('T:why ' + JSON.stringify({ label, ask: H.askWhy(), tip: H.tipWhy ? H.tipWhy() : 'n/a', askF: H.askWhy(true), tipF: H.tipWhy ? H.tipWhy(true) : 'n/a', think: think(), inRoom: p.inRoom, busy: p.busy, still: q(p.stillFor), bubble: H.bubble.value, asking: !!(H.ask && H.ask.value), menu: H.menu ? H.menu.value : null, hash: location.hash, test: H.askTest })); return 1; };\n  window.__WL = [];\n  let lw = '';\n  window.__whyOn = () => { window.__wlT = setInterval(() => { const s = H.askWhy() + '|' + (H.tipWhy ? H.tipWhy() : ''); if (s !== lw) { lw = s; window.__WL.push([Math.round(performance.now() - t0), s]); } }, 250); return 1; };\n  window.__whyOff = (label) => { clearInterval(window.__wlT); console.warn('T:whyline ' + JSON.stringify({ label, list: window.__WL.splice(0) })); return 1; };\n  window.__stor = (label) => { const g = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return localStorage.getItem(k); } }; console.warn('T:stor ' + JSON.stringify({ label, now: Date.now(), think: g('sb-think'), said: g('sb-tip-said'), recall: g('sb-lesson-recall'), lit: g('sb-acad-lit'), desk: g('sb-desk-next'), acad: g('sb-acad-next') })); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  console.warn('T:hook ' + JSON.stringify({ startAsk: typeof H.startAsk, startTip: typeof H.startTip, tipWhy: typeof H.tipWhy, askTest: H.askTest, newWalk: p.feet().newWalk, inRoom: p.inRoom, antics: H.tutor && H.tutor.config ? H.tutor.config.antics : null }));\n  return 1;\n})(true)",
+        "__room.setInside(true, true)",
+        4000,
+        "(() => { const S = __room, p = S.pet; if (S.petFinish) S.petFinish(); S.testPet(1.8, 4.0); p.route = []; p.onArrive = null; console.warn('T:place ' + JSON.stringify({ inRoom: p.inRoom, pos: [p.pos.x, p.pos.y], inside: S.inside })); return 1; })()",
+        1500,
+        "(() => { __helper.bubble.value = ''; return 1; })()",
+        1300,
+        "window.__petVis = function petVis(tag) {\n  const S = window.__room, p = S.pet, cam = S.camera;\n  const V = cam.position.constructor;\n  const q = (v) => Math.round(v * 1000) / 1000;\n  p.group.updateMatrixWorld(true);\n  const visOk = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };\n  const mine = (o) => { for (let x = o; x; x = x.parent) if (x === p.group) return true; return false; };\n  const all = [];\n  p.group.traverse((m) => { if (!m.isMesh || m.isSprite || !visOk(m) || !m.geometry || !m.geometry.attributes.position) return; const mat = Array.isArray(m.material) ? m.material[0] : m.material; if (mat && mat.transparent && mat.opacity < 0.6) return; all.push(m); });\n  let total = 0;\n  for (const m of all) total += m.geometry.attributes.position.count;\n  const step = Math.max(1, Math.floor(total / 120));\n  const pts = [];\n  let k = 0;\n  for (const m of all) { const g = m.geometry.attributes.position; for (let i = 0; i < g.count; i++, k++) if (k % step === 0) pts.push(new V().fromBufferAttribute(g, i).applyMatrix4(m.matrixWorld)); }\n  const ray = S.seenRay;\n  const objs = S.scene.children;\n  const W0 = S.renderer.domElement.getBoundingClientRect();\n  let vis = 0, visNC = 0;\n  const bb = { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity };\n  const who = {};\n  for (const v of pts) {\n    const n = v.clone().project(cam);\n    const sx = W0.left + ((n.x + 1) / 2) * W0.width, sy = W0.top + ((1 - n.y) / 2) * W0.height;\n    bb.l = Math.min(bb.l, sx); bb.r = Math.max(bb.r, sx); bb.t = Math.min(bb.t, sy); bb.b = Math.max(bb.b, sy);\n    ray.setFromCamera({ x: n.x, y: n.y }, cam);\n    const d = v.clone().sub(ray.ray.origin).dot(ray.ray.direction);\n    let occ = null, occNC = null;\n    for (const h of ray.intersectObjects(objs, true)) {\n      if (h.distance >= d - 0.04) break;\n      if (mine(h.object) || !visOk(h.object)) continue;\n      if (!occ) occ = h.object;\n      if (!h.object.userData.artCard) { occNC = h.object; break; }\n    }\n    if (!occ) vis++;\n    if (!occNC) visNC++;\n    if (occ) { const key = (occ.parent && occ.parent.userData && occ.parent.userData.slot) || occ.name || occ.type; who[key] = (who[key] || 0) + 1; }\n  }\n  const tr = S.tagRects ? S.tagRects() : [];\n  const gap = tr.length ? Math.min(...tr.map((R) => Math.max(R.l - bb.r, bb.l - R.r, R.t - bb.b, bb.t - R.b))) : null;\n  const o = { tag, pos: [q(p.pos.x), q(p.pos.y)], n: pts.length, frac: q(vis / pts.length), fracNoCard: q(visNC / pts.length), who, tagGap: gap === null ? null : Math.round(gap), bb: { l: Math.round(bb.l), t: Math.round(bb.t), r: Math.round(bb.r), b: Math.round(bb.b) }, stopOk: S.stopOk({ x: p.pos.x, z: p.pos.y }) };\n  if (tag) console.warn('T:petvis ' + JSON.stringify(o));\n  return o;\n}; 1",
+        "(() => { window.__askAt = 0; window.__askT = setInterval(() => { if (!window.__askAt && __helper.bubble.value === '想学哪一个？' && __helper.ask.value) window.__askAt = performance.now(); }, 20); return 1; })()",
+        "(function askf(label) {\n  const H = window.__helper;\n  H.bubble.value = '';\n  const why = H.askWhy(true);\n  const r = H.startAsk(true);\n  console.warn('T:askf ' + JSON.stringify({ label, why, r, bubble: H.bubble.value, opts: H.ask.value, think: localStorage.getItem('sb-think') }));\n  return 1;\n})(\"硬问\")",
+        "(function moveWatch(label, ms) {\n  const S = window.__room, p = S.pet, H = window.__helper;\n  const q = (v) => Math.round(v * 100) / 100;\n  const t0 = performance.now();\n  const rows = [];\n  let last = '';\n  return new Promise((res) => {\n    const t = setInterval(() => {\n      const k = [q(p.pos.x), q(p.pos.y), p.busy ? 1 : 0, (p.route || []).length, H.bubble.value, H.ask.value ? 1 : 0].join('|');\n      if (k !== last) { last = k; rows.push([Math.round(performance.now() - t0), q(p.pos.x), q(p.pos.y), p.busy ? 1 : 0, (p.route || []).length, H.bubble.value, H.ask.value ? 1 : 0]); }\n      if (performance.now() - t0 >= ms) { clearInterval(t); console.warn('T:move ' + JSON.stringify({ label, cols: 'ms,x,z,busy,route,bubble,asking', rows, think: localStorage.getItem('sb-think') })); res(1); }\n    }, 100);\n  });\n})(\"问着 14 s\", 14000)",
+        "__bflush(\"12 s 没人点\")",
+        "__stor(\"收掉以后\")",
+        "__why(\"收掉以后\")"
+      ]
+    },
+    {
+      "name": "a8-quiet-probe",
+      "note": "试玩开关：开（sb.play = 1，T:sw 核对）；问着 / 讲着时轮询轮到“屋里玩”（读代码：loop 在 startThought 被 talking 挡掉后走 roomPlay，roomPlay 只看 artSaying，不看气泡和 quietUntil）：随机数固定 0.3 调 roomPlay（走去地毯玩、到了 1 s 后 50% 说一句）。应该：问句 / 小知识都不被换掉，助手不走开（T:rp、T:move）。前半问句（问着 1.5 s 调），点“等会儿”收掉后，后半硬讲一条小知识（讲着 1.5 s 调）；截图是最后",
+      "path": "#/?antic=ask",
+      "time": "2026-07-10T10:00",
+      "wait": 6000,
+      "storage": {
+        "sb.play": "1",
+        "sb-knock": {
+          "day": "",
+          "n": 0,
+          "last": 0,
+          "met": true,
+          "visits": 3
+        },
+        "sb-nap": {
+          "day": "",
+          "open": "2026-07-10"
+        },
+        "sb-desk-next": {
+          "book": 3,
+          "lesson": "认识钟表",
+          "started": true,
+          "ts": 1783645200000
+        },
+        "sb-acad-next": {
+          "course": "ai",
+          "node": "train",
+          "name": "训练",
+          "resume": false,
+          "ts": 1783645200000
+        },
+        "sb-think": {
+          "day": "2026-7-10",
+          "ask": 0,
+          "tip": 0,
+          "refuse": 0
+        }
+      },
+      "steps": [
+        "(() => { console.warn('T:sw ' + JSON.stringify({ play: localStorage.getItem('sb.play'), port: location.port, url: location.href, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches })); return 1; })()",
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => window.__room && __room.pet && __room.pet.feet && window.__helper && window.__roomStep, 30000)",
+        3000,
+        "(function hook(keep) {\n  const S = window.__room, p = S.pet, H = window.__helper;\n  if (window.__HK) return 0;\n  window.__HK = 1;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  // 不让它自己乱跑、敲屏幕、玩球、睡觉（这些会让 thinkWhy 卡在 moving / pet-busy）；小动作（antics）照开，小念头靠它\n  if (!keep) {\n    S.petRoam = () => (console.warn('T:roam-blocked'), false);\n    p.wander = () => (console.warn('T:wander-blocked'), false);\n    for (const k of ['playBall', 'knock', 'startNap']) if (typeof S[k] === 'function') S[k] = () => (console.warn('T:blocked ' + k), false);\n  }\n  window.addEventListener('error', (e) => console.warn('T:err ' + JSON.stringify({ m: String(e.message), f: e.filename ? e.filename.split('/').pop() : '', l: e.lineno })));\n  window.addEventListener('unhandledrejection', (e) => console.warn('T:rej ' + JSON.stringify({ m: String(e.reason && (e.reason.message || e.reason)).slice(0, 200) })));\n  // 有没有真的出声（只放提前合成好的 mp3）\n  const play = HTMLMediaElement.prototype.play;\n  HTMLMediaElement.prototype.play = function () { console.warn('T:audio ' + JSON.stringify({ src: String(this.currentSrc || this.src).split('/').slice(-2).join('/'), bubble: H.bubble.value })); return play.call(this); };\n  // 气泡 / 选项卡每次变化：时间、文字、选项、当时身子离面朝镜头多少\n  const t0 = performance.now();\n  window.__B = [];\n  let lb = null;\n  setInterval(() => {\n    const b = H.bubble.value || '';\n    const a = H.ask && H.ask.value ? H.ask.value.map((o) => o.name).join('|') : '';\n    const k = b + '#' + a;\n    if (k === lb) return;\n    lb = k;\n    window.__B.push([Math.round(performance.now() - t0), b, a, q(p.feet().faceOff), p.faceShown ? 1 : 0, location.hash]);\n  }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__B.splice(0) })); return 1; };\n  const think = () => { try { return JSON.parse(localStorage.getItem('sb-think')); } catch (e) { return null; } };\n  window.__why = (label) => { console.warn('T:why ' + JSON.stringify({ label, ask: H.askWhy(), tip: H.tipWhy ? H.tipWhy() : 'n/a', askF: H.askWhy(true), tipF: H.tipWhy ? H.tipWhy(true) : 'n/a', think: think(), inRoom: p.inRoom, busy: p.busy, still: q(p.stillFor), bubble: H.bubble.value, asking: !!(H.ask && H.ask.value), menu: H.menu ? H.menu.value : null, hash: location.hash, test: H.askTest })); return 1; };\n  window.__WL = [];\n  let lw = '';\n  window.__whyOn = () => { window.__wlT = setInterval(() => { const s = H.askWhy() + '|' + (H.tipWhy ? H.tipWhy() : ''); if (s !== lw) { lw = s; window.__WL.push([Math.round(performance.now() - t0), s]); } }, 250); return 1; };\n  window.__whyOff = (label) => { clearInterval(window.__wlT); console.warn('T:whyline ' + JSON.stringify({ label, list: window.__WL.splice(0) })); return 1; };\n  window.__stor = (label) => { const g = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return localStorage.getItem(k); } }; console.warn('T:stor ' + JSON.stringify({ label, now: Date.now(), think: g('sb-think'), said: g('sb-tip-said'), recall: g('sb-lesson-recall'), lit: g('sb-acad-lit'), desk: g('sb-desk-next'), acad: g('sb-acad-next') })); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  console.warn('T:hook ' + JSON.stringify({ startAsk: typeof H.startAsk, startTip: typeof H.startTip, tipWhy: typeof H.tipWhy, askTest: H.askTest, newWalk: p.feet().newWalk, inRoom: p.inRoom, antics: H.tutor && H.tutor.config ? H.tutor.config.antics : null }));\n  return 1;\n})(true)",
+        "__room.setInside(true, true)",
+        4000,
+        "(() => { const S = __room, p = S.pet; if (S.petFinish) S.petFinish(); S.testPet(1.8, 4.0); p.route = []; p.onArrive = null; console.warn('T:place ' + JSON.stringify({ inRoom: p.inRoom, pos: [p.pos.x, p.pos.y], inside: S.inside })); return 1; })()",
+        1500,
+        "(() => { __helper.bubble.value = ''; return 1; })()",
+        1300,
+        "window.__petVis = function petVis(tag) {\n  const S = window.__room, p = S.pet, cam = S.camera;\n  const V = cam.position.constructor;\n  const q = (v) => Math.round(v * 1000) / 1000;\n  p.group.updateMatrixWorld(true);\n  const visOk = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };\n  const mine = (o) => { for (let x = o; x; x = x.parent) if (x === p.group) return true; return false; };\n  const all = [];\n  p.group.traverse((m) => { if (!m.isMesh || m.isSprite || !visOk(m) || !m.geometry || !m.geometry.attributes.position) return; const mat = Array.isArray(m.material) ? m.material[0] : m.material; if (mat && mat.transparent && mat.opacity < 0.6) return; all.push(m); });\n  let total = 0;\n  for (const m of all) total += m.geometry.attributes.position.count;\n  const step = Math.max(1, Math.floor(total / 120));\n  const pts = [];\n  let k = 0;\n  for (const m of all) { const g = m.geometry.attributes.position; for (let i = 0; i < g.count; i++, k++) if (k % step === 0) pts.push(new V().fromBufferAttribute(g, i).applyMatrix4(m.matrixWorld)); }\n  const ray = S.seenRay;\n  const objs = S.scene.children;\n  const W0 = S.renderer.domElement.getBoundingClientRect();\n  let vis = 0, visNC = 0;\n  const bb = { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity };\n  const who = {};\n  for (const v of pts) {\n    const n = v.clone().project(cam);\n    const sx = W0.left + ((n.x + 1) / 2) * W0.width, sy = W0.top + ((1 - n.y) / 2) * W0.height;\n    bb.l = Math.min(bb.l, sx); bb.r = Math.max(bb.r, sx); bb.t = Math.min(bb.t, sy); bb.b = Math.max(bb.b, sy);\n    ray.setFromCamera({ x: n.x, y: n.y }, cam);\n    const d = v.clone().sub(ray.ray.origin).dot(ray.ray.direction);\n    let occ = null, occNC = null;\n    for (const h of ray.intersectObjects(objs, true)) {\n      if (h.distance >= d - 0.04) break;\n      if (mine(h.object) || !visOk(h.object)) continue;\n      if (!occ) occ = h.object;\n      if (!h.object.userData.artCard) { occNC = h.object; break; }\n    }\n    if (!occ) vis++;\n    if (!occNC) visNC++;\n    if (occ) { const key = (occ.parent && occ.parent.userData && occ.parent.userData.slot) || occ.name || occ.type; who[key] = (who[key] || 0) + 1; }\n  }\n  const tr = S.tagRects ? S.tagRects() : [];\n  const gap = tr.length ? Math.min(...tr.map((R) => Math.max(R.l - bb.r, bb.l - R.r, R.t - bb.b, bb.t - R.b))) : null;\n  const o = { tag, pos: [q(p.pos.x), q(p.pos.y)], n: pts.length, frac: q(vis / pts.length), fracNoCard: q(visNC / pts.length), who, tagGap: gap === null ? null : Math.round(gap), bb: { l: Math.round(bb.l), t: Math.round(bb.t), r: Math.round(bb.r), b: Math.round(bb.b) }, stopOk: S.stopOk({ x: p.pos.x, z: p.pos.y }) };\n  if (tag) console.warn('T:petvis ' + JSON.stringify(o));\n  return o;\n}; 1",
+        "(() => { window.__askAt = 0; window.__askT = setInterval(() => { if (!window.__askAt && __helper.bubble.value === '想学哪一个？' && __helper.ask.value) window.__askAt = performance.now(); }, 20); return 1; })()",
+        "(function askf(label) {\n  const H = window.__helper;\n  H.bubble.value = '';\n  const why = H.askWhy(true);\n  const r = H.startAsk(true);\n  console.warn('T:askf ' + JSON.stringify({ label, why, r, bubble: H.bubble.value, opts: H.ask.value, think: localStorage.getItem('sb-think') }));\n  return 1;\n})(\"硬问\")",
+        1500,
+        "(function rpProbe(label) {\n  const S = window.__room, p = S.pet, H = window.__helper;\n  const R0 = Math.random;\n  Math.random = () => 0.3;\n  const before = { pos: [p.pos.x, p.pos.y], busy: p.busy, bubble: H.bubble.value, asking: !!H.ask.value };\n  let ret, err = null;\n  try { ret = H.roomPlay(); } catch (e) { err = String(e); }\n  setTimeout(() => { Math.random = R0; }, 7000);\n  console.warn('T:rp ' + JSON.stringify({ label, ret: ret === undefined ? 'undefined' : ret, err, before, after: { busy: p.busy, route: (p.route || []).length, bubble: H.bubble.value, asking: !!H.ask.value } }));\n  return 1;\n})(\"问着\")",
+        "(function moveWatch(label, ms) {\n  const S = window.__room, p = S.pet, H = window.__helper;\n  const q = (v) => Math.round(v * 100) / 100;\n  const t0 = performance.now();\n  const rows = [];\n  let last = '';\n  return new Promise((res) => {\n    const t = setInterval(() => {\n      const k = [q(p.pos.x), q(p.pos.y), p.busy ? 1 : 0, (p.route || []).length, H.bubble.value, H.ask.value ? 1 : 0].join('|');\n      if (k !== last) { last = k; rows.push([Math.round(performance.now() - t0), q(p.pos.x), q(p.pos.y), p.busy ? 1 : 0, (p.route || []).length, H.bubble.value, H.ask.value ? 1 : 0]); }\n      if (performance.now() - t0 >= ms) { clearInterval(t); console.warn('T:move ' + JSON.stringify({ label, cols: 'ms,x,z,busy,route,bubble,asking', rows, think: localStorage.getItem('sb-think') })); res(1); }\n    }, 100);\n  });\n})(\"问着调 roomPlay 后 8 s\", 8000)",
+        "__bflush(\"问着\")",
+        {
+          "tap": "window.__tapEl('.ask-later', 0)"
+        },
+        3500,
+        "(function tipf(label) {\n  const H = window.__helper;\n  H.bubble.value = '';\n  const why = H.tipWhy(true);\n  const r = H.startTip(true);\n  console.warn('T:tipf ' + JSON.stringify({ label, why, r, text: H.bubble.value, said: localStorage.getItem('sb-tip-said'), think: localStorage.getItem('sb-think') }));\n  return 1;\n})(\"硬讲\")",
+        1500,
+        "(function rpProbe(label) {\n  const S = window.__room, p = S.pet, H = window.__helper;\n  const R0 = Math.random;\n  Math.random = () => 0.3;\n  const before = { pos: [p.pos.x, p.pos.y], busy: p.busy, bubble: H.bubble.value, asking: !!H.ask.value };\n  let ret, err = null;\n  try { ret = H.roomPlay(); } catch (e) { err = String(e); }\n  setTimeout(() => { Math.random = R0; }, 7000);\n  console.warn('T:rp ' + JSON.stringify({ label, ret: ret === undefined ? 'undefined' : ret, err, before, after: { busy: p.busy, route: (p.route || []).length, bubble: H.bubble.value, asking: !!H.ask.value } }));\n  return 1;\n})(\"讲着\")",
+        "(function moveWatch(label, ms) {\n  const S = window.__room, p = S.pet, H = window.__helper;\n  const q = (v) => Math.round(v * 100) / 100;\n  const t0 = performance.now();\n  const rows = [];\n  let last = '';\n  return new Promise((res) => {\n    const t = setInterval(() => {\n      const k = [q(p.pos.x), q(p.pos.y), p.busy ? 1 : 0, (p.route || []).length, H.bubble.value, H.ask.value ? 1 : 0].join('|');\n      if (k !== last) { last = k; rows.push([Math.round(performance.now() - t0), q(p.pos.x), q(p.pos.y), p.busy ? 1 : 0, (p.route || []).length, H.bubble.value, H.ask.value ? 1 : 0]); }\n      if (performance.now() - t0 >= ms) { clearInterval(t); console.warn('T:move ' + JSON.stringify({ label, cols: 'ms,x,z,busy,route,bubble,asking', rows, think: localStorage.getItem('sb-think') })); res(1); }\n    }, 100);\n  });\n})(\"讲着调 roomPlay 后 8 s\", 8000)",
+        "__bflush(\"讲着\")",
+        "__stor(\"最后\")"
+      ]
+    },
+    {
+      "name": "a8-ask-cancel",
+      "note": "试玩开关：开（sb.play = 1，T:sw 核对）；记账等气泡出来（6cf1e1d）：① 背对着硬问，转身第 10 帧被“先等一下哦”顶掉 → sb-think.ask 不变、问句卡片没有；② 背对着硬讲（本机有讲完 36 h 的「认识钟表」），第 10 帧被顶掉 → sb-think.tip 不变、k-old.saidAt 还是 0、sb-tip-said 不变；③ 没有快照，背对着硬问不打断 → 转正后出“翻翻课本 / 星辰学院”两张卡，ask 这时才 +1（T:cut / T:think / T:askm2）；截图是 ③ 问着",
+      "path": "#/?antic=ask",
+      "time": "2026-07-10T10:00",
+      "wait": 6000,
+      "storage": {
+        "sb.play": "1",
+        "sb-knock": {
+          "day": "",
+          "n": 0,
+          "last": 0,
+          "met": true,
+          "visits": 3
+        },
+        "sb-nap": {
+          "day": "",
+          "open": "2026-07-10"
+        },
+        "sb-lesson-recall": {
+          "k-old": {
+            "title": "认识钟表",
+            "learned": [
+              "钟面上有 12 个数",
+              "短针指着几，就是几点"
+            ],
+            "doneAt": 1783519200000,
+            "saidAt": 0
+          },
+          "k-new": {
+            "title": "今天刚讲完的课",
+            "learned": [
+              "这句不该出现"
+            ],
+            "doneAt": 1783641600000,
+            "saidAt": 0
+          },
+          "k-said": {
+            "title": "三天前提过的课",
+            "learned": [
+              "这句也不该出现"
+            ],
+            "doneAt": 1782784800000,
+            "saidAt": 1783389600000
+          }
+        },
+        "sb-think": {
+          "day": "2026-7-10",
+          "ask": 0,
+          "tip": 0,
+          "refuse": 0
+        }
+      },
+      "steps": [
+        "(() => { console.warn('T:sw ' + JSON.stringify({ play: localStorage.getItem('sb.play'), port: location.port, url: location.href, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches })); return 1; })()",
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => window.__room && __room.pet && __room.pet.feet && window.__helper && window.__roomStep, 30000)",
+        3000,
+        "(function hook(keep) {\n  const S = window.__room, p = S.pet, H = window.__helper;\n  if (window.__HK) return 0;\n  window.__HK = 1;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  // 不让它自己乱跑、敲屏幕、玩球、睡觉（这些会让 thinkWhy 卡在 moving / pet-busy）；小动作（antics）照开，小念头靠它\n  if (!keep) {\n    S.petRoam = () => (console.warn('T:roam-blocked'), false);\n    p.wander = () => (console.warn('T:wander-blocked'), false);\n    for (const k of ['playBall', 'knock', 'startNap']) if (typeof S[k] === 'function') S[k] = () => (console.warn('T:blocked ' + k), false);\n  }\n  window.addEventListener('error', (e) => console.warn('T:err ' + JSON.stringify({ m: String(e.message), f: e.filename ? e.filename.split('/').pop() : '', l: e.lineno })));\n  window.addEventListener('unhandledrejection', (e) => console.warn('T:rej ' + JSON.stringify({ m: String(e.reason && (e.reason.message || e.reason)).slice(0, 200) })));\n  // 有没有真的出声（只放提前合成好的 mp3）\n  const play = HTMLMediaElement.prototype.play;\n  HTMLMediaElement.prototype.play = function () { console.warn('T:audio ' + JSON.stringify({ src: String(this.currentSrc || this.src).split('/').slice(-2).join('/'), bubble: H.bubble.value })); return play.call(this); };\n  // 气泡 / 选项卡每次变化：时间、文字、选项、当时身子离面朝镜头多少\n  const t0 = performance.now();\n  window.__B = [];\n  let lb = null;\n  setInterval(() => {\n    const b = H.bubble.value || '';\n    const a = H.ask && H.ask.value ? H.ask.value.map((o) => o.name).join('|') : '';\n    const k = b + '#' + a;\n    if (k === lb) return;\n    lb = k;\n    window.__B.push([Math.round(performance.now() - t0), b, a, q(p.feet().faceOff), p.faceShown ? 1 : 0, location.hash]);\n  }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__B.splice(0) })); return 1; };\n  const think = () => { try { return JSON.parse(localStorage.getItem('sb-think')); } catch (e) { return null; } };\n  window.__why = (label) => { console.warn('T:why ' + JSON.stringify({ label, ask: H.askWhy(), tip: H.tipWhy ? H.tipWhy() : 'n/a', askF: H.askWhy(true), tipF: H.tipWhy ? H.tipWhy(true) : 'n/a', think: think(), inRoom: p.inRoom, busy: p.busy, still: q(p.stillFor), bubble: H.bubble.value, asking: !!(H.ask && H.ask.value), menu: H.menu ? H.menu.value : null, hash: location.hash, test: H.askTest })); return 1; };\n  window.__WL = [];\n  let lw = '';\n  window.__whyOn = () => { window.__wlT = setInterval(() => { const s = H.askWhy() + '|' + (H.tipWhy ? H.tipWhy() : ''); if (s !== lw) { lw = s; window.__WL.push([Math.round(performance.now() - t0), s]); } }, 250); return 1; };\n  window.__whyOff = (label) => { clearInterval(window.__wlT); console.warn('T:whyline ' + JSON.stringify({ label, list: window.__WL.splice(0) })); return 1; };\n  window.__stor = (label) => { const g = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return localStorage.getItem(k); } }; console.warn('T:stor ' + JSON.stringify({ label, now: Date.now(), think: g('sb-think'), said: g('sb-tip-said'), recall: g('sb-lesson-recall'), lit: g('sb-acad-lit'), desk: g('sb-desk-next'), acad: g('sb-acad-next') })); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  console.warn('T:hook ' + JSON.stringify({ startAsk: typeof H.startAsk, startTip: typeof H.startTip, tipWhy: typeof H.tipWhy, askTest: H.askTest, newWalk: p.feet().newWalk, inRoom: p.inRoom, antics: H.tutor && H.tutor.config ? H.tutor.config.antics : null }));\n  return 1;\n})()",
+        "__room.setInside(true, true)",
+        4000,
+        "(() => { const S = __room, p = S.pet; if (S.petFinish) S.petFinish(); S.testPet(1.8, 4.0); p.route = []; p.onArrive = null; console.warn('T:place ' + JSON.stringify({ inRoom: p.inRoom, pos: [p.pos.x, p.pos.y], inside: S.inside })); return 1; })()",
+        1500,
+        "(() => { __helper.bubble.value = ''; return 1; })()",
+        1300,
+        "window.__petVis = function petVis(tag) {\n  const S = window.__room, p = S.pet, cam = S.camera;\n  const V = cam.position.constructor;\n  const q = (v) => Math.round(v * 1000) / 1000;\n  p.group.updateMatrixWorld(true);\n  const visOk = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };\n  const mine = (o) => { for (let x = o; x; x = x.parent) if (x === p.group) return true; return false; };\n  const all = [];\n  p.group.traverse((m) => { if (!m.isMesh || m.isSprite || !visOk(m) || !m.geometry || !m.geometry.attributes.position) return; const mat = Array.isArray(m.material) ? m.material[0] : m.material; if (mat && mat.transparent && mat.opacity < 0.6) return; all.push(m); });\n  let total = 0;\n  for (const m of all) total += m.geometry.attributes.position.count;\n  const step = Math.max(1, Math.floor(total / 120));\n  const pts = [];\n  let k = 0;\n  for (const m of all) { const g = m.geometry.attributes.position; for (let i = 0; i < g.count; i++, k++) if (k % step === 0) pts.push(new V().fromBufferAttribute(g, i).applyMatrix4(m.matrixWorld)); }\n  const ray = S.seenRay;\n  const objs = S.scene.children;\n  const W0 = S.renderer.domElement.getBoundingClientRect();\n  let vis = 0, visNC = 0;\n  const bb = { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity };\n  const who = {};\n  for (const v of pts) {\n    const n = v.clone().project(cam);\n    const sx = W0.left + ((n.x + 1) / 2) * W0.width, sy = W0.top + ((1 - n.y) / 2) * W0.height;\n    bb.l = Math.min(bb.l, sx); bb.r = Math.max(bb.r, sx); bb.t = Math.min(bb.t, sy); bb.b = Math.max(bb.b, sy);\n    ray.setFromCamera({ x: n.x, y: n.y }, cam);\n    const d = v.clone().sub(ray.ray.origin).dot(ray.ray.direction);\n    let occ = null, occNC = null;\n    for (const h of ray.intersectObjects(objs, true)) {\n      if (h.distance >= d - 0.04) break;\n      if (mine(h.object) || !visOk(h.object)) continue;\n      if (!occ) occ = h.object;\n      if (!h.object.userData.artCard) { occNC = h.object; break; }\n    }\n    if (!occ) vis++;\n    if (!occNC) visNC++;\n    if (occ) { const key = (occ.parent && occ.parent.userData && occ.parent.userData.slot) || occ.name || occ.type; who[key] = (who[key] || 0) + 1; }\n  }\n  const tr = S.tagRects ? S.tagRects() : [];\n  const gap = tr.length ? Math.min(...tr.map((R) => Math.max(R.l - bb.r, bb.l - R.r, R.t - bb.b, bb.t - R.b))) : null;\n  const o = { tag, pos: [q(p.pos.x), q(p.pos.y)], n: pts.length, frac: q(vis / pts.length), fracNoCard: q(visNC / pts.length), who, tagGap: gap === null ? null : Math.round(gap), bb: { l: Math.round(bb.l), t: Math.round(bb.t), r: Math.round(bb.r), b: Math.round(bb.b) }, stopOk: S.stopOk({ x: p.pos.x, z: p.pos.y }) };\n  if (tag) console.warn('T:petvis ' + JSON.stringify(o));\n  return o;\n}; 1",
+        "(() => { window.__askAt = 0; window.__askT = setInterval(() => { if (!window.__askAt && __helper.bubble.value === '想学哪一个？' && __helper.ask.value) window.__askAt = performance.now(); }, 20); return 1; })()",
+        "(async function thinkCut(kind, label, cutAt, n) {\n  const S = window.__room, p = S.pet, H = window.__helper;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  const g = (k) => localStorage.getItem(k);\n  H.bubble.value = '';\n  window.__roomPause();\n  p.faceOff = 3.0;\n  const realNow = performance.now.bind(performance);\n  let sim = realNow();\n  performance.now = () => sim;\n  const rnd = S.renderer.render;\n  S.renderer.render = () => {};\n  const before = { think: g('sb-think'), said: g('sb-tip-said'), recall: g('sb-lesson-recall') };\n  let ret = null, atCut = null;\n  const rows = [];\n  try {\n    ret = kind === 'ask' ? H.startAsk(true) : H.startTip(true);\n    for (let i = 1; i <= n; i++) {\n      if (i === cutAt) { atCut = { bubble: H.bubble.value, asking: !!H.ask.value, face: q(p.feet().faceOff), think: g('sb-think') }; H.say('先等一下哦', 3000); }\n      window.__roomStep(1, 1 / 60);\n      sim += 1000 / 60;\n      await new Promise((r) => requestAnimationFrame(() => r()));\n      if (i % 10 === 0 || H.bubble.value && !rows.some((x) => x[1])) rows.push([i, H.bubble.value, H.ask.value ? 1 : 0, q(p.feet().faceOff)]);\n    }\n  } finally {\n    performance.now = realNow;\n    S.renderer.render = rnd;\n  }\n  window.__roomResume();\n  console.warn('T:cut ' + JSON.stringify({ label, kind, ret, cutAt, atCut, before, after: { think: g('sb-think'), said: g('sb-tip-said'), recall: g('sb-lesson-recall') }, bubble: H.bubble.value, asking: !!H.ask.value, rows }));\n  return 1;\n})(\"ask\", \"① 问句被顶掉\", 10, 150)",
+        3500,
+        "(() => { __helper.bubble.value = ''; return 1; })()",
+        "(async function thinkCut(kind, label, cutAt, n) {\n  const S = window.__room, p = S.pet, H = window.__helper;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  const g = (k) => localStorage.getItem(k);\n  H.bubble.value = '';\n  window.__roomPause();\n  p.faceOff = 3.0;\n  const realNow = performance.now.bind(performance);\n  let sim = realNow();\n  performance.now = () => sim;\n  const rnd = S.renderer.render;\n  S.renderer.render = () => {};\n  const before = { think: g('sb-think'), said: g('sb-tip-said'), recall: g('sb-lesson-recall') };\n  let ret = null, atCut = null;\n  const rows = [];\n  try {\n    ret = kind === 'ask' ? H.startAsk(true) : H.startTip(true);\n    for (let i = 1; i <= n; i++) {\n      if (i === cutAt) { atCut = { bubble: H.bubble.value, asking: !!H.ask.value, face: q(p.feet().faceOff), think: g('sb-think') }; H.say('先等一下哦', 3000); }\n      window.__roomStep(1, 1 / 60);\n      sim += 1000 / 60;\n      await new Promise((r) => requestAnimationFrame(() => r()));\n      if (i % 10 === 0 || H.bubble.value && !rows.some((x) => x[1])) rows.push([i, H.bubble.value, H.ask.value ? 1 : 0, q(p.feet().faceOff)]);\n    }\n  } finally {\n    performance.now = realNow;\n    S.renderer.render = rnd;\n  }\n  window.__roomResume();\n  console.warn('T:cut ' + JSON.stringify({ label, kind, ret, cutAt, atCut, before, after: { think: g('sb-think'), said: g('sb-tip-said'), recall: g('sb-lesson-recall') }, bubble: H.bubble.value, asking: !!H.ask.value, rows }));\n  return 1;\n})(\"tip\", \"② 小知识被顶掉\", 10, 150)",
+        3500,
+        "(() => { __helper.bubble.value = ''; return 1; })()",
+        "__stor(\"①② 之后\")",
+        "(async function thinkSay(kind, label, n, back) {\n  const S = window.__room, p = S.pet, H = window.__helper;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  H.bubble.value = '';\n  window.__roomPause();\n  if (back) p.faceOff = back;\n  const realNow = performance.now.bind(performance);\n  let sim = realNow();\n  performance.now = () => sim;\n  const rnd = S.renderer.render;\n  S.renderer.render = () => {};\n  const rows = [];\n  let shownAt = null, ret = null, why = null;\n  const f0 = p.feet().faceOff;\n  try {\n    why = kind === 'ask' ? H.askWhy(true) : H.tipWhy(true);\n    ret = kind === 'ask' ? H.startAsk(true) : H.startTip(true);\n    const rec = (i) => { const b = H.bubble.value || ''; rows.push([i, p.feet().faceOff, b ? 1 : 0, p.talking ? 1 : 0, p.faceShown ? 1 : 0]); if (b && shownAt === null) shownAt = i; };\n    rec(0);\n    for (let i = 1; i <= n; i++) {\n      window.__roomStep(1, 1 / 60);\n      sim += 1000 / 60;\n      await new Promise((r) => requestAnimationFrame(() => r()));\n      rec(i);\n    }\n  } finally {\n    performance.now = realNow;\n    S.renderer.render = rnd;\n  }\n  window.__roomResume();\n  const bad = rows.filter((r) => r[2] && Math.abs(r[1]) > 0.8).length;\n  console.warn('T:think ' + JSON.stringify({ label, kind, why, ret, f0, shownAt, shownS: shownAt === null ? null : q(shownAt / 60), bad, text: H.bubble.value, ask: H.ask.value, cols: 'i,faceOff,bubble,talking,faceShown', rows: rows.filter((r, i) => i < 4 || i % 6 === 0 || (shownAt !== null && Math.abs(i - shownAt) < 3)) }));\n  return 1;\n})(\"ask\", \"③ 没快照背对着硬问\", 120, 3)",
+        "new Promise((r) => { const t0 = Date.now(); const f = () => { if (window.__askAt && performance.now() - window.__askAt >= 600) return r(1); if (Date.now() - t0 > 60000) { console.warn('T:after TIMEOUT 600'); return r(0); } setTimeout(f, 20); }; f(); })",
+        "(function askm2(tag) {\n  const H = window.__helper, S = window.__room, p = S.pet;\n  const q = (v) => Math.round(v * 10) / 10;\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { l: q(r.left), t: q(r.top), r: q(r.right), b: q(r.bottom), w: q(r.width), h: q(r.height) }; };\n  const b = document.querySelector('.bubble');\n  const cs = b ? getComputedStyle(b) : null;\n  const cards = [...document.querySelectorAll('.ask-card')].map((c) => { const n = c.querySelector('b'); const ncs = getComputedStyle(n); return { r: R(c), name: n.textContent, nfs: ncs.fontSize, lines: Math.round(n.getBoundingClientRect().height / parseFloat(ncs.lineHeight)), nClip: n.scrollHeight > n.clientHeight + 1, ico: R(c.querySelector('.ask-ico')) }; });\n  const later = document.querySelector('.ask-later');\n  const fr = (id) => { const r = S.cardRect(id); return r ? { l: q(r.l), t: q(r.t), r: q(r.r), b: q(r.b) } : null; };\n  const gap = (A, B) => (A && B ? q(Math.max(B.l - A.r, A.l - B.r, B.t - A.b, A.t - B.b)) : null);\n  const over = (A, B) => (A && B ? Math.round(Math.max(0, Math.min(A.r, B.r) - Math.max(A.l, B.l)) * Math.max(0, Math.min(A.b, B.b) - Math.max(A.t, B.t))) : null);\n  const br = R(b), desk = fr('desk'), tel = fr('telescope');\n  const tags = (S.tagRects ? S.tagRects() : []).map((t) => ({ l: q(t.l), t: q(t.t), r: q(t.r), b: q(t.b) }));\n  const tagGaps = tags.map((t) => gap(br, t));\n  const pv = window.__petVis ? window.__petVis('') : null;\n  const pb = pv ? pv.bb : null;\n  const box = document.querySelector('.bubble-box');\n  const o = {\n    tag, bubble: H.bubble.value, names: (H.ask.value || []).map((x) => x.name), br, offW: b && b.offsetWidth, offH: b && b.offsetHeight, bw: b && b.style.width, bfs: cs && cs.fontSize,\n    transform: cs && cs.transform, opacity: cs && cs.opacity, cls: b ? b.className : null, boxCls: box ? box.className : null,\n    cards, later: later ? { r: R(later), offW: later.offsetWidth, offH: later.offsetHeight, fs: getComputedStyle(later).fontSize, tx: later.textContent.trim() } : null,\n    desk, tel, gapDesk: gap(br, desk), gapTel: gap(br, tel), overDesk: over(br, desk), overTel: over(br, tel),\n    tagMinGap: tagGaps.length ? Math.min(...tagGaps.filter((x) => x !== null)) : null, tagOver: tags.map((t) => over(br, t)).reduce((a, x) => a + (x || 0), 0), tags,\n    pet: pb, petOver: pb ? over(br, pb) : null, petGap: pb ? gap(br, pb) : null, pos: [q(p.pos.x), q(p.pos.y)],\n    inView: br ? br.l >= 0 && br.t >= 0 && br.r <= innerWidth && br.b <= innerHeight : null, face: p.feet().faceOff, shown: p.faceShown, think: localStorage.getItem('sb-think'),\n  };\n  console.warn('T:askm2 ' + JSON.stringify(o));\n  return 1;\n})(\"③ 没快照\")",
+        "__stor(\"③ 之后\")"
+      ]
+    },
+    {
+      "name": "a8-ask-reduced",
+      "note": "试玩开关：开（sb.play = 1，T:sw 核对）；减少动态问句气泡复测（c7b 压望远镜 52 px）：硬问，出来后 0.5 s、2 s 量：离书桌 / 望远镜 ≥ 12（或至少比 c7b 少盖）、不压名字牌、不压助手、在屏幕里，记停在哪个停靠点（T:askm2）；截图是问着",
+      "path": "#/?antic=ask",
+      "time": "2026-07-10T10:00",
+      "wait": 6000,
+      "storage": {
+        "sb.play": "1",
+        "sb-knock": {
+          "day": "",
+          "n": 0,
+          "last": 0,
+          "met": true,
+          "visits": 3
+        },
+        "sb-nap": {
+          "day": "",
+          "open": "2026-07-10"
+        },
+        "sb-desk-next": {
+          "book": 3,
+          "lesson": "认识钟表",
+          "started": true,
+          "ts": 1783645200000
+        },
+        "sb-acad-next": {
+          "course": "ai",
+          "node": "train",
+          "name": "训练",
+          "resume": false,
+          "ts": 1783645200000
+        },
+        "sb-think": {
+          "day": "2026-7-10",
+          "ask": 0,
+          "tip": 4,
+          "refuse": 0
+        }
+      },
+      "steps": [
+        "(() => { console.warn('T:sw ' + JSON.stringify({ play: localStorage.getItem('sb.play'), port: location.port, url: location.href, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches })); return 1; })()",
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => window.__room && __room.pet && __room.pet.feet && window.__helper && window.__roomStep, 30000)",
+        3000,
+        "(function hook(keep) {\n  const S = window.__room, p = S.pet, H = window.__helper;\n  if (window.__HK) return 0;\n  window.__HK = 1;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  // 不让它自己乱跑、敲屏幕、玩球、睡觉（这些会让 thinkWhy 卡在 moving / pet-busy）；小动作（antics）照开，小念头靠它\n  if (!keep) {\n    S.petRoam = () => (console.warn('T:roam-blocked'), false);\n    p.wander = () => (console.warn('T:wander-blocked'), false);\n    for (const k of ['playBall', 'knock', 'startNap']) if (typeof S[k] === 'function') S[k] = () => (console.warn('T:blocked ' + k), false);\n  }\n  window.addEventListener('error', (e) => console.warn('T:err ' + JSON.stringify({ m: String(e.message), f: e.filename ? e.filename.split('/').pop() : '', l: e.lineno })));\n  window.addEventListener('unhandledrejection', (e) => console.warn('T:rej ' + JSON.stringify({ m: String(e.reason && (e.reason.message || e.reason)).slice(0, 200) })));\n  // 有没有真的出声（只放提前合成好的 mp3）\n  const play = HTMLMediaElement.prototype.play;\n  HTMLMediaElement.prototype.play = function () { console.warn('T:audio ' + JSON.stringify({ src: String(this.currentSrc || this.src).split('/').slice(-2).join('/'), bubble: H.bubble.value })); return play.call(this); };\n  // 气泡 / 选项卡每次变化：时间、文字、选项、当时身子离面朝镜头多少\n  const t0 = performance.now();\n  window.__B = [];\n  let lb = null;\n  setInterval(() => {\n    const b = H.bubble.value || '';\n    const a = H.ask && H.ask.value ? H.ask.value.map((o) => o.name).join('|') : '';\n    const k = b + '#' + a;\n    if (k === lb) return;\n    lb = k;\n    window.__B.push([Math.round(performance.now() - t0), b, a, q(p.feet().faceOff), p.faceShown ? 1 : 0, location.hash]);\n  }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__B.splice(0) })); return 1; };\n  const think = () => { try { return JSON.parse(localStorage.getItem('sb-think')); } catch (e) { return null; } };\n  window.__why = (label) => { console.warn('T:why ' + JSON.stringify({ label, ask: H.askWhy(), tip: H.tipWhy ? H.tipWhy() : 'n/a', askF: H.askWhy(true), tipF: H.tipWhy ? H.tipWhy(true) : 'n/a', think: think(), inRoom: p.inRoom, busy: p.busy, still: q(p.stillFor), bubble: H.bubble.value, asking: !!(H.ask && H.ask.value), menu: H.menu ? H.menu.value : null, hash: location.hash, test: H.askTest })); return 1; };\n  window.__WL = [];\n  let lw = '';\n  window.__whyOn = () => { window.__wlT = setInterval(() => { const s = H.askWhy() + '|' + (H.tipWhy ? H.tipWhy() : ''); if (s !== lw) { lw = s; window.__WL.push([Math.round(performance.now() - t0), s]); } }, 250); return 1; };\n  window.__whyOff = (label) => { clearInterval(window.__wlT); console.warn('T:whyline ' + JSON.stringify({ label, list: window.__WL.splice(0) })); return 1; };\n  window.__stor = (label) => { const g = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return localStorage.getItem(k); } }; console.warn('T:stor ' + JSON.stringify({ label, now: Date.now(), think: g('sb-think'), said: g('sb-tip-said'), recall: g('sb-lesson-recall'), lit: g('sb-acad-lit'), desk: g('sb-desk-next'), acad: g('sb-acad-next') })); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  console.warn('T:hook ' + JSON.stringify({ startAsk: typeof H.startAsk, startTip: typeof H.startTip, tipWhy: typeof H.tipWhy, askTest: H.askTest, newWalk: p.feet().newWalk, inRoom: p.inRoom, antics: H.tutor && H.tutor.config ? H.tutor.config.antics : null }));\n  return 1;\n})()",
+        "__room.setInside(true, true)",
+        4000,
+        "(() => { const S = __room, p = S.pet; if (S.petFinish) S.petFinish(); S.testPet(1.8, 4.0); p.route = []; p.onArrive = null; console.warn('T:place ' + JSON.stringify({ inRoom: p.inRoom, pos: [p.pos.x, p.pos.y], inside: S.inside })); return 1; })()",
+        1500,
+        "(() => { __helper.bubble.value = ''; return 1; })()",
+        1300,
+        "window.__petVis = function petVis(tag) {\n  const S = window.__room, p = S.pet, cam = S.camera;\n  const V = cam.position.constructor;\n  const q = (v) => Math.round(v * 1000) / 1000;\n  p.group.updateMatrixWorld(true);\n  const visOk = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };\n  const mine = (o) => { for (let x = o; x; x = x.parent) if (x === p.group) return true; return false; };\n  const all = [];\n  p.group.traverse((m) => { if (!m.isMesh || m.isSprite || !visOk(m) || !m.geometry || !m.geometry.attributes.position) return; const mat = Array.isArray(m.material) ? m.material[0] : m.material; if (mat && mat.transparent && mat.opacity < 0.6) return; all.push(m); });\n  let total = 0;\n  for (const m of all) total += m.geometry.attributes.position.count;\n  const step = Math.max(1, Math.floor(total / 120));\n  const pts = [];\n  let k = 0;\n  for (const m of all) { const g = m.geometry.attributes.position; for (let i = 0; i < g.count; i++, k++) if (k % step === 0) pts.push(new V().fromBufferAttribute(g, i).applyMatrix4(m.matrixWorld)); }\n  const ray = S.seenRay;\n  const objs = S.scene.children;\n  const W0 = S.renderer.domElement.getBoundingClientRect();\n  let vis = 0, visNC = 0;\n  const bb = { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity };\n  const who = {};\n  for (const v of pts) {\n    const n = v.clone().project(cam);\n    const sx = W0.left + ((n.x + 1) / 2) * W0.width, sy = W0.top + ((1 - n.y) / 2) * W0.height;\n    bb.l = Math.min(bb.l, sx); bb.r = Math.max(bb.r, sx); bb.t = Math.min(bb.t, sy); bb.b = Math.max(bb.b, sy);\n    ray.setFromCamera({ x: n.x, y: n.y }, cam);\n    const d = v.clone().sub(ray.ray.origin).dot(ray.ray.direction);\n    let occ = null, occNC = null;\n    for (const h of ray.intersectObjects(objs, true)) {\n      if (h.distance >= d - 0.04) break;\n      if (mine(h.object) || !visOk(h.object)) continue;\n      if (!occ) occ = h.object;\n      if (!h.object.userData.artCard) { occNC = h.object; break; }\n    }\n    if (!occ) vis++;\n    if (!occNC) visNC++;\n    if (occ) { const key = (occ.parent && occ.parent.userData && occ.parent.userData.slot) || occ.name || occ.type; who[key] = (who[key] || 0) + 1; }\n  }\n  const tr = S.tagRects ? S.tagRects() : [];\n  const gap = tr.length ? Math.min(...tr.map((R) => Math.max(R.l - bb.r, bb.l - R.r, R.t - bb.b, bb.t - R.b))) : null;\n  const o = { tag, pos: [q(p.pos.x), q(p.pos.y)], n: pts.length, frac: q(vis / pts.length), fracNoCard: q(visNC / pts.length), who, tagGap: gap === null ? null : Math.round(gap), bb: { l: Math.round(bb.l), t: Math.round(bb.t), r: Math.round(bb.r), b: Math.round(bb.b) }, stopOk: S.stopOk({ x: p.pos.x, z: p.pos.y }) };\n  if (tag) console.warn('T:petvis ' + JSON.stringify(o));\n  return o;\n}; 1",
+        "(() => { window.__askAt = 0; window.__askT = setInterval(() => { if (!window.__askAt && __helper.bubble.value === '想学哪一个？' && __helper.ask.value) window.__askAt = performance.now(); }, 20); return 1; })()",
+        "(function askf(label) {\n  const H = window.__helper;\n  H.bubble.value = '';\n  const why = H.askWhy(true);\n  const r = H.startAsk(true);\n  console.warn('T:askf ' + JSON.stringify({ label, why, r, bubble: H.bubble.value, opts: H.ask.value, think: localStorage.getItem('sb-think') }));\n  return 1;\n})(\"减少动态硬问\")",
+        "new Promise((r) => { const t0 = Date.now(); const f = () => { if (window.__askAt && performance.now() - window.__askAt >= 500) return r(1); if (Date.now() - t0 > 60000) { console.warn('T:after TIMEOUT 500'); return r(0); } setTimeout(f, 20); }; f(); })",
+        "(function askm2(tag) {\n  const H = window.__helper, S = window.__room, p = S.pet;\n  const q = (v) => Math.round(v * 10) / 10;\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { l: q(r.left), t: q(r.top), r: q(r.right), b: q(r.bottom), w: q(r.width), h: q(r.height) }; };\n  const b = document.querySelector('.bubble');\n  const cs = b ? getComputedStyle(b) : null;\n  const cards = [...document.querySelectorAll('.ask-card')].map((c) => { const n = c.querySelector('b'); const ncs = getComputedStyle(n); return { r: R(c), name: n.textContent, nfs: ncs.fontSize, lines: Math.round(n.getBoundingClientRect().height / parseFloat(ncs.lineHeight)), nClip: n.scrollHeight > n.clientHeight + 1, ico: R(c.querySelector('.ask-ico')) }; });\n  const later = document.querySelector('.ask-later');\n  const fr = (id) => { const r = S.cardRect(id); return r ? { l: q(r.l), t: q(r.t), r: q(r.r), b: q(r.b) } : null; };\n  const gap = (A, B) => (A && B ? q(Math.max(B.l - A.r, A.l - B.r, B.t - A.b, A.t - B.b)) : null);\n  const over = (A, B) => (A && B ? Math.round(Math.max(0, Math.min(A.r, B.r) - Math.max(A.l, B.l)) * Math.max(0, Math.min(A.b, B.b) - Math.max(A.t, B.t))) : null);\n  const br = R(b), desk = fr('desk'), tel = fr('telescope');\n  const tags = (S.tagRects ? S.tagRects() : []).map((t) => ({ l: q(t.l), t: q(t.t), r: q(t.r), b: q(t.b) }));\n  const tagGaps = tags.map((t) => gap(br, t));\n  const pv = window.__petVis ? window.__petVis('') : null;\n  const pb = pv ? pv.bb : null;\n  const box = document.querySelector('.bubble-box');\n  const o = {\n    tag, bubble: H.bubble.value, names: (H.ask.value || []).map((x) => x.name), br, offW: b && b.offsetWidth, offH: b && b.offsetHeight, bw: b && b.style.width, bfs: cs && cs.fontSize,\n    transform: cs && cs.transform, opacity: cs && cs.opacity, cls: b ? b.className : null, boxCls: box ? box.className : null,\n    cards, later: later ? { r: R(later), offW: later.offsetWidth, offH: later.offsetHeight, fs: getComputedStyle(later).fontSize, tx: later.textContent.trim() } : null,\n    desk, tel, gapDesk: gap(br, desk), gapTel: gap(br, tel), overDesk: over(br, desk), overTel: over(br, tel),\n    tagMinGap: tagGaps.length ? Math.min(...tagGaps.filter((x) => x !== null)) : null, tagOver: tags.map((t) => over(br, t)).reduce((a, x) => a + (x || 0), 0), tags,\n    pet: pb, petOver: pb ? over(br, pb) : null, petGap: pb ? gap(br, pb) : null, pos: [q(p.pos.x), q(p.pos.y)],\n    inView: br ? br.l >= 0 && br.t >= 0 && br.r <= innerWidth && br.b <= innerHeight : null, face: p.feet().faceOff, shown: p.faceShown, think: localStorage.getItem('sb-think'),\n  };\n  console.warn('T:askm2 ' + JSON.stringify(o));\n  return 1;\n})(\"减少动态 0.5 s\")",
+        "new Promise((r) => { const t0 = Date.now(); const f = () => { if (window.__askAt && performance.now() - window.__askAt >= 2000) return r(1); if (Date.now() - t0 > 60000) { console.warn('T:after TIMEOUT 2000'); return r(0); } setTimeout(f, 20); }; f(); })",
+        "(function askm2(tag) {\n  const H = window.__helper, S = window.__room, p = S.pet;\n  const q = (v) => Math.round(v * 10) / 10;\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { l: q(r.left), t: q(r.top), r: q(r.right), b: q(r.bottom), w: q(r.width), h: q(r.height) }; };\n  const b = document.querySelector('.bubble');\n  const cs = b ? getComputedStyle(b) : null;\n  const cards = [...document.querySelectorAll('.ask-card')].map((c) => { const n = c.querySelector('b'); const ncs = getComputedStyle(n); return { r: R(c), name: n.textContent, nfs: ncs.fontSize, lines: Math.round(n.getBoundingClientRect().height / parseFloat(ncs.lineHeight)), nClip: n.scrollHeight > n.clientHeight + 1, ico: R(c.querySelector('.ask-ico')) }; });\n  const later = document.querySelector('.ask-later');\n  const fr = (id) => { const r = S.cardRect(id); return r ? { l: q(r.l), t: q(r.t), r: q(r.r), b: q(r.b) } : null; };\n  const gap = (A, B) => (A && B ? q(Math.max(B.l - A.r, A.l - B.r, B.t - A.b, A.t - B.b)) : null);\n  const over = (A, B) => (A && B ? Math.round(Math.max(0, Math.min(A.r, B.r) - Math.max(A.l, B.l)) * Math.max(0, Math.min(A.b, B.b) - Math.max(A.t, B.t))) : null);\n  const br = R(b), desk = fr('desk'), tel = fr('telescope');\n  const tags = (S.tagRects ? S.tagRects() : []).map((t) => ({ l: q(t.l), t: q(t.t), r: q(t.r), b: q(t.b) }));\n  const tagGaps = tags.map((t) => gap(br, t));\n  const pv = window.__petVis ? window.__petVis('') : null;\n  const pb = pv ? pv.bb : null;\n  const box = document.querySelector('.bubble-box');\n  const o = {\n    tag, bubble: H.bubble.value, names: (H.ask.value || []).map((x) => x.name), br, offW: b && b.offsetWidth, offH: b && b.offsetHeight, bw: b && b.style.width, bfs: cs && cs.fontSize,\n    transform: cs && cs.transform, opacity: cs && cs.opacity, cls: b ? b.className : null, boxCls: box ? box.className : null,\n    cards, later: later ? { r: R(later), offW: later.offsetWidth, offH: later.offsetHeight, fs: getComputedStyle(later).fontSize, tx: later.textContent.trim() } : null,\n    desk, tel, gapDesk: gap(br, desk), gapTel: gap(br, tel), overDesk: over(br, desk), overTel: over(br, tel),\n    tagMinGap: tagGaps.length ? Math.min(...tagGaps.filter((x) => x !== null)) : null, tagOver: tags.map((t) => over(br, t)).reduce((a, x) => a + (x || 0), 0), tags,\n    pet: pb, petOver: pb ? over(br, pb) : null, petGap: pb ? gap(br, pb) : null, pos: [q(p.pos.x), q(p.pos.y)],\n    inView: br ? br.l >= 0 && br.t >= 0 && br.r <= innerWidth && br.b <= innerHeight : null, face: p.feet().faceOff, shown: p.faceShown, think: localStorage.getItem('sb-think'),\n  };\n  console.warn('T:askm2 ' + JSON.stringify(o));\n  return 1;\n})(\"减少动态 2 s\")"
+      ],
+      "media": [
+        {
+          "name": "prefers-reduced-motion",
+          "value": "reduce"
+        }
+      ]
+    },
+    {
+      "name": "a8-ask-spots",
+      "note": "试玩开关：开（sb.play = 1，T:sw 核对）；问句气泡换 5 个站位（新加上方正中 / 右上停靠点 + 放不下时挑盖得最少的）：(1.8,4) 默认、(-3,2.5) 左前、(0,0) 屋子中间、(3.6,-3.2) 书架前、(-2.4,-3) 书桌前（站在后面时气泡要往上方停靠）。每处出来 0.8 s 量：在屏幕里、不压名字牌、不压助手、离书桌 / 望远镜 ≥ 12，压了就记盖了多少（T:askm2）；截图是最后一处",
+      "path": "#/?antic=ask",
+      "time": "2026-07-10T10:00",
+      "wait": 6000,
+      "storage": {
+        "sb.play": "1",
+        "sb-knock": {
+          "day": "",
+          "n": 0,
+          "last": 0,
+          "met": true,
+          "visits": 3
+        },
+        "sb-nap": {
+          "day": "",
+          "open": "2026-07-10"
+        },
+        "sb-desk-next": {
+          "book": 3,
+          "lesson": "认识钟表",
+          "started": true,
+          "ts": 1783645200000
+        },
+        "sb-acad-next": {
+          "course": "ai",
+          "node": "train",
+          "name": "训练",
+          "resume": false,
+          "ts": 1783645200000
+        },
+        "sb-think": {
+          "day": "2026-7-10",
+          "ask": 0,
+          "tip": 4,
+          "refuse": 0
+        }
+      },
+      "steps": [
+        "(() => { console.warn('T:sw ' + JSON.stringify({ play: localStorage.getItem('sb.play'), port: location.port, url: location.href, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches })); return 1; })()",
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => window.__room && __room.pet && __room.pet.feet && window.__helper && window.__roomStep, 30000)",
+        3000,
+        "(function hook(keep) {\n  const S = window.__room, p = S.pet, H = window.__helper;\n  if (window.__HK) return 0;\n  window.__HK = 1;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  // 不让它自己乱跑、敲屏幕、玩球、睡觉（这些会让 thinkWhy 卡在 moving / pet-busy）；小动作（antics）照开，小念头靠它\n  if (!keep) {\n    S.petRoam = () => (console.warn('T:roam-blocked'), false);\n    p.wander = () => (console.warn('T:wander-blocked'), false);\n    for (const k of ['playBall', 'knock', 'startNap']) if (typeof S[k] === 'function') S[k] = () => (console.warn('T:blocked ' + k), false);\n  }\n  window.addEventListener('error', (e) => console.warn('T:err ' + JSON.stringify({ m: String(e.message), f: e.filename ? e.filename.split('/').pop() : '', l: e.lineno })));\n  window.addEventListener('unhandledrejection', (e) => console.warn('T:rej ' + JSON.stringify({ m: String(e.reason && (e.reason.message || e.reason)).slice(0, 200) })));\n  // 有没有真的出声（只放提前合成好的 mp3）\n  const play = HTMLMediaElement.prototype.play;\n  HTMLMediaElement.prototype.play = function () { console.warn('T:audio ' + JSON.stringify({ src: String(this.currentSrc || this.src).split('/').slice(-2).join('/'), bubble: H.bubble.value })); return play.call(this); };\n  // 气泡 / 选项卡每次变化：时间、文字、选项、当时身子离面朝镜头多少\n  const t0 = performance.now();\n  window.__B = [];\n  let lb = null;\n  setInterval(() => {\n    const b = H.bubble.value || '';\n    const a = H.ask && H.ask.value ? H.ask.value.map((o) => o.name).join('|') : '';\n    const k = b + '#' + a;\n    if (k === lb) return;\n    lb = k;\n    window.__B.push([Math.round(performance.now() - t0), b, a, q(p.feet().faceOff), p.faceShown ? 1 : 0, location.hash]);\n  }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__B.splice(0) })); return 1; };\n  const think = () => { try { return JSON.parse(localStorage.getItem('sb-think')); } catch (e) { return null; } };\n  window.__why = (label) => { console.warn('T:why ' + JSON.stringify({ label, ask: H.askWhy(), tip: H.tipWhy ? H.tipWhy() : 'n/a', askF: H.askWhy(true), tipF: H.tipWhy ? H.tipWhy(true) : 'n/a', think: think(), inRoom: p.inRoom, busy: p.busy, still: q(p.stillFor), bubble: H.bubble.value, asking: !!(H.ask && H.ask.value), menu: H.menu ? H.menu.value : null, hash: location.hash, test: H.askTest })); return 1; };\n  window.__WL = [];\n  let lw = '';\n  window.__whyOn = () => { window.__wlT = setInterval(() => { const s = H.askWhy() + '|' + (H.tipWhy ? H.tipWhy() : ''); if (s !== lw) { lw = s; window.__WL.push([Math.round(performance.now() - t0), s]); } }, 250); return 1; };\n  window.__whyOff = (label) => { clearInterval(window.__wlT); console.warn('T:whyline ' + JSON.stringify({ label, list: window.__WL.splice(0) })); return 1; };\n  window.__stor = (label) => { const g = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return localStorage.getItem(k); } }; console.warn('T:stor ' + JSON.stringify({ label, now: Date.now(), think: g('sb-think'), said: g('sb-tip-said'), recall: g('sb-lesson-recall'), lit: g('sb-acad-lit'), desk: g('sb-desk-next'), acad: g('sb-acad-next') })); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  console.warn('T:hook ' + JSON.stringify({ startAsk: typeof H.startAsk, startTip: typeof H.startTip, tipWhy: typeof H.tipWhy, askTest: H.askTest, newWalk: p.feet().newWalk, inRoom: p.inRoom, antics: H.tutor && H.tutor.config ? H.tutor.config.antics : null }));\n  return 1;\n})()",
+        "__room.setInside(true, true)",
+        4000,
+        "(() => { const S = __room, p = S.pet; if (S.petFinish) S.petFinish(); S.testPet(1.8, 4.0); p.route = []; p.onArrive = null; console.warn('T:place ' + JSON.stringify({ inRoom: p.inRoom, pos: [p.pos.x, p.pos.y], inside: S.inside })); return 1; })()",
+        1500,
+        "(() => { __helper.bubble.value = ''; return 1; })()",
+        1300,
+        "window.__petVis = function petVis(tag) {\n  const S = window.__room, p = S.pet, cam = S.camera;\n  const V = cam.position.constructor;\n  const q = (v) => Math.round(v * 1000) / 1000;\n  p.group.updateMatrixWorld(true);\n  const visOk = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };\n  const mine = (o) => { for (let x = o; x; x = x.parent) if (x === p.group) return true; return false; };\n  const all = [];\n  p.group.traverse((m) => { if (!m.isMesh || m.isSprite || !visOk(m) || !m.geometry || !m.geometry.attributes.position) return; const mat = Array.isArray(m.material) ? m.material[0] : m.material; if (mat && mat.transparent && mat.opacity < 0.6) return; all.push(m); });\n  let total = 0;\n  for (const m of all) total += m.geometry.attributes.position.count;\n  const step = Math.max(1, Math.floor(total / 120));\n  const pts = [];\n  let k = 0;\n  for (const m of all) { const g = m.geometry.attributes.position; for (let i = 0; i < g.count; i++, k++) if (k % step === 0) pts.push(new V().fromBufferAttribute(g, i).applyMatrix4(m.matrixWorld)); }\n  const ray = S.seenRay;\n  const objs = S.scene.children;\n  const W0 = S.renderer.domElement.getBoundingClientRect();\n  let vis = 0, visNC = 0;\n  const bb = { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity };\n  const who = {};\n  for (const v of pts) {\n    const n = v.clone().project(cam);\n    const sx = W0.left + ((n.x + 1) / 2) * W0.width, sy = W0.top + ((1 - n.y) / 2) * W0.height;\n    bb.l = Math.min(bb.l, sx); bb.r = Math.max(bb.r, sx); bb.t = Math.min(bb.t, sy); bb.b = Math.max(bb.b, sy);\n    ray.setFromCamera({ x: n.x, y: n.y }, cam);\n    const d = v.clone().sub(ray.ray.origin).dot(ray.ray.direction);\n    let occ = null, occNC = null;\n    for (const h of ray.intersectObjects(objs, true)) {\n      if (h.distance >= d - 0.04) break;\n      if (mine(h.object) || !visOk(h.object)) continue;\n      if (!occ) occ = h.object;\n      if (!h.object.userData.artCard) { occNC = h.object; break; }\n    }\n    if (!occ) vis++;\n    if (!occNC) visNC++;\n    if (occ) { const key = (occ.parent && occ.parent.userData && occ.parent.userData.slot) || occ.name || occ.type; who[key] = (who[key] || 0) + 1; }\n  }\n  const tr = S.tagRects ? S.tagRects() : [];\n  const gap = tr.length ? Math.min(...tr.map((R) => Math.max(R.l - bb.r, bb.l - R.r, R.t - bb.b, bb.t - R.b))) : null;\n  const o = { tag, pos: [q(p.pos.x), q(p.pos.y)], n: pts.length, frac: q(vis / pts.length), fracNoCard: q(visNC / pts.length), who, tagGap: gap === null ? null : Math.round(gap), bb: { l: Math.round(bb.l), t: Math.round(bb.t), r: Math.round(bb.r), b: Math.round(bb.b) }, stopOk: S.stopOk({ x: p.pos.x, z: p.pos.y }) };\n  if (tag) console.warn('T:petvis ' + JSON.stringify(o));\n  return o;\n}; 1",
+        "(() => { window.__askAt = 0; window.__askT = setInterval(() => { if (!window.__askAt && __helper.bubble.value === '想学哪一个？' && __helper.ask.value) window.__askAt = performance.now(); }, 20); return 1; })()",
+        "(function spotAsk(x, z) {\n  const S = window.__room, p = S.pet, H = window.__helper;\n  if (H.ask.value) H.ask.value = null;\n  H.bubble.value = '';\n  window.__askAt = 0;\n  S.testPet(x, z); p.route = []; p.onArrive = null;\n  return 1;\n})(1.8, 4)",
+        1800,
+        "(function askf(label) {\n  const H = window.__helper;\n  H.bubble.value = '';\n  const why = H.askWhy(true);\n  const r = H.startAsk(true);\n  console.warn('T:askf ' + JSON.stringify({ label, why, r, bubble: H.bubble.value, opts: H.ask.value, think: localStorage.getItem('sb-think') }));\n  return 1;\n})(\"站 (1.8, 4) 硬问\")",
+        "new Promise((r) => { const t0 = Date.now(); const f = () => { if (window.__askAt && performance.now() - window.__askAt >= 800) return r(1); if (Date.now() - t0 > 60000) { console.warn('T:after TIMEOUT 800'); return r(0); } setTimeout(f, 20); }; f(); })",
+        "(function askm2(tag) {\n  const H = window.__helper, S = window.__room, p = S.pet;\n  const q = (v) => Math.round(v * 10) / 10;\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { l: q(r.left), t: q(r.top), r: q(r.right), b: q(r.bottom), w: q(r.width), h: q(r.height) }; };\n  const b = document.querySelector('.bubble');\n  const cs = b ? getComputedStyle(b) : null;\n  const cards = [...document.querySelectorAll('.ask-card')].map((c) => { const n = c.querySelector('b'); const ncs = getComputedStyle(n); return { r: R(c), name: n.textContent, nfs: ncs.fontSize, lines: Math.round(n.getBoundingClientRect().height / parseFloat(ncs.lineHeight)), nClip: n.scrollHeight > n.clientHeight + 1, ico: R(c.querySelector('.ask-ico')) }; });\n  const later = document.querySelector('.ask-later');\n  const fr = (id) => { const r = S.cardRect(id); return r ? { l: q(r.l), t: q(r.t), r: q(r.r), b: q(r.b) } : null; };\n  const gap = (A, B) => (A && B ? q(Math.max(B.l - A.r, A.l - B.r, B.t - A.b, A.t - B.b)) : null);\n  const over = (A, B) => (A && B ? Math.round(Math.max(0, Math.min(A.r, B.r) - Math.max(A.l, B.l)) * Math.max(0, Math.min(A.b, B.b) - Math.max(A.t, B.t))) : null);\n  const br = R(b), desk = fr('desk'), tel = fr('telescope');\n  const tags = (S.tagRects ? S.tagRects() : []).map((t) => ({ l: q(t.l), t: q(t.t), r: q(t.r), b: q(t.b) }));\n  const tagGaps = tags.map((t) => gap(br, t));\n  const pv = window.__petVis ? window.__petVis('') : null;\n  const pb = pv ? pv.bb : null;\n  const box = document.querySelector('.bubble-box');\n  const o = {\n    tag, bubble: H.bubble.value, names: (H.ask.value || []).map((x) => x.name), br, offW: b && b.offsetWidth, offH: b && b.offsetHeight, bw: b && b.style.width, bfs: cs && cs.fontSize,\n    transform: cs && cs.transform, opacity: cs && cs.opacity, cls: b ? b.className : null, boxCls: box ? box.className : null,\n    cards, later: later ? { r: R(later), offW: later.offsetWidth, offH: later.offsetHeight, fs: getComputedStyle(later).fontSize, tx: later.textContent.trim() } : null,\n    desk, tel, gapDesk: gap(br, desk), gapTel: gap(br, tel), overDesk: over(br, desk), overTel: over(br, tel),\n    tagMinGap: tagGaps.length ? Math.min(...tagGaps.filter((x) => x !== null)) : null, tagOver: tags.map((t) => over(br, t)).reduce((a, x) => a + (x || 0), 0), tags,\n    pet: pb, petOver: pb ? over(br, pb) : null, petGap: pb ? gap(br, pb) : null, pos: [q(p.pos.x), q(p.pos.y)],\n    inView: br ? br.l >= 0 && br.t >= 0 && br.r <= innerWidth && br.b <= innerHeight : null, face: p.feet().faceOff, shown: p.faceShown, think: localStorage.getItem('sb-think'),\n  };\n  console.warn('T:askm2 ' + JSON.stringify(o));\n  return 1;\n})(\"站 (1.8, 4)\")",
+        "(function spotAsk(x, z) {\n  const S = window.__room, p = S.pet, H = window.__helper;\n  if (H.ask.value) H.ask.value = null;\n  H.bubble.value = '';\n  window.__askAt = 0;\n  S.testPet(x, z); p.route = []; p.onArrive = null;\n  return 1;\n})(-3, 2.5)",
+        1800,
+        "(function askf(label) {\n  const H = window.__helper;\n  H.bubble.value = '';\n  const why = H.askWhy(true);\n  const r = H.startAsk(true);\n  console.warn('T:askf ' + JSON.stringify({ label, why, r, bubble: H.bubble.value, opts: H.ask.value, think: localStorage.getItem('sb-think') }));\n  return 1;\n})(\"站 (-3, 2.5) 硬问\")",
+        "new Promise((r) => { const t0 = Date.now(); const f = () => { if (window.__askAt && performance.now() - window.__askAt >= 800) return r(1); if (Date.now() - t0 > 60000) { console.warn('T:after TIMEOUT 800'); return r(0); } setTimeout(f, 20); }; f(); })",
+        "(function askm2(tag) {\n  const H = window.__helper, S = window.__room, p = S.pet;\n  const q = (v) => Math.round(v * 10) / 10;\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { l: q(r.left), t: q(r.top), r: q(r.right), b: q(r.bottom), w: q(r.width), h: q(r.height) }; };\n  const b = document.querySelector('.bubble');\n  const cs = b ? getComputedStyle(b) : null;\n  const cards = [...document.querySelectorAll('.ask-card')].map((c) => { const n = c.querySelector('b'); const ncs = getComputedStyle(n); return { r: R(c), name: n.textContent, nfs: ncs.fontSize, lines: Math.round(n.getBoundingClientRect().height / parseFloat(ncs.lineHeight)), nClip: n.scrollHeight > n.clientHeight + 1, ico: R(c.querySelector('.ask-ico')) }; });\n  const later = document.querySelector('.ask-later');\n  const fr = (id) => { const r = S.cardRect(id); return r ? { l: q(r.l), t: q(r.t), r: q(r.r), b: q(r.b) } : null; };\n  const gap = (A, B) => (A && B ? q(Math.max(B.l - A.r, A.l - B.r, B.t - A.b, A.t - B.b)) : null);\n  const over = (A, B) => (A && B ? Math.round(Math.max(0, Math.min(A.r, B.r) - Math.max(A.l, B.l)) * Math.max(0, Math.min(A.b, B.b) - Math.max(A.t, B.t))) : null);\n  const br = R(b), desk = fr('desk'), tel = fr('telescope');\n  const tags = (S.tagRects ? S.tagRects() : []).map((t) => ({ l: q(t.l), t: q(t.t), r: q(t.r), b: q(t.b) }));\n  const tagGaps = tags.map((t) => gap(br, t));\n  const pv = window.__petVis ? window.__petVis('') : null;\n  const pb = pv ? pv.bb : null;\n  const box = document.querySelector('.bubble-box');\n  const o = {\n    tag, bubble: H.bubble.value, names: (H.ask.value || []).map((x) => x.name), br, offW: b && b.offsetWidth, offH: b && b.offsetHeight, bw: b && b.style.width, bfs: cs && cs.fontSize,\n    transform: cs && cs.transform, opacity: cs && cs.opacity, cls: b ? b.className : null, boxCls: box ? box.className : null,\n    cards, later: later ? { r: R(later), offW: later.offsetWidth, offH: later.offsetHeight, fs: getComputedStyle(later).fontSize, tx: later.textContent.trim() } : null,\n    desk, tel, gapDesk: gap(br, desk), gapTel: gap(br, tel), overDesk: over(br, desk), overTel: over(br, tel),\n    tagMinGap: tagGaps.length ? Math.min(...tagGaps.filter((x) => x !== null)) : null, tagOver: tags.map((t) => over(br, t)).reduce((a, x) => a + (x || 0), 0), tags,\n    pet: pb, petOver: pb ? over(br, pb) : null, petGap: pb ? gap(br, pb) : null, pos: [q(p.pos.x), q(p.pos.y)],\n    inView: br ? br.l >= 0 && br.t >= 0 && br.r <= innerWidth && br.b <= innerHeight : null, face: p.feet().faceOff, shown: p.faceShown, think: localStorage.getItem('sb-think'),\n  };\n  console.warn('T:askm2 ' + JSON.stringify(o));\n  return 1;\n})(\"站 (-3, 2.5)\")",
+        "(function spotAsk(x, z) {\n  const S = window.__room, p = S.pet, H = window.__helper;\n  if (H.ask.value) H.ask.value = null;\n  H.bubble.value = '';\n  window.__askAt = 0;\n  S.testPet(x, z); p.route = []; p.onArrive = null;\n  return 1;\n})(0, 0)",
+        1800,
+        "(function askf(label) {\n  const H = window.__helper;\n  H.bubble.value = '';\n  const why = H.askWhy(true);\n  const r = H.startAsk(true);\n  console.warn('T:askf ' + JSON.stringify({ label, why, r, bubble: H.bubble.value, opts: H.ask.value, think: localStorage.getItem('sb-think') }));\n  return 1;\n})(\"站 (0, 0) 硬问\")",
+        "new Promise((r) => { const t0 = Date.now(); const f = () => { if (window.__askAt && performance.now() - window.__askAt >= 800) return r(1); if (Date.now() - t0 > 60000) { console.warn('T:after TIMEOUT 800'); return r(0); } setTimeout(f, 20); }; f(); })",
+        "(function askm2(tag) {\n  const H = window.__helper, S = window.__room, p = S.pet;\n  const q = (v) => Math.round(v * 10) / 10;\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { l: q(r.left), t: q(r.top), r: q(r.right), b: q(r.bottom), w: q(r.width), h: q(r.height) }; };\n  const b = document.querySelector('.bubble');\n  const cs = b ? getComputedStyle(b) : null;\n  const cards = [...document.querySelectorAll('.ask-card')].map((c) => { const n = c.querySelector('b'); const ncs = getComputedStyle(n); return { r: R(c), name: n.textContent, nfs: ncs.fontSize, lines: Math.round(n.getBoundingClientRect().height / parseFloat(ncs.lineHeight)), nClip: n.scrollHeight > n.clientHeight + 1, ico: R(c.querySelector('.ask-ico')) }; });\n  const later = document.querySelector('.ask-later');\n  const fr = (id) => { const r = S.cardRect(id); return r ? { l: q(r.l), t: q(r.t), r: q(r.r), b: q(r.b) } : null; };\n  const gap = (A, B) => (A && B ? q(Math.max(B.l - A.r, A.l - B.r, B.t - A.b, A.t - B.b)) : null);\n  const over = (A, B) => (A && B ? Math.round(Math.max(0, Math.min(A.r, B.r) - Math.max(A.l, B.l)) * Math.max(0, Math.min(A.b, B.b) - Math.max(A.t, B.t))) : null);\n  const br = R(b), desk = fr('desk'), tel = fr('telescope');\n  const tags = (S.tagRects ? S.tagRects() : []).map((t) => ({ l: q(t.l), t: q(t.t), r: q(t.r), b: q(t.b) }));\n  const tagGaps = tags.map((t) => gap(br, t));\n  const pv = window.__petVis ? window.__petVis('') : null;\n  const pb = pv ? pv.bb : null;\n  const box = document.querySelector('.bubble-box');\n  const o = {\n    tag, bubble: H.bubble.value, names: (H.ask.value || []).map((x) => x.name), br, offW: b && b.offsetWidth, offH: b && b.offsetHeight, bw: b && b.style.width, bfs: cs && cs.fontSize,\n    transform: cs && cs.transform, opacity: cs && cs.opacity, cls: b ? b.className : null, boxCls: box ? box.className : null,\n    cards, later: later ? { r: R(later), offW: later.offsetWidth, offH: later.offsetHeight, fs: getComputedStyle(later).fontSize, tx: later.textContent.trim() } : null,\n    desk, tel, gapDesk: gap(br, desk), gapTel: gap(br, tel), overDesk: over(br, desk), overTel: over(br, tel),\n    tagMinGap: tagGaps.length ? Math.min(...tagGaps.filter((x) => x !== null)) : null, tagOver: tags.map((t) => over(br, t)).reduce((a, x) => a + (x || 0), 0), tags,\n    pet: pb, petOver: pb ? over(br, pb) : null, petGap: pb ? gap(br, pb) : null, pos: [q(p.pos.x), q(p.pos.y)],\n    inView: br ? br.l >= 0 && br.t >= 0 && br.r <= innerWidth && br.b <= innerHeight : null, face: p.feet().faceOff, shown: p.faceShown, think: localStorage.getItem('sb-think'),\n  };\n  console.warn('T:askm2 ' + JSON.stringify(o));\n  return 1;\n})(\"站 (0, 0)\")",
+        "(function spotAsk(x, z) {\n  const S = window.__room, p = S.pet, H = window.__helper;\n  if (H.ask.value) H.ask.value = null;\n  H.bubble.value = '';\n  window.__askAt = 0;\n  S.testPet(x, z); p.route = []; p.onArrive = null;\n  return 1;\n})(3.6, -3.2)",
+        1800,
+        "(function askf(label) {\n  const H = window.__helper;\n  H.bubble.value = '';\n  const why = H.askWhy(true);\n  const r = H.startAsk(true);\n  console.warn('T:askf ' + JSON.stringify({ label, why, r, bubble: H.bubble.value, opts: H.ask.value, think: localStorage.getItem('sb-think') }));\n  return 1;\n})(\"站 (3.6, -3.2) 硬问\")",
+        "new Promise((r) => { const t0 = Date.now(); const f = () => { if (window.__askAt && performance.now() - window.__askAt >= 800) return r(1); if (Date.now() - t0 > 60000) { console.warn('T:after TIMEOUT 800'); return r(0); } setTimeout(f, 20); }; f(); })",
+        "(function askm2(tag) {\n  const H = window.__helper, S = window.__room, p = S.pet;\n  const q = (v) => Math.round(v * 10) / 10;\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { l: q(r.left), t: q(r.top), r: q(r.right), b: q(r.bottom), w: q(r.width), h: q(r.height) }; };\n  const b = document.querySelector('.bubble');\n  const cs = b ? getComputedStyle(b) : null;\n  const cards = [...document.querySelectorAll('.ask-card')].map((c) => { const n = c.querySelector('b'); const ncs = getComputedStyle(n); return { r: R(c), name: n.textContent, nfs: ncs.fontSize, lines: Math.round(n.getBoundingClientRect().height / parseFloat(ncs.lineHeight)), nClip: n.scrollHeight > n.clientHeight + 1, ico: R(c.querySelector('.ask-ico')) }; });\n  const later = document.querySelector('.ask-later');\n  const fr = (id) => { const r = S.cardRect(id); return r ? { l: q(r.l), t: q(r.t), r: q(r.r), b: q(r.b) } : null; };\n  const gap = (A, B) => (A && B ? q(Math.max(B.l - A.r, A.l - B.r, B.t - A.b, A.t - B.b)) : null);\n  const over = (A, B) => (A && B ? Math.round(Math.max(0, Math.min(A.r, B.r) - Math.max(A.l, B.l)) * Math.max(0, Math.min(A.b, B.b) - Math.max(A.t, B.t))) : null);\n  const br = R(b), desk = fr('desk'), tel = fr('telescope');\n  const tags = (S.tagRects ? S.tagRects() : []).map((t) => ({ l: q(t.l), t: q(t.t), r: q(t.r), b: q(t.b) }));\n  const tagGaps = tags.map((t) => gap(br, t));\n  const pv = window.__petVis ? window.__petVis('') : null;\n  const pb = pv ? pv.bb : null;\n  const box = document.querySelector('.bubble-box');\n  const o = {\n    tag, bubble: H.bubble.value, names: (H.ask.value || []).map((x) => x.name), br, offW: b && b.offsetWidth, offH: b && b.offsetHeight, bw: b && b.style.width, bfs: cs && cs.fontSize,\n    transform: cs && cs.transform, opacity: cs && cs.opacity, cls: b ? b.className : null, boxCls: box ? box.className : null,\n    cards, later: later ? { r: R(later), offW: later.offsetWidth, offH: later.offsetHeight, fs: getComputedStyle(later).fontSize, tx: later.textContent.trim() } : null,\n    desk, tel, gapDesk: gap(br, desk), gapTel: gap(br, tel), overDesk: over(br, desk), overTel: over(br, tel),\n    tagMinGap: tagGaps.length ? Math.min(...tagGaps.filter((x) => x !== null)) : null, tagOver: tags.map((t) => over(br, t)).reduce((a, x) => a + (x || 0), 0), tags,\n    pet: pb, petOver: pb ? over(br, pb) : null, petGap: pb ? gap(br, pb) : null, pos: [q(p.pos.x), q(p.pos.y)],\n    inView: br ? br.l >= 0 && br.t >= 0 && br.r <= innerWidth && br.b <= innerHeight : null, face: p.feet().faceOff, shown: p.faceShown, think: localStorage.getItem('sb-think'),\n  };\n  console.warn('T:askm2 ' + JSON.stringify(o));\n  return 1;\n})(\"站 (3.6, -3.2)\")",
+        "(function spotAsk(x, z) {\n  const S = window.__room, p = S.pet, H = window.__helper;\n  if (H.ask.value) H.ask.value = null;\n  H.bubble.value = '';\n  window.__askAt = 0;\n  S.testPet(x, z); p.route = []; p.onArrive = null;\n  return 1;\n})(-2.4, -3)",
+        1800,
+        "(function askf(label) {\n  const H = window.__helper;\n  H.bubble.value = '';\n  const why = H.askWhy(true);\n  const r = H.startAsk(true);\n  console.warn('T:askf ' + JSON.stringify({ label, why, r, bubble: H.bubble.value, opts: H.ask.value, think: localStorage.getItem('sb-think') }));\n  return 1;\n})(\"站 (-2.4, -3) 硬问\")",
+        "new Promise((r) => { const t0 = Date.now(); const f = () => { if (window.__askAt && performance.now() - window.__askAt >= 800) return r(1); if (Date.now() - t0 > 60000) { console.warn('T:after TIMEOUT 800'); return r(0); } setTimeout(f, 20); }; f(); })",
+        "(function askm2(tag) {\n  const H = window.__helper, S = window.__room, p = S.pet;\n  const q = (v) => Math.round(v * 10) / 10;\n  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { l: q(r.left), t: q(r.top), r: q(r.right), b: q(r.bottom), w: q(r.width), h: q(r.height) }; };\n  const b = document.querySelector('.bubble');\n  const cs = b ? getComputedStyle(b) : null;\n  const cards = [...document.querySelectorAll('.ask-card')].map((c) => { const n = c.querySelector('b'); const ncs = getComputedStyle(n); return { r: R(c), name: n.textContent, nfs: ncs.fontSize, lines: Math.round(n.getBoundingClientRect().height / parseFloat(ncs.lineHeight)), nClip: n.scrollHeight > n.clientHeight + 1, ico: R(c.querySelector('.ask-ico')) }; });\n  const later = document.querySelector('.ask-later');\n  const fr = (id) => { const r = S.cardRect(id); return r ? { l: q(r.l), t: q(r.t), r: q(r.r), b: q(r.b) } : null; };\n  const gap = (A, B) => (A && B ? q(Math.max(B.l - A.r, A.l - B.r, B.t - A.b, A.t - B.b)) : null);\n  const over = (A, B) => (A && B ? Math.round(Math.max(0, Math.min(A.r, B.r) - Math.max(A.l, B.l)) * Math.max(0, Math.min(A.b, B.b) - Math.max(A.t, B.t))) : null);\n  const br = R(b), desk = fr('desk'), tel = fr('telescope');\n  const tags = (S.tagRects ? S.tagRects() : []).map((t) => ({ l: q(t.l), t: q(t.t), r: q(t.r), b: q(t.b) }));\n  const tagGaps = tags.map((t) => gap(br, t));\n  const pv = window.__petVis ? window.__petVis('') : null;\n  const pb = pv ? pv.bb : null;\n  const box = document.querySelector('.bubble-box');\n  const o = {\n    tag, bubble: H.bubble.value, names: (H.ask.value || []).map((x) => x.name), br, offW: b && b.offsetWidth, offH: b && b.offsetHeight, bw: b && b.style.width, bfs: cs && cs.fontSize,\n    transform: cs && cs.transform, opacity: cs && cs.opacity, cls: b ? b.className : null, boxCls: box ? box.className : null,\n    cards, later: later ? { r: R(later), offW: later.offsetWidth, offH: later.offsetHeight, fs: getComputedStyle(later).fontSize, tx: later.textContent.trim() } : null,\n    desk, tel, gapDesk: gap(br, desk), gapTel: gap(br, tel), overDesk: over(br, desk), overTel: over(br, tel),\n    tagMinGap: tagGaps.length ? Math.min(...tagGaps.filter((x) => x !== null)) : null, tagOver: tags.map((t) => over(br, t)).reduce((a, x) => a + (x || 0), 0), tags,\n    pet: pb, petOver: pb ? over(br, pb) : null, petGap: pb ? gap(br, pb) : null, pos: [q(p.pos.x), q(p.pos.y)],\n    inView: br ? br.l >= 0 && br.t >= 0 && br.r <= innerWidth && br.b <= innerHeight : null, face: p.feet().faceOff, shown: p.faceShown, think: localStorage.getItem('sb-think'),\n  };\n  console.warn('T:askm2 ' + JSON.stringify(o));\n  return 1;\n})(\"站 (-2.4, -3)\")"
+      ]
+    },
+    {
+      "name": "a8-ask-caps",
+      "note": "试玩开关：开（sb.play = 1，T:sw 核对）；门槛逐条复测（c7b 全被 just-in 挡住）：先等第一次轮询把 roomSince 记上（askWhy 变成 day-cap，≤ 60 s），再同步逐条：问满 3 → day-cap、拒绝 2 → refused、讲满 4 → tip day-cap、昨天的不算、21:29 可以 / 21:30、23:00、06:29 night / 06:30 可以（T:caps2）；最后今天清零、硬问点“等会儿”，0.5 s 时 talking（“好～想学了就点我！”还在），7.5 s 后 askWhy 应是 asked-visit（T:why）",
+      "path": "#/?antic=ask",
+      "time": "2026-07-10T10:00",
+      "wait": 6000,
+      "storage": {
+        "sb.play": "1",
+        "sb-knock": {
+          "day": "",
+          "n": 0,
+          "last": 0,
+          "met": true,
+          "visits": 3
+        },
+        "sb-nap": {
+          "day": "",
+          "open": "2026-07-10"
+        },
+        "sb-desk-next": {
+          "book": 3,
+          "lesson": "认识钟表",
+          "started": true,
+          "ts": 1783645200000
+        },
+        "sb-acad-next": {
+          "course": "ai",
+          "node": "train",
+          "name": "训练",
+          "resume": false,
+          "ts": 1783645200000
+        },
+        "sb-think": {
+          "day": "2026-7-10",
+          "ask": 3,
+          "tip": 4,
+          "refuse": 0
+        }
+      },
+      "steps": [
+        "(() => { console.warn('T:sw ' + JSON.stringify({ play: localStorage.getItem('sb.play'), port: location.port, url: location.href, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches })); return 1; })()",
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => window.__room && __room.pet && __room.pet.feet && window.__helper && window.__roomStep, 30000)",
+        3000,
+        "(function hook(keep) {\n  const S = window.__room, p = S.pet, H = window.__helper;\n  if (window.__HK) return 0;\n  window.__HK = 1;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  // 不让它自己乱跑、敲屏幕、玩球、睡觉（这些会让 thinkWhy 卡在 moving / pet-busy）；小动作（antics）照开，小念头靠它\n  if (!keep) {\n    S.petRoam = () => (console.warn('T:roam-blocked'), false);\n    p.wander = () => (console.warn('T:wander-blocked'), false);\n    for (const k of ['playBall', 'knock', 'startNap']) if (typeof S[k] === 'function') S[k] = () => (console.warn('T:blocked ' + k), false);\n  }\n  window.addEventListener('error', (e) => console.warn('T:err ' + JSON.stringify({ m: String(e.message), f: e.filename ? e.filename.split('/').pop() : '', l: e.lineno })));\n  window.addEventListener('unhandledrejection', (e) => console.warn('T:rej ' + JSON.stringify({ m: String(e.reason && (e.reason.message || e.reason)).slice(0, 200) })));\n  // 有没有真的出声（只放提前合成好的 mp3）\n  const play = HTMLMediaElement.prototype.play;\n  HTMLMediaElement.prototype.play = function () { console.warn('T:audio ' + JSON.stringify({ src: String(this.currentSrc || this.src).split('/').slice(-2).join('/'), bubble: H.bubble.value })); return play.call(this); };\n  // 气泡 / 选项卡每次变化：时间、文字、选项、当时身子离面朝镜头多少\n  const t0 = performance.now();\n  window.__B = [];\n  let lb = null;\n  setInterval(() => {\n    const b = H.bubble.value || '';\n    const a = H.ask && H.ask.value ? H.ask.value.map((o) => o.name).join('|') : '';\n    const k = b + '#' + a;\n    if (k === lb) return;\n    lb = k;\n    window.__B.push([Math.round(performance.now() - t0), b, a, q(p.feet().faceOff), p.faceShown ? 1 : 0, location.hash]);\n  }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__B.splice(0) })); return 1; };\n  const think = () => { try { return JSON.parse(localStorage.getItem('sb-think')); } catch (e) { return null; } };\n  window.__why = (label) => { console.warn('T:why ' + JSON.stringify({ label, ask: H.askWhy(), tip: H.tipWhy ? H.tipWhy() : 'n/a', askF: H.askWhy(true), tipF: H.tipWhy ? H.tipWhy(true) : 'n/a', think: think(), inRoom: p.inRoom, busy: p.busy, still: q(p.stillFor), bubble: H.bubble.value, asking: !!(H.ask && H.ask.value), menu: H.menu ? H.menu.value : null, hash: location.hash, test: H.askTest })); return 1; };\n  window.__WL = [];\n  let lw = '';\n  window.__whyOn = () => { window.__wlT = setInterval(() => { const s = H.askWhy() + '|' + (H.tipWhy ? H.tipWhy() : ''); if (s !== lw) { lw = s; window.__WL.push([Math.round(performance.now() - t0), s]); } }, 250); return 1; };\n  window.__whyOff = (label) => { clearInterval(window.__wlT); console.warn('T:whyline ' + JSON.stringify({ label, list: window.__WL.splice(0) })); return 1; };\n  window.__stor = (label) => { const g = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return localStorage.getItem(k); } }; console.warn('T:stor ' + JSON.stringify({ label, now: Date.now(), think: g('sb-think'), said: g('sb-tip-said'), recall: g('sb-lesson-recall'), lit: g('sb-acad-lit'), desk: g('sb-desk-next'), acad: g('sb-acad-next') })); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  console.warn('T:hook ' + JSON.stringify({ startAsk: typeof H.startAsk, startTip: typeof H.startTip, tipWhy: typeof H.tipWhy, askTest: H.askTest, newWalk: p.feet().newWalk, inRoom: p.inRoom, antics: H.tutor && H.tutor.config ? H.tutor.config.antics : null }));\n  return 1;\n})()",
+        "__room.setInside(true, true)",
+        4000,
+        "(() => { const S = __room, p = S.pet; if (S.petFinish) S.petFinish(); S.testPet(1.8, 4.0); p.route = []; p.onArrive = null; console.warn('T:place ' + JSON.stringify({ inRoom: p.inRoom, pos: [p.pos.x, p.pos.y], inside: S.inside })); return 1; })()",
+        1500,
+        "(() => { __helper.bubble.value = ''; return 1; })()",
+        1300,
+        "window.__petVis = function petVis(tag) {\n  const S = window.__room, p = S.pet, cam = S.camera;\n  const V = cam.position.constructor;\n  const q = (v) => Math.round(v * 1000) / 1000;\n  p.group.updateMatrixWorld(true);\n  const visOk = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };\n  const mine = (o) => { for (let x = o; x; x = x.parent) if (x === p.group) return true; return false; };\n  const all = [];\n  p.group.traverse((m) => { if (!m.isMesh || m.isSprite || !visOk(m) || !m.geometry || !m.geometry.attributes.position) return; const mat = Array.isArray(m.material) ? m.material[0] : m.material; if (mat && mat.transparent && mat.opacity < 0.6) return; all.push(m); });\n  let total = 0;\n  for (const m of all) total += m.geometry.attributes.position.count;\n  const step = Math.max(1, Math.floor(total / 120));\n  const pts = [];\n  let k = 0;\n  for (const m of all) { const g = m.geometry.attributes.position; for (let i = 0; i < g.count; i++, k++) if (k % step === 0) pts.push(new V().fromBufferAttribute(g, i).applyMatrix4(m.matrixWorld)); }\n  const ray = S.seenRay;\n  const objs = S.scene.children;\n  const W0 = S.renderer.domElement.getBoundingClientRect();\n  let vis = 0, visNC = 0;\n  const bb = { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity };\n  const who = {};\n  for (const v of pts) {\n    const n = v.clone().project(cam);\n    const sx = W0.left + ((n.x + 1) / 2) * W0.width, sy = W0.top + ((1 - n.y) / 2) * W0.height;\n    bb.l = Math.min(bb.l, sx); bb.r = Math.max(bb.r, sx); bb.t = Math.min(bb.t, sy); bb.b = Math.max(bb.b, sy);\n    ray.setFromCamera({ x: n.x, y: n.y }, cam);\n    const d = v.clone().sub(ray.ray.origin).dot(ray.ray.direction);\n    let occ = null, occNC = null;\n    for (const h of ray.intersectObjects(objs, true)) {\n      if (h.distance >= d - 0.04) break;\n      if (mine(h.object) || !visOk(h.object)) continue;\n      if (!occ) occ = h.object;\n      if (!h.object.userData.artCard) { occNC = h.object; break; }\n    }\n    if (!occ) vis++;\n    if (!occNC) visNC++;\n    if (occ) { const key = (occ.parent && occ.parent.userData && occ.parent.userData.slot) || occ.name || occ.type; who[key] = (who[key] || 0) + 1; }\n  }\n  const tr = S.tagRects ? S.tagRects() : [];\n  const gap = tr.length ? Math.min(...tr.map((R) => Math.max(R.l - bb.r, bb.l - R.r, R.t - bb.b, bb.t - R.b))) : null;\n  const o = { tag, pos: [q(p.pos.x), q(p.pos.y)], n: pts.length, frac: q(vis / pts.length), fracNoCard: q(visNC / pts.length), who, tagGap: gap === null ? null : Math.round(gap), bb: { l: Math.round(bb.l), t: Math.round(bb.t), r: Math.round(bb.r), b: Math.round(bb.b) }, stopOk: S.stopOk({ x: p.pos.x, z: p.pos.y }) };\n  if (tag) console.warn('T:petvis ' + JSON.stringify(o));\n  return o;\n}; 1",
+        "(() => { window.__askAt = 0; window.__askT = setInterval(() => { if (!window.__askAt && __helper.bubble.value === '想学哪一个？' && __helper.ask.value) window.__askAt = performance.now(); }, 20); return 1; })()",
+        "__w(() => __helper.askWhy() === 'day-cap', 60000)",
+        "__why(\"roomSince 记上\")",
+        "(() => { __helper.bubble.value = ''; return 1; })()",
+        "(function caps2() {\n  const H = window.__helper;\n  const set = (o) => localStorage.setItem('sb-think', JSON.stringify(Object.assign({ day: '2026-7-10', ask: 0, tip: 0, refuse: 0 }, o)));\n  const out = [];\n  const rec = (label) => out.push([label, H.askWhy(), H.tipWhy()]);\n  set({ ask: 3, tip: 4 }); rec('ask3 tip4');\n  set({ ask: 2, refuse: 2 }); rec('ask2 refuse2');\n  set({ ask: 2, refuse: 1, tip: 3 }); rec('ask2 refuse1 tip3');\n  set({ day: '2026-7-9', ask: 3, tip: 4, refuse: 2 }); rec('昨天的 ask3 tip4 refuse2');\n  set({ ask: 0, tip: 0 });\n  const D0 = window.Date;\n  const at = (iso) => { window.Date = class extends D0 { constructor(...a) { if (a.length) super(...a); else super(iso); } static now() { return D0.now(); } }; };\n  for (const iso of ['2026-07-10T21:29:00+08:00', '2026-07-10T21:30:00+08:00', '2026-07-10T23:00:00+08:00', '2026-07-11T06:29:00+08:00', '2026-07-11T06:30:00+08:00']) { at(iso); rec('时间 ' + iso.slice(11, 16)); }\n  window.Date = D0;\n  set({ ask: 3, tip: 4 });\n  console.warn('T:caps2 ' + JSON.stringify({ cols: 'label,askWhy(),tipWhy()', rows: out }));\n  return 1;\n})()",
+        300,
+        "(() => { localStorage.setItem('sb-think', JSON.stringify({ day: '2026-7-10', ask: 0, tip: 4, refuse: 0 })); return 1; })()",
+        "(function askf(label) {\n  const H = window.__helper;\n  H.bubble.value = '';\n  const why = H.askWhy(true);\n  const r = H.startAsk(true);\n  console.warn('T:askf ' + JSON.stringify({ label, why, r, bubble: H.bubble.value, opts: H.ask.value, think: localStorage.getItem('sb-think') }));\n  return 1;\n})(\"清零后硬问\")",
+        800,
+        {
+          "tap": "window.__tapEl('.ask-later', 0)"
+        },
+        500,
+        "__why(\"点了等会儿 0.5 s\")",
+        7000,
+        "__why(\"点了等会儿 7.5 s\")"
+      ]
+    },
+    {
+      "name": "a8-ask-star-go",
+      "note": "试玩开关：开（sb.play = 1，T:sw 核对）；点星星卡进学院选中复测（c7b 用了暗星「训练」，没后端时选不中）：快照换成开着的「数据」→ 卡上“点亮「数据」”，点 → 望远镜光闪 → 学院 ?course=ai、星图选中 data（__academy.state().sel = data）；截图是选中「数据」的星图",
+      "path": "#/?antic=ask",
+      "time": "2026-07-10T10:00",
+      "wait": 6000,
+      "storage": {
+        "sb.play": "1",
+        "sb-knock": {
+          "day": "",
+          "n": 0,
+          "last": 0,
+          "met": true,
+          "visits": 3
+        },
+        "sb-nap": {
+          "day": "",
+          "open": "2026-07-10"
+        },
+        "STUDYBRIDGES_KID_TOKEN": "test-device-token",
+        "STUDYBRIDGES_KID_CHILD": {
+          "child": {
+            "id": 1,
+            "name": "小测",
+            "nickname": "小测",
+            "avatar": "🙂",
+            "grade": 1,
+            "interests": []
+          },
+          "points": 0
+        },
+        "sb-desk-next": {
+          "book": 3,
+          "lesson": "认识钟表",
+          "started": true,
+          "ts": 1783645200000
+        },
+        "sb-acad-next": {
+          "course": "ai",
+          "node": "data",
+          "name": "数据",
+          "resume": false,
+          "ts": 1783645200000
+        },
+        "sb-think": {
+          "day": "2026-7-10",
+          "ask": 0,
+          "tip": 4,
+          "refuse": 0
+        }
+      },
+      "steps": [
+        "(() => { console.warn('T:sw ' + JSON.stringify({ play: localStorage.getItem('sb.play'), port: location.port, url: location.href, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches })); return 1; })()",
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => window.__room && __room.pet && __room.pet.feet && window.__helper && window.__roomStep, 30000)",
+        3000,
+        "(function hook(keep) {\n  const S = window.__room, p = S.pet, H = window.__helper;\n  if (window.__HK) return 0;\n  window.__HK = 1;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  // 不让它自己乱跑、敲屏幕、玩球、睡觉（这些会让 thinkWhy 卡在 moving / pet-busy）；小动作（antics）照开，小念头靠它\n  if (!keep) {\n    S.petRoam = () => (console.warn('T:roam-blocked'), false);\n    p.wander = () => (console.warn('T:wander-blocked'), false);\n    for (const k of ['playBall', 'knock', 'startNap']) if (typeof S[k] === 'function') S[k] = () => (console.warn('T:blocked ' + k), false);\n  }\n  window.addEventListener('error', (e) => console.warn('T:err ' + JSON.stringify({ m: String(e.message), f: e.filename ? e.filename.split('/').pop() : '', l: e.lineno })));\n  window.addEventListener('unhandledrejection', (e) => console.warn('T:rej ' + JSON.stringify({ m: String(e.reason && (e.reason.message || e.reason)).slice(0, 200) })));\n  // 有没有真的出声（只放提前合成好的 mp3）\n  const play = HTMLMediaElement.prototype.play;\n  HTMLMediaElement.prototype.play = function () { console.warn('T:audio ' + JSON.stringify({ src: String(this.currentSrc || this.src).split('/').slice(-2).join('/'), bubble: H.bubble.value })); return play.call(this); };\n  // 气泡 / 选项卡每次变化：时间、文字、选项、当时身子离面朝镜头多少\n  const t0 = performance.now();\n  window.__B = [];\n  let lb = null;\n  setInterval(() => {\n    const b = H.bubble.value || '';\n    const a = H.ask && H.ask.value ? H.ask.value.map((o) => o.name).join('|') : '';\n    const k = b + '#' + a;\n    if (k === lb) return;\n    lb = k;\n    window.__B.push([Math.round(performance.now() - t0), b, a, q(p.feet().faceOff), p.faceShown ? 1 : 0, location.hash]);\n  }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__B.splice(0) })); return 1; };\n  const think = () => { try { return JSON.parse(localStorage.getItem('sb-think')); } catch (e) { return null; } };\n  window.__why = (label) => { console.warn('T:why ' + JSON.stringify({ label, ask: H.askWhy(), tip: H.tipWhy ? H.tipWhy() : 'n/a', askF: H.askWhy(true), tipF: H.tipWhy ? H.tipWhy(true) : 'n/a', think: think(), inRoom: p.inRoom, busy: p.busy, still: q(p.stillFor), bubble: H.bubble.value, asking: !!(H.ask && H.ask.value), menu: H.menu ? H.menu.value : null, hash: location.hash, test: H.askTest })); return 1; };\n  window.__WL = [];\n  let lw = '';\n  window.__whyOn = () => { window.__wlT = setInterval(() => { const s = H.askWhy() + '|' + (H.tipWhy ? H.tipWhy() : ''); if (s !== lw) { lw = s; window.__WL.push([Math.round(performance.now() - t0), s]); } }, 250); return 1; };\n  window.__whyOff = (label) => { clearInterval(window.__wlT); console.warn('T:whyline ' + JSON.stringify({ label, list: window.__WL.splice(0) })); return 1; };\n  window.__stor = (label) => { const g = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return localStorage.getItem(k); } }; console.warn('T:stor ' + JSON.stringify({ label, now: Date.now(), think: g('sb-think'), said: g('sb-tip-said'), recall: g('sb-lesson-recall'), lit: g('sb-acad-lit'), desk: g('sb-desk-next'), acad: g('sb-acad-next') })); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  console.warn('T:hook ' + JSON.stringify({ startAsk: typeof H.startAsk, startTip: typeof H.startTip, tipWhy: typeof H.tipWhy, askTest: H.askTest, newWalk: p.feet().newWalk, inRoom: p.inRoom, antics: H.tutor && H.tutor.config ? H.tutor.config.antics : null }));\n  return 1;\n})()",
+        "__room.setInside(true, true)",
+        4000,
+        "(() => { const S = __room, p = S.pet; if (S.petFinish) S.petFinish(); S.testPet(1.8, 4.0); p.route = []; p.onArrive = null; console.warn('T:place ' + JSON.stringify({ inRoom: p.inRoom, pos: [p.pos.x, p.pos.y], inside: S.inside })); return 1; })()",
+        1500,
+        "(() => { __helper.bubble.value = ''; return 1; })()",
+        1300,
+        "(function askf(label) {\n  const H = window.__helper;\n  H.bubble.value = '';\n  const why = H.askWhy(true);\n  const r = H.startAsk(true);\n  console.warn('T:askf ' + JSON.stringify({ label, why, r, bubble: H.bubble.value, opts: H.ask.value, think: localStorage.getItem('sb-think') }));\n  return 1;\n})(\"硬问\")",
+        900,
+        {
+          "tap": "window.__tapEl('.ask-card', 1)"
+        },
+        300,
+        "(function glowm(tag, id) {\n  const S = window.__room, H = window.__helper;\n  const q = (v) => Math.round(v * 10) / 10;\n  const g = document.querySelector('.ask-glow');\n  const r = g ? g.getBoundingClientRect() : null;\n  const c = S.cardRect(id);\n  const an = g ? g.getAnimations().map((a) => ({ n: a.animationName, d: a.effect.getTiming().duration, it: a.effect.getTiming().iterations, ct: Math.round(a.currentTime || 0) })) : [];\n  console.warn('T:glow ' + JSON.stringify({ tag, id, found: !!g, gr: r && { l: q(r.left), t: q(r.top), w: q(r.width), h: q(r.height) }, card: c && { l: q(c.l), t: q(c.t), w: q(c.r - c.l), h: q(c.b - c.t) }, op: g ? getComputedStyle(g).opacity : null, sh: g ? getComputedStyle(g).boxShadow.slice(0, 80) : null, an, bubble: H.bubble.value, ask: H.ask.value, hash: location.hash }));\n  return 1;\n})(\"点星星 0.3 s\", \"telescope\")",
+        "__w(() => /lab\\/hall/.test(location.hash), 5000)",
+        "__w(() => window.__academy && __academy.state().sel === \"data\", 15000)",
+        1500,
+        "(() => { console.warn('T:acadst ' + JSON.stringify({ hash: location.hash, state: window.__academy ? __academy.state() : null, text: document.body.innerText.replace(/\\s+/g, ' ').slice(0, 200) })); return 1; })()"
+      ]
+    },
+    {
+      "name": "t8-tip-chain",
+      "note": "试玩开关：开（sb.play = 1，T:sw 核对）；讲小知识复测（6cf1e1d：c7b 第 ① 条课的回忆被闲聊盖掉还记了 saidAt）（ab694ff）来源顺序 + 不重复：本机有 3 课（讲完 36 h 的「认识钟表」、2 h 前的、3 天前提过的）和 1 颗点亮的星「训练」；连着硬讲 4 次：① 背对着硬讲（faceOff 3.0）应是“还记得《认识钟表》吗？”+ 两句之一，等转回正脸才出（T:think），9 s 收（T:bub）；② 课都不能讲了 → “还记得「训练」吗？给机器看很多例子……”；③④ 只剩好奇小知识（年级不知道 → 只用 l 开头、两次不同）；之后 askWhy / tipWhy 应是 visit-cap（一趟 2 个）。截图是第 4 条",
+      "path": "#/",
+      "time": "2026-07-10T10:00",
+      "wait": 6000,
+      "storage": {
+        "sb.play": "1",
+        "sb-knock": {
+          "day": "",
+          "n": 0,
+          "last": 0,
+          "met": true,
+          "visits": 3
+        },
+        "sb-nap": {
+          "day": "",
+          "open": "2026-07-10"
+        },
+        "sb-lesson-recall": {
+          "k-old": {
+            "title": "认识钟表",
+            "learned": [
+              "钟面上有 12 个数",
+              "短针指着几，就是几点"
+            ],
+            "doneAt": 1783519200000,
+            "saidAt": 0
+          },
+          "k-new": {
+            "title": "今天刚讲完的课",
+            "learned": [
+              "这句不该出现"
+            ],
+            "doneAt": 1783641600000,
+            "saidAt": 0
+          },
+          "k-said": {
+            "title": "三天前提过的课",
+            "learned": [
+              "这句也不该出现"
+            ],
+            "doneAt": 1782784800000,
+            "saidAt": 1783389600000
+          }
+        },
+        "sb-acad-lit": [
+          {
+            "course": "ai",
+            "id": "train",
+            "name": "训练",
+            "desc": "给机器看很多例子，它自己总结出规律，就叫训练。"
+          }
+        ],
+        "sb-think": {
+          "day": "2026-7-10",
+          "ask": 3,
+          "tip": 0,
+          "refuse": 0
+        }
+      },
+      "steps": [
+        "(() => { console.warn('T:sw ' + JSON.stringify({ play: localStorage.getItem('sb.play'), port: location.port, url: location.href, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches })); return 1; })()",
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => window.__room && __room.pet && __room.pet.feet && window.__helper && window.__roomStep, 30000)",
+        3000,
+        "(function hook(keep) {\n  const S = window.__room, p = S.pet, H = window.__helper;\n  if (window.__HK) return 0;\n  window.__HK = 1;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  // 不让它自己乱跑、敲屏幕、玩球、睡觉（这些会让 thinkWhy 卡在 moving / pet-busy）；小动作（antics）照开，小念头靠它\n  if (!keep) {\n    S.petRoam = () => (console.warn('T:roam-blocked'), false);\n    p.wander = () => (console.warn('T:wander-blocked'), false);\n    for (const k of ['playBall', 'knock', 'startNap']) if (typeof S[k] === 'function') S[k] = () => (console.warn('T:blocked ' + k), false);\n  }\n  window.addEventListener('error', (e) => console.warn('T:err ' + JSON.stringify({ m: String(e.message), f: e.filename ? e.filename.split('/').pop() : '', l: e.lineno })));\n  window.addEventListener('unhandledrejection', (e) => console.warn('T:rej ' + JSON.stringify({ m: String(e.reason && (e.reason.message || e.reason)).slice(0, 200) })));\n  // 有没有真的出声（只放提前合成好的 mp3）\n  const play = HTMLMediaElement.prototype.play;\n  HTMLMediaElement.prototype.play = function () { console.warn('T:audio ' + JSON.stringify({ src: String(this.currentSrc || this.src).split('/').slice(-2).join('/'), bubble: H.bubble.value })); return play.call(this); };\n  // 气泡 / 选项卡每次变化：时间、文字、选项、当时身子离面朝镜头多少\n  const t0 = performance.now();\n  window.__B = [];\n  let lb = null;\n  setInterval(() => {\n    const b = H.bubble.value || '';\n    const a = H.ask && H.ask.value ? H.ask.value.map((o) => o.name).join('|') : '';\n    const k = b + '#' + a;\n    if (k === lb) return;\n    lb = k;\n    window.__B.push([Math.round(performance.now() - t0), b, a, q(p.feet().faceOff), p.faceShown ? 1 : 0, location.hash]);\n  }, 50);\n  window.__bflush = (label) => { console.warn('T:bub ' + JSON.stringify({ label, list: window.__B.splice(0) })); return 1; };\n  const think = () => { try { return JSON.parse(localStorage.getItem('sb-think')); } catch (e) { return null; } };\n  window.__why = (label) => { console.warn('T:why ' + JSON.stringify({ label, ask: H.askWhy(), tip: H.tipWhy ? H.tipWhy() : 'n/a', askF: H.askWhy(true), tipF: H.tipWhy ? H.tipWhy(true) : 'n/a', think: think(), inRoom: p.inRoom, busy: p.busy, still: q(p.stillFor), bubble: H.bubble.value, asking: !!(H.ask && H.ask.value), menu: H.menu ? H.menu.value : null, hash: location.hash, test: H.askTest })); return 1; };\n  window.__WL = [];\n  let lw = '';\n  window.__whyOn = () => { window.__wlT = setInterval(() => { const s = H.askWhy() + '|' + (H.tipWhy ? H.tipWhy() : ''); if (s !== lw) { lw = s; window.__WL.push([Math.round(performance.now() - t0), s]); } }, 250); return 1; };\n  window.__whyOff = (label) => { clearInterval(window.__wlT); console.warn('T:whyline ' + JSON.stringify({ label, list: window.__WL.splice(0) })); return 1; };\n  window.__stor = (label) => { const g = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return localStorage.getItem(k); } }; console.warn('T:stor ' + JSON.stringify({ label, now: Date.now(), think: g('sb-think'), said: g('sb-tip-said'), recall: g('sb-lesson-recall'), lit: g('sb-acad-lit'), desk: g('sb-desk-next'), acad: g('sb-acad-next') })); return 1; };\n  window.__tapEl = (sel, i) => { const e = document.querySelectorAll(sel)[i || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };\n  console.warn('T:hook ' + JSON.stringify({ startAsk: typeof H.startAsk, startTip: typeof H.startTip, tipWhy: typeof H.tipWhy, askTest: H.askTest, newWalk: p.feet().newWalk, inRoom: p.inRoom, antics: H.tutor && H.tutor.config ? H.tutor.config.antics : null }));\n  return 1;\n})()",
+        "__room.setInside(true, true)",
+        4000,
+        "(() => { const S = __room, p = S.pet; if (S.petFinish) S.petFinish(); S.testPet(1.8, 4.0); p.route = []; p.onArrive = null; console.warn('T:place ' + JSON.stringify({ inRoom: p.inRoom, pos: [p.pos.x, p.pos.y], inside: S.inside })); return 1; })()",
+        1500,
+        "(() => { __helper.bubble.value = ''; return 1; })()",
+        1300,
+        "(async function thinkSay(kind, label, n, back) {\n  const S = window.__room, p = S.pet, H = window.__helper;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  H.bubble.value = '';\n  window.__roomPause();\n  if (back) p.faceOff = back;\n  const realNow = performance.now.bind(performance);\n  let sim = realNow();\n  performance.now = () => sim;\n  const rnd = S.renderer.render;\n  S.renderer.render = () => {};\n  const rows = [];\n  let shownAt = null, ret = null, why = null;\n  const f0 = p.feet().faceOff;\n  try {\n    why = kind === 'ask' ? H.askWhy(true) : H.tipWhy(true);\n    ret = kind === 'ask' ? H.startAsk(true) : H.startTip(true);\n    const rec = (i) => { const b = H.bubble.value || ''; rows.push([i, p.feet().faceOff, b ? 1 : 0, p.talking ? 1 : 0, p.faceShown ? 1 : 0]); if (b && shownAt === null) shownAt = i; };\n    rec(0);\n    for (let i = 1; i <= n; i++) {\n      window.__roomStep(1, 1 / 60);\n      sim += 1000 / 60;\n      await new Promise((r) => requestAnimationFrame(() => r()));\n      rec(i);\n    }\n  } finally {\n    performance.now = realNow;\n    S.renderer.render = rnd;\n  }\n  window.__roomResume();\n  const bad = rows.filter((r) => r[2] && Math.abs(r[1]) > 0.8).length;\n  console.warn('T:think ' + JSON.stringify({ label, kind, why, ret, f0, shownAt, shownS: shownAt === null ? null : q(shownAt / 60), bad, text: H.bubble.value, ask: H.ask.value, cols: 'i,faceOff,bubble,talking,faceShown', rows: rows.filter((r, i) => i < 4 || i % 6 === 0 || (shownAt !== null && Math.abs(i - shownAt) < 3)) }));\n  return 1;\n})(\"tip\", \"① 背对着硬讲\", 90, 3)",
+        300,
+        "(function tipm(tag) {\n  const H = window.__helper, p = window.__room.pet;\n  const q = (v) => Math.round(v * 10) / 10;\n  const b = document.querySelector('.bubble');\n  const r = b ? b.getBoundingClientRect() : null;\n  const cs = b ? getComputedStyle(b) : null;\n  console.warn('T:tipm ' + JSON.stringify({ tag, text: H.bubble.value, found: !!b, br: r && { l: q(r.left), t: q(r.top), r: q(r.right), b: q(r.bottom), w: q(r.width), h: q(r.height) }, fs: cs && cs.fontSize, lh: cs && cs.lineHeight, lines: r && cs ? Math.round((r.height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)) / parseFloat(cs.lineHeight)) : null, buttons: b ? b.querySelectorAll('button').length : null, asking: b ? b.classList.contains('asking') : null, inView: r ? r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight : null, face: p.feet().faceOff }));\n  return 1;\n})(\"①\")",
+        "(async function vchk(label, texts) {\n  const H = window.__helper;\n  const m = await import('/src/helper/helperVoice.ts');\n  const list = (texts.length ? texts : [H.bubble.value]).map((t) => [t, !!m.helperClip('owl', t)]);\n  console.warn('T:voice ' + JSON.stringify({ label, list }));\n  return 1;\n})(\"①\", [])",
+        "__stor(\"① 之后\")",
+        9500,
+        "__bflush(\"① 9 s 收\")",
+        "(function tipf(label) {\n  const H = window.__helper;\n  H.bubble.value = '';\n  const why = H.tipWhy(true);\n  const r = H.startTip(true);\n  console.warn('T:tipf ' + JSON.stringify({ label, why, r, text: H.bubble.value, said: localStorage.getItem('sb-tip-said'), think: localStorage.getItem('sb-think') }));\n  return 1;\n})(\"②\")",
+        300,
+        "(function tipm(tag) {\n  const H = window.__helper, p = window.__room.pet;\n  const q = (v) => Math.round(v * 10) / 10;\n  const b = document.querySelector('.bubble');\n  const r = b ? b.getBoundingClientRect() : null;\n  const cs = b ? getComputedStyle(b) : null;\n  console.warn('T:tipm ' + JSON.stringify({ tag, text: H.bubble.value, found: !!b, br: r && { l: q(r.left), t: q(r.top), r: q(r.right), b: q(r.bottom), w: q(r.width), h: q(r.height) }, fs: cs && cs.fontSize, lh: cs && cs.lineHeight, lines: r && cs ? Math.round((r.height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)) / parseFloat(cs.lineHeight)) : null, buttons: b ? b.querySelectorAll('button').length : null, asking: b ? b.classList.contains('asking') : null, inView: r ? r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight : null, face: p.feet().faceOff }));\n  return 1;\n})(\"②\")",
+        "(async function vchk(label, texts) {\n  const H = window.__helper;\n  const m = await import('/src/helper/helperVoice.ts');\n  const list = (texts.length ? texts : [H.bubble.value]).map((t) => [t, !!m.helperClip('owl', t)]);\n  console.warn('T:voice ' + JSON.stringify({ label, list }));\n  return 1;\n})(\"②\", [])",
+        "__stor(\"② 之后\")",
+        1500,
+        "(function tipf(label) {\n  const H = window.__helper;\n  H.bubble.value = '';\n  const why = H.tipWhy(true);\n  const r = H.startTip(true);\n  console.warn('T:tipf ' + JSON.stringify({ label, why, r, text: H.bubble.value, said: localStorage.getItem('sb-tip-said'), think: localStorage.getItem('sb-think') }));\n  return 1;\n})(\"③\")",
+        1500,
+        "(function tipf(label) {\n  const H = window.__helper;\n  H.bubble.value = '';\n  const why = H.tipWhy(true);\n  const r = H.startTip(true);\n  console.warn('T:tipf ' + JSON.stringify({ label, why, r, text: H.bubble.value, said: localStorage.getItem('sb-tip-said'), think: localStorage.getItem('sb-think') }));\n  return 1;\n})(\"④\")",
+        300,
+        "(function tipm(tag) {\n  const H = window.__helper, p = window.__room.pet;\n  const q = (v) => Math.round(v * 10) / 10;\n  const b = document.querySelector('.bubble');\n  const r = b ? b.getBoundingClientRect() : null;\n  const cs = b ? getComputedStyle(b) : null;\n  console.warn('T:tipm ' + JSON.stringify({ tag, text: H.bubble.value, found: !!b, br: r && { l: q(r.left), t: q(r.top), r: q(r.right), b: q(r.bottom), w: q(r.width), h: q(r.height) }, fs: cs && cs.fontSize, lh: cs && cs.lineHeight, lines: r && cs ? Math.round((r.height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)) / parseFloat(cs.lineHeight)) : null, buttons: b ? b.querySelectorAll('button').length : null, asking: b ? b.classList.contains('asking') : null, inView: r ? r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight : null, face: p.feet().faceOff }));\n  return 1;\n})(\"④\")",
+        "(async function vchk(label, texts) {\n  const H = window.__helper;\n  const m = await import('/src/helper/helperVoice.ts');\n  const list = (texts.length ? texts : [H.bubble.value]).map((t) => [t, !!m.helperClip('owl', t)]);\n  console.warn('T:voice ' + JSON.stringify({ label, list }));\n  return 1;\n})(\"③④ 好奇小知识样句\", [\"蜗牛有好几千颗小牙齿，长在舌头上！\",\"章鱼有三颗心，它的血是蓝色的。\"])",
+        "__stor(\"④ 之后\")",
+        "__bflush(\"②③④\")",
+        5500,
+        "__why(\"4 条之后 5.5 s\")"
+      ]
+    }
+  ]
+}
