@@ -46,6 +46,9 @@ export const COUNT_WRONG = '不是这个哦。';
 export const CN_NUMS = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八', '十九', '二十'];
 /** 数完说的那句：“数到 5，一共 5 朵！” */
 export const countTotal = (n: number, unit: string) => `数到 ${n}，一共 ${n} ${unit}！`;
+/** 英文数一数（英语课 lang:'en'；后端 story_voice.go 的 runnerNumsEn、countTotalEn 一字不差，慢读合成） */
+export const EN_NUMS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+export const countTotalEn = (n: number, unit: string) => `${EN_NUMS[n - 1][0].toUpperCase()}${EN_NUMS[n - 1].slice(1)} ${unit}!`;
 const GUESSED = '你猜好啦，我们掀开看看！';
 /** 学过的课停在封面，8 秒没动助手说的话（产品 12-22；后端 runnerFixed 里也有） */
 export const LEARNED_INVITE = '这课你学过啦，想再听一遍就点这里。';
@@ -594,7 +597,7 @@ export function useRunner(
       // 数满的那一刻先出任务（再点不会掐断“一共几”）
       if (done) st.phase = 'say';
       // 读数字：打断上一个，孩子点得快就跟着快；数满的那个读完再说“一共几”（runCount 里等）
-      const word = CN_NUMS[n - 1];
+      const word = (t.lang === 'en' ? EN_NUMS : CN_NUMS)[n - 1];
       st.say = word;
       stopSpeak();
       // 每个数字都记什么时候开始读：帮着数时等它读完再数下一个，数满时读完再说“一共几”
@@ -689,7 +692,8 @@ export function useRunner(
     b.setTalk(t.who ?? who);
     try {
       // 不再说“真棒”：“一共几”这句本身就是具体的夸奖（产品 第 10 条）
-      await say(countTotal(n, t.unit), [countTotal(n, t.unit)]);
+      const total = t.lang === 'en' ? countTotalEn(n, t.unit) : countTotal(n, t.unit);
+      await say(total, [total]);
     } finally {
       b.setTalk('');
     }

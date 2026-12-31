@@ -223,7 +223,7 @@ export type PopTask =
    * 数一数（打磨第 10 条）：孩子一个一个点着数，点到的头上出现 1、2、3……并读出来，点过的不重复数；
    * 数完 who 说“数到 n，一共 n unit！”。things：要数的纸片（这一步看得见的、id 以 prefix 开头的立着的纸片），从左到右
    */
-  | { type: 'count'; hint: string; things: string[]; unit: string; who?: string };
+  | { type: 'count'; hint: string; things: string[]; unit: string; who?: string; lang?: 'en' }; // lang：英语课用英文数，unit 是英文复数名词
 
 /** 停下来问孩子：选项可以是字，也可以是小正方体的形状图 */
 export interface PopAsk {

@@ -161,7 +161,7 @@ function item(v: unknown, used: Set<string>): PopItem | null {
     onStage ? num(rawX, 600, w / 2, 1200 - w / 2) : rawX < 600 ? num(rawX, 300, 30 + w / 2, 590 - w / 2) : num(rawX, 900, 610 + w / 2, 1170 - w / 2);
   /** 底边：书页上收进 lo～floor；舞台上只收进场地 */
   const yIn = (v: unknown, d: number, lo: number, hi: number) => (onStage ? num(v, d, 0, 800) : num(v, d, lo, hi));
-  const base = { id, label: str(m.label, 8) || undefined, hidden: m.hidden === true || undefined };
+  const base = { id, label: str(m.label, 14) || undefined, hidden: m.hidden === true || undefined };
   let it: PopItem | null = null;
   if (m.kind === 'stand') {
     const asset = assetKey(m.asset);
@@ -235,19 +235,19 @@ type StoryTask = Extract<PopTask, { type: 'tap' | 'open' | 'find' | 'count' }>;
 /** 数一数没写提示时（和后端 story_voice 的默认句一字不差） */
 export const COUNT_HINT = '一个一个点着数';
 const COUNT_PREFIX = /^[A-Za-z][A-Za-z0-9_-]{1,19}$/;
-function task(v: unknown, stands: Set<string>, flaps: Set<string>, ids: Set<string>, items: PopItem[] = [], visible = new Map<string, boolean>()): StoryTask | undefined {
+function task(v: unknown, tappable: Set<string>, flaps: Set<string>, ids: Set<string>, items: PopItem[] = [], visible = new Map<string, boolean>()): StoryTask | undefined {
   const t = obj(v);
   if (!t) return undefined;
   const id = str(t.id, 40);
-  if (t.type === 'tap' && stands.has(id)) return { type: 'tap', id, hint: str(t.hint, 24) || '点一点它' };
+  if (t.type === 'tap' && tappable.has(id)) return { type: 'tap', id, hint: str(t.hint, 24) || '点一点它' };
   if (t.type === 'open' && flaps.has(id)) return { type: 'open', id, hint: str(t.hint, 24) || '掀开翻盖看看' };
   if (t.type === 'find') {
-    // 能点的东西：这一页立着的纸片，每样一个名字；要找的从里面挑，按顺序
+    // 能点的东西：这一页立着的纸片和面板，每样一个名字；要找的从里面挑，按顺序
     const seen = new Set<string>();
     const things = arr(t.things)
       .map((x) => obj(x))
-      .map((x) => ({ id: x ? str(x.id, 40) : '', word: x ? str(x.word, 12) : '' }))
-      .filter((x) => stands.has(x.id) && x.word && !seen.has(x.id) && !!seen.add(x.id))
+      .map((x) => ({ id: x ? str(x.id, 40) : '', word: x ? str(x.word, 16) : '' }))
+      .filter((x) => tappable.has(x.id) && x.word && !seen.has(x.id) && !!seen.add(x.id))
       .slice(0, 8);
     const asks = [...new Set(arr(t.asks).map((x) => str(x, 40)))].filter((x) => things.some((y) => y.id === x)).slice(0, 4);
     if (things.length < 2 || !asks.length) return undefined;
@@ -268,8 +268,13 @@ function task(v: unknown, stands: Set<string>, flaps: Set<string>, ids: Set<stri
     }
     const things = rows.flatMap((r) => r.sort((a, b) => a.x - b.x)).map((x) => x.id!);
     if (things.length < 2 || things.length > 20) return undefined;
-    const unit = str(t.unit, 4);
     const who = str(t.who, 40);
+    // 英语课用英文数（产品方案第 9 节 C）：点一下读 one、two……，数完说“Seven apples!”；unit 和后端 EnCountUnit 同一个规则
+    if (t.lang === 'en') {
+      const u = str(t.unit, 16);
+      return { type: 'count', hint: str(t.hint, 24) || COUNT_HINT, things, unit: /^[A-Za-z][A-Za-z ]*$/.test(u) ? u : 'things', who: ids.has(who) ? who : undefined, lang: 'en' };
+    }
+    const unit = str(t.unit, 4);
     return {
       type: 'count',
       hint: str(t.hint, 24) || COUNT_HINT,
@@ -287,7 +292,7 @@ function ask(v: unknown, ids: Set<string>, flaps: Set<string>): PopAsk | undefin
   const options: PopAsk['options'] = [];
   for (const o of arr(q.options).slice(0, 4)) {
     const m = obj(o);
-    const text = str(m ? m.text : o, 20);
+    const text = str(m ? m.text : o, 40); // 英语课的句子选项要 40 字（产品方案第 9 节 B）
     const asset = m ? assetKey(m.asset) : '';
     if (asset) options.push({ asset, text: text || undefined });
     else if (text) options.push({ text });
@@ -301,7 +306,7 @@ function ask(v: unknown, ids: Set<string>, flaps: Set<string>): PopAsk | undefin
     const say = w ? str(w.say, 60) : '';
     return i === answer || !say ? null : { say, acts: acts(w?.acts, ids, flaps).filter((a) => a.op === 'hop' || a.op === 'wait') };
   });
-  return { q: text, options, answer, explain: str(q.explain, 80) || '答对了！', wrong: wrong.some(Boolean) ? wrong : undefined };
+  return { q: text, options, answer, explain: str(q.explain, 80) || '答对了！', wrong: wrong.some(Boolean) ? wrong : undefined, guess: q.guess === true || undefined };
 }
 
 function spread(v: unknown, n: number): LessonSpread | null {
@@ -310,7 +315,9 @@ function spread(v: unknown, n: number): LessonSpread | null {
   const used = new Set<string>();
   const items = arr(m.items).map((x) => item(x, used)).filter((x): x is PopItem => !!x).slice(0, 24);
   const ids = new Set(items.map((x) => x.id).filter((x): x is string => !!x));
-  const stands = new Set(items.filter((x) => x.kind === 'stand' && x.id).map((x) => x.id!));
+  // 能点一点、找一找的：立着的纸片、面板、字牌（舞台上都能点，director 的 pick；产品 12-31：原来只认立牌，
+  // 英语拼读“点那张单词卡”、语文《长城》《朱德的扁担》点字牌这些步的任务都被悄悄丢掉）
+  const tappable = new Set(items.filter((x) => (x.kind === 'stand' || x.kind === 'panel' || x.kind === 'sign') && x.id).map((x) => x.id!));
   const flaps = new Set(items.filter((x) => x.kind === 'flap').map((x) => x.id!));
   const steps: PopStep[] = [];
   const visible = new Map(items.filter((x) => x.id).map((x) => [x.id!, !x.hidden]));
@@ -329,7 +336,7 @@ function spread(v: unknown, n: number): LessonSpread | null {
     const q = ask(o.ask, ids, flaps);
     if (q) step.ask = q;
     else {
-      const t = task(o.task, stands, flaps, ids, items, visible);
+      const t = task(o.task, tappable, flaps, ids, items, visible);
       if (t) {
         step.task = t;
         // 要点的东西在这一步之前出场（找一找由播放器让所有能点的出场；数一数数的本来就是看得见的）
@@ -359,7 +366,7 @@ function homework(v: unknown): PopHomework | null {
     const a = Number(h.answer);
     return a === 0 || a === 1 ? { type: 'judge', stem, answer: a, explain: str(h.explain, 80) || undefined } : null;
   }
-  const options = arr(h.options).map((o) => str(o, 30)).filter(Boolean).slice(0, 4);
+  const options = arr(h.options).map((o) => str(o, 40)).filter(Boolean).slice(0, 4);
   const a = Number(h.answer);
   return options.length >= 2 && Number.isInteger(a) && a >= 0 && a < options.length ? { type: 'choice', stem, options, answer: a, explain: str(h.explain, 80) || undefined } : null;
 }
