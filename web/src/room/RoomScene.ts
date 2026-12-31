@@ -1046,6 +1046,10 @@ export class RoomScene {
     try {
       this.pet = new PetActor(kind);
       // 屋里拐角走弧：弧上每点离家具 ≥ 身体半径 0.45 + 0.1 H（设计总监走路第 13 轮）
+      this.pet.stopHereOk = () => {
+        const p = this.pet;
+        return !p || !p.inRoom || this.stopOk(p.where());
+      };
       this.pet.arcFree = (pts) => {
         const rects = this.blockers(0.45 + 0.19);
         return pts.every((p) => this.roomFree(p.x, p.z, rects));
