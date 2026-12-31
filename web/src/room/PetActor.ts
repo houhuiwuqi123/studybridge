@@ -580,8 +580,7 @@ export class PetActor {
     if (this.gagFace === null) return true;
     // 朝向转到了、身子也转到它能转到的地方（身子离面朝镜头最多 ±0.75，横着踢转不到踢的方向：测试员皮球第 12 轮，face 干站 1.6 s）
     const w = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-    const want = Math.max(-FACE_MAX, Math.min(FACE_MAX, w(this.heading - CAM)));
-    return Math.abs(w(this.gagFace - this.heading)) < 0.05 && Math.abs(this.faceOff - want) < 0.05;
+    return Math.abs(w(this.gagFace - this.heading)) < 0.05 && Math.abs(w(this.faceOff - this.faceWant())) < 0.05;
   }
   setGagFace(a: number | null) {
     this.gagFace = a;
@@ -1554,25 +1553,32 @@ export class PetActor {
     this.body.rotation.y = this.faced();
   }
 
-  /** 身体的朝向：往要去的方向转，但离“面朝镜头”不超过 FACE_MAX，所以总看得到脸 */
+  /**
+   * 身体的朝向：往要去的方向转。老走法（试玩开关关着）离“面朝镜头”不超过 FACE_MAX，总看得到脸；
+   * 新走法身子整个转过去，背对镜头走就只看到后背（用户 12-31：“背对着行走时头还是朝着屏幕的，应该只能看到背”），停下再转回来朝镜头
+   */
   private faced() {
     return CAM + this.faceOff;
   }
   /** 身体离“面朝镜头”偏多少（stepFace 每帧推） */
   private faceOff = 0;
   /**
-   * 走的方向在身后时（离背对镜头 ≤ 0.6 rad）身子留在原来那一边，不一帧换边；换边最快 3.5 rad / s
-   * （测试走路第 17 轮：弧上走的方向跨过背后，身子 ±0.75 一帧换到另一边，脚尖跟着乱指）
+   * 身子每帧往该朝的方向转，最快 3.5 rad / s，不一帧换边
+   * （测试走路第 17 轮：原来卡 ±0.75 时走的方向跨过背后，身子一帧换到另一边，脚尖跟着乱指；12-31 起新走法不卡，整个转过去）
    */
   private stepFace(dt: number) {
-    let d = this.heading - CAM;
-    d = Math.atan2(Math.sin(d), Math.cos(d));
-    let want = Math.max(-FACE_MAX, Math.min(FACE_MAX, d));
+    const want = this.faceWant();
     // 试玩开关关着（老走法）照旧马上转过去
     if (!this.newWalk) return void (this.faceOff = want);
-    if (Math.abs(d) > Math.PI - 0.6 && this.faceOff !== 0 && Math.sign(d) !== Math.sign(this.faceOff)) want = Math.sign(this.faceOff) * FACE_MAX;
+    // 新走法：身子跟着走的方向整个转（不再卡 ±0.75），最快 3.5 rad / s；按最近的那一边转，过了正后方也不绕一大圈
+    const w = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
     const lim = 3.5 * dt;
-    this.faceOff += Math.max(-lim, Math.min(lim, want - this.faceOff));
+    this.faceOff = w(this.faceOff + Math.max(-lim, Math.min(lim, w(want - this.faceOff))));
+  }
+  /** 身子离面朝镜头该偏多少：老走法卡在 ±FACE_MAX，新走法就是走的方向 */
+  private faceWant() {
+    const d = Math.atan2(Math.sin(this.heading - CAM), Math.cos(this.heading - CAM));
+    return this.newWalk ? d : Math.max(-FACE_MAX, Math.min(FACE_MAX, d));
   }
 
   /** 头顶在屏幕上的位置（气泡跟着它） */
