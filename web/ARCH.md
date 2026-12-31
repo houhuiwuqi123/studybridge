@@ -12,6 +12,7 @@
 | 孩子端 | Vue 3 + Vite 8（rolldown）+ Pinia + three.js | 书屋 three 0.170；立体书 `three-stage`（three 0.187 别名）两份并存，见风险 R1 |
 | 家长端 | Vue 3 + Vite + naive-ui | — |
 | 部署 | 服务器 `git pull` → `sudo ./deploy.sh install`：按源码指纹判断要不要编，编译放进 cgroup 硬上限 | 见第 3 节 |
+| 英文回听检查（只在本机） | faster-whisper + Whisper small（多语言，int8，CPU），独立 venv 在 `.run/asr/` | 见第 9 节；不进生产、服务器不装 |
 
 ## 2. 依赖准入（加依赖 / 新服务 / 新表之前，先交架构师）
 
@@ -293,6 +294,70 @@
 - 不加 npm 依赖，不加服务，不加表。走路改进、寻路、碎屏都可以直接进看板第 1、2 块。
 - 要问用户的只有 ③ 定做（花钱）。等第 1 块的样片出来、设计总监判程序动画不够，再问。
 - 第 1、2 块做完的技术关，按 8.2 的表量：测试员在 devRun 加三种状态；碎屏量 longtask；iPad 上用户看一眼。
+
+## 9. 本机工具：英文回听检查（2026-12-30 选型，代码 30b13f0；读文档定的，没装、没量）
+
+给三年级英语故事课 `art-work/product/english-story-g3.md` 第 6.3 条用：把 CosyVoice 3 合成的英文句转回文字，和原句比。**只在本机跑，不进生产、线上服务器不装，后端不引任何东西。**
+
+### 9.1 选型
+
+**推荐：faster-whisper（MIT）+ 模型 `Systran/faster-whisper-small`（Whisper small 多语言，MIT，model.bin 约 484 MB），CPU int8。**
+- 不要 torch：CTranslate2 推理，VAD 用 onnxruntime；读 mp3 用 PyAV（wheel 自带 ffmpeg 库），本机不用另装 ffmpeg。
+- 选 small 不选 base：句子 1～10 个词，base 在一两个词的短句上误判多，假“对不上”会直接吃掉 10% 的线；small 多下约 340 MB，换来少返工。
+- 选多语言 small 不选 small.en：同样大小，英文句强制 `language="en"`，“ear 在哪里？”这种中英混读的找一找问句用 `language="zh"` 也能认出里面的英文词，一个模型两用，不用再下第二个。
+- CPU 上每句耗时（猜测，没量到）：Whisper 每次都按 30 秒窗口算编码器，所以和句子长短关系不大；small int8、2 线程约 1～2 秒 / 句，加载 2～4 秒；一课 40 句约 1～1.5 分钟，14 课 500 句约 10～15 分钟；内存约 0.6～0.9 GB。**第一次跑脚本自己记每句毫秒和总时间，数补进这里。**
+
+**备选：whisper.cpp（MIT）Windows 版 `whisper-bin-x64.zip`（几 MB）+ `ggml-small.bin`（约 466 MB，来自 Hugging Face `ggerganov/whisper.cpp`）。**
+- 什么时候换：faster-whisper 在这台 Windows Server 上装不上或加载报 DLL 错（ctranslate2 / av 的 wheel、VC++ 运行库）。
+- 不用 Python 包，exe 子进程调用：`whisper-cli.exe -m ggml-small.bin -f x.mp3 -l en -t 2 -nt -ojf`。新版本 whisper-cli 能直接读 mp3（读文档记的，装时先试一句；不认 mp3 就得多下一个 ffmpeg 转 16 kHz wav）。比对规则和输出完全一样，脚本留 `--engine whispercpp` 开关。
+
+**不选的**：openai-whisper（要 torch，CPU 版装好约 1 GB，比 CTranslate2 慢 3～4 倍）；Vosk（Apache-2.0，小模型 40 MB，但一两个词的短句准确率太低，假“对不上”会超过 10%；用限定词表模式又等于把答案告诉它）；Moonshine（MIT，为短句做的、更快，但 Windows 包较新、我们没验证过，留作第三选择）；wav2vec2 / NeMo（要 torch、更大）；云识别（花钱、数据出本机）。
+
+### 9.2 装在哪、怎么装（Git Bash，装一次）
+
+本机默认 `python` 是 3.8.6，faster-whisper 要 ≥ 3.9，用已装的 3.11（`py -3.11`）。全部放 `.run/asr/`（.run 已被 .gitignore 忽略），CosyVoice 的 `sb-cosyvoice.exe` 不动。
+
+```bash
+R=/c/phpwork/studybridge/.run/asr
+py -3.11 -m venv $R/venv
+$R/venv/Scripts/python.exe -m pip install --no-cache-dir "faster-whisper==1.1.1"
+# 模型下到固定目录，以后只读本地（huggingface.co 慢就在前面加 HF_ENDPOINT=https://hf-mirror.com）
+HF_HUB_DISABLE_SYMLINKS_WARNING=1 $R/venv/Scripts/python.exe -I -c "from huggingface_hub import snapshot_download as d; d('Systran/faster-whisper-small', local_dir=r'C:/phpwork/studybridge/.run/asr/models/small')"
+```
+- 下载量（猜测，没量到）：pip 包约 80～120 MB（ctranslate2、av、onnxruntime、numpy、tokenizers、huggingface_hub），装好约 300～400 MB；模型约 490 MB。合计磁盘 < 1 GB（C 盘 12-30 剩约 11 GB，够）。
+- 不留缓存：`--no-cache-dir`；不需要了整个删 `.run/asr/`。
+
+### 9.3 怎么跑（低优先级、跑完就退出）
+
+- 脚本：`voice/cosyvoice/asrcheck/asr_check.py`（进 git；`voice/cosyvoice/` 不在 deploy.sh 的指纹里，.py 也不触发任何编译）。
+- 输入：一个 UTF-8 JSON，`{"lesson": "<课名>", "names": ["小明","小红",...], "key_words": ["ear","nose",...], "lines": [{"text": "...", "mood": "慢读"}, ...]}`。由主 Claude 用 `course.StoryLines(script)` 取这课要查的句子（英文单独句、找一找问句、字母句），一次性 go test 或 `.run/tools` 里 go run 生成，不进生产。
+- 找文件：key = `sha1("cosyvoice3|story|" + mood + "|" + strings.TrimSpace(text))`，mood 不在 `LessonMoods` 里的当空串（和 `tts.LessonVoiceKey` 一致）；文件 `backend/storage/media/lesson-voice/<key[:2]>/<key>.mp3`。同一个 key 只认一次；没有文件的列“没合成”，不算进比例。
+- 命令：`cmd //c "start /low /wait /b C:\phpwork\studybridge\.run\asr\venv\Scripts\python.exe -I C:\phpwork\studybridge\voice\cosyvoice\asrcheck\asr_check.py <输入.json> <输出前缀>"`。`start /low` 拿不到退出码，脚本最后在输出里写“全部做完”一行。
+- 资源：`WhisperModel(<本地目录>, device="cpu", compute_type="int8", cpu_threads=2, num_workers=1)`，只占 2 个核；不和 CosyVoice 合成同时跑（合成后再查本来就是这个顺序）。
+- 识别参数：`beam_size=5`、`temperature=0`、`condition_on_previous_text=False`、`vad_filter=False`（短句别被切掉）、`word_timestamps=True`（拿每个词的把握）、**不给 `initial_prompt` / hotwords**（给了等于把答案告诉它）。
+- 输出：`art-work/review/asr-<课>-<日期>.md`（表：序号、类别、原句、识别结果、差在哪、最低词把握、结论）+ 同名 .json；开头写汇总：参与判几句、对不上几句（%）、重点词错几句、人听清单几句、每句平均毫秒、总时间。
+
+### 9.4 比对规则
+
+两边（原句、识别结果）都按同一套规则化，再按词比。
+
+1. **分类**（按原句）：
+   - 字母句：除名字外只有字母卡（`Dd`、`Bb`）或单个字母序列（`A, B, C, D!`）→ **人听**，机器结果只作参考，不算进比例。
+   - 中英混读：除 `names` 外还有汉字（“ear 在哪里？”）→ `language="zh"` 识别，只查原句里的英文词**按顺序都出现**在识别结果里，中文部分不比。
+   - 英文句：其余 → `language="en"`，整句比。
+2. **规整**：NFKC；弯引号 `’‘` → `'`；全部小写；连字符、斜杠换成空格；去掉其他标点（`. , ! ? ; : " … ( )` 和中文标点），词里的撇号保留。
+3. **缩写**两边一起展开：`i'm→i am`，`it's / that's / what's / where's / who's / here's / there's / he's / she's → … is`，`let's→let us`，`you're / we're / they're → … are`，`i'll` 等 → `… will`，`i've→i have`，`i'd→i would`，`can't / cannot → can not`，`don't / doesn't / didn't / isn't / aren't / wasn't → … not`，`won't→will not`。不在表里的 `'s`（Tom's、mum's）原样留着，两边一样就对得上。
+4. **数字**：阿拉伯数字转英文词（0～99 自己写表，不加 num2words），`1st` → `first`。
+5. **写法差异，不是读音差异**，算一样：`mr / mr. / mister`、`mrs.`、`ms.`；`ok / okay / o.k.`；英美拼写 `colour/color`、`favourite/favorite`、`neighbour/neighbor`、`grey/gray`、`mum/mom`；`goodbye / good bye`、`bye-bye / bye bye`；**同音词**（TTS 读不出区别）：`to/too/two`、`for/four`、`there/their/they're`、`no/know`、`right/write`、`see/sea`、`hear/here`、`i/eye`、`be/bee`、`by/buy/bye`、`sun/son`、`one/won`、`eight/ate`、`hi/high`、`dear/deer`、`new/knew`、`meet/meat`、`pair/pear`、`tail/tale`。**最小对比词（hat/hate、kit/kite、cat/cake）不进这张表**，必须一字不差。
+6. **中文名**：原句里 `names` 列表中的汉字换成一个“名字位”。按词对齐（编辑距离）时，名字位可以吃掉识别结果里任意 0～3 个词，不扣分（识别出 `Xiao Ming`、`Shaoming`、`show me` 都行）。
+7. **语气词**：`oh / ooh / o`、`wow`、`yay`、`hmm`、`ah` 互相算一样；原句有、识别漏掉的不扣分，但在“差在哪”里写出来。
+8. **怎样算“对不上”**：规整后按词对齐，除了第 6、7 条放过的，**还剩 ≥ 1 处替换 / 漏词 / 多词，这句就算对不上**（句子都很短，不按词错率打折）。
+9. **重点词**：对不上的地方落在 `key_words` 上 → 标“重点词错”，不管总比例多少都要处理。
+10. **存疑（进人听清单，不算对不上）**：文字对上了，但某个重点词或最小对比词的词把握 < 0.5，或整句 `no_speech_prob` > 0.6，或识别出的词数比原句多 5 个以上（Whisper 短句“编话”）。
+11. **算比例**：分母 = 英文句 + 中英混读句（不含字母句、没合成的，同一个 key 算一次）；`对不上 / 分母 ≤ 10%` 而且重点词错 = 0，机器这一半算过。人听清单 = 字母句 + 含最小对比词的句 + 存疑句，交项目经理安排用户在 iPad 上听（产品说约 20 句）。
+12. **改规则的规矩**：看到识别的错是写法问题（不是读音问题），可以往第 3～5 条的表里加，然后重跑；**只能加通用的词对，不能为某一句开例外**，加了什么写在输出文件开头。
+
+**要知道的局限**：Whisper 自带很强的“猜词”能力，读得有点含糊的常见词也会被它“听”成对的，所以机器过 ≠ 发音好。它擅长抓的是读错词、漏词、多词、中文腔读成别的词；字母名和最小对比词靠人听（第 6.3 条第 2 点），存疑句也进人听清单。
 
 ## 6. 已知风险
 
