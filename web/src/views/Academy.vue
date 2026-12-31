@@ -161,6 +161,7 @@ import { COURSES, GRAPHS, courseOf, nodeState, type Course, type CourseKey, type
 import { usePlaza } from '@/utils/plaza';
 import { speak } from '@/utils/speech';
 import { helperClip } from '@/helper/helperVoice';
+import { saveAcad } from '@/helper/thoughts';
 import type { PanelKind } from './AcademyPanels.vue';
 
 const AcademyPanels = defineAsyncComponent({
@@ -286,6 +287,18 @@ const rec = computed<CourseKey>(() => {
     const open = COURSES.filter((c) => GRAPHS[c.key].some((n) => nodeState(n, litOf(c.key)) === 'open'));
     return (open.length ? open : COURSES).slice().sort((a, b) => litOf(a.key).length - litOf(b.key).length)[0].key;
 });
+// 书屋助手问“想学哪一个？”用（helper-talk-1231 B）：做到一半的那颗，没有就推荐星球里第一颗能去的；全亮了就不存
+watch(
+    [resume, rec, games],
+    () => {
+        if (!games.value) return;
+        const r = resume.value;
+        if (r) return saveAcad({ course: r.course, node: r.node.id, name: r.node.name, resume: true });
+        const n = GRAPHS[rec.value].find((x) => nodeState(x, litOf(rec.value)) === 'open');
+        saveAcad(n ? { course: rec.value, node: n.id, name: n.name, resume: false } : null);
+    },
+    { immediate: true },
+);
 const tapped = ref<string>('');
 /** 点一下读名字和一句介绍，再点一下进去 */
 function tapPlanet(c: Course) {
@@ -564,6 +577,18 @@ function goto(c: string, id: string) {
     panel.value = null;
     router.push({ query: { course: c } }).then(() => openPanel('explore', id));
 }
+// 从书屋助手的“想学哪一个？”点进来：?course=&node=（不带 room）→ 进星图选中这颗（helper-talk-1231 B）
+watch(
+    () => [route.query.course, route.query.node, route.query.room],
+    () => {
+        const c = String(route.query.course ?? '');
+        const id = String(route.query.node ?? '');
+        if (!id || route.query.room) return;
+        const n = GRAPHS[c as CourseKey]?.find((x) => x.id === id);
+        router.replace({ query: { course: c } }).then(() => n && setTimeout(() => pick(n), 0));
+    },
+    { immediate: true },
+);
 // 从组队广场 / 提醒点进来：?course=&node=&room= → 打开那颗星的探索舱并加入队伍
 watch(
     () => route.query.room,

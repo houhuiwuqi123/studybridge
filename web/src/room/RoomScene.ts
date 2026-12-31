@@ -3773,6 +3773,27 @@ export class RoomScene {
     const r = this.renderer.domElement.getBoundingClientRect();
     return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height];
   }
+  /** 插画家具现在用的那张图（选项卡上的小样和屋里那件对得上；设计总监 15.7） */
+  artSrcOf(id: string): string | null {
+    const card = this.nodes.get(id)?.obj.children.find((c) => c.userData.artCard);
+    return (card?.userData.artSrc as string | undefined) ?? null;
+  }
+  /** 插画家具整张卡片在屏幕上占的长方形（CSS 像素，相对页面）；没有插画、在屋外看不见时 null。助手问“想学哪一个？”时气泡躲开书桌、望远镜，点了以后它们闪 */
+  cardRect(id: string): { l: number; t: number; r: number; b: number } | null {
+    const n = this.nodes.get(id);
+    const def = n?.obj.userData.art as { w: number; h: number } | undefined;
+    if (!n || !def || !this.inside) return null;
+    const pts = [
+      [0, 0],
+      [def.w, 0],
+      [0, def.h],
+      [def.w, def.h],
+    ]
+      .map(([x, y]) => this.screenAt(id, x, y))
+      .filter((p): p is [number, number] => !!p);
+    if (pts.length < 4) return null;
+    return { l: Math.min(...pts.map((p) => p[0])), t: Math.min(...pts.map((p) => p[1])), r: Math.max(...pts.map((p) => p[0])), b: Math.max(...pts.map((p) => p[1])) };
+  }
   /** 测试用：家具在屏幕上一个点得到的位置（CSS 像素，相对页面）；插画家具取图上实心的地方，测试脚本拿它真的点一下 */
   screenOf(id: string): [number, number] | null {
     const n = this.nodes.get(id);

@@ -14,6 +14,7 @@ import type { KnockLine, Rect as KnockRect } from '@/room/knock';
 import type { BallLine, BallOpts } from '@/room/ball';
 import type { NapLine } from '@/room/nap';
 import { playOn } from '@/room/trial';
+import { bumpThink, readAcad, readDesk, thinkLog } from './thoughts';
 
 /**
  * 学习助手的“大脑”：从 frontadmin/src/components/tutor/TutorWidget.vue 搬来（心情、养成、互动、小游戏、自己做动作和说话），
@@ -343,22 +344,30 @@ export function useHelper(getScene: () => RoomScene | null) {
   /** 冒一个气泡，并读出来（家长关了“读出气泡”就只显示） */
   /** 这句是困了说的（“好困呀……”）：插画助手坐着说，不站起来（产品 12-22：不然坐下打哈欠 → 站起来说好困 → 又坐下） */
   let bubbleSleepy = false;
+  // “想学哪一个？”的状态放在 say 前面（say 里要看；放后面会在声明前被读到）
+  const ASK_Q = '想学哪一个？';
+  /** 正在问：两个选项（气泡里出两张卡 + “等会儿”）；null = 没在问 */
+  const ask = ref<AskOpt[] | null>(null);
+  let askTimer = 0;
   let sayId = 0;
   /** 收掉气泡，连还在等转正脸的那句也不出了 */
   function dropSay() {
     sayId++;
+    dropAsk();
     bubble.value = '';
     actor()?.setTalking(false);
   }
-  const say = (text: string, ms = 5000, sleepy = false) => {
+  /** spoken：读出来的和气泡上的不一样时给（“想学哪一个？”气泡上只写问句，读的时候连两个去处一起读） */
+  const say = (text: string, ms = 5000, sleepy = false, spoken?: string) => {
     const id = ++sayId;
     const show = () => {
       if (id !== sayId) return;
+      if (ask.value && text !== ASK_Q) dropAsk();
       bubbleSleepy = sleepy;
       bubble.value = text;
       window.clearTimeout(bubbleTimer);
       bubbleTimer = window.setTimeout(() => (bubble.value = ''), ms);
-      voice(text);
+      voice(spoken ?? text);
     };
     // 试玩（新走法身子会整个转过去）：背对着就先转回正脸再出气泡、出声（设计总监 STYLE 15.7，12-31），最多等 1.2 s
     const a = actor();
@@ -416,6 +425,7 @@ export function useHelper(getScene: () => RoomScene | null) {
     window.clearTimeout(loopTimer);
     loopTimer = window.setTimeout(() => {
       now.value = new Date();
+      trackRoom();
       const a = actor();
       if (a && !menu.value && !chat.value && !held.value && !a.following && !getScene()?.knocking && !getScene()?.balling && !getScene()?.napping) {
         if (mood.value === 'sleepy') {
@@ -425,7 +435,10 @@ export function useHelper(getScene: () => RoomScene | null) {
         } else if (a.inside) a.comeOut();
         else if (knock()) {
           /* 敲屏幕（试玩开关后面） */
-        } else if (a.inRoom) roomPlay();
+        } else if (a.inRoom) {
+          // 小念头（试玩开关后面）：轮到屋里时先看能不能问“想学哪一个？”
+          if (!startAsk()) roomPlay();
+        }
         else if (tutor.config.antics && !reduced && mode.value === 'playful' && Math.random() < 0.45 && !a.busy) a.wander();
         else act();
       }
@@ -992,6 +1005,114 @@ export function useHelper(getScene: () => RoomScene | null) {
     a.setPose({ mood: face.value, expr: expr.value, petted: petted.value, action: action.value?.key ?? '' });
   };
 
+
+  // ---------------------------------------------------------------- 小念头：问“想学哪一个？”（产品 helper-talk-1231 B，设计 STYLE 15.7；试玩开关后面）
+  /** 一个去处：书桌的课 / 星辰学院的星；name 印在选项卡上，go 是点了去哪 */
+  type AskOpt = { kind: 'desk' | 'star'; name: string; go: { path: string; query?: Record<string, string> } };
+  /** 测试用（__helper.askTest，或地址带 ?antic=ask）：没点屏幕几秒、进屋几秒、两个小念头间隔、大动作后几秒、等几秒没人点就收、一天问几次、被拒几次就不问 */
+  const askTest = { idle: 25, enter: 45, gap: 180, big: 40, wait: 12, dayAsk: 3, dayRefuse: 2 };
+  try {
+    if (/[?&]antic=ask\b/.test(location.search + location.hash)) Object.assign(askTest, { idle: 2, enter: 3, gap: 5, big: 0, wait: 12 });
+  } catch {
+    /* 不管 */
+  }
+  /** 这一趟进屋：什么时候进来的、出了几个小念头、问过没有 */
+  let roomSince = 0;
+  let visitThinks = 0;
+  let visitAsked = false;
+  let lastThink = 0;
+  function trackRoom() {
+    const a = actor();
+    if (!a?.inRoom) return void (roomSince = 0);
+    if (roomSince) return;
+    roomSince = Date.now();
+    visitThinks = 0;
+    visitAsked = false;
+  }
+  /** 能给的去处（最多两个）：书桌停在哪一课、学院推荐哪颗星；没去过就给“去看看” */
+  const askOpts = (): AskOpt[] => {
+    const d = readDesk();
+    const st = readAcad();
+    return [
+      d?.lesson ? { kind: 'desk', name: d.lesson, go: { path: '/course/book', query: { book: String(d.book) } } } : { kind: 'desk', name: '翻翻课本', go: { path: '/course/book' } },
+      st ? { kind: 'star', name: `点亮「${st.name}」`, go: { path: '/lab/hall', query: { course: st.course, node: st.node } } } : { kind: 'star', name: '星辰学院', go: { path: '/lab/hall' } },
+    ];
+  };
+  /** 读出来的那句：“想学哪一个？「认识钟表」，还是去点亮「训练」？” */
+  const askSpoken = (o: AskOpt[]) => {
+    const d = readDesk();
+    const st = readAcad();
+    const desk = d?.lesson ? `「${d.lesson}」` : '去翻翻课本';
+    const star = st ? `去点亮「${st.name}」` : '去星辰学院看看';
+    return o.length > 1 ? `${ASK_Q}${desk}，还是${star}？` : `${ASK_Q}${o[0].kind === 'desk' ? desk : star}？`;
+  };
+  /** 能不能问：第一个不满足的原因，'' = 可以（测试员按产品 B 节逐条验） */
+  const askWhy = (force = false) => {
+    const c = gagCommon();
+    // 问话不是动效：减少动态也问
+    if (c && c !== 'reduced') return c;
+    const a = actor()!;
+    if (!a.inRoom) return 'not-room';
+    if (a.busy || a.stillFor < 1) return 'moving';
+    if (force) return '';
+    const T = askTest;
+    const now = Date.now();
+    if (now - lastActive < T.idle * 1000) return 'touched';
+    if (!roomSince || now - roomSince < T.enter * 1000) return 'just-in';
+    const d = new Date();
+    const m = d.getHours() * 60 + d.getMinutes();
+    if (m >= 21 * 60 + 30 || m < 6 * 60 + 30) return 'night';
+    // 大动作（捣蛋、敲屏幕）开始的时间 + 演的时间：开始后 T.big 秒内不问
+    if (now - lastBig < T.big * 1000) return 'big';
+    if (visitAsked) return 'asked-visit';
+    if (visitThinks >= 2) return 'visit-cap';
+    if (now - lastThink < T.gap * 1000) return 'gap';
+    const k = thinkLog();
+    if (k.ask >= T.dayAsk) return 'day-cap';
+    if (k.refuse >= T.dayRefuse) return 'refused';
+    return '';
+  };
+  function dropAsk() {
+    window.clearTimeout(askTimer);
+    ask.value = null;
+  }
+  /** 问一次：气泡写“想学哪一个？”，下面两张选项卡；12 s 没人点悄悄收掉，算没人理一次 */
+  const startAsk = (force = false) => {
+    if (askWhy(force)) return false;
+    const opts = askOpts();
+    if (!opts.length) return false;
+    ask.value = opts;
+    visitAsked = true;
+    visitThinks++;
+    lastThink = Date.now();
+    bumpThink('ask');
+    const ms = askTest.wait * 1000;
+    say(ASK_Q, ms, false, askSpoken(opts));
+    window.clearTimeout(askTimer);
+    askTimer = window.setTimeout(() => {
+      if (!ask.value) return;
+      dropAsk();
+      bumpThink('refuse');
+      if (bubble.value === ASK_Q) bubble.value = '';
+    }, ms);
+    return true;
+  };
+  /** 点了一个去处：说“好，走！”，交回给 Room.vue 去闪那件家具、跳过去 */
+  const askPick = (i: number) => {
+    const o = ask.value?.[i];
+    if (!o) return null;
+    dropAsk();
+    say('好，走！', 1500);
+    return o;
+  };
+  /** 点“等会儿”：这一趟不再问，算拒绝一次 */
+  const askLater = () => {
+    if (!ask.value) return;
+    dropAsk();
+    bumpThink('refuse');
+    visitAsked = true;
+    say('好～想学了就点我！', 3000);
+  };
   return {
     reduced,
     tutor,
@@ -1031,6 +1152,12 @@ export function useHelper(getScene: () => RoomScene | null) {
     knock,
     knockWhy,
     knockTest,
+    ask,
+    startAsk,
+    askWhy,
+    askTest,
+    askPick,
+    askLater,
     playBall,
     ballAtPet,
     ballWhy,

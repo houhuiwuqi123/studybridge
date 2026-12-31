@@ -34,17 +34,30 @@
         <!-- 助手的气泡：每帧按设计总监的顺序找位置（头顶 → 抬高 → 头侧 → 停靠在屏幕边，见 room/placeBox.ts） -->
         <div v-show="!no3d" ref="bubbleBox" class="bubble-box" :class="{ docked: bubbleDocked }">
             <transition name="bubble">
-                <div v-if="h.bubble.value" ref="bubbleEl" class="bubble" :class="{ lined: !!bubbleLines }" @click="onBubbleTap">
+                <div v-if="h.bubble.value" ref="bubbleEl" class="bubble" :class="{ lined: !!bubbleLines, asking: !!h.ask.value }" @click="onBubbleTap">
                     <span v-if="bubbleDocked && petArtOn" class="bubble-face" :style="{ backgroundImage: `url(${base}room/helper/${h.tutor.config.avatar || 'owl'}.A.webp)` }" />
                     <b v-else-if="bubbleDocked" class="bubble-name">{{ h.tutor.config.name || '小智' }}：</b>
                     <span v-if="h.prop.value" class="prop">{{ h.prop.value }}</span>
                     <template v-if="bubbleLines"><template v-for="(ln, i) in bubbleLines" :key="i"><br v-if="i" />{{ ln }}</template></template>
                     <template v-else>{{ h.bubble.value }}</template>
+                    <!-- “想学哪一个？”：两张一样重的选项卡（书桌 / 望远镜的插画小样 + 名字）、下面靠右一个轻的“等会儿”（产品 helper-talk-1231 B，设计总监 STYLE 15.7） -->
+                    <div v-if="h.ask.value" class="ask" @click.stop>
+                        <div class="ask-cards">
+                            <button v-for="(o, i) in h.ask.value" :key="o.kind" type="button" class="ask-card" @click.stop="onAsk(i)">
+                                <span class="ask-ico" :style="{ backgroundImage: `url(${askIcon(o.kind)})` }" />
+                                <b>{{ o.name }}</b>
+                            </button>
+                        </div>
+                        <button type="button" class="ask-later" @click.stop="h.askLater()">等会儿</button>
+                    </div>
                     <!-- 尖角放在气泡里面：跟着气泡一起淡入淡出（测试 12-22 第 2 轮：尖角先出来）；下面一层往下 3 px 是纸边（设计总监 第 3 轮） -->
                     <svg v-if="!bubbleDocked" class="box-tail" width="1" height="1"><polygon ref="bubbleTailEdge" class="tail-edge" transform="translate(0 3)" /><polygon ref="bubbleTail" /></svg>
                 </div>
             </transition>
         </div>
+
+        <!-- 点了“想学哪一个？”的一个去处：那件家具奶油色外发光闪 2 下（0.8 s，不用金色，免得像奖励；设计总监 15.7） -->
+        <div v-if="askGlow" class="ask-glow" :style="{ left: `${askGlow.l}px`, top: `${askGlow.t}px`, width: `${askGlow.w}px`, height: `${askGlow.h}px` }" />
 
         <!-- 没有 3D 时助手只剩气泡和菜单入口 -->
         <button v-if="no3d" class="pill helper-btn" @click="h.openMenu()">🐾 {{ h.tutor.config.name }}</button>
@@ -185,6 +198,23 @@ const host = ref<HTMLElement | null>(null);
 const anchor = ref<HTMLElement | null>(null);
 const scene = shallowRef<RoomScene | null>(null);
 /** 点气泡：气泡盖在皮球上、点的地方正是球就踢球（测试员方案 C 第 8 轮：“球卡住啦”的气泡挡着球，孩子点球开了菜单），不然照旧开菜单 */
+// ---------------------------------------------------------------- “想学哪一个？”（试玩开关后面）
+const askGlow = ref<{ l: number; t: number; w: number; h: number } | null>(null);
+const ASK_ID = { desk: 'desk', star: 'telescope' } as const;
+function askIcon(kind: 'desk' | 'star') {
+    return scene.value?.artSrcOf(ASK_ID[kind]) ?? `${base}room/${kind === 'desk' ? 'desk.oak' : 'telescope.blue'}.webp`;
+}
+/** 点了一个去处：助手说“好，走！”，那件家具闪 0.8 s，再跳过去（书桌 → 课本停在那一课；望远镜 → 星图选中那颗星） */
+function onAsk(i: number) {
+    const o = h.askPick(i);
+    if (!o) return;
+    const r = scene.value?.cardRect(ASK_ID[o.kind]);
+    if (r) askGlow.value = { l: r.l, t: r.t, w: r.r - r.l, h: r.b - r.t };
+    window.setTimeout(() => {
+        askGlow.value = null;
+        void router.push(o.go);
+    }, 800);
+}
 function onBubbleTap(e: MouseEvent) {
     if (scene.value?.tapBallAt(e.clientX, e.clientY)) return;
     if (!h.menu.value) h.openMenu();
@@ -283,6 +313,14 @@ function onBubbleResize() {
 function sizeBubble() {
     const el = bubbleEl.value;
     if (!el) return;
+    // 问“想学哪一个？”：整个气泡约 330 宽（两张 136～160 的卡 + 间距 12 + 左右内边距）
+    if (h.ask.value) {
+        const w = Math.min(340, window.innerWidth - 32);
+        bubbleLines.value = null;
+        dockWidth = w;
+        el.style.width = `${w}px`;
+        return;
+    }
     // 停靠那版只断一次行（架构师基线 8：原来 bubbleWidth 和 bubbleLayout 各断一遍）
     const dl = bubbleLayout(true);
     dockWidth = dl.width;
@@ -290,7 +328,7 @@ function sizeBubble() {
     bubbleLines.value = got.lines;
     el.style.width = `${got.width}px`;
 }
-watch([() => h.bubble.value, () => h.prop.value, bubbleDocked, petArtOn], async () => {
+watch([() => h.bubble.value, () => h.prop.value, bubbleDocked, petArtOn, () => h.ask.value], async () => {
     await nextTick();
     sizeBubble();
     // 场景不动时不重画、follow 不跑：换字改了宽，马上按新宽重摆一次（测试 12-23：侧放时气泡和尖分开 142）
@@ -347,7 +385,8 @@ function placeBubble(sc: RoomScene) {
         ['dock-tl', 16, 16],
     ] as const)
         cands.push({ key, rect: { l, t, r: l + dw, b: t + dh }, tail: null });
-    const blocks = [...blocksFor(sc), face];
+    // 问“想学哪一个？”时不盖书桌和望远镜本身（离 ≥ 12）：点了以后要看它们闪
+    const blocks = [...blocksFor(sc), face, ...(h.ask.value ? (['desk', 'telescope'].map((id) => sc.cardRect(id)).filter((r): r is Rect => !!r).map((r) => grow(r, 12))) : [])];
     const got = bubblePlacer.pick(cands, (c) => fits(c.rect, blocks, 16, c.key.startsWith('dock-b') ? safe : 0), 'dock-bc');
     if (!got) return;
     const dock = got.cand.tail === null;
@@ -956,6 +995,85 @@ onBeforeUnmount(() => {
     will-change: transform;
 }
 /* 气泡的位置框（左上角 = 气泡左上角），每帧由 placeBubble 挪；底下的内边距只用来读 iPad 底部安全区 */
+/* “想学哪一个？”（设计总监 STYLE 15.7）：问句 20 px；两张一样重的卡 136～160 × 96、间距 12；图标 44；名字 17～18 px 最多 2 行；“等会儿”高 44、最小宽 88、不填底、靠右 */
+.bubble.asking {
+    font-size: 20px;
+}
+.ask {
+    margin-top: 10px;
+}
+.ask-cards {
+    display: flex;
+    gap: 12px;
+}
+.ask-card {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 160px;
+    height: 96px;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 4px;
+    padding: 6px 8px;
+    border: 1.5px solid #c9a45c;
+    border-radius: 14px;
+    background: #fff4dc;
+    color: #3b2f2a;
+    font: inherit;
+    cursor: pointer;
+}
+.ask-card b {
+    font-size: 17px;
+    line-height: 1.2;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.ask-ico {
+    width: 44px;
+    height: 44px;
+    background: center / contain no-repeat;
+}
+.ask-later {
+    display: block;
+    margin: 6px 0 -4px auto;
+    min-width: 88px;
+    min-height: 44px;
+    border: none;
+    background: none;
+    color: #7a4a2a;
+    font: inherit;
+    font-size: 17px;
+    cursor: pointer;
+}
+.ask-glow {
+    position: fixed;
+    z-index: 26;
+    pointer-events: none;
+    border-radius: 28px;
+    box-shadow: 0 0 26px 14px rgba(255, 246, 222, 0.85);
+    opacity: 0;
+    animation: ask-glow 0.8s ease-in-out;
+}
+@keyframes ask-glow {
+    0%,
+    50%,
+    100% {
+        opacity: 0;
+    }
+    25%,
+    75% {
+        opacity: 1;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .ask-glow {
+        animation: none;
+        opacity: 0.8;
+    }
+}
 .bubble-box {
     position: fixed;
     left: 0;

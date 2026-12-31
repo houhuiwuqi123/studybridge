@@ -356,6 +356,13 @@ const selectBook = async (id: number) => {
         progress.value = new Map(list.map((x) => [x.point_id, x]));
         // 默认翻到正在学的地方：第一个没学完的知识点所在的课
         const next = b.units.flatMap((u) => u.points).find((p) => prog(p.id).status !== 2);
+        // 孩子端书屋的助手问“想学哪一个？”时用（web/src/helper/thoughts.ts 读；只存本机，后台用也无妨）
+        try {
+            const nl = b.units.flatMap((u) => u.lessons).find((l) => l.id === next?.lesson_id);
+            if (nl) localStorage.setItem('sb-desk-next', JSON.stringify({ book: id, lesson: nl.title, started: list.some((x) => x.status !== 0), ts: Date.now() }));
+        } catch {
+            /* 隐私模式下不记 */
+        }
         const u = b.units.find((x) => x.id === next?.unit_id) ?? b.units[0];
         if (next?.lesson_id) selectLesson(next.unit_id, next.lesson_id);
         else if (u?.lessons.length) selectLesson(u.id, u.lessons[0].id);
