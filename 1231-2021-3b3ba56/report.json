@@ -1,0 +1,28 @@
+[
+  {
+    "name": "c-lib-short",
+    "ms": 16085,
+    "url": "http://127.0.0.1:5190/#/lab/hall?course=ai",
+    "error": "",
+    "logs": [
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:sw {\"play\":\"1\",\"port\":\"5190\",\"url\":\"http://127.0.0.1:5190/#/lab/hall?course=ai\"}",
+      "warn: T:wait ok 0.1s",
+      "warn: T:switch {\"play\":\"1\",\"url\":\"http://127.0.0.1:5190/#/lab/hall?course=ai\",\"acad\":true,\"hook\":true,\"reduced\":false,\"vw\":1024,\"vh\":768}",
+      "warn: T:acad-setup {\"ok\":true,\"need\":false,\"reduced\":false,\"play\":\"1\",\"state\":{\"course\":\"ai\",\"sel\":\"\",\"panel\":null,\"bubble\":\"\",\"rec\":\"science\",\"resume\":\"\",\"lift\":0,\"avatar\":true,\"reviewDue\":0,\"plaza\":0,\"show\":false,\"nodes\":[{\"id\":\"data\",\"state\":\"lit\",\"x\":0.1,\"y\":0.5},{\"id\":\"feature\",\"state\":\"open\",\"x\":0.3,\"y\":0.26},{\"id\":\"train\",\"state\":\"locked\",\"x\":0.5,\"y\":0.16},{\"id\":\"bias\",\"state\":\"locked\",\"x\":0.7,\"y\":0.26},{\"id\":\"command\",\"state\":\"open\",\"x\":0.3,\"y\":0.74},{\"id\":\"loop\",\"state\":\"locked\",\"x\":0.5,\"y\":0.84},{\"id\":\"debug\",\"state\":\"locked\",\"x\":0.7,\"y\":0.74},{\"id\":\"algorithm\",\"state\":\"locked\",\"x\":0.9,\"y\":0.5}],\"lit\":[\"data\"],\"learned\":[]}}",
+      "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+      "warn: T:lib {\"tag\":\"正文\",\"ok\":true,\"kid\":true,\"rootBg\":\"rgb(46, 53, 84)\",\"rootColor\":\"rgb(255, 250, 240)\",\"title\":\"人工智能与编程 · 知识库\",\"brain\":false,\"icon\":{\"text\":\"\",\"box\":[16,15.5,31,31],\"pl\":[[\"svg.\",16,15.5,31,31]],\"ball\":[19.6,19.1,23.8,23.8]},\"tabs\":[\"📚 目录\",\"📖 词典 31\"],\"bug\":false,\"bugAny\":[],\"en\":[],\"enN\":0,\"bgs\":[[\"rgba(255, 250, 240, 0.04)\",4],[\"rgb(58, 63, 99)\",3],[\"rgba(255, 250, 240, 0.08)\",2],[\"rgba(255, 250, 240, 0.05)\",2],[\"rgba(255, 250, 240, 0.06)\",1]],\"dark\":[]}",
+      "warn: T:textlv {\"tag\":\"知识库正文\",\"ok\":true,\"root\":\"section.lib < ap-full\",\"groups\":[{\"col\":\"rgb(255, 250, 240)\",\"alpha\":1,\"n\":33,\"fs\":{\"17px\":4,\"15px\":25,\"30.72px\":1,\"16px\":3},\"ex\":[\"人工智能与编程 · 知识库\",\"📚 目录\",\"✕\",\"01\"]},{\"col\":\"rgba(255, 250, 240, 0.86)\",\"alpha\":0.86,\"n\":20,\"fs\":{\"15px\":20},\"ex\":[\"已读 0/14\",\"🧭\",\"学科总览\",\"什么是数据\"]},{\"col\":\"rgba(255, 250, 240, 0.72)\",\"alpha\":0.72,\"n\":8,\"fs\":{\"15px\":7,\"16px\":1},\"ex\":[\"📖 词典 31\",\"⌕\",\"约 1 分钟 · 关联 2 颗知识星\",\"点一下翻面\"]},{\"col\":\"rgba(255, 250, 240, 0.56)\",\"alpha\":0.56,\"n\":4,\"fs\":{\"15px\":4},\"ex\":[\"0/3\",\"0/4\",\"0/4\",\"0/3\"]},{\"col\":\"rgb(11, 16, 54)\",\"alpha\":1,\"n\":1,\"fs\":{\"15px\":1},\"ex\":[\"✓ 我读懂了\"]}],\"faint\":[[\"0/3\",\"15px\",\"400\",\"rgba(255, 250, 240, 0.56)\",1,\"small. < n-ch-head\"],[\"0/4\",\"15px\",\"400\",\"rgba(255, 250, 240, 0.56)\",1,\"small. < n-ch-head\"],[\"0/4\",\"15px\",\"400\",\"rgba(255, 250, 240, 0.56)\",1,\"small. < n-ch-head\"],[\"0/3\",\"15px\",\"400\",\"rgba(255, 250, 240, 0.56)\",1,\"small. < n-ch-head\"]],\"faintN\":4,\"slate\":[],\"slateN\":0}",
+      "warn: T:small {\"tag\":\"知识库目录\",\"ok\":true,\"smallN\":0,\"small\":[],\"hid\":[[\"0%\",false,\"9px\",\"i. < ring\"],[\"/ 第 1 章 · 数据：AI 的原料 / 2\",false,\"15px\",\"p.crumb < entry\"]],\"lv\":{\"17px/1\":[\"人工智能与编程 · 知识库\",\"乱糟糟的记录排成表格、贴上答案，机器才读\",\"标签\",\"数据清洗\"],\"15px/1\":[\"📚 目录\",\"✕\",\"01\",\"数据：AI 的原料\",\"把数据排整齐：表格和标签\",\"02\"],\"15px/0.72\":[\"📖 词典 31\",\"约 1 分钟 · 关联 2 颗知识星\",\"点一下翻面\",\"已点亮\",\"可以探索\",\"← 上一条\"],\"16px/0.72\":[\"⌕\"],\"15px/0.86\":[\"已读 0/14\",\"🧭\",\"学科总览\",\"什么是数据\",\"特征：挑出关键信息\",\"训练和模型\"],\"15px/0.56\":[\"0/3\",\"0/4\",\"0/4\",\"0/3\"],\"30.72px/1\":[\"把数据排整齐：表格和标签\"],\"16px/1\":[\"一行一个东西，一列一个特点\",\"标签就是答案\",\"脏数据要先清理\"]}}",
+      "warn: T:pick {\"label\":\"最短\",\"found\":true,\"len\":8}",
+      "warn: T:bug {\"found\":true,\"on\":true,\"byTap\":true,\"term\":\"死循环\",\"def\":\"停不下来的循环。\",\"defLen\":8,\"flipH\":176,\"flipCss\":\"176px\",\"back\":{\"fs\":\"15px\",\"lh\":\"24px\",\"ov\":\"auto\",\"pc\":\"center\",\"pad\":\"10px 12px\",\"ch\":176,\"sh\":176,\"cw\":221,\"sw\":221,\"tf\":\"matrix(1, 0, 0, 1, 0, 0)\"},\"spanFs\":\"15px\",\"fromFs\":\"15px\",\"fromTx\":\"出自《循环：重复的事只写一遍》→\",\"b0\":[301,327,220.7,176],\"s0\":[351.3,377,120,24],\"f0\":[313,405,196.7,48],\"max\":0,\"st1\":0,\"s1\":[351.3,377,120,24],\"f1\":[313,405,196.7,48],\"topGap0\":50,\"botGap0\":50,\"topGap1\":50,\"botGap1\":50,\"hitIn\":true,\"hit\":\"SMALL.from\",\"inPanel\":[327,265],\"vh\":768}",
+      "warn: T:flex {\"display\":\"flex\",\"dir\":\"column\",\"ai\":\"center\",\"jc\":\"center\",\"kids\":[[\"SPAN\",\"40px\",\"0px\"],[\"SMALL\",\"0px\",\"40px\"]]}"
+    ]
+  }
+]
