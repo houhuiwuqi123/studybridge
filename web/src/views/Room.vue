@@ -386,8 +386,26 @@ function placeBubble(sc: RoomScene) {
     ] as const)
         cands.push({ key, rect: { l, t, r: l + dw, b: t + dh }, tail: null });
     // 问“想学哪一个？”时不盖书桌和望远镜本身（离 ≥ 12）：点了以后要看它们闪
-    const blocks = [...blocksFor(sc), face, ...(h.ask.value ? (['desk', 'telescope'].map((id) => sc.cardRect(id)).filter((r): r is Rect => !!r).map((r) => grow(r, 12))) : [])];
-    const got = bubblePlacer.pick(cands, (c) => fits(c.rect, blocks, 16, c.key.startsWith('dock-b') ? safe : 0), 'dock-bc');
+    const extra = h.ask.value ? ['desk', 'telescope'].map((id) => sc.cardRect(id)).filter((r): r is Rect => !!r).map((r) => grow(r, 12)) : [];
+    const base = [...blocksFor(sc), face];
+    const blocks = [...base, ...extra];
+    const fitIn = (c: Cand, bs: Rect[]) => fits(c.rect, bs, 16, c.key.startsWith('dock-b') ? safe : 0);
+    let ok = (c: Cand) => fitIn(c, blocks);
+    if (h.ask.value) {
+        // 问句气泡大（约 340 × 185）：再加上方正中 / 右上两个停靠点；哪儿都放不下时，在不压名字牌、不压脸的里面挑盖书桌 / 望远镜最少的
+        // （测试员 c7b：减少动态时一个都放不下，退回下方正中，压住望远镜 52 px）
+        for (const [key, l] of [
+            ['dock-tc', (W - dw) / 2],
+            ['dock-tr', W - 16 - dw],
+        ] as const)
+            cands.push({ key, rect: { l, t: 16, r: l + dw, b: 16 + dh }, tail: null });
+        if (!cands.some(ok)) {
+            const cover = (c: Cand) => extra.reduce((n, q) => n + Math.max(0, Math.min(c.rect.r, q.r) - Math.max(c.rect.l, q.l)) * Math.max(0, Math.min(c.rect.b, q.b) - Math.max(c.rect.t, q.t)), 0);
+            const least = cands.filter((c) => fitIn(c, base)).sort((a, b) => cover(a) - cover(b))[0];
+            if (least) ok = (c) => c === least || fitIn(c, blocks);
+        }
+    }
+    const got = bubblePlacer.pick(cands, ok, 'dock-bc');
     if (!got) return;
     const dock = got.cand.tail === null;
     if (dock !== bubbleDocked.value) bubbleDocked.value = dock;

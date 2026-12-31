@@ -361,13 +361,15 @@ export function useHelper(getScene: () => RoomScene | null) {
     actor()?.setTalking(false);
   }
   /** spoken：读出来的和气泡上的不一样时给（“想学哪一个？”气泡上只写问句，读的时候连两个去处一起读） */
-  const say = (text: string, ms = 5000, sleepy = false, spoken?: string) => {
+  /** onShow：气泡真出来那一刻（等转正脸时被别的话顶掉就不调）：问过 / 讲过的记账放这里（测试员 c7b） */
+  const say = (text: string, ms = 5000, sleepy = false, spoken?: string, onShow?: () => void) => {
     const id = ++sayId;
     const show = () => {
       if (id !== sayId) return;
       if (ask.value && text !== ASK_Q) dropAsk();
       bubbleSleepy = sleepy;
       bubble.value = text;
+      onShow?.();
       window.clearTimeout(bubbleTimer);
       bubbleTimer = window.setTimeout(() => (bubble.value = ''), ms);
       voice(spoken ?? text);
@@ -1196,9 +1198,12 @@ export function useHelper(getScene: () => RoomScene | null) {
     if (!t) return false;
     visitThinks++;
     lastThink = Date.now();
-    bumpThink('tip');
-    t.mark();
-    say(getScene()?.lyingFlat ? `我躺着想到……${t.text}` : t.text, 9000);
+    // 讲着的时候小动作、闲聊不插（测试员 c7b：课的回忆 2 s 就被闲聊盖掉，还记了 7 天不重复）；等转正脸最多 1.8 s 也算上
+    quietUntil = Date.now() + 9000 + 1800;
+    say(getScene()?.lyingFlat ? `我躺着想到……${t.text}` : t.text, 9000, false, undefined, () => {
+      bumpThink('tip');
+      t.mark();
+    });
     return true;
   };
   /** 轮到屋里时：能问又能讲就对半抽，只能讲就讲 */
@@ -1221,9 +1226,10 @@ export function useHelper(getScene: () => RoomScene | null) {
     visitAsked = true;
     visitThinks++;
     lastThink = Date.now();
-    bumpThink('ask');
     const ms = askTest.wait * 1000;
-    say(ASK_Q, ms, false, askSpoken(opts));
+    // 问着的时候小动作、闲聊不插（测试员 c7b：问句 2 s 就被“要不要比赛背单词？”换掉）；问句真出来才算今天问过一次
+    quietUntil = Date.now() + ms + 1800;
+    say(ASK_Q, ms, false, askSpoken(opts), () => bumpThink('ask'));
     window.clearTimeout(askTimer);
     askTimer = window.setTimeout(() => {
       if (!ask.value) return;
@@ -1238,6 +1244,7 @@ export function useHelper(getScene: () => RoomScene | null) {
     const o = ask.value?.[i];
     if (!o) return null;
     dropAsk();
+    quietUntil = 0;
     say('好，走！', 1500);
     return o;
   };
@@ -1247,6 +1254,7 @@ export function useHelper(getScene: () => RoomScene | null) {
     dropAsk();
     bumpThink('refuse');
     visitAsked = true;
+    quietUntil = Date.now() + 3000;
     say('好～想学了就点我！', 3000);
   };
   return {
