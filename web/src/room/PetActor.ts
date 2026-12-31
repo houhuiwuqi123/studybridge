@@ -1589,7 +1589,11 @@ export class PetActor {
   private faceWant() {
     const d = Math.atan2(Math.sin(this.heading - CAM), Math.cos(this.heading - CAM));
     // 停下来说话时脚在迈步转向镜头：身子跟着 heading 转，不卡 ±0.75（卡了脸和脚又会拧开）
-    return this.newWalk && (!this.talking || this.talkHold) ? d : Math.max(-FACE_MAX, Math.min(FACE_MAX, d));
+    // 躺一躺：横过来躺着，身子就跟着朝向（说话也不拧回来，脸是侧着朝镜头的）
+    return this.newWalk && (!this.talking || this.talkHold || this.lyingGag) ? d : Math.max(-FACE_MAX, Math.min(FACE_MAX, d));
+  }
+  private get lyingGag() {
+    return this.gag.startsWith('lie');
   }
   /** 新走法、在说话、走着背对镜头：停住，直到说完 */
   private holdForTalk() {
@@ -1602,7 +1606,7 @@ export class PetActor {
   }
   /** 脸看得到（身子离面朝镜头 ≤ FACE_MAX）：出气泡前等它。插画 / 自定义立牌本来就正对镜头 */
   get faceShown() {
-    return !this.newWalk || !!this.art?.ready || !!this.card || Math.abs(this.faceOff) <= FACE_MAX + 0.05;
+    return !this.newWalk || !!this.art?.ready || !!this.card || this.lyingGag || Math.abs(this.faceOff) <= FACE_MAX + 0.05;
   }
 
   /** 头顶在屏幕上的位置（气泡跟着它） */

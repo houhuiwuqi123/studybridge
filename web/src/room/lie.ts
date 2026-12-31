@@ -11,7 +11,12 @@
 export type LieLine = 'down' | 'sleepy' | 'up';
 export type LieHow = 'self' | 'tap' | 'held' | 'ball' | 'lost';
 export type LieHost = {
-  pet: { setGag(k: string): void } | null;
+  pet: {
+    setGag(k: string): void;
+    setGagFace(a: number | null): void;
+    setNapSide(s: number): void;
+    readonly gagFaced: boolean;
+  } | null;
 };
 export type LieOpts = {
   reduced: boolean;
@@ -31,7 +36,7 @@ const CALM = 0.4;
 
 export class LieShow {
   private opts: LieOpts | null = null;
-  private state: '' | 'down' | 'lie' | 'up' = '';
+  private state: '' | 'turn' | 'down' | 'lie' | 'up' = '';
   private t = 0;
   private dur = 0;
   private upDur = 0;
@@ -47,19 +52,27 @@ export class LieShow {
     return this.state === 'lie';
   }
 
-  start(opts: LieOpts) {
-    if (this.state || !this.host.pet) return false;
+  /**
+   * face：先转到哪个朝向再躺（和镜头垂直，身子长轴顺着屏幕横向，设计总监 15.7）；side：往哪边（1 / −1），头在 face 的背后那头
+   */
+  start(opts: LieOpts, face: number, side: number) {
+    const pet = this.host.pet;
+    if (this.state || !pet) return false;
     this.opts = opts;
     const [a, b] = opts.sleepy ? lieTest.sleepyDur : lieTest.dur;
     this.dur = a + Math.random() * (b - a);
-    this.begin('down', opts.reduced ? 'lie-calm' : 'lie-down');
+    pet.setNapSide(side);
+    pet.setGagFace(face);
+    this.begin('turn', '');
     return true;
   }
 
   /** 孩子点 / 戳 / 摸它：一下就起来（≤ 1 s）。在躺返回 true */
   tap() {
     if (!this.state) return false;
-    if (this.state !== 'up') this.getUp('tap');
+    // 还在转身没躺下：直接算起来了
+    if (this.state === 'turn') this.end('tap');
+    else if (this.state !== 'up') this.getUp('tap');
     return true;
   }
   /** 拎起来、球冲过来、出门：马上收掉（不演起来） */
@@ -73,6 +86,11 @@ export class LieShow {
     this.t += dt;
     const reduced = !!this.opts?.reduced;
     switch (this.state) {
+      case 'turn':
+        // 原地迈步转过去（最多等 2.5 s，转不到也躺）
+        if (!this.host.pet.gagFaced && this.t < 2.5) return;
+        this.begin('down', reduced ? 'lie-calm' : 'lie-down');
+        return;
       case 'down':
         if (this.t < (reduced ? CALM : DOWN)) return;
         this.begin('lie', this.opts?.sleepy ? 'lie-sleepy' : reduced ? 'lie-still' : 'lie');
@@ -114,6 +132,7 @@ export class LieShow {
     this.state = '';
     this.opts = null;
     this.host.pet?.setGag('');
+    this.host.pet?.setGagFace(null);
     opts?.done(how);
   }
 }

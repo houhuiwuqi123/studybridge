@@ -2663,8 +2663,71 @@ export class RoomScene {
         return self.pet;
       },
     });
-    return this.lieShow.start(opts);
+    const pick = this.lieSide();
+    if (!pick) return false;
+    return this.lieShow.start(opts, pick.face, pick.side);
   }
+  /**
+   * 横着躺往哪头（设计总监 15.7）：身子长轴顺着屏幕横向（朝向和镜头垂直），头朝离最近名字牌远的那头；
+   * 躺下的身子离名字牌 ≥ 12 px、整只离屏幕四边 ≥ 16、头顶留得出一个气泡（约 100 px）。两头都不行就不躺
+   */
+  lieSide() {
+    const pet = this.pet;
+    if (!pet) return null;
+    const sc = this.stopSceneNow();
+    const { r, ppu, page, tags } = sc;
+    const H = pet.height;
+    const y0 = pet.group.position.y;
+    const at = pet.where();
+    const CAMA = Math.PI / 4;
+    const rects = this.blockers();
+    let best: { face: number; side: number; d: number } | null = null;
+    const why: string[] = [];
+    for (const side of [1, -1]) {
+      const face = CAMA + (side * Math.PI) / 2;
+      // 后仰：头在朝向的背后、离脚约 0.85 H；躺着整只高约 0.5 H
+      const hx = at.x - Math.sin(face) * 0.85 * H;
+      const hz = at.z - Math.cos(face) * 0.85 * H;
+      // 躺下去的地方是空地：头、腰两处不进家具、不出墙
+      if (!this.roomFree(hx, hz, rects) || !this.roomFree((hx + at.x) / 2, (hz + at.z) / 2, rects)) {
+        why.push(`${side}:floor`);
+        continue;
+      }
+      const pts = [
+        page(new THREE.Vector3(at.x, y0, at.z)),
+        page(new THREE.Vector3(at.x, y0 + 0.4 * H, at.z)),
+        page(new THREE.Vector3(hx, y0, hz)),
+        page(new THREE.Vector3(hx, y0 + 0.55 * H, hz)),
+      ];
+      const pad = 0.12 * H * ppu;
+      const body = {
+        l: Math.min(...pts.map((p) => p[0])) - pad,
+        r: Math.max(...pts.map((p) => p[0])) + pad,
+        t: Math.min(...pts.map((p) => p[1])),
+        b: Math.max(...pts.map((p) => p[1])),
+      };
+      if (body.l < r.left + 16 || body.r > r.right - 16 || body.t < r.top + 16 || body.b > r.bottom - 16) {
+        why.push(`${side}:frame`);
+        continue;
+      }
+      const g = { l: body.l - 12, r: body.r + 12, t: body.t - 12, b: body.b + 12 };
+      if (tags.some((q) => g.l < q.r && g.r > q.l && g.t < q.b && g.b > q.t)) {
+        why.push(`${side}:tag`);
+        continue;
+      }
+      const [px, py] = pts[3];
+      if (py - 100 < r.top + 16) {
+        why.push(`${side}:bubble`);
+        continue;
+      }
+      const d = tags.length ? Math.min(...tags.map((q) => Math.hypot(px - (q.l + q.r) / 2, py - (q.t + q.b) / 2))) : 1e9;
+      if (!best || d > best.d) best = { face, side, d };
+    }
+    this.lieWhy = best ? `side ${best.side}` : why.join(' ');
+    return best;
+  }
+  /** 测试用：上一次挑躺哪头的结果（为什么两头都不行） */
+  lieWhy = '';
   /** 点 / 戳 / 摸它：一下就起来；在躺返回 true */
   lieTap() {
     return !!this.lieShow?.tap();

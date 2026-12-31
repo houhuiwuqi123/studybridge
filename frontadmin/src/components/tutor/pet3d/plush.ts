@@ -423,7 +423,7 @@ export class PlushPet {
   private wasAir = false;
   private facing = 0;
   private spin = 0;
-  private cur = { armLz: 0.35, armRz: -0.35, armLx: 0, armRx: 0, headX: 0, headY: 0, headZ: 0, rootY: 0, rootZ: 0, lean: 0, squash: 1, eyeOpen: 1, mouth: 0, blush: 0, footL: 0, footR: 0, tail: 0, ear: 0 };
+  private cur = { armLz: 0.35, armRz: -0.35, armLx: 0, armRx: 0, headX: 0, headY: 0, headZ: 0, rootY: 0, rootZ: 0, lean: 0, roll: 0, squash: 1, eyeOpen: 1, mouth: 0, blush: 0, footL: 0, footR: 0, tail: 0, ear: 0 };
 
   /** canvas 传 null：不自己画，只搭模型（holder）给别的场景用，动画靠外面每帧调 tick */
   constructor(
@@ -1266,6 +1266,8 @@ export class PlushPet {
     let rootZ = 0;
     /** 身子往前探（敲屏幕） */
     let lean = 0;
+    /** 躺着时绕身子长轴往镜头那边侧（bodyG.rotation.y，欧拉 XYZ 里先于后仰转） */
+    let roll = 0;
     this.pupilUp = 0;
     /** 整只跳离地（连脚，转圈时） */
     let hop = 0;
@@ -1485,9 +1487,12 @@ export class PlushPet {
         rootY = 0.68 * w - 0.3 * sitW * (1 - w);
         sit = 0.32 * Math.max(sitW, w);
         rootZ = 0;
-        // 头抬起 10°、朝镜头转 12°；瞳孔往上（下面写回眼睛时用 pupilUp）
+        // 横着躺（PetActor 先转到和镜头垂直，napSide = 往哪边），身子往镜头那边侧 25°、头再朝镜头转 12°；瞳孔往上（下面写回眼睛时用 pupilUp）
+        // 身子朝 heading、后仰后脸朝上，rotation.y 为正时脸往 heading + 90° 那边侧；heading = 镜头 + side·90° 时镜头在 −side 那边
+        const side = p.napSide ?? 1;
+        roll = -side * 0.44 * w;
         headX += 0.17 * w;
-        headY = 0.2 * w + (1 - w) * headY;
+        headY = -side * 0.2 * w + (1 - w) * headY;
         this.pupilUp = w;
         if (a !== 'lie-up' && a !== 'lie-quick') {
           armLz = 0.32 + 0.55 * w;
@@ -1509,7 +1514,7 @@ export class PlushPet {
           // 呼吸 1 ± 0.015、3.5 s 一次；每 8 s 左右转头看看屋里
           squash = 1 + Math.sin((t * Math.PI * 2) / 3.5) * 0.015;
           const g = at % 8;
-          if (g > 6 && g < 7.4) headY += 0.3 * Math.sin(((g - 6) / 1.4) * Math.PI);
+          if (g > 6 && g < 7.4 && a !== 'lie-still') headY += 0.3 * Math.sin(((g - 6) / 1.4) * Math.PI);
         }
         if (a === 'lie-sleepy') {
           // 犯困：上眼皮盖一半、脚基本不晃、中间打 1 个哈欠（不画牙）；不冒 Zzz
@@ -1836,6 +1841,7 @@ export class PlushPet {
     c.rootY = damp(c.rootY, rootY, 22, dt);
     c.rootZ = damp(c.rootZ, rootZ, 12, dt);
     c.lean = damp(c.lean, lean, 12, dt);
+    c.roll = damp(c.roll, roll, 12, dt);
     // 站起来落地的压扁 0.95、约 100 ms 回弹是个短脉冲，平滑会抹平（测试员睡懒觉第 3 轮：只压到 0.98）
     // 落地压扁、回弹都是短脉冲，平滑会抹平：站起来落地、小跳、转圈落地不平滑
     // 动作里的跳落地（上一帧还在空中、这一帧回到地上）：给外面出小烟尘（STYLE 15.6）
@@ -1889,6 +1895,7 @@ export class PlushPet {
     this.bodyG.position.y = c.rootY;
     this.bodyG.rotation.z = c.rootZ;
     this.bodyG.rotation.x = c.lean;
+    this.bodyG.rotation.y = c.roll;
     // 以脚为支点压扁 / 拉长
     this.bodyG.scale.set(1 / Math.sqrt(c.squash), c.squash, 1 / Math.sqrt(c.squash));
     this.headG.rotation.set(c.headX, c.headY, c.headZ);
