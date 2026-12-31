@@ -6,11 +6,11 @@
     "dpr": 2
   },
   "timezone": "Asia/Shanghai",
-  "note": "plan-final-c2：02ceda7 补测 1 张（最短的词典卡翻开，看还垂直居中）",
+  "note": "plan-final-c3：02ceda7 补测 1 张（背面字放不下时从顶上开始、能滚到底）",
   "shots": [
     {
-      "name": "c-lib-short",
-      "note": "试玩开关：开（sb.play = 1，T:sw 核对）；02ceda7 补测：词典里最短那张卡翻开截图，T:bug 里 topGap0 和 botGap0 相差 ≤ 2 px（短卡仍垂直居中），back 是 flex 列（T:flex）、不需要滚动",
+      "name": "c-lib-long",
+      "note": "试玩开关：开（sb.play = 1，T:sw 核对）；02ceda7 补测：Bug 卡翻开后把背面的字临时加长 3 倍（放不下），截图；T:bug 里 topGap0 >= 0（第一行从卡顶开始、没溢出到上面）、st1 = max 且 botGap1 >= 0（能滚到底）；T:grow 记 justify-content",
       "path": "#/lab/hall?course=ai",
       "viewport": {
         "width": 1024,
@@ -55,7 +55,7 @@
           "tap": "(() => { const b = [...document.querySelectorAll('button, [role=tab], .tab')].find((x) => /词典/.test(x.textContent)); if (!b) return null; const r = b.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; })()"
         },
         1200,
-        "(() => { const root = (document.querySelector('.kid-acad section.lib') || document.querySelector('section.lib')); const fl = root ? [...root.querySelectorAll('.flip')] : []; const len = (b) => { const s = b.querySelector('.back > span'); return s ? s.textContent.trim().length : 999; }; const f = fl.slice().sort((a, b) => len(a) - len(b))[0]; if (!f) { console.warn('T:pick ' + JSON.stringify({ label: '最短', found: false, n: fl.length })); return 0; } window.__bug = f; f.scrollIntoView({ block: 'center' }); console.warn('T:pick ' + JSON.stringify({ label: '最短', found: true, len: len(f) })); return 1; })()",
+        "(() => { const root = (document.querySelector('.kid-acad section.lib') || document.querySelector('section.lib')); const fl = root && [...root.querySelectorAll('.flip')].find((b) => /1947/.test(b.textContent)); if (!fl) { console.warn('T:bug ' + JSON.stringify({ found: false, n: root ? root.querySelectorAll('.flip').length : -1 })); return 0; } window.__bug = fl; fl.scrollIntoView({ block: 'center' }); return 1; })()",
         800,
         {
           "tap": "(() => { const b = window.__bug; if (!b) return null; const r = b.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + 28)]; })()"
@@ -63,8 +63,9 @@
         1200,
         "(() => { const b = window.__bug; if (!b) return 0; window.__bugTap = b.classList.contains('on'); if (!window.__bugTap) b.click(); return 1; })()",
         1200,
+        "(() => { const b = window.__bug; const sp = b && b.querySelector('.back > span'); if (!sp) return 0; window.__def0 = sp.textContent; sp.textContent = sp.textContent + sp.textContent + sp.textContent; const bk = b.querySelector('.back'); const cs = getComputedStyle(bk); console.warn('T:grow ' + JSON.stringify({ len: sp.textContent.length, display: cs.display, dir: cs.flexDirection, jc: cs.justifyContent, ai: cs.alignItems, ac: cs.alignContent, ch: bk.clientHeight, sh: bk.scrollHeight })); return 1; })()",
+        400,
         "(() => { const fl = window.__bug; if (!fl) return 0; const q = (v) => Math.round(v * 10) / 10; const R = (e) => { const r = e.getBoundingClientRect(); return [q(r.left), q(r.top), q(r.width), q(r.height)]; }; const bk = fl.querySelector('.back'), fr = fl.querySelector('.front'), sp = bk.querySelector(':scope > span'), fm = bk.querySelector('.from'); const cs = getComputedStyle(bk); const root = (document.querySelector('.kid-acad section.lib') || document.querySelector('section.lib')); bk.scrollTop = 0; const b0 = R(bk), s0 = R(sp), f0 = fm && R(fm); const max = bk.scrollHeight - bk.clientHeight; bk.scrollTop = max; const st1 = bk.scrollTop; const s1 = R(sp), f1 = fm && R(fm); bk.scrollTop = 0; const last0 = f0 || s0, last1 = f1 || s1; const cx = b0[0] + b0[2] / 2, cy = b0[1] + b0[3] / 2; const hit = document.elementFromPoint(cx, cy); const pr = root && root.getBoundingClientRect(); console.warn('T:bug ' + JSON.stringify({ found: true, on: fl.classList.contains('on'), byTap: window.__bugTap, term: fr.innerText.trim(), def: sp.textContent.trim(), defLen: sp.textContent.trim().length, flipH: q(fl.getBoundingClientRect().height), flipCss: getComputedStyle(fl).height, back: { fs: cs.fontSize, lh: cs.lineHeight, ov: cs.overflowY, pc: cs.placeContent, pad: cs.padding, ch: bk.clientHeight, sh: bk.scrollHeight, cw: bk.clientWidth, sw: bk.scrollWidth, tf: cs.transform }, spanFs: getComputedStyle(sp).fontSize, fromFs: fm && getComputedStyle(fm).fontSize, fromTx: fm && fm.textContent.trim(), b0, s0, f0, max, st1, s1, f1, topGap0: q(s0[1] - b0[1]), botGap0: q(b0[1] + b0[3] - (last0[1] + last0[3])), topGap1: q(s1[1] - b0[1]), botGap1: q(b0[1] + b0[3] - (last1[1] + last1[3])), hitIn: !!(hit && bk.contains(hit)), hit: hit && (hit.tagName + '.' + String(hit.className).split(' ')[0]), inPanel: pr ? [q(b0[1] - pr.top), q(pr.bottom - (b0[1] + b0[3]))] : null, vh: innerHeight })); return 1; })()",
-        "(() => { const b = window.__bug; const bk = b && b.querySelector('.back'); if (!bk) return 0; const cs = getComputedStyle(bk); const k = [...bk.children]; console.warn('T:flex ' + JSON.stringify({ display: cs.display, dir: cs.flexDirection, ai: cs.alignItems, jc: cs.justifyContent, kids: k.map((e) => [e.tagName, getComputedStyle(e).marginTop, getComputedStyle(e).marginBottom]) })); return 1; })()",
         300
       ]
     }
