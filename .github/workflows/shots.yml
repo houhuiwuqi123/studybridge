@@ -110,8 +110,10 @@ jobs:
           git remote add origin "$REPO"
           if git fetch -q --depth 1 origin shots; then git checkout -q -b shots FETCH_HEAD; else git checkout -q --orphan shots; fi
           mkdir -p "$DIR" && cp -r ../shots-out/. "$DIR"/
-          # 只留最近 20 次，分支别越长越大
-          ls -d */ 2>/dev/null | sort | head -n -6 | xargs -r git rm -rq
+          # 只留最近几次，分支别越长越大。目录名是 月日-时分 没有年：跨年时 0101 会排在 1231 前面被当成最旧的删掉
+          # （12-31 c7b：新目录还没 add 就被 git rm，exit 123）。比今天月日大的算去年；这次的新目录不参加
+          TODAY="$(TZ=Asia/Shanghai date +%m%d)"
+          ls -d */ 2>/dev/null | grep -vxF "$DIR/" | awk -v t="$TODAY" '{ print (substr($0, 1, 4) > t ? "0" : "1") $0 }' | sort | head -n -5 | cut -c2- | xargs -r git rm -rq
           git add -A
           git commit -qm "shots $DIR"
           git push -q origin shots
