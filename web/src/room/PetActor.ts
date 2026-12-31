@@ -1575,10 +1575,17 @@ export class PetActor {
     const lim = 3.5 * dt;
     this.faceOff = w(this.faceOff + Math.max(-lim, Math.min(lim, w(want - this.faceOff))));
   }
-  /** 身子离面朝镜头该偏多少：老走法卡在 ±FACE_MAX，新走法就是走的方向 */
+  /**
+   * 身子离面朝镜头该偏多少：老走法卡在 ±FACE_MAX，新走法就是走的方向；
+   * 新走法说着话（气泡开着）也卡回 ±FACE_MAX：背对孩子不说话（设计总监 STYLE 15.7，12-31）
+   */
   private faceWant() {
     const d = Math.atan2(Math.sin(this.heading - CAM), Math.cos(this.heading - CAM));
-    return this.newWalk ? d : Math.max(-FACE_MAX, Math.min(FACE_MAX, d));
+    return this.newWalk && !this.talking ? d : Math.max(-FACE_MAX, Math.min(FACE_MAX, d));
+  }
+  /** 脸看得到（身子离面朝镜头 ≤ FACE_MAX）：出气泡前等它。插画 / 自定义立牌本来就正对镜头 */
+  get faceShown() {
+    return !this.newWalk || !!this.art?.ready || !!this.card || Math.abs(this.faceOff) <= FACE_MAX + 0.05;
   }
 
   /** 头顶在屏幕上的位置（气泡跟着它） */

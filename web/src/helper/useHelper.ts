@@ -185,13 +185,13 @@ export function useHelper(getScene: () => RoomScene | null) {
     menu.value = true;
     sfx('pop');
     view.value = 'main';
-    bubble.value = '';
+    dropSay();
     Object.assign(pet, tickPet(pet));
   };
   const openChat = () => {
     menu.value = false;
     chat.value = true;
-    bubble.value = '';
+    dropSay();
   };
 
   const pat = () => {
@@ -343,12 +343,35 @@ export function useHelper(getScene: () => RoomScene | null) {
   /** 冒一个气泡，并读出来（家长关了“读出气泡”就只显示） */
   /** 这句是困了说的（“好困呀……”）：插画助手坐着说，不站起来（产品 12-22：不然坐下打哈欠 → 站起来说好困 → 又坐下） */
   let bubbleSleepy = false;
+  let sayId = 0;
+  /** 收掉气泡，连还在等转正脸的那句也不出了 */
+  function dropSay() {
+    sayId++;
+    bubble.value = '';
+    actor()?.setTalking(false);
+  }
   const say = (text: string, ms = 5000, sleepy = false) => {
-    bubbleSleepy = sleepy;
-    bubble.value = text;
-    window.clearTimeout(bubbleTimer);
-    bubbleTimer = window.setTimeout(() => (bubble.value = ''), ms);
-    voice(text);
+    const id = ++sayId;
+    const show = () => {
+      if (id !== sayId) return;
+      bubbleSleepy = sleepy;
+      bubble.value = text;
+      window.clearTimeout(bubbleTimer);
+      bubbleTimer = window.setTimeout(() => (bubble.value = ''), ms);
+      voice(text);
+    };
+    // 试玩（新走法身子会整个转过去）：背对着就先转回正脸再出气泡、出声（设计总监 STYLE 15.7，12-31），最多等 1.2 s
+    const a = actor();
+    if (!playOn() || !a || a.faceShown) return show();
+    a.setTalking(true);
+    const t0 = performance.now();
+    const wait = () => {
+      if (id !== sayId) return;
+      const b = actor();
+      if (!b || b.faceShown || performance.now() - t0 > 1200) show();
+      else requestAnimationFrame(wait);
+    };
+    requestAnimationFrame(wait);
   };
   const doAction = (a: Action) => {
     if (reduced) return;
