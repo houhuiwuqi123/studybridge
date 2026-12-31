@@ -422,7 +422,11 @@ export function useHelper(getScene: () => RoomScene | null) {
     if (force || mode.value === 'strict' || count % 2 === 0) {
       if (!force && mode.value === 'playful' && pet.satiety < 30 && Math.random() < 0.6) return say(rand(HUNGRY_LINES));
       const name = kid.child?.nickname || kid.child?.name || '小朋友';
-      say(lineOf(mood.value, { name, left: progress.total - progress.done, done: progress.done }), 5000, mood.value === 'sleepy');
+      const v = { name, left: progress.total - progress.done, done: progress.done };
+      let line = lineOf(mood.value, v);
+      // 试玩开关开着：闲聊里不说“今天想先学哪一个？”，和带卡片的问句重了、点了却没得选（产品 c7b 定 a；家长端、开关关照旧）
+      for (let i = 0; i < 6 && playOn() && line === '今天想先学哪一个？'; i++) line = lineOf(mood.value, v);
+      say(line, 5000, mood.value === 'sleepy');
     }
   };
   /** 一会儿做个动作、一会儿在院子里走走；犯困了回小屋睡，醒了出来 */
