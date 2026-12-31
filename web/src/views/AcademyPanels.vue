@@ -174,6 +174,8 @@ watch(
     display: flex;
     flex-direction: column;
     align-items: center;
+    /* 通用 .face 的 place-content:center 会带上 justify-content:center，放不下时照样往上溢出；这里压回 flex-start，居中全靠 auto margin（测试员 final-c） */
+    justify-content: flex-start;
 }
 .kid-acad .lib .back > :first-child {
     margin-top: auto;
