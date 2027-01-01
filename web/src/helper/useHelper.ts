@@ -621,6 +621,8 @@ export function useHelper(getScene: () => RoomScene | null) {
    * 星星淡完、转回正脸以后（knock 的 done 已经等过），再让“谢谢 / 擦掉啦”那句露 1.5 s
    */
   const askAfterKnock = (tries = 0) => {
+    // 等着问的这段不插闲聊、不自己去玩（测试员 c9b：2.24 s 冒出“要不要比赛背单词？”把问抢了）
+    quietUntil = Math.max(quietUntil, Date.now() + (tries ? 1000 : 1500) + 600);
     window.setTimeout(() => {
       if (!playOn() || visitAsked) return;
       // 第一次修好说的“真的 iPad 可要轻轻点哦”不能被盖掉：等它说完再问（最多再等 3 s）

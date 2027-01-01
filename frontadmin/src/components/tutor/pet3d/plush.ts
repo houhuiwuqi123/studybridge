@@ -509,7 +509,10 @@ export class PlushPet {
     });
   }
 
+  /** 毛长（量头宽加上最外一层毛） */
+  private furLen = 0;
   private build(s: Spec) {
+    this.furLen = s.fur;
     this.disposeTree(this.root);
     this.root.clear();
     this.flipG.position.y = 1.6;
@@ -1149,13 +1152,20 @@ export class PlushPet {
     arm.updateWorldMatrix(false, false);
     return out;
   }
-  /** 头在世界里的中心和横向半径（哈气画画按真的头宽放雾：测试员 c9a 量猫头鹰头宽是身子框的 0.90，不是 0.62） */
+  /**
+   * 头在世界里的中心和“头的右边缘”一点（身子的 x 方向、含最外一层毛）：哈气画画按真的头宽放雾。
+   * 要按身子自己的横向量：书屋镜头是斜 45° 看的，按世界 x 投影会少三成（测试员 c9b：量出 54～55，实际 84～86）
+   */
   headBall(out = new THREE.Vector3()) {
     this.headG.updateWorldMatrix(true, false);
     this.headG.getWorldPosition(out);
     const s = new THREE.Vector3();
     this.headG.getWorldScale(s);
-    return { c: out, r: 1.12 * s.x };
+    const r = 1.12 * (1 + this.furLen) * s.x;
+    // 身子（不跟头转）的横向
+    this.bodyG.updateWorldMatrix(true, false);
+    const ax = new THREE.Vector3().setFromMatrixColumn(this.bodyG.matrixWorld, 0).normalize();
+    return { c: out, r, edge: out.clone().addScaledVector(ax, r) };
   }
   /** 那只手现在的关节角（rotation.x / z）：反着解从这里起步 */
   armRot(side: 1 | -1) {
@@ -1757,9 +1767,9 @@ export class PlushPet {
         // 头跟着笔尖转 ≤ 10°（设计总监 15.8 c9a 第 2 次改）；朝镜头是 +z，屏幕往右看 = headY 正
         const g = p.fogGaze;
         if (g) {
-          headY += THREE.MathUtils.clamp(g.x * 2, -1, 1) * 0.1745;
+          headY += THREE.MathUtils.clamp(g.x, -1, 1) * 0.1745;
           // 上下和基础姿势的 look 同一个方向约定（headX = −look.y × 0.16）
-          headX -= THREE.MathUtils.clamp(g.y * 2, -1, 1) * 0.08;
+          headX -= THREE.MathUtils.clamp(g.y, -1, 1) * 0.08;
         }
         break;
       }

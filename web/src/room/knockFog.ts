@@ -110,7 +110,7 @@ export class FogArt {
     Object.assign(svg.style, { position: 'absolute', left: '0', top: '0', overflow: 'visible', pointerEvents: 'none' });
     svg.innerHTML =
       `<defs><radialGradient id="${id}g"><stop offset="0" stop-color="${CREAM}"/><stop offset="0.6" stop-color="${CREAM}"/><stop offset="1" stop-color="${CREAM}" stop-opacity="0"/></radialGradient>` +
-      `<mask id="${id}m" maskUnits="userSpaceOnUse"><rect x="-2000" y="-2000" width="4000" height="4000" fill="#fff"/><g class="ml" fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round"/><circle class="mw" r="0" fill="#000"/></mask></defs>` +
+      `<mask id="${id}m" maskUnits="userSpaceOnUse" x="-2000" y="-2000" width="4000" height="4000"><rect x="-2000" y="-2000" width="4000" height="4000" fill="#fff"/><g class="ml" fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round"/><circle class="mw" r="0" fill="#000"/></mask></defs>` +
       `<radialGradient id="${id}s"><stop offset="0" stop-color="#7a4a2a" stop-opacity="0"/><stop offset="0.78" stop-color="#7a4a2a" stop-opacity="0"/><stop offset="0.9" stop-color="#7a4a2a" stop-opacity="0.18"/><stop offset="1" stop-color="#7a4a2a" stop-opacity="0"/></radialGradient>` +
       `<radialGradient id="${id}p"><stop offset="0" stop-color="${CREAM}" stop-opacity="0.8"/><stop offset="0.5" stop-color="${CREAM}" stop-opacity="0.8"/><stop offset="1" stop-color="${CREAM}" stop-opacity="0"/></radialGradient>` +
       `<g mask="url(#${id}m)"><path class="sh" fill="url(#${id}s)"/><path class="fg" fill="url(#${id}g)"/><g class="dr"/><g class="el" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g><circle class="pn" r="6" fill="url(#${id}p)" opacity="0"/>`;

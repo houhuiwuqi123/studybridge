@@ -34,7 +34,7 @@ export type KnockHost = {
     setFogSide(s: 1 | -1): void;
     readonly canAim: boolean;
     pawAt(side: 1 | -1, x: number, z: number, out?: THREE.Vector3): THREE.Vector3;
-    headBall(): { c: THREE.Vector3; r: number } | null;
+    headBall(): { c: THREE.Vector3; r: number; edge: THREE.Vector3 } | null;
     armRot(side: 1 | -1): { x: number; z: number };
     setFogGaze(g: { x: number; y: number } | null): void;
   } | null;
@@ -109,8 +109,9 @@ export class KnockShow {
   private fadeAt = -1;
   private aim: { x: number; z: number } | null = null;
   private aimFrom: { x: number; z: number } | null = null;
+  private aimSeed: { x: number; z: number } | null = null;
   /** 爪子画小图的那个正方形（页面 px，中心 + 边长）；边长 < 12 只按不画（设计总监 15.8 c9a 第 2 次改） */
-  private mini: { x: number; y: number; s: number } | null = null;
+  private mini: { x: number; y: number; s: number; ax: number; az: number; depth: number } | null = null;
   /** 测试看：雾中心往下挪了几成雾高、头 / 脸中心 */
   private fogDrop = 0;
   /** 雾在屏幕哪一侧（1 右 / −1 左）：把笔尖换算成“朝右手那边”给 plush 转头、挪瞳孔 */
@@ -233,7 +234,7 @@ export class KnockShow {
     const f = this.fog && this.fogBorn >= 0 ? this.fog : null;
     return {
       kind: this.kind,
-      fog: f ? { box: { l: Math.round(f.box.l), t: Math.round(f.box.t), r: Math.round(f.box.r), b: Math.round(f.box.b) }, side: this.fogSide, age: +(this.t - this.fogBorn).toFixed(3), pawErr: +this.pawErr.toFixed(1), pawTo: this.pawTo && { x: Math.round(this.pawTo.x), y: Math.round(this.pawTo.y) }, mini: this.mini && { x: Math.round(this.mini.x), y: Math.round(this.mini.y), s: +this.mini.s.toFixed(1), press: this.mini.s < 12 }, drop: this.fogDrop, pic: this.lastPic, wiping: !!this.wipeAt, fading: this.fadeAt >= 0 } : null,
+      fog: f ? { box: { l: Math.round(f.box.l), t: Math.round(f.box.t), r: Math.round(f.box.r), b: Math.round(f.box.b) }, side: this.fogSide, age: +(this.t - this.fogBorn).toFixed(3), pawErr: +this.pawErr.toFixed(1), pawTo: this.pawTo && { x: Math.round(this.pawTo.x), y: Math.round(this.pawTo.y) }, mini: this.mini && { x: Math.round(this.mini.x), y: Math.round(this.mini.y), s: +this.mini.s.toFixed(1), press: this.mini.s < 12, depth: +this.mini.depth.toFixed(1) }, aim: this.aim && { x: +this.aim.x.toFixed(3), z: +this.aim.z.toFixed(3) }, drop: this.fogDrop, pic: this.lastPic, wiping: !!this.wipeAt, fading: this.fadeAt >= 0 } : null,
       state: this.state,
       step: this.state === 'show' && this.step >= 0 ? (this.kind === 'fog' ? FOG_STEPS : STEPS)[this.step]?.[0] ?? '' : '',
       stepT: +this.stepT.toFixed(3),
@@ -265,7 +266,7 @@ export class KnockShow {
     this.fogBorn = -1;
     this.wipeAt = null;
     this.fadeAt = -1;
-    this.aim = this.aimFrom = null;
+    this.aim = this.aimFrom = this.aimSeed = null;
     this.mini = null;
     this.pawTo = null;
     this.host.pet?.setFogGaze(null);
@@ -557,16 +558,16 @@ export class KnockShow {
     const hb = pet.headBall();
     if (hb) {
       const [cx0, cy0] = this.host.toPage(hb.c);
-      const [ax] = this.host.toPage(this._v.copy(hb.c).setX(hb.c.x - hb.r));
-      const [bx] = this.host.toPage(this._v.copy(hb.c).setX(hb.c.x + hb.r));
+      const [ex, ey] = this.host.toPage(hb.edge);
       hx = cx0;
       hy = cy0;
-      headW = Math.abs(bx - ax);
+      headW = 2 * Math.hypot(ex - cx0, ey - cy0);
     }
     // 宽 1.8 个头宽、≤ 屏宽 1/4；不到 1.6 个头宽就这次不出雾（设计总监 c9a：硬下限）
     const W = Math.min(window.innerWidth / 4, headW * 1.8);
     if (W < headW * 1.6) return false;
-    const H = W * (0.65 + Math.random() * 0.1);
+    // 高取 0.73～0.75 个宽：上下各留 12 px + 半个线宽 + 抖动以后，星星、笑脸还能画到 ≥ 76 px（测试员 c9b）
+    const H = W * (0.73 + Math.random() * 0.02);
     const blocks = this.host.blocks();
     this.faceAt = { x: hx, y: hy };
     // 两只手各在屏幕哪一侧（平伸到敲屏幕那个姿势时爪子尖的 x）
@@ -581,7 +582,7 @@ export class KnockShow {
       const cx = hx + dir * (headW / 2 + 4 + W / 2);
       // 雾中心最多往下挪 0.3 个雾高，让雾最宽的地方落到肩膀高度、爪子够得着（上沿仍高过眼睛）；挑爪子画的正方形最大的那个高度
       const reach = this.reachDisk(side);
-      let best: { cy: number; drop: number; sq: { x: number; y: number; s: number } | null } | null = null;
+      let best: { cy: number; drop: number; sq: ReturnType<KnockShow['miniSquare']> | null } | null = null;
       for (const drop of [0, 0.1, 0.2, 0.3]) {
         const cy = hy + drop * H;
         const box = { l: cx - W / 2, r: cx + W / 2, t: cy - H / 2, b: cy + H / 2 };
@@ -589,7 +590,9 @@ export class KnockShow {
         if (blocks.some((q) => box.l - 12 < q.r && box.r + 12 > q.l && box.t - 12 < q.b && box.b + 12 > q.t)) continue;
         const sq = reach ? this.miniSquare(cx, cy, W, H, reach) : null;
         // 大 2 px 以上才往下挪（能不挪就不挪）
-        if (!best || (sq?.s ?? 0) > (best.sq?.s ?? 0) + 2) best = { cy, drop, sq };
+        // 正方形大 2 px 以上才往下挪；都是只按的，按得深的优先
+        const score = (q: typeof sq) => (q ? q.s * 10 + Math.min(q.depth, 12) : -1);
+        if (!best || score(sq) > score(best.sq) + 20 || (best.sq && sq && best.sq.s === 0 && sq.s === 0 && sq.depth > best.sq.depth + 1)) best = { cy, drop, sq };
       }
       if (!best) continue;
       const cy = best.cy;
@@ -610,6 +613,8 @@ export class KnockShow {
       this.fadeAt = -1;
       this.aim = null;
       this.aimFrom = pet.armRot(side);
+      // 反着解从采样到的、离正方形中心最近的关节角起步（不然从垂着的手起步容易卡在限幅上）
+      this.aimSeed = this.mini ? { x: this.mini.ax, z: this.mini.az } : null;
       return true;
     }
     return false;
@@ -622,41 +627,77 @@ export class KnockShow {
   private reachDisk(side: 1 | -1) {
     const pet = this.host.pet;
     if (!pet || !pet.canAim) return null;
-    const up = this.host.toPage(pet.pawAt(side, 0, side * 3.1, this._v));
-    const dn = this.host.toPage(pet.pawAt(side, 0, 0, this._v));
-    const out = this.host.toPage(pet.pawAt(side, 0, side * (Math.PI / 2), this._v));
-    const sx = (up[0] + dn[0]) / 2;
-    const sy = (up[1] + dn[1]) / 2;
-    const r = Math.min(Math.hypot(up[0] - dn[0], up[1] - dn[1]) / 2, Math.hypot(out[0] - sx, out[1] - sy));
-    return { x: sx, y: sy, r: r * 0.85 };
+    // 按关节的范围把爪子尖真能到的点采一遍（测试员 c9b：当成肩膀周围一整个圆，圆里的点很多够不着，按的点差 18～24 px）
+    const pts: { x: number; y: number; ax: number; az: number }[] = [];
+    for (let i = 0; i <= 24; i++) {
+      const ax = -3.2 + (4 * i) / 24;
+      for (let j = 0; j <= 24; j++) {
+        const az = side * ((3.1 * j) / 24);
+        const [x, y] = this.host.toPage(pet.pawAt(side, ax, az, this._v));
+        pts.push({ x, y, ax, az });
+      }
+    }
+    return pts;
   }
 
   /**
    * 既在雾里 ≥ 6 px（雾按椭圆、鼓包往里算 7%）、又在爪子够得着的圆里的最大正方形（两个都是凸的，四个角都在里面就整个在里面）；
    * 中心按 2 px 格子找、边长二分；一个都没有给 null
    */
-  private miniSquare(cx: number, cy: number, W: number, H: number, d: { x: number; y: number; r: number }) {
-    const a = W / 2 * 0.93 - 6;
-    const b = H / 2 * 0.93 - 6;
-    if (a <= 0 || b <= 0) return null;
-    const inside = (x: number, y: number) => ((x - cx) / a) ** 2 + ((y - cy) / b) ** 2 <= 1 && (x - d.x) ** 2 + (y - d.y) ** 2 <= d.r * d.r;
-    const fits = (x: number, y: number, h: number) => inside(x - h, y - h) && inside(x + h, y - h) && inside(x - h, y + h) && inside(x + h, y + h);
-    let best: { x: number; y: number; s: number } | null = null;
-    for (let y = d.y - d.r; y <= d.y + d.r; y += 2) {
-      for (let x = d.x - d.r; x <= d.x + d.r; x += 2) {
-        if (!inside(x, y)) continue;
-        let lo = 0;
-        let hi = Math.min(20, d.r);
-        if (best && !fits(x, y, best.s / 2)) continue;
-        for (let it = 0; it < 7; it++) {
-          const m = (lo + hi) / 2;
-          if (fits(x, y, m)) lo = m;
-          else hi = m;
-        }
-        if (!best || lo * 2 > best.s) best = { x, y, s: lo * 2 };
-      }
+  private miniSquare(cx: number, cy: number, W: number, H: number, pts: { x: number; y: number; ax: number; az: number }[]) {
+    const a = (W / 2) * 0.93;
+    const b = (H / 2) * 0.93;
+    // 离雾边多深（近似：椭圆上按法向量的 px）
+    const depth = (x: number, y: number) => (1 - Math.hypot((x - cx) / a, (y - cy) / b)) * Math.min(a, b);
+    const ok = pts.filter((p) => depth(p.x, p.y) >= 6);
+    if (!ok.length) {
+      // 一个都按不进 6 px：按最深的那一点（测试员会报深度）
+      let deep = pts[0];
+      for (const p of pts) if (depth(p.x, p.y) > depth(deep.x, deep.y)) deep = p;
+      return { x: deep.x, y: deep.y, s: 0, ax: deep.ax, az: deep.az, depth: depth(deep.x, deep.y) };
     }
-    return best;
+    // 够得着又在雾里的点铺成 2 px 格子（每个采样点周围 3 px 也算，采样间隔约 4～6 px），在格子里找最大的实心正方形
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (const p of ok) {
+      x0 = Math.min(x0, p.x);
+      y0 = Math.min(y0, p.y);
+      x1 = Math.max(x1, p.x);
+      y1 = Math.max(y1, p.y);
+    }
+    const C = 2;
+    const nx = Math.ceil((x1 - x0) / C) + 1;
+    const ny = Math.ceil((y1 - y0) / C) + 1;
+    const grid = new Uint8Array(nx * ny);
+    for (const p of ok) {
+      const gx = Math.round((p.x - x0) / C);
+      const gy = Math.round((p.y - y0) / C);
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const ix = gx + dx;
+          const iy = gy + dy;
+          if (ix < 0 || iy < 0 || ix >= nx || iy >= ny) continue;
+          if (depth(x0 + ix * C, y0 + iy * C) >= 6) grid[iy * nx + ix] = 1;
+        }
+    }
+    const dp = new Uint16Array(nx * ny);
+    let best = { n: 0, ix: 0, iy: 0 };
+    for (let iy = 0; iy < ny; iy++)
+      for (let ix = 0; ix < nx; ix++) {
+        const k = iy * nx + ix;
+        if (!grid[k]) continue;
+        dp[k] = ix && iy ? 1 + Math.min(dp[k - 1], dp[k - nx], dp[k - nx - 1]) : 1;
+        if (dp[k] > best.n) best = { n: dp[k], ix, iy };
+      }
+    const s = (best.n - 1) * C;
+    const x = x0 + (best.ix - (best.n - 1) / 2) * C;
+    const y = y0 + (best.iy - (best.n - 1) / 2) * C;
+    // 起步的关节角：离正方形中心最近的采样点
+    let near = ok[0];
+    for (const p of ok) if ((p.x - x) ** 2 + (p.y - y) ** 2 < (near.x - x) ** 2 + (near.y - y) ** 2) near = p;
+    return { x, y, s, ax: near.ax, az: near.az, depth: depth(x, y) };
   }
 
   /** 线头（页面 px）→ 爪子这一刻该在哪：小图正方形里同一个位置（同起同停同拐）；正方形 < 12 只按在中心不动 */
@@ -675,10 +716,16 @@ export class KnockShow {
     const pet = this.host.pet;
     if (!pet) return;
     if (!p || !this.fog) return pet.setFogGaze(null);
-    const s = Math.max(1, this.fog.w);
+    // 笔尖总在雾那一侧：朝雾先转 6 成，笔尖在图里左右再 ±4 成（按半个图宽归一；测试员 c9b：按脸归一一直顶在 10°，像转过去就停住）
+    const f = this.fog;
+    const fx = (f.box.l + f.box.r) / 2;
+    const fy = (f.box.t + f.box.b) / 2;
+    const u = Math.max(-1, Math.min(1, (p.x - fx) / Math.max(1, f.picW / 2)));
+    const v = Math.max(-1, Math.min(1, (p.y - fy) / Math.max(1, f.picH / 2)));
     // 右手在屏幕哪一侧：画的那只手（fogSide）在雾那一侧（fogDir）
     const rSide = this.fogSide === 1 ? this.fogDir : -this.fogDir;
-    pet.setFogGaze({ x: Math.max(-1, Math.min(1, ((p.x - this.faceAt.x) / s) * rSide)), y: Math.max(-1, Math.min(1, (p.y - this.faceAt.y) / s)) });
+    const sx = this.fogDir * (0.6 + 0.4 * u * this.fogDir);
+    pet.setFogGaze({ x: Math.max(-1, Math.min(1, sx * rSide)), y: v });
   }
 
   /** 反着解手的角：让爪子尖落在页面 (tx, ty)；高斯–牛顿 3 步、差分求导，从上一帧的解起步 */
@@ -686,10 +733,10 @@ export class KnockShow {
     const pet = this.host.pet;
     if (!pet || !pet.canAim) return null;
     const side = this.fogSide;
-    let { x, z } = this.aim ?? this.aimFrom ?? pet.armRot(side);
+    let { x, z } = this.aim ?? this.aimSeed ?? this.aimFrom ?? pet.armRot(side);
     const f = (ax: number, az: number) => this.host.toPage(pet.pawAt(side, ax, az, this._v));
     const h = 0.02;
-    for (let it = 0; it < 3; it++) {
+    for (let it = 0; it < 5; it++) {
       const [px, py] = f(x, z);
       const ex = tx - px;
       const ey = ty - py;
