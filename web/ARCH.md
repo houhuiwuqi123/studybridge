@@ -402,6 +402,54 @@ HF_HUB_DISABLE_SYMLINKS_WARNING=1 $R/venv/Scripts/python.exe -I -c "from hugging
 - **定向预取：现在就加，不等测试员看。** 云端截图测试没有网络延迟，看不到“正在打开……”；iPad 网一般时，主要是一次往返的延迟。改法：几行，用的就是 defineAsyncComponent 里同一个 import，模块缓存会去重。`active` 变了、进到挑战那一步时：`labOf(active)` 有值就 `void import('./LabPlayer.vue')`；`active.ch.game === 'trainbot'` 就取 TrainBot，其他游戏取 RoverGame。只取这个知识点会用到的那一块，几 KB，孩子马上就要点，不看 saveData。TalkPlayer 不预取。
 - 剩下要量的：学院首屏、AdminShell 闭包这次没报，跟预取一起再构建时补报；测试员孩子端那两遍（没有 TalkPlayer 请求；挑战 → 游戏 / 实验能正常打开）。
 
+## 11. 候选 9 两份范围的技术评审（2027-01-02，代码 c18c424 之后；读范围和代码定的，没量）
+
+### 11.1 敲屏幕 v2“哈气画画”：小改后通过
+- **照裂纹的做法**（8.3）：画在页面最上面一层，用 DOM / SVG，不进 three；放在 knock.ts 里，和裂纹共用一个状态机和一套门槛计数。
+- **雾用单独一个小 `<svg>`**（≤ 屏宽 1/4），不要画进裂纹那张整屏的 SVG：
+  - 跟着助手：每帧只改这个 svg 的 `transform: translate3d(...)`。位置用 placeBubble 已经算好的助手脸 / 头顶，不另外投影，也不每帧 `getBoundingClientRect`（画布位置只在 resize 时量）。
+  - 淡入、淡出、4 s 散掉：改这个 svg 根元素的 CSS `opacity`（给它 `will-change: opacity`，走合成）。不要每帧对 SVG 子元素 `setAttribute('opacity')`，那样每帧都要重画。
+  - 雾的样子：`radialGradient` 几层渐变，只画一次。**不用** SVG 滤镜（feGaussianBlur / feTurbulence），**不用** CSS `filter: blur`、`backdrop-filter`：这些在 iPad 上每帧都要重新栅格化 / 合成，理由同 8.3。
+  - 手指画图：星星、笑脸、爱心各一条 path，用 `stroke-dashoffset` 描出来，≤ 1.2 s。这一段会重画这个小 svg，面积小、时间短，可以接受。有“减少动态”时直接显示画好的图，只淡入淡出。
+  - 擦掉后散开的星：≤ 6 个绝对定位的小元素，CSS keyframes 只改 transform / opacity；或者复用 fx 的 glint（3D，已经预热过）。二选一，不要两套都上。
+  - 点雾：雾的 svg 自己收 pointer 事件（`pointer-events: auto` 只开在雾上），点助手照旧走 hit()。雾散掉后把元素藏起来留着下次用（`display: none`），不反复建、不漏。
+- **第一次出雾那一帧**：和 v1 敲屏幕同一条线（一次性事件 ≤ 8 ms，按 12-29 的判法）。全是内联 SVG，没有图要下载、要解码，也不会新编着色器；要是用了 fx 的 glint，它在 warm 里已经预热过了。
+- **量**：测试员用 `?antic=knock&v=fog`，每页第一次出雾那帧的 knock 分项和一帧 JS；雾在的 4 s 里每帧 JS p95 ≤ 4 ms；programs 不变；雾散掉后 DOM 里的雾元素还是 1 个（没有越积越多）。
+
+### 11.2 星辰学院 v2 探索舱：孩子端单独写，不再用后台的 StarExplore
+- **定：新写 `web/src/academy/cabin/`**（Cabin.vue + 每一步一个组件），不用 naive-ui；后台的 StarExplore 不动，后台照旧用它。理由：
+  - v2 要改的是整个交互（5 步直线、没有标签、一屏一个大按钮），在共用组件里加分支，两边都难维护。
+  - 现在第一次打开的 126.6 KB 里，naive-ui 占了大约 70 KB（adminGlobals 12.9、context 27.5 + 3.0、Modal 11.5、use-message 13.7、replaceable 1.6，按 c7j 的清单）。孩子端单独写就全省掉了。
+  - 规则不会两边走样：点亮、学完都是调同一组接口（`learnStar` / `lightStar`，规则在后端），`TRAIN_PASS` 这些常量从 `@/utils/academy` 引。新写的只有界面。
+- **怎么分块**（每块都是 `defineAsyncComponent` 或 `import()`）：
+
+| 块 | 里面有什么 | 什么时候取 | 线（gz） |
+|---|---|---|---|
+| 探索舱壳 | Cabin.vue、5 个圆点、角落助手那句话、退出再进接着走、第 1 步“翻开书”的入口 | 点“出发！” | 和当前这门课的课文合计 ≤ 60 |
+| 课文（按课拆） | `academyLessons/<course>.ts`，一门一个文件；32 颗星 × 3 条“我觉得……”也放进对应那门里 | 点“出发！”时取当前这门 | 每门 ≤ 10 |
+| 立体书 | PopLessonPlayer（→ StageView、three-stage） | 照旧，翻开时取；探索舱壳打开 2 s 后空闲时预取 PopLessonPlayer（不预取 three-stage） | 照旧 |
+| 小检查 | StarCheck / CheckQuestion（这两个不用 naive，可以直接复用） | 第 1 步期间空闲时预取 | ≤ 20 |
+| 想一想 | 新写：3 个大选项、“我想自己写”、跳过 | 第 2 步时预取 | ≤ 10 |
+| 闯一闯 | 新写的卡片列表 + 抽卡；游戏 / 实验各自一块，照 10.5 定向预取 | 第 3 步时预取 | 列表 ≤ 20，游戏 / 实验照旧 |
+| naive 外壳 | 一个小组件，只包 `n-config-provider` + `n-message-provider`，用它包住复用的 RoverGame、LabPlayer、TryitRecord、MentorChat（它们里面调 `useMessage`，外面没有 provider 会直接报错） | 只在打开这几样时才取 | naive 那几块照旧在这里付 |
+| 点亮 | 新写，celebrate 已经有了 | 第 4 步时预取 | ≤ 10 |
+| 知识库（孩子版）、复习（孩子版） | 新写，不用 naive；`academyLibrary` 也按课拆 | 点进去才取 | 各自第一次打开 ≤ 60 |
+
+- **线**：
+  - 探索舱第一次打开 ≤ 150 仍是硬线，这样分块**目标 ≤ 80**。用 11.3 的量法，S1 在自动翻开书之前记。
+  - 第一次打开的文件里**不能有 naive-ui 的块**（use-message、Modal、context-* 这几个名字）。
+  - 打开那段最长一帧：和学院首屏一样按事件帧判（≤ 8 ms，同一事件 5 遍里出现 ≥ 3 遍的 > 16 ms 长帧才算）；圆点、按钮的动画只改 transform / opacity。
+  - 学院首屏照旧 ≤ 120；后台 AdminShell 闭包不能变大。
+- **要小心的**：
+  - 复用的组件里要是还有 `inject('sb-pop-lesson')`、`useDialog` 这一类，也要放在 naive 外壳里面，或者在新写的步骤里换掉。开发前先搜一遍 `useMessage|useDialog|inject(`。
+  - 课文按课拆以后，原来的 `academyLessons.ts` 改成把各门重新导出，后台同步的 `lessonOf` 一点不变（10.2 第 4 条），要回归一张后台截图。
+  - “退出再进接着走”记第几步：放在 v1 已经有的“接着探险”那份记录里，不加表、不加接口。要是后端那份记录装不下第几步，先问我，再决定加不加字段。
+
+### 11.3 量法（候选 9 技术关）
+- 探索舱：照 7 节 01-01 的量法，S1 改在自动翻开书之前打点（`T:cab-s1`），另外打 `T:cab-s2` 量立体书自己的下载；主 Claude 的 manifest 闭包也要算一遍，两个数差 ≤ 5。
+- 知识库、复习：同样的 S0 / S1 量法，各自 ≤ 60。
+- 敲屏幕 v2：见 11.1 最后一条。
+
 ## 6. 已知风险
 
 | 编号 | 风险 | 影响 | 处理 |
