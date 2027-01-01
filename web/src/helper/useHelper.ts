@@ -1054,7 +1054,8 @@ export function useHelper(getScene: () => RoomScene | null) {
   let lastLie = 0;
   const LIE_LINES: Record<LieLine, () => string> = {
     // “晒晒太阳”只在白天、躺在地毯上时说（测试员 c7e：地毯外也说）
-    down: () => (getScene()?.petOnRug() && new Date().getHours() >= 7 && new Date().getHours() < 18 ? rand(['躺一会儿，看看天花板～', '地毯上晒晒太阳～']) : '躺一会儿，看看天花板～'),
+    // 白天躺在地毯上就说地毯那句（候选 8：地毯上躺得下的地方本来就少，再一半一半更难听到）
+    down: () => (getScene()?.petOnRug() && new Date().getHours() >= 7 && new Date().getHours() < 18 ? '地毯上晒晒太阳～' : '躺一会儿，看看天花板～'),
     sleepy: () => '好困……躺一下下……',
     up: () => '好啦，休息够啦！',
   };
