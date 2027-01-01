@@ -645,17 +645,20 @@ export class BallPlay {
         if (!this.host.rolling() || this.t > 0.4) {
           // 接住：收脚并脚，头朝孩子（镜头）转 10～15°，停 0.4 s 再传回
           const c = this.host.camDir();
-          pet.setGagFace(null);
           pet.setKickReach({ reach: 0, aim: Math.atan2(c.x, c.z) });
           this.begin('caught', 'ball-caught');
         }
         return;
-      case 'caught':
+      case 'caught': {
+        // 伸出去的脚收回到 ≤ 0.15、两脚着地才放开朝向 / 带球转身（设计总监 15.3 c7h W1：脚还伸着 0.47 另一只就抬，像劈叉踩在球上）；
+        // 刚接住那几帧也不转（测试员 c7j W2：进 caught 就放开朝向，身子离镜头远的马上迈步转，伸着 0.47 就抬脚）；最多等 0.9 s
+        const back = (pet.kickOut() <= 0.15 && pet.feetDown()) || this.t >= 0.9;
+        pet.setGagFace(back ? null : this.yawTo(ball));
         if (this.t < 0.4 || this.host.rolling()) return;
         pet.setKickReach(null);
-        // 伸出去的脚收回到 ≤ 0.15、两脚着地再带球转身（设计总监 15.3 c7h W1：脚还伸着 0.47 另一只就抬，像劈叉踩在球上）；最多多等 0.5 s
-        if ((pet.kickOut() > 0.15 || !pet.feetDown()) && this.t < 0.9) return;
+        if (!back) return;
         return this.plan();
+      }
       case 'stuck': {
         // 拉不了（墙角）：歪头看球 0.8 s，等孩子再踢（产品 12-27 A）
         pet.setGagFace(this.yawTo(ball));
