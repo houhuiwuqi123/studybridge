@@ -532,8 +532,12 @@ export class StageEngine {
     let cap = full;
     if (gap !== Infinity) cap = Math.min(cap, Math.max(8, gap - 48));
     // 头顶有名字牌：名字牌（连说话的三个点）跳到最高不进上方 hud（设计总监 01-01 第 2 轮：1024 数一数小红跳起来名字牌离书名条只剩 6）
-    const room = this.hopRoom?.(p.id, b);
-    if (room !== undefined) cap = Math.min(cap, Math.max(8, room));
+    let room = this.hopRoom?.(p.id, b);
+    if (room !== undefined) {
+      // 说话时身子还上下点（最高 0.06）：按点到最高那一下算；b 里带着这一刻点头的高度，先扣回来（测试员 df01611：说话的人多抬 1～4 px）
+      room -= (p.talk ? this.liftPx(p, 0.06) : 0) - this.liftPx(p, p.node.position.y);
+      cap = Math.min(cap, Math.max(8, room));
+    }
     return (0.9 * cap) / full;
   }
   /**
