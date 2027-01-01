@@ -85,6 +85,8 @@ export class FogArt {
   box = { l: 0, t: 0, r: 0, b: 0 };
   w = 0;
   h = 0;
+  /** 减少动态（STYLE 15.8 第 7 节）：雾淡入、图整幅出、擦是淡出、星星原地淡入淡出 */
+  reduced = false;
   /** 图（缩放后）的宽高 px：爪子画小图按它缩 */
   picW = 0;
   picH = 0;
@@ -182,12 +184,13 @@ export class FogArt {
     this.drops.innerHTML = dr;
     // 画的线
     // 线宽 8～9；线两边：白天 1.5 px walnut 0.22 暗湿边，夜里 1 px 奶油亮边 0.25（设计总监 c9a）
-    const lw = 8 + Math.random();
+    // 夜里线宽取上限 9、亮边 0.35（设计总监 c9c：夜里爱心对比弱）
+    const lw = night ? 9 : 8 + Math.random();
     const ew = night ? 1 : 1.5;
     this.maskLines.setAttribute('stroke-width', lw.toFixed(1));
     this.edgeLines.setAttribute('stroke-width', (lw + ew * 2).toFixed(1));
     this.edgeLines.setAttribute('stroke', night ? CREAM : '#7a4a2a');
-    this.edgeLines.setAttribute('stroke-opacity', night ? '0.25' : '0.22');
+    this.edgeLines.setAttribute('stroke-opacity', night ? '0.35' : '0.22');
     this.maskLines.innerHTML = '';
     this.edgeLines.innerHTML = '';
     this.wipeDot.setAttribute('r', '0');
@@ -251,6 +254,12 @@ export class FogArt {
   grow(u: number) {
     const e = 1 - (1 - clamp01(u)) ** 3;
     const b = this.box;
+    // 减少动态：不缩放，只 150 ms 淡入（u 按 0.35 s 走，这里换算成 0.15 s）
+    if (this.reduced) {
+      this.el.style.transform = `translate3d(${b.l}px, ${b.t}px, 0)`;
+      this.el.style.opacity = clamp01((u * 0.35) / 0.15).toFixed(3);
+      return;
+    }
     this.el.style.transform = `translate3d(${b.l}px, ${b.t}px, 0) scale(${(0.6 + 0.4 * e).toFixed(3)})`;
     this.el.style.opacity = e.toFixed(3);
   }
@@ -274,6 +283,13 @@ export class FogArt {
     if (u > 0 && u < 1) this.pen.setAttribute('opacity', '1');
     const b = this.box;
     return { x: b.l + this.w / 2 + head[0], y: b.t + this.h / 2 + head[1] };
+  }
+  /** 软点放到页面 (x, y)（画之前从爪子走到第 1 笔、画完走回爪子：产品 knock-v2-scope 只按不画的两条） */
+  penAt(x: number, y: number) {
+    const b = this.box;
+    this.pen.setAttribute('cx', (x - b.l - this.w / 2).toFixed(1));
+    this.pen.setAttribute('cy', (y - b.t - this.h / 2).toFixed(1));
+    this.pen.setAttribute('opacity', '1');
   }
   /** 画完软点淡掉（150 ms）：v = 1 → 0 */
   penFade(v: number) {
@@ -326,6 +342,8 @@ export class FogArt {
 
   /** 擦：从 (x, y)（页面 px）一圈圈往外清，u = 0～1（250 ms） */
   wipe(x: number, y: number, u: number) {
+    // 减少动态：200 ms 整片淡出（u 按 250 ms 走）
+    if (this.reduced) return this.fade(1 - (u * 0.25) / 0.2);
     const b = this.box;
     const lx = x - (b.l + this.w / 2);
     const ly = y - (b.t + this.h / 2);
@@ -392,6 +410,12 @@ export class FogArt {
       live = true;
       const sc = u < 0.08 ? (u / 0.08) * 1.15 : u < 0.12 ? 1.15 - ((u - 0.08) / 0.04) * 0.15 : 1;
       const f = 1 - (1 - u / 0.5) ** 2;
+      if (this.reduced) {
+        // 原地 150 ms 淡入 → 停 200 ms → 淡出（不飘、不转、不缩放；整段按 500 ms 收完）
+        el.style.transform = 'none';
+        el.style.opacity = ((u < 0.15 ? u / 0.15 : u < 0.35 ? 1 : 1 - (u - 0.35) / 0.15) * (night ? 0.85 : 1)).toFixed(3);
+        continue;
+      }
       el.style.transform = `translate3d(${(Number(el.dataset.dx) * f).toFixed(1)}px, ${(Number(el.dataset.dy) * f).toFixed(1)}px, 0) scale(${sc.toFixed(3)}) rotate(${(20 * Math.min(1, u / 0.12)).toFixed(1)}deg)`;
       el.style.opacity = ((u < 0.25 ? 1 : 1 - (u - 0.25) / 0.25) * (night ? 0.85 : 1)).toFixed(3);
     }
@@ -409,11 +433,17 @@ export class FogArt {
 // ------------------------------------------------------------ 哈气画画的流程（v2；KnockShow 按需 import() 这个模块，架构师候选 8 技术关）
 const FOG_STEPS: [string, number][] = [
   ['fog-hah', 0.35],
-  ['fog-draw', 1.35],
+  // 笔尖从爪子走到第 1 笔 0.15 + 画 1.35 + 走回爪子 0.2
+  ['fog-draw', 1.7],
   ['fog-wait', 99],
 ];
 /** 雾出来满 4 s 自己淡掉（600 ms） */
 const FOG_LIFE = 4;
+const PEN_GO = 0.15;
+const PEN_DRAW = 1.35;
+const PEN_BACK = 0.2;
+/** 小图 ≥ 20 px 才算跟着画，再小就是按着轻轻挪（设计总监 15.8 c9c） */
+const TRACE_MIN = 20;
 const FOG_PICS: FogPic[] = ['star', 'smile', 'heart'];
 
 export type FogCtx = {
@@ -450,6 +480,10 @@ export class FogRun {
   /** 测试看：爪子尖离它该在的点（小图上）多少 px */
   private pawErr = 0;
   private pawTo: { x: number; y: number } | null = null;
+  /** 笔尖软点在哪（页面 px）、画之前从哪出发（爪子尖）、画完那一点 */
+  private penPt: { x: number; y: number } | null = null;
+  private penFrom: { x: number; y: number } | null = null;
+  private penEnd: { x: number; y: number } | null = null;
   private lastPic: FogPic | null = null;
   private readonly _v = new THREE.Vector3();
 
@@ -497,6 +531,7 @@ export class FogRun {
     this.aim = this.aimFrom = this.aimSeed = null;
     this.mini = null;
     this.pawTo = null;
+    this.penPt = this.penFrom = this.penEnd = null;
     this.c.host.pet?.setArmAim(null);
     this.c.host.pet?.setFogGaze(null);
   }
@@ -516,7 +551,8 @@ export class FogRun {
             age: +(this.t - this.fogBorn).toFixed(3),
             pawErr: +this.pawErr.toFixed(1),
             pawTo: this.pawTo && { x: Math.round(this.pawTo.x), y: Math.round(this.pawTo.y) },
-            mini: m && { x: Math.round(m.x), y: Math.round(m.y), s: +m.s.toFixed(1), press: m.s < 12, depth: +m.depth.toFixed(1) },
+            mini: m && { x: Math.round(m.x), y: Math.round(m.y), s: +m.s.toFixed(1), press: m.s < TRACE_MIN, depth: +m.depth.toFixed(1) },
+            pen: this.penPt && { x: Math.round(this.penPt.x), y: Math.round(this.penPt.y) },
             aim: this.aim && { x: +this.aim.x.toFixed(3), z: +this.aim.z.toFixed(3) },
             drop: this.fogDrop,
             pic: this.lastPic,
@@ -594,6 +630,7 @@ export class FogRun {
       const pic = pool[Math.floor(Math.random() * pool.length)];
       this.lastPic = pic;
       this.fog.nearSide = -dir;
+      this.fog.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
       this.fog.setup(cx, cy, Math.round(W), Math.round(H), pic, this.c.host.night());
       this.fogBorn = -1;
       this.wipeAt = null;
@@ -708,15 +745,31 @@ export class FogRun {
     return { x, y, s, ax: near.ax, az: near.az, depth: depth(x, y) };
   }
 
-  /** 线头（页面 px）→ 爪子这一刻该在哪：小图正方形里同一个位置（同起同停同拐）；正方形 < 12 只按在中心不动 */
+  /**
+   * 线头（页面 px）→ 爪子这一刻该在哪：在爪子够得着、又在雾里 ≥ 6 px 的那块正方形里，跟着笔尖同一个位置挪。
+   * 正方形 ≥ 20 px 就是“跟着画小图”；猫头鹰只有几 px，就是按着轻轻挪（产品：不死按着）；一点空都没有就按在最深那一点不动
+   */
   private pawTarget(head: { x: number; y: number }) {
     const m = this.mini;
     const f = this.fog;
     if (!m || !f) return null;
-    if (m.s < 12) return { x: m.x, y: m.y };
+    if (m.s <= 0) return { x: m.x, y: m.y };
     const k = m.s / Math.max(1, f.picW, f.picH);
     const pc = { x: (f.box.l + f.box.r) / 2, y: (f.box.t + f.box.b) / 2 };
-    return { x: m.x + (head.x - pc.x) * k, y: m.y + (head.y - pc.y) * k };
+    let dx = (head.x - pc.x) * k;
+    let dy = (head.y - pc.y) * k;
+    // 只按不画时离按下的点 ≤ 8 px（设计总监 15.8 定稿）
+    const d = Math.hypot(dx, dy);
+    if (m.s < TRACE_MIN && d > 8) {
+      dx *= 8 / d;
+      dy *= 8 / d;
+    }
+    const want = { x: m.x + dx, y: m.y + dy };
+    // 每帧挪 ≤ 1.5 px，不跳、不弹（两笔之间笔尖跳到下一笔的头，爪子慢慢挪过去）
+    const from = this.pawTo;
+    if (!from || m.s >= TRACE_MIN) return want;
+    const step = Math.hypot(want.x - from.x, want.y - from.y);
+    return step <= 1.5 ? want : { x: from.x + ((want.x - from.x) * 1.5) / step, y: from.y + ((want.y - from.y) * 1.5) / step };
   }
 
   /** 头和眼睛跟着笔尖（奶油软点）：以脸中心为原点，按雾宽归一到 −1～1（plush 里头转 ≤ 10°、瞳孔 ≤ 眼半径 30%） */
@@ -733,7 +786,26 @@ export class FogRun {
     // 右手在屏幕哪一侧：画的那只手（fogSide）在雾那一侧（fogDir）
     const rSide = this.fogSide === 1 ? this.fogDir : -this.fogDir;
     const sx = this.fogDir * (0.6 + 0.4 * u * this.fogDir);
-    pet.setFogGaze({ x: Math.max(-1, Math.min(1, sx * rSide)), y: v });
+    // 瞳孔上下左右都跟着笔尖（设计总监 c9c：只往左右挪、一直贴上限，像扭头看旁边）：以图中心为原点，合起来 ≤ 1
+    let px = u;
+    let py = v;
+    const r = Math.hypot(px, py);
+    if (r > 1) {
+      px /= r;
+      py /= r;
+    }
+    pet.setFogGaze({ x: Math.max(-1, Math.min(1, sx * rSide)), y: v, px: px * rSide, py });
+  }
+
+  /** 爪子尖现在在页面哪（按这一帧解出来的手角；没解过就用正方形中心） */
+  private pawPage() {
+    const pet = this.c.host.pet;
+    if (pet && this.aim && pet.canAim) {
+      const [x, y] = this.c.host.toPage(pet.pawAt(this.fogSide, this.aim.x, this.aim.z, this._v));
+      return { x, y };
+    }
+    const m = this.mini;
+    return m ? { x: m.x, y: m.y } : { x: (this.fog!.box.l + this.fog!.box.r) / 2, y: (this.fog!.box.t + this.fog!.box.b) / 2 };
   }
 
   /** 反着解手的角：让爪子尖落在页面 (tx, ty)；高斯–牛顿 3 步、差分求导，从上一帧的解起步 */
@@ -817,10 +889,45 @@ export class FogRun {
       }
     } else if (key === 'fog-draw') {
       fog.grow(1);
-      const u = Math.min(1, this.stepT / dur);
-      // 爪子在雾里画同一个小图（同一帧起笔停笔、一起拐）；两笔之间线头跳到下一笔的头，爪子也跟着跳
-      const head = fog.draw(u);
-      const tg = this.pawTarget(head);
+      // 减少动态：图整幅出、笔尖不走，爪子按着不动（设计总监 15.8 第 7 节）
+      if (fog.reduced) {
+        fog.draw(1);
+        fog.penFade(0);
+        this.penPt = null;
+        this.gazeAt(null);
+        if (this.stepT >= dur) pet.setArmAim(null);
+        if (this.stepT >= dur) this.next();
+        return;
+      }
+      const T = this.stepT;
+      // 笔尖：先从爪子尖走到第 1 笔的头（不出线）→ 按笔顺画 → 画完走回爪子尖（产品 knock-v2-scope：看得出画是爪子弄出来的）
+      const ease = (k: number) => k * k * (3 - 2 * k);
+      let head: { x: number; y: number };
+      let lead: { x: number; y: number };
+      if (T < PEN_GO) {
+        this.penFrom ??= this.pawPage();
+        const st = fog.strokeStart(0) ?? this.penFrom;
+        fog.draw(0);
+        const k = ease(T / PEN_GO);
+        head = { x: this.penFrom.x + (st.x - this.penFrom.x) * k, y: this.penFrom.y + (st.y - this.penFrom.y) * k };
+        fog.penAt(head.x, head.y);
+        lead = st;
+      } else if (T < PEN_GO + PEN_DRAW) {
+        head = fog.draw((T - PEN_GO) / PEN_DRAW);
+        this.penEnd = head;
+        lead = head;
+      } else {
+        const end = this.penEnd ?? fog.draw(1);
+        fog.draw(1);
+        const to = this.pawPage();
+        const k = ease(Math.min(1, (T - PEN_GO - PEN_DRAW) / PEN_BACK));
+        head = { x: end.x + (to.x - end.x) * k, y: end.y + (to.y - end.y) * k };
+        fog.penAt(head.x, head.y);
+        lead = end;
+      }
+      this.penPt = head;
+      // 爪子跟着笔尖在自己那块里挪（走回去那段停在画完的位置）
+      const tg = this.pawTarget(lead);
       const sol = tg ? this.solveArm(tg.x, tg.y) : null;
       this.pawTo = tg;
       if (sol) {

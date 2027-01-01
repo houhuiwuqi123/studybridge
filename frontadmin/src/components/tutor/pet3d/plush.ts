@@ -46,7 +46,7 @@ export interface PetPose {
   /** 哈气画画：雾在哪一侧（1 右手那侧 / −1 左手那侧），头往那边转 */
   fogSide?: number;
   /** 哈气画画：头跟着笔尖转（−1～1 → 头转 ≤ 10°；瞳孔走 look，≤ 眼半径 30%） */
-  fogGaze?: { x: number; y: number } | null;
+  fogGaze?: { x: number; y: number; px?: number; py?: number } | null;
 }
 
 interface Spec {
@@ -2035,9 +2035,15 @@ export class PlushPet {
     this.eyeBalls.forEach((e) => (e.scale.y = Math.max(0.06, c.eyeOpen)));
     // 躺着望天花板：瞳孔往上挪眼睛半径的 30%（设计总监 15.7）
     // 哈气画画：瞳孔跟着笔尖（fogGaze，≤ 眼半径 30%）；别的时候跟 look
-    const lk = p.fogGaze ?? p.look;
-    const lookY = lk.y * (1 - this.pupilUp) - 0.9 * this.pupilUp;
-    this.pupils.forEach((pu) => pu.position.set(lk.x * 0.07 * (1 - this.pupilUp), -lookY * 0.055, 0));
+    const fg = p.fogGaze;
+    if (fg && fg.px !== undefined) {
+      // 笔尖在图里哪就往哪看：合起来 ≤ 眼半径 30%（0.27 × 0.3 = 0.081）
+      this.pupils.forEach((pu) => pu.position.set((fg.px ?? 0) * 0.08, -(fg.py ?? 0) * 0.08, 0));
+    } else {
+      const lk = fg ?? p.look;
+      const lookY = lk.y * (1 - this.pupilUp) - 0.9 * this.pupilUp;
+      this.pupils.forEach((pu) => pu.position.set(lk.x * 0.07 * (1 - this.pupilUp), -lookY * 0.055, 0));
+    }
     if (expr === 'love') this.exprLove.children.forEach((h) => h.scale.setScalar(1 + Math.sin(t * 9) * 0.12));
     if (expr === 'dizzy') {
       this.exprDizzy.children.forEach((d, i) => (d.rotation.z = t * (i ? -7 : 7)));

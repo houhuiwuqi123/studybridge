@@ -36,7 +36,7 @@ export type KnockHost = {
     pawAt(side: 1 | -1, x: number, z: number, out?: THREE.Vector3): THREE.Vector3;
     headBall(): { c: THREE.Vector3; r: number; edge: THREE.Vector3 } | null;
     armRot(side: 1 | -1): { x: number; z: number };
-    setFogGaze(g: { x: number; y: number } | null): void;
+    setFogGaze(g: { x: number; y: number; px?: number; py?: number } | null): void;
   } | null;
   toPage(v: THREE.Vector3): [number, number];
   /** 助手身体在屏幕上的框（点到它算“点助手”） */

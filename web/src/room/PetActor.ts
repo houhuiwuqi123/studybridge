@@ -611,8 +611,8 @@ export class PetActor {
     this.armAim = a;
   }
   /** 哈气画画：头和眼睛跟着笔尖（−1～1，null 放开） */
-  private fogGaze: { x: number; y: number } | null = null;
-  setFogGaze(g: { x: number; y: number } | null) {
+  private fogGaze: { x: number; y: number; px?: number; py?: number } | null = null;
+  setFogGaze(g: { x: number; y: number; px?: number; py?: number } | null) {
     this.fogGaze = g;
   }
   setFogSide(s: 1 | -1) {

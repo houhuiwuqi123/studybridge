@@ -786,3 +786,4 @@ HF_HUB_DISABLE_SYMLINKS_WARNING=1 $R/venv/Scripts/python.exe -I -c "from hugging
   - **关着的雾**：进书屋不会多下载别的东西，也不建 DOM（FogArt 只在开演时建）；没有新材质、新贴图，knock 里新加的 THREE 只是 Vector3 运算，**不会多编着色器**。plush 的 armAim / fogGaze 不给的时候走的是原来的路（瞳孔用 look，手用平滑值）；headBall / pawAt 只在雾模式里调。
   - 每帧开销：lie 挑地方（随机格子、最多找 20 条路）、lieSide 把皮球也算进去（Box3 + 8 次投影），都只在挑地方时跑；knock 的 blocks 只在开演时取一次 stopScene。雾本身照 11.1 做的（radialGradient，外层只改 transform / opacity，星是 ≤ 5 个元素），看过，符合。
   - 学到的：功能开关关着，代码照样进块、照样算进预算；“先合进 main、开关关着”的东西，要么懒加载，要么在量包大小时就算进去。
+- 2027-01-01（候选 8 复量，d103732，本机低优先级构建一次，closure.cjs 口径）：**通过。** Room 块 122.9 → **117.7**（gzip -9 字节 119.2 KB），线 120，目标 ≤ 118 达到。knockFog 单独一块 6.4（它引的 three 在书屋里本来就有，取它不会多下别的）。Room 里剩的 v2 代码（plush 的三个雾姿势和 pawAt / headBall、PetActor 的 setter、useHelper 的 knockKind）不用再挪。
