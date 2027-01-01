@@ -82,6 +82,10 @@ export class LieShow {
     return true;
   }
   /** 拎起来、球冲过来、出门：马上收掉（不演起来） */
+  /** 已经站起来了（转回正脸 / 伸懒腰）：这时点它算平常的点（产品 c7j） */
+  get standing() {
+    return this.state === 'face' || this.state === 'stretch';
+  }
   stop(how: LieHow = 'lost') {
     if (this.state) this.end(how);
   }
@@ -100,8 +104,8 @@ export class LieShow {
       case 'down':
         if (this.t < (reduced ? CALM : DOWN)) return;
         this.begin('lie', this.opts?.sleepy ? 'lie-sleepy' : reduced ? 'lie-still' : 'lie');
-        if (this.opts?.sleepy) this.opts.say('sleepy');
-        else if (Math.random() < 0.5) this.opts?.say('down');
+        // 夜里（犯困）躺下也是一半时候说“好困……”；起来不说，只打哈欠（产品 c7j）
+        if (Math.random() < 0.5) this.opts?.say(this.opts.sleepy ? 'sleepy' : 'down');
         return;
       case 'lie':
         if (this.t >= this.dur) this.getUp('self');
@@ -114,7 +118,7 @@ export class LieShow {
           this.begin('face', '');
           return;
         }
-        if (this.how === 'self' && Math.random() < 0.5) this.opts?.say('up');
+        if (this.how === 'self' && !this.opts?.sleepy && Math.random() < 0.5) this.opts?.say('up');
         return this.end(this.how);
       case 'face':
         if (!this.host.pet.faceShown && this.t < FACE_MAX_T) return;
@@ -122,7 +126,7 @@ export class LieShow {
         return;
       case 'stretch':
         if (this.t < STRETCH) return;
-        if (Math.random() < 0.5) this.opts?.say('up');
+        if (!this.opts?.sleepy && Math.random() < 0.5) this.opts?.say('up');
         return this.end('self');
     }
   }

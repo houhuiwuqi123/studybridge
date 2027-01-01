@@ -2661,6 +2661,10 @@ export class RoomScene {
   get lying() {
     return !!this.lieShow?.active;
   }
+  /** 躺完已经站起来、还在转身 / 伸懒腰 */
+  get lieStanding() {
+    return !!this.lieShow?.standing;
+  }
   /** 正躺平着（不在过渡里）：这时可以讲小知识 */
   get lyingFlat() {
     return !!this.lieShow?.lying;

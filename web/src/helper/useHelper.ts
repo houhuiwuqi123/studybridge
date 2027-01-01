@@ -891,6 +891,8 @@ export function useHelper(getScene: () => RoomScene | null) {
     // 敲屏幕演着的时候点助手：算帮着修（被你发现啦～），不开菜单
     if ((e.type === 'tap' || e.type === 'poke') && getScene()?.knockTouchPet()) return;
     // 躺一躺：点、戳、摸一下就起来，说“嗯？你叫我呀～”，起好了弹菜单；拎起来马上收掉，下面照常说被拎的话（产品 A）
+    // 已经站起来（转身 / 伸懒腰）再点：马上收掉，按平常的点走（产品 c7j：“你叫我呀”只在身子还贴着地时说）
+    if (getScene()?.lieStanding) getScene()?.lieStop('tap');
     if (getScene()?.lying) {
       if (e.type === 'grab') getScene()?.lieStop('held');
       else if (e.type === 'tap' || e.type === 'poke' || e.type === 'pat') {
