@@ -717,12 +717,13 @@ export function useRunner(
     if (step.view) b.setView(step.view);
     // 动作一个接一个演，和朗读同时进行；都演完、读完再往下
     const acts = step.acts ?? [];
+    // 先定谁在说话再开演：第一个 hop 一开始就按头顶那一摞（名字牌 + 说话三个点）定跳多高（测试员 3428d2c：1024 小红边说边跳，名字牌离书名条只剩 5）
+    b.setTalk(step.who ?? '');
     const acting = (async () => {
       for (const a of acts) await act(a);
     })();
     acting.catch(() => undefined); // 被打断时不报“未处理”，下面 await 照样会抛出
     st.phase = 'say';
-    b.setTalk(step.who ?? '');
     try {
       await say(step.say);
     } finally {

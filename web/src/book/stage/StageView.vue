@@ -434,7 +434,8 @@ function hopRoom(id: string, b: { x: number; top: number }) {
     const s = tagSize.get(id);
     if (!s || !tagPlan.get(id)?.up) return undefined;
     let top = b.top - 6 - s.h;
-    if (talk.value === id && talkH) top -= 6 + talkH;
+    // 三个点还没量到（刚开始说）按 24 算
+    if (talk.value === id) top -= 6 + (talkH || 24);
     const x = b.x + (headDx.get(id) ?? 0);
     let line = topMin;
     for (const u of ui) if (u.l - 12 < x + s.w / 2 && x - s.w / 2 < u.r + 12 && u.b <= top + 1) line = Math.max(line, u.b + 12);
