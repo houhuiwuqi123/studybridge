@@ -274,7 +274,7 @@ export class BallPlay {
     const pet = this.host.pet!;
     const ball = this.host.ball()!;
     const p = pet.where();
-    const back = this.host.height() * 0.35;
+    const back = this.standBack();
     let best: P | null = null;
     let bd = Infinity;
     for (const d of this.host.kickDirs(ball, 'self')) {
@@ -296,7 +296,7 @@ export class BallPlay {
   private alongRoute(): P[] | null {
     const p = this.host.pet!.where();
     const ball = this.host.ball()!;
-    const back = this.host.height() * 0.35;
+    const back = this.standBack();
     for (const d of this.host.kickDirs(ball, 'self')) {
       const S = { x: ball.x - d.dx * back, z: ball.z - d.dz * back };
       if (!this.host.standOk(S)) continue;
@@ -317,13 +317,17 @@ export class BallPlay {
    * 进屋挪球、玩球前查原因都用这一套，都看屏幕挡没挡；进屋要 min = 2 个方向（方向每次随机偏 ±0.1，留余量）（测试员方案 C 第 7 轮：按缝宽判，对不上真卡球的兜）
    */
   reach(at: P, from: P, min = 1) {
-    const back = this.host.height() * 0.35;
+    const back = this.standBack();
     let n = 0;
     for (const d of this.host.kickDirs(at, 'self')) {
       const to = { x: at.x - d.dx * back, z: at.z - d.dz * back };
       if (this.host.standOk(to) && this.host.spotRoute(to, from, at) && ++n >= min) return true;
     }
     return false;
+  }
+  /** 踢球站位离球心多远：0.35 H 再往外 0.05（设计总监 15.3 final-c：侧着走到站位、原地转向球时近的那只脚扫进球 0.108，线 −0.08） */
+  private standBack() {
+    return this.host.height() * 0.35 + 0.05;
   }
   /** 测试看的：diag 记一笔 */
   note(s: string) {
@@ -832,7 +836,7 @@ export class BallPlay {
     // 球还在慢慢滚：按估计停的地方找站位（测试员皮球第 4 轮：按滚着的位置去追、又被拉回去看，第二脚踢不成）
     const ball = this.host.ballStop() ?? this.host.ball()!;
     const p = pet.where();
-    const back = this.host.height() * 0.35;
+    const back = this.standBack();
     const H = this.host.height();
     // 自己玩的第二脚也要空地够滚 1.5 H（测试员皮球第 9 轮：第二脚朝前墙只空 1.2～1.4，滚 0.73 H）；没有就照原来的挑
     const need = mode === 'self' && this.kicks > 0 ? H * 1.5 + 0.4 : 0;
@@ -928,7 +932,7 @@ export class BallPlay {
   /** 球停在 at 时下一脚踢得成：有一个方向空地够滚（自己玩 ≥ 1.5 H、传回 ≥ 1.4 H），球后面的站位站得进去 */
   private canKickFrom(at: P, mode: 'self' | 'pass', from?: P, last = true, min = 1) {
     const H = this.host.height();
-    const back = H * 0.35;
+    const back = this.standBack();
     // 下一脚要是还不是最后一脚，只要滚 1.0 H、离墙留 1.2（设计总监 12-27：近踢带着走）
     // 最后一脚地方不够可以短到 0.8 H（和 distFor 的下限一样；测试员皮球第 17 轮：要 1.5 H 的话 S1 / Z 屋里顺着、往回都踢不了）
     const need = mode === 'pass' ? H * 1.4 + 0.4 : last ? H * 0.8 + 0.4 : H * 1.0 + 1.2;
