@@ -1,0 +1,208 @@
+[
+  {
+    "shot": "fin-cabin-1",
+    "files": [
+      {
+        "file": "assets/AcademyPanels-Ca4npPoc.js",
+        "raw": 5150,
+        "gz9": 2330
+      },
+      {
+        "file": "assets/adminGlobals-BIIrHDGC.js",
+        "raw": 35027,
+        "gz9": 12919
+      },
+      {
+        "file": "assets/replaceable-CNh2t5R2.js",
+        "raw": 3642,
+        "gz9": 1631
+      },
+      {
+        "file": "assets/Modal-CFFgQEDH.js",
+        "raw": 38921,
+        "gz9": 11500
+      },
+      {
+        "file": "assets/context-C7ixEFHc.js",
+        "raw": 86749,
+        "gz9": 27472
+      },
+      {
+        "file": "assets/context-c-ekn-SA.js",
+        "raw": 8305,
+        "gz9": 3036
+      },
+      {
+        "file": "assets/StarExplore-DoyAgul1.js",
+        "raw": 48273,
+        "gz9": 18068
+      },
+      {
+        "file": "assets/use-message-3JGMyHVM.js",
+        "raw": 44630,
+        "gz9": 13706
+      },
+      {
+        "file": "assets/CheckQuestion-A2_47RjY.js",
+        "raw": 4423,
+        "gz9": 2015
+      },
+      {
+        "file": "assets/MentorChat-Czu-cFFo.js",
+        "raw": 4936,
+        "gz9": 2280
+      },
+      {
+        "file": "assets/MicOutline-D-9Phm4a.js",
+        "raw": 2805,
+        "gz9": 1296
+      },
+      {
+        "file": "assets/user-KroukVTY.js",
+        "raw": 337,
+        "gz9": 256
+      },
+      {
+        "file": "assets/family-CmtGcHht.js",
+        "raw": 314,
+        "gz9": 225
+      },
+      {
+        "file": "assets/academyLessons-DZch4ujA.js",
+        "raw": 64228,
+        "gz9": 27024
+      },
+      {
+        "file": "assets/petSound-CTNx0XC5.js",
+        "raw": 2558,
+        "gz9": 1227
+      },
+      {
+        "file": "assets/celebrate-BreMvPV7.js",
+        "raw": 1893,
+        "gz9": 864
+      },
+      {
+        "file": "assets/PopLessonPlayer-BC6VmF55.js",
+        "raw": 89313,
+        "gz9": 30733
+      },
+      {
+        "file": "assets/progress-d-JuntO2.js",
+        "raw": 19468,
+        "gz9": 8205
+      },
+      {
+        "file": "assets/tutor-DVhc7TTI.js",
+        "raw": 1077,
+        "gz9": 766
+      }
+    ],
+    "sumBytes": 165553,
+    "sumKiB": 161.7,
+    "sumKB": 165.6
+  },
+  {
+    "shot": "fin-cabin-2",
+    "files": [
+      {
+        "file": "assets/AcademyPanels-Ca4npPoc.js",
+        "raw": 5150,
+        "gz9": 2330
+      },
+      {
+        "file": "assets/adminGlobals-BIIrHDGC.js",
+        "raw": 35027,
+        "gz9": 12919
+      },
+      {
+        "file": "assets/context-C7ixEFHc.js",
+        "raw": 86749,
+        "gz9": 27472
+      },
+      {
+        "file": "assets/replaceable-CNh2t5R2.js",
+        "raw": 3642,
+        "gz9": 1631
+      },
+      {
+        "file": "assets/Modal-CFFgQEDH.js",
+        "raw": 38921,
+        "gz9": 11500
+      },
+      {
+        "file": "assets/context-c-ekn-SA.js",
+        "raw": 8305,
+        "gz9": 3036
+      },
+      {
+        "file": "assets/StarExplore-DoyAgul1.js",
+        "raw": 48273,
+        "gz9": 18068
+      },
+      {
+        "file": "assets/CheckQuestion-A2_47RjY.js",
+        "raw": 4423,
+        "gz9": 2015
+      },
+      {
+        "file": "assets/use-message-3JGMyHVM.js",
+        "raw": 44630,
+        "gz9": 13706
+      },
+      {
+        "file": "assets/MentorChat-Czu-cFFo.js",
+        "raw": 4936,
+        "gz9": 2280
+      },
+      {
+        "file": "assets/MicOutline-D-9Phm4a.js",
+        "raw": 2805,
+        "gz9": 1296
+      },
+      {
+        "file": "assets/user-KroukVTY.js",
+        "raw": 337,
+        "gz9": 256
+      },
+      {
+        "file": "assets/family-CmtGcHht.js",
+        "raw": 314,
+        "gz9": 225
+      },
+      {
+        "file": "assets/academyLessons-DZch4ujA.js",
+        "raw": 64228,
+        "gz9": 27024
+      },
+      {
+        "file": "assets/petSound-CTNx0XC5.js",
+        "raw": 2558,
+        "gz9": 1227
+      },
+      {
+        "file": "assets/celebrate-BreMvPV7.js",
+        "raw": 1893,
+        "gz9": 864
+      },
+      {
+        "file": "assets/PopLessonPlayer-BC6VmF55.js",
+        "raw": 89313,
+        "gz9": 30733
+      },
+      {
+        "file": "assets/progress-d-JuntO2.js",
+        "raw": 19468,
+        "gz9": 8205
+      },
+      {
+        "file": "assets/tutor-DVhc7TTI.js",
+        "raw": 1077,
+        "gz9": 766
+      }
+    ],
+    "sumBytes": 165553,
+    "sumKiB": 161.7,
+    "sumKB": 165.6
+  }
+]
