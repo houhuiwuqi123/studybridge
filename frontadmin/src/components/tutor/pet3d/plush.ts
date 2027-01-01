@@ -1071,6 +1071,8 @@ export class PlushPet {
         const steps = i === this.settleFirst ? d >= SETTLE_MIN1 : d >= SETTLE_MIN2;
         if (!steps && this.footLift[i] > 0.002) waiting = true;
       }
+      // 踢 / 接球伸着的脚还没收回（> 0.15）也先等：伸着脚时另一只不抬（设计总监 15.3；测试员 c7k W2：走着接住刹停，伸着 0.47 就并脚迈了 7 帧）；只挡还没开始的，迈到一半的不停在空中
+      if (this.kickNow > 0.15 && this.settleT === 0) waiting = true;
       if (!waiting) this.settleT += dt;
       for (let i = 0; i < 2; i++) {
         this.plant[i] = this.swing[i] = false;
