@@ -1178,9 +1178,16 @@ export function useHelper(getScene: () => RoomScene | null) {
   let visitThinks = 0;
   let visitAsked = false;
   let lastThink = 0;
+  /** 离开屋子从什么时候起（连着出去 2 s 才算这一趟结束：测试员 c9c，走到门口那一下 inRoom 闪一下 false 把“这一趟问过”清掉，同一趟问了两次） */
+  let outSince = 0;
   function trackRoom() {
     const a = actor();
-    if (!a?.inRoom) return void (roomSince = 0);
+    if (!a?.inRoom) {
+      if (!outSince) outSince = Date.now();
+      if (Date.now() - outSince >= 2000) roomSince = 0;
+      return;
+    }
+    outSince = 0;
     if (roomSince) return;
     roomSince = Date.now();
     visitThinks = 0;

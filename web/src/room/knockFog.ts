@@ -556,10 +556,12 @@ export class FogRun {
     const blocks = this.c.host.blocks();
     this.faceAt = { x: hx, y: hy };
     // 两只手各在屏幕哪一侧（平伸到敲屏幕那个姿势时爪子尖的 x）
-    const sides: { side: 1 | -1; dir: number }[] = ([1, -1] as const).map((side) => {
-      const [px] = this.c.host.toPage(pet.pawAt(side, -1.6, side === 1 ? 1.5 : -1.5, this._v));
-      return { side, dir: Math.sign(px - hx) || side };
-    });
+    // 屏幕左右两侧都试（测试员 c9c：按“敲屏幕姿势时爪子在哪边”定侧，两只爪子都算在左边，右边一次没用上）；
+    // 每一侧用平伸时爪子尖更往那一侧的那只手画
+    const px = ([1, -1] as const).map((side) => this.c.host.toPage(pet.pawAt(side, 0, side * (Math.PI / 2), this._v))[0] - hx);
+    const sides: { side: 1 | -1; dir: number }[] = ([1, -1] as const).map((dir) => ({ side: dir * px[0] >= dir * px[1] ? 1 : -1, dir }));
+    // 先试右手那只在的那一侧
+    if (px[0] < 0) sides.reverse();
     // 画的那只手离雾近：先试右手那侧，再试左手那侧（哪侧放得下用哪侧）
     for (const { side, dir } of sides) {
       // 雾的近边不压进头：脸盘几乎占满头的正面，哈的时候头还往雾那边转 26°，压进去脸就进雾了（测试员 c9a：脸上雾点 13～740）；
@@ -641,44 +643,65 @@ export class FogRun {
       for (const p of pts) if (depth(p.x, p.y) > depth(deep.x, deep.y)) deep = p;
       return { x: deep.x, y: deep.y, s: 0, ax: deep.ax, az: deep.az, depth: depth(deep.x, deep.y) };
     }
-    // 够得着又在雾里的点铺成 2 px 格子（每个采样点周围 3 px 也算，采样间隔约 4～6 px），在格子里找最大的实心正方形
+    // 够得着又在雾里的点：手臂两个关节角连续变，爪子尖在屏幕上扫出的是一整片（近似凸），采样点之间也够得着。
+    // 用这些点的凸包当“够得着”的区域，在里面找最大的正方形（测试员 c9c：原来按 2 px 格子铺点，采样间隔 5～8 px，格子连不成片，正方形全是 0，只好只按）
+    const pts2 = ok.map((p) => [p.x, p.y] as [number, number]).sort((u, v) => u[0] - v[0] || u[1] - v[1]);
+    const cross = (o: [number, number], p: [number, number], q: [number, number]) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
+    const lo: [number, number][] = [];
+    for (const p of pts2) {
+      while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop();
+      lo.push(p);
+    }
+    const up: [number, number][] = [];
+    for (let i = pts2.length - 1; i >= 0; i--) {
+      const p = pts2[i];
+      while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop();
+      up.push(p);
+    }
+    const hull = lo.slice(0, -1).concat(up.slice(0, -1));
+    // 凸包逆时针：点在每条边的左边（或边上）就在里面；凸包往里收 3 px，留给身子前倾、呼吸带来的小挪动
+    const inHull = (x: number, y: number) => {
+      if (hull.length < 3) return false;
+      for (let i = 0; i < hull.length; i++) {
+        const p = hull[i];
+        const q = hull[(i + 1) % hull.length];
+        const len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+        if (cross(p, q, [x, y]) / len < 3) return false;
+      }
+      return true;
+    };
+    const inside = (x: number, y: number) => inHull(x, y) && depth(x, y) >= 6;
+    const fits = (x: number, y: number, h: number) => inside(x - h, y - h) && inside(x + h, y - h) && inside(x - h, y + h) && inside(x + h, y + h);
     let x0 = Infinity;
     let y0 = Infinity;
     let x1 = -Infinity;
     let y1 = -Infinity;
-    for (const p of ok) {
-      x0 = Math.min(x0, p.x);
-      y0 = Math.min(y0, p.y);
-      x1 = Math.max(x1, p.x);
-      y1 = Math.max(y1, p.y);
+    for (const p of hull) {
+      x0 = Math.min(x0, p[0]);
+      y0 = Math.min(y0, p[1]);
+      x1 = Math.max(x1, p[0]);
+      y1 = Math.max(y1, p[1]);
     }
-    const C = 2;
-    const nx = Math.ceil((x1 - x0) / C) + 1;
-    const ny = Math.ceil((y1 - y0) / C) + 1;
-    const grid = new Uint8Array(nx * ny);
-    for (const p of ok) {
-      const gx = Math.round((p.x - x0) / C);
-      const gy = Math.round((p.y - y0) / C);
-      for (let dy = -1; dy <= 1; dy++)
-        for (let dx = -1; dx <= 1; dx++) {
-          const ix = gx + dx;
-          const iy = gy + dy;
-          if (ix < 0 || iy < 0 || ix >= nx || iy >= ny) continue;
-          if (depth(x0 + ix * C, y0 + iy * C) >= 6) grid[iy * nx + ix] = 1;
+    let bs = 0;
+    let x = ok[0].x;
+    let y = ok[0].y;
+    for (let yy = y0; yy <= y1; yy += 2)
+      for (let xx = x0; xx <= x1; xx += 2) {
+        if (!inside(xx, yy) || fits(xx, yy, bs / 2 + 0.5) === false) continue;
+        let a2 = bs / 2;
+        let b2 = Math.min(30, (x1 - x0) / 2, (y1 - y0) / 2);
+        for (let it = 0; it < 7; it++) {
+          const m = (a2 + b2) / 2;
+          if (fits(xx, yy, m)) a2 = m;
+          else b2 = m;
         }
-    }
-    const dp = new Uint16Array(nx * ny);
-    let best = { n: 0, ix: 0, iy: 0 };
-    for (let iy = 0; iy < ny; iy++)
-      for (let ix = 0; ix < nx; ix++) {
-        const k = iy * nx + ix;
-        if (!grid[k]) continue;
-        dp[k] = ix && iy ? 1 + Math.min(dp[k - 1], dp[k - nx], dp[k - nx - 1]) : 1;
-        if (dp[k] > best.n) best = { n: dp[k], ix, iy };
+        if (a2 * 2 > bs) {
+          bs = a2 * 2;
+          x = xx;
+          y = yy;
+        }
       }
-    const s = (best.n - 1) * C;
-    const x = x0 + (best.ix - (best.n - 1) / 2) * C;
-    const y = y0 + (best.iy - (best.n - 1) / 2) * C;
+    const s = bs;
     // 起步的关节角：离正方形中心最近的采样点
     let near = ok[0];
     for (const p of ok) if ((p.x - x) ** 2 + (p.y - y) ** 2 < (near.x - x) ** 2 + (near.y - y) ** 2) near = p;
