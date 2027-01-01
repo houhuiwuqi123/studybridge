@@ -779,3 +779,10 @@ HF_HUB_DISABLE_SYMLINKS_WARNING=1 $R/venv/Scripts/python.exe -I -c "from hugging
   - **规则：跟着纸片走的 DOM 标记（名字牌、字牌、数字签、小手）互相要避开时，在页面摆定的时候按这一页所有会出现的标记一次算好位置。标记出现、消失不触发重选。** 要判断的东西只用确定的量：没跳时的框、按规则算出来的最高跳（`hopPeakPx`）、换页时一次量好的字牌大小。不用运行中会变的状态（比如 `hopAmp`，第一次跳之前是 0），不然两次重选算出来不一样，名字牌会在不相干的时候换位置。
   - 还没出来的 DOM 要知道大小：换页时用一个藏起来的量尺一次量完（一次排版，量完就删），不等它出来再量。`offsetWidth` 不受 `scale` 动画影响，`getBoundingClientRect` 受影响。测试脚本量框要等动画播完。
   - 改所有立体书共用的摆放代码时，先写离线扫描（`_prefit_scan.py` 那套投影），并且先让扫描把样课上的问题报出来，确认准了再扫全部课。真课的数据不在 git 里，云端截图只能看样课。
+- 2027-01-01（候选 8 技术关，6db9a64 → c84fc68；我本机低优先级各生产构建一次，用 closure.cjs 量，单位和候选 7 的 110.1 一样：默认 gzip、KiB）：**小改后通过：Room 块超线，knockFog 要改成懒加载。**
+  - 后端、依赖、构建配置：6db9a64 以来都没动（diff 确认；工作区里 story_voice.go / cosy.go 那两处没提交的不是这次的）。
+  - **Room 块**：6db9a64 是 116.1，c84fc68 是 **122.9**（gzip -9 字节数 117.2 → 124.4 KB），线 120，**超了**。多出来的约 7 KB 主要是关着的哈气画画：knockFog.ts 整个被 knock.ts 静态引进了 Room 块，再加 knock.ts 里雾那一支。index、three-room、Academy 都没变（index 44.5 KB，两次一样）。index 闭包 + Room + three-room 约 324，线 350 以内。
+  - **改法**：knock.ts 里对 `FogArt` 的引用改成 `import('./knockFog')`。确定这次是 fog（`opts.kind === 'fog'`）时，在助手走过去那段（≥ 1 s）里取；还没取到就这次照裂纹演。knock.ts 里只有雾用的那些方法，能挪进 knockFog 的就一起挪过去。目标：Room 回到 ≤ 118（给后面留点余地）。开关关着（KNOCK_V2 = false）时，这一块永远不会去取。
+  - **关着的雾**：进书屋不会多下载别的东西，也不建 DOM（FogArt 只在开演时建）；没有新材质、新贴图，knock 里新加的 THREE 只是 Vector3 运算，**不会多编着色器**。plush 的 armAim / fogGaze 不给的时候走的是原来的路（瞳孔用 look，手用平滑值）；headBall / pawAt 只在雾模式里调。
+  - 每帧开销：lie 挑地方（随机格子、最多找 20 条路）、lieSide 把皮球也算进去（Box3 + 8 次投影），都只在挑地方时跑；knock 的 blocks 只在开演时取一次 stopScene。雾本身照 11.1 做的（radialGradient，外层只改 transform / opacity，星是 ≤ 5 个元素），看过，符合。
+  - 学到的：功能开关关着，代码照样进块、照样算进预算；“先合进 main、开关关着”的东西，要么懒加载，要么在量包大小时就算进去。
