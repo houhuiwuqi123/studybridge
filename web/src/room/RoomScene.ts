@@ -2721,10 +2721,10 @@ export class RoomScene {
         why.push(`${side}:tag`);
         continue;
       }
-      // 前面的家具挡住躺着的身子不能超过 3 成（13.6 看得见 ≥ 70%；测试员 c7c：玩的点在床头后面，床卡片盖住 3530 px²）
+      // 躺着的身子和家具卡片叠在一起不超过 1 成（不分前后：在后面被挡、在前面像躺在家具上；测试员 c7c 床卡片盖住 3530 px²、c7g 头枕在床头和枕头上叠 34%）
       const bodyA = (body.r - body.l) * (body.b - body.t);
-      const hid = furn.reduce((n, q) => n + Math.max(0, Math.min(body.r, q.r) - Math.max(body.l, q.l)) * Math.max(0, Math.min(body.b, q.b) - Math.max(body.t, q.t)), 0);
-      if (hid > 0.3 * bodyA) {
+      const hid = Math.max(0, ...furn.map((q) => Math.max(0, Math.min(body.r, q.r) - Math.max(body.l, q.l)) * Math.max(0, Math.min(body.b, q.b) - Math.max(body.t, q.t))));
+      if (hid > 0.1 * bodyA) {
         why.push(`${side}:hidden`);
         continue;
       }
