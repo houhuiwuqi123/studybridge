@@ -241,7 +241,9 @@ export class StageDirector {
     if (!this.fit || !this.shot) return;
     const E = this.engine;
     const all = [...this.placed].filter(([, pl]) => typeof pl.item.x === 'number' && typeof pl.item.y === 'number').map(([id]) => id);
-    const ids = all.filter((id) => !this.placed.get(id)!.item.hidden);
+    // 藏着的纸片不算，除非它是这一页要点 / 找 / 翻 / 数的目标：迟早要出来、孩子要点它（测试员 en3 01-01：英语拼读的单词卡
+    // 开头藏着、第 0 步才出来，回正只按人算，最左那张出画 29～46 px，右边空 270 px）
+    const ids = all.filter((id) => !this.placed.get(id)!.item.hidden || this.targets.has(id));
     const at = new Map(ids.map((id) => [id, this.placed.get(id)!.home] as [string, [number, number]]));
     const ext = E.extentIn(ids, this.shot, at);
     if (!ext) return;
