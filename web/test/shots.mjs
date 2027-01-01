@@ -34,11 +34,16 @@ const base = plan.base || 'http://127.0.0.1:5190/';
 const vp = plan.viewport || { width: 1180, height: 820, dpr: 2 };
 fs.mkdirSync(outDir, { recursive: true });
 
-const browser = await puppeteer.launch({
-  executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome',
-  headless: true,
-  args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
-});
+const launch = () =>
+  puppeteer.launch({
+    executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome',
+    headless: true,
+    args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
+  });
+let browser = await launch();
+/** 一张最多跑多久（秒，计划里 "cap" 可改）：超了这张记 error、关掉接着下一张（测试员 c7f：一张卡 180 s 后整轮停了，后面 9 张一张没截） */
+const CAP = 300;
+const timeout = (ms, what) => new Promise((_, rej) => setTimeout(() => rej(new Error(`${what} 超过 ${Math.round(ms / 1000)} s`)), ms));
 
 const report = [];
 
@@ -120,7 +125,7 @@ for (const s of plan.shots) {
   }
   const t0 = Date.now();
   let err = '';
-  try {
+  const run = async () => {
     if (s.media) await page.emulateMediaFeatures(s.media);
     await page.goto(new URL(s.path || '#/', s.base || base).href, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await sleep(s.wait ?? 5000);
@@ -134,14 +139,26 @@ for (const s of plan.shots) {
       else await page.evaluate(st);
     }
     await page.screenshot({ path: path.join(outDir, `${s.name}.png`) });
+  };
+  try {
+    await Promise.race([run(), timeout((s.cap ?? CAP) * 1000, '这一张')]);
   } catch (e) {
     err = String(e?.message || e);
+    // 卡住的那张也留一张当时的样子（截不了就算了）
+    await Promise.race([page.screenshot({ path: path.join(outDir, `${s.name}.stuck.png`) }), timeout(15000, 'stuck 截图')]).catch(() => {});
   }
   report.push({ name: s.name, ms: Date.now() - t0, url: page.url(), error: err, logs });
   // 每截一张就写一次：超时被掐掉时已截的那些也有报告
   fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify(report, null, 2));
   console.log(`${s.name}: ${err ? 'FAIL ' + err : 'ok'} (${logs.length} logs)`);
-  await ctx.close();
+  try {
+    await Promise.race([ctx.close(), timeout(15000, '关页面')]);
+  } catch (e) {
+    // 关不掉（渲染进程卡死）：整个浏览器重开，后面几张照样跑
+    console.log(`${s.name}: ${e.message}，重开浏览器`);
+    await Promise.race([browser.close(), timeout(10000, '关浏览器')]).catch(() => browser.process()?.kill('SIGKILL'));
+    browser = await launch();
+  }
 }
 
 await browser.close();

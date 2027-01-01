@@ -1051,7 +1051,8 @@ export function useHelper(getScene: () => RoomScene | null) {
   let visitLies = 0;
   let lastLie = 0;
   const LIE_LINES: Record<LieLine, () => string> = {
-    down: () => rand(['躺一会儿，看看天花板～', '地毯上晒晒太阳～']),
+    // “晒晒太阳”只在白天、躺在地毯上时说（测试员 c7e：地毯外也说）
+    down: () => (getScene()?.petOnRug() && new Date().getHours() >= 7 && new Date().getHours() < 18 ? rand(['躺一会儿，看看天花板～', '地毯上晒晒太阳～']) : '躺一会儿，看看天花板～'),
     sleepy: () => '好困……躺一下下……',
     up: () => '好啦，休息够啦！',
   };
@@ -1097,7 +1098,7 @@ export function useHelper(getScene: () => RoomScene | null) {
         lastLie = Date.now();
       }
     };
-    return !!getScene()?.petRoam('play', () => lie());
+    return !!getScene()?.petRoam('lie', () => lie());
   };
 
   // ---------------------------------------------------------------- 小念头：问“想学哪一个？”（产品 helper-talk-1231 B，设计 STYLE 15.7；试玩开关后面）

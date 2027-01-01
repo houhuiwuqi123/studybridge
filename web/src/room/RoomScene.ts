@@ -1179,7 +1179,7 @@ export class RoomScene {
    * 助手在屋里自己玩：walk 随便走走；play 走到空地 / 地毯上玩；mischief 走到一件家具旁边碰它一下（家具晃一晃）。
    * 走到了调 then（mischief 带上碰的是哪件）；走不了（不在屋里、正忙、没有能去的地方）返回 false
    */
-  petRoam(kind: 'walk' | 'play' | 'mischief', then?: (slot?: Slot) => void) {
+  petRoam(kind: 'walk' | 'play' | 'mischief' | 'lie', then?: (slot?: Slot) => void) {
     const pet = this.pet;
     if (!pet || !pet.inRoom || pet.busy || this.open < 0.95 || this.moving) return false;
     const from = pet.where();
@@ -1215,7 +1215,7 @@ export class RoomScene {
       return false;
     }
     // 玩：地毯上最好，没有就找块空地
-    const rug = kind === 'play' ? [...this.nodes.values()].find((n) => n.slot.place === 'flat' && n.obj.visible) : undefined;
+    const rug = kind === 'play' || kind === 'lie' ? [...this.nodes.values()].find((n) => n.slot.place === 'flat' && n.obj.visible) : undefined;
     const away = this.blockers(0.6);
     let scene: ReturnType<RoomScene['stopScene']> | null = null;
     for (let i = 0; i < 30; i++) {
@@ -1226,6 +1226,8 @@ export class RoomScene {
       if (!this.roomFree(to.x, to.z, rects) || !this.roomPath(from, to, rects)) continue;
       // 停下的地方别挡家具、名字牌、便签（设计总监 / 产品 12-23；走路经过不算）
       if (!this.roomFree(to.x, to.z, away) || !this.stopOk(to, null, (scene ??= this.stopScene()))) continue;
+      // 去躺：到了那里至少一头躺得下（测试员 c7e：随便走到的点两头都压名字牌，走过去了却不躺）
+      if (kind === 'lie' && !this.lieSide(to)) continue;
       return pet.roomWalk([to], () => then?.());
     }
     return false;
@@ -2675,14 +2677,14 @@ export class RoomScene {
    * 横着躺往哪头（设计总监 15.7）：身子长轴顺着屏幕横向（朝向和镜头垂直），头朝离最近名字牌远的那头；
    * 躺下的身子离名字牌 ≥ 12 px、整只离屏幕四边 ≥ 16、头顶留得出一个气泡（约 100 px）。两头都不行就不躺
    */
-  lieSide() {
+  lieSide(spot?: { x: number; z: number }) {
     const pet = this.pet;
     if (!pet) return null;
-    const sc = this.stopSceneNow();
+    const sc = this.stopScene();
     const { r, ppu, page, tags, furn } = sc;
     const H = pet.height;
     const y0 = pet.group.position.y;
-    const at = pet.where();
+    const at = spot ?? pet.where();
     const CAMA = Math.PI / 4;
     const rects = this.blockers();
     let best: { face: number; side: number; d: number } | null = null;
@@ -2739,6 +2741,18 @@ export class RoomScene {
   }
   /** 测试用：上一次挑躺哪头的结果（为什么两头都不行） */
   lieWhy = '';
+  /** 助手站在地毯上（“地毯上晒晒太阳”那句只在地毯上说） */
+  petOnRug() {
+    const pet = this.pet;
+    const rug = [...this.nodes.values()].find((n) => n.slot.place === 'flat' && n.obj.visible);
+    if (!pet || !rug) return false;
+    const p = this.posOf(rug.slot);
+    const odd = (rug.slot.rot ?? 0) % 2 === 1;
+    const hw = (odd ? rug.slot.d : rug.slot.w) / 2;
+    const hd = (odd ? rug.slot.w : rug.slot.d) / 2;
+    const at = pet.where();
+    return Math.abs(at.x - p.x) <= hw && Math.abs(at.z - p.z) <= hd;
+  }
   /** 点 / 戳 / 摸它：一下就起来；在躺返回 true */
   lieTap() {
     return !!this.lieShow?.tap();
