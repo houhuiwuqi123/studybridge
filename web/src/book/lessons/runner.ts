@@ -337,7 +337,10 @@ export function useRunner(
       }),
     );
   }
-  /** 说完问题，按顺序读选项，读到哪个哪个亮；孩子选了就不读了 */
+  /**
+   * 讲座模式（没人点）：说完问题按顺序读选项，读到哪个哪个亮。
+   * 点点看模式不读（用户 01-01：选项一出来孩子就点，点了马上判对错；原来要等正在读的那个选项读完才有反应）；要听点选项角上的 🔊
+   */
   /** 孩子点了 🔊 自己听：顺着读就停下，不抢他的 */
   let optManual = 0;
   async function readOptions(q: PopAsk) {
@@ -825,7 +828,7 @@ export function useRunner(
       st.wrong = 0;
       st.revealed = false;
       st.phase = 'ask';
-      await readOptions(q);
+      if (st.mode === 'lecture') await readOptions(q);
       if (q.guess) {
         // 猜一猜（S3）：选什么都接住，不判对错，接着往下揭晓
         if (st.mode === 'interactive') {
@@ -940,9 +943,11 @@ export function useRunner(
     // 纸条上点 ⏭：字幕别停在点之前那句（测试 12-23）
     if (skip) st.say = '';
     const f = st.finish;
+    // 徽章、按钮一出纸条就在（用户 01-01：原来要把学会的一句句读完才出徽章，这十几秒孩子什么也点不了，像卡住了）；
+    // 读的时候点了徽章就不往下读了，直接挂上
     if (!skip) {
       await say(lines.length ? LEARNED_HEAD : STORY_END);
-      for (let i = 0; i < lines.length; i++) {
+      for (let i = 0; i < lines.length && !f.hung; i++) {
         f.lit = i;
         f.cur = i;
         await say(lines[i]);
@@ -951,7 +956,14 @@ export function useRunner(
         await sleep(550);
       }
     }
-    if (f.badge && !f.hung) {
+    f.cur = -1;
+    if (f.hung && !skip) {
+      // 读的时候就点了徽章
+      f.lit = lines.length - 1;
+      f.step = 'badge';
+      fx('good');
+      await say(BADGE_HUNG);
+    } else if (f.badge && !f.hung) {
       f.step = 'badge';
       if (skip) f.hung = true;
       else {
@@ -1073,9 +1085,11 @@ export function useRunner(
     /** 纸条上点徽章：挂上荣誉墙 */
     hangBadge() {
       const f = st.finish;
-      if (!f || f.step !== 'badge' || f.hung) return;
+      if (!f || (f.step !== 'badge' && f.step !== 'read') || f.hung) return;
       lastPoke = Date.now();
       f.hung = true;
+      // 还在一句句读：停下，runFinish 接着说“挂好啦”
+      if (f.step === 'read') stopSpeak();
     },
     /** 纸条上点一句：再读一遍（不影响往下走） */
     replayLine(i: number) {
@@ -1131,6 +1145,8 @@ export function useRunner(
       if (!q || st.revealed || st.picked === q.answer) return;
       st.picked = i;
       if (i === q.answer) {
+        // 选对了：正在说的（提醒、🔊 读的选项）马上停，接着就说“答对啦”
+        stopSpeak();
         fx('good');
         return;
       }

@@ -30,7 +30,8 @@
                     <span class="ear" :class="{ off: f.step === 'read' }" aria-hidden="true">🔊</span>
                 </button>
             </div>
-            <footer v-if="f.badge && f.step !== 'read'" class="badge-row" :class="{ hung: f.hung, btn: f.step === 'button' }">
+            <!-- 徽章一出纸条就在、随时能点（用户 01-01），点了就不往下读了 -->
+            <footer v-if="f.badge" class="badge-row" :class="{ hung: f.hung, btn: f.step === 'button' }">
                 <div class="badge-group">
                     <button v-if="!f.hung" ref="badgeEl" type="button" class="badge-hit" :class="{ nudge: st.nudge, calm: reduced }" @click="hang">
                         <StoryBadgeIcon :emoji="f.badge.emoji" :size="96" :outline="reduced" />
@@ -49,7 +50,7 @@
                     </button>
                 </transition>
             </footer>
-            <footer v-else-if="f.step === 'button'" class="badge-row only-btn">
+            <footer v-else class="badge-row only-btn">
                 <button type="button" class="paper-btn primary go" :class="{ nudge: st.nudge }" @click="runner.nextSpread()">
                     {{ homework ? '✏️ 去做作业 ▶' : '🏠 回书屋' }}
                 </button>
