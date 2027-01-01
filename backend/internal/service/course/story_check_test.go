@@ -64,6 +64,20 @@ func TestOptionValue(t *testing.T) {
 	}
 }
 
+func TestDistinctNumbers(t *testing.T) {
+	// 带数字的字（都读成同一个数）不要求写 calc；真的数、比大小（“一样大”读成 1）要
+	for _, opts := range [][]string{{"不一定", "一定一样"}, {"三班", "三号", "三年级"}} {
+		if distinctNumbers(opts) {
+			t.Errorf("%v 不该要求写 calc", opts)
+		}
+	}
+	for _, opts := range [][]string{{"5/8", "3/8", "5/3"}, {"6.5", "5.9", "一样大"}, {"0.3 元", "1.3 元", "0.7 元"}} {
+		if !distinctNumbers(opts) {
+			t.Errorf("%v 应该要求写 calc", opts)
+		}
+	}
+}
+
 func TestAskedExpr(t *testing.T) {
 	cases := map[string]string{"9+5=？": "9+5", "第一题：5 - 2 = ( )": "5 - 2", "3×4=□": "3*4", "（2+3）×4 = ?": "(2+3)*4", "7+6=13。": "", "有几个？": "", "3+(4)=?": "3+(4)", "5+3=(8)": ""}
 	for in, want := range cases {
@@ -511,5 +525,98 @@ func TestCheckCountRoom(t *testing.T) {
 	}
 	if _, notes := checkStory(spread(`{"id":"ap1","kind":"stand","x":100,"y":400,"w":48},{"id":"ap2","kind":"stand","x":100,"y":500,"w":48}`), "math"); has(notes, "两排") {
 		t.Fatalf("两排够远的报了：%v", notes)
+	}
+}
+
+// focus 要写成列表、指这一页有的纸片（产品 12-30：写成字符串孩子端读不到）
+func TestCheckFocus(t *testing.T) {
+	page := func(focus string) string {
+		return `{"spreads":[{"items":[{"kind":"stand","id":"eye","asset":"emoji:👁️","x":300,"y":560,"w":44}],"steps":[{"say":"看这一张。","focus":` + focus + `}]}]}`
+	}
+	has := func(notes []StoryNote, s string) bool {
+		for _, n := range notes {
+			if strings.Contains(n.Text, s) {
+				return true
+			}
+		}
+		return false
+	}
+	if _, notes := checkCore(page(`["eye"]`), "english"); has(notes, "focus") {
+		t.Fatalf("列表、id 在页上不该报：%v", notes)
+	}
+	if _, notes := checkCore(page(`"eye"`), "english"); !has(notes, "focus 要写成列表") {
+		t.Fatalf("字符串 focus 要报：%v", notes)
+	}
+	if _, notes := checkCore(page(`["ear"]`), "english"); !has(notes, "不在这一页") {
+		t.Fatalf("页上没有的 id 要报：%v", notes)
+	}
+}
+
+// 英文数一数（产品方案第 9 节 C）：unit 是英文复数名词，合成 one…twenty 和“Seven apples!”（慢读）
+func TestEnglishCount(t *testing.T) {
+	if EnCountUnit("apples") != "apples" || EnCountUnit("个") != "things" || EnCountUnit("") != "things" || EnCountUnit("red apples") != "red apples" {
+		t.Fatal("EnCountUnit")
+	}
+	if countTotalEn(7, "apples") != "Seven apples!" {
+		t.Fatalf("countTotalEn: %q", countTotalEn(7, "apples"))
+	}
+	script := `{"spreads":[{"items":[{"kind":"stand","id":"ap1","asset":"emoji:🍎","x":300,"y":560,"w":48},{"kind":"stand","id":"ap2","asset":"emoji:🍎","x":360,"y":560,"w":48}],"steps":[{"say":"数一数。","task":{"type":"count","prefix":"ap","n":2,"unit":"apples","hint":"点着数苹果","lang":"en"}}]}]}`
+	var en, cn int
+	got := map[string]string{}
+	for _, l := range StoryLines(script) {
+		got[l.Text] = l.Mood
+		if l.Text == "two" && l.Mood == "慢读" {
+			en++
+		}
+		if l.Text == "二" {
+			cn++
+		}
+	}
+	if en != 1 || cn != 0 || got["Two apples!"] != "慢读" {
+		t.Fatalf("英文数一数的句子：%v", got)
+	}
+	if _, notes := checkCore(script, "english"); len(notes) != 0 {
+		t.Fatalf("合格的英文数一数不该报：%v", notes)
+	}
+}
+
+// 面板超过 3 行、选项 / 作业选项超过 40 字要报（产品 12-31 三上英语整册评审）
+func TestCheckLengths(t *testing.T) {
+	long := "Nice to meet you too! Nice to meet you too!!" // 44 字
+	script := `{"spreads":[{"items":[{"kind":"panel","id":"tree","lines":["a","b","c","baby sister"],"x":300,"y":300,"w":120,"h":80}],"steps":[{"say":"看看。","task":{"type":"tap","target":"tree","hint":"点一点"}},{"say":"选。","ask":{"q":"选哪个？","options":["` + long + `","Hi."],"answer":1,"explain":"对。"}}]}],"homework":[{"stem":"选哪个？","options":["Hi.","` + long + `"],"answer":0,"explain":"对。"}]}`
+	_, notes := checkCore(script, "english")
+	var panel, opt, hw bool
+	for _, n := range notes {
+		s := fmt.Sprint(n)
+		panel = panel || strings.Contains(s, "只显示前 3 行")
+		opt = opt || (strings.Contains(s, "超过 40 字") && !strings.Contains(s, "作业"))
+		hw = hw || (strings.Contains(s, "超过 40 字") && strings.Contains(s, "作业"))
+	}
+	if !panel || !opt || !hw {
+		t.Fatalf("panel=%v opt=%v hw=%v：%v", panel, opt, hw, notes)
+	}
+}
+
+// 猜一猜（ask.guess）不判对错，没写 wrong 不该报
+func TestGuessNoWrongs(t *testing.T) {
+	script := `{"spreads":[{"items":[{"kind":"flap","id":"f1","cover":"书包","under":{"t":"text","text":"pencil"},"x":300,"y":500,"w":120,"h":140}],"steps":[{"say":"掀开。","task":{"type":"open","id":"f1","hint":"掀开"}},{"say":"猜。","ask":{"q":"在哪？","options":["in the bag","under the books"],"answer":1,"explain":"看看！","guess":true}}]}]}`
+	_, notes := checkCore(script, "english")
+	for _, n := range notes {
+		if strings.Contains(fmt.Sprint(n), "为什么不对") {
+			t.Fatalf("猜一猜不该要 wrong：%v", notes)
+		}
+	}
+}
+
+// 拼读单词卡是面板：点一点、找一找都能点面板；点一点的目标不在这一页要报（产品 12-31 三下第一批）
+func TestTapPanelTargets(t *testing.T) {
+	ok := `{"spreads":[{"items":[{"kind":"panel","id":"cap","lines":["cap"],"x":300,"y":400,"w":84,"h":52},{"kind":"panel","id":"cape","lines":["cape"],"x":400,"y":400,"w":84,"h":52}],"steps":[{"say":"点。","task":{"type":"tap","id":"cape","hint":"点一点"}},{"say":"找。","task":{"type":"find","who":"","hint":"找一找","things":[{"id":"cap","word":"cap"},{"id":"cape","word":"cape"}],"asks":["cape","cap"]}}]}]}`
+	if _, notes := checkCore(ok, "english"); len(notes) != 0 {
+		t.Fatalf("面板能点、能找，不该报：%v", notes)
+	}
+	bad := `{"spreads":[{"items":[{"kind":"panel","id":"cap","lines":["cap"],"x":300,"y":400,"w":84,"h":52}],"steps":[{"say":"点。","task":{"type":"tap","id":"nope","hint":"点一点"}}]}]}`
+	_, notes := checkCore(bad, "english")
+	if !strings.Contains(fmt.Sprint(notes), "点不到") {
+		t.Fatalf("点一点的目标不在这一页要报：%v", notes)
 	}
 }

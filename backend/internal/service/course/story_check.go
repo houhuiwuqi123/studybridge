@@ -91,7 +91,9 @@ func (c *checker) add(level, where, format string, a ...any) {
 func (c *checker) spread(n int, m map[string]any) {
 	// 每一步书页上看得见哪些纸片（count 按它数）：一开始不是 hidden 的，show 出场、hide 退场；要点的纸片孩子端会先让它出场
 	visible := map[string]bool{}
-	var stands []string
+	var stands, taps []string // taps：能点一点、找一找的（立牌、面板、字牌，和 story.ts tappable 一样）
+	flapIDs := map[string]bool{}
+	hasItems := len(jarr(m, "items")) > 0 // 只有 steps 的残缺脚本（测试用）不查点不点得到
 	seen := map[string]bool{}
 	pos := map[string][3]float64{} // 纸片 x、y、w（数一数查挤不挤）
 	for _, it := range jarr(m, "items") {
@@ -106,6 +108,26 @@ func (c *checker) spread(n int, m map[string]any) {
 		}
 		seen[id] = true
 		visible[id] = im["hidden"] != true
+		if jstr(im, "kind") == "panel" {
+			// 孩子端面板只留前 3 行、每行 16 字（story.ts item），多的孩子看不见（产品 12-31：U2 家庭树第 4 行被丢）
+			if ls := jarr(im, "lines"); len(ls) > 3 {
+				c.add("check", fmt.Sprintf("第 %d 页", n), "面板 %s 写了 %d 行，孩子端只显示前 3 行：拆成两块面板或删行", id, len(ls))
+			}
+			for _, l := range jarr(im, "lines") {
+				if ls, ok := l.(string); ok && utf8.RuneCountInString(ls) > 16 {
+					c.add("check", fmt.Sprintf("第 %d 页", n), "面板 %s 的「%s」超过 16 字，孩子端会截掉", id, ls)
+				}
+			}
+			// 孩子端面板最窄 80（story.ts num(m.w, 160, 80, 300)），写窄了会被撑宽、和挨着的叠上（测试员 01-01：三下 U6 八张 56 宽的单词卡叠成一摞）
+			if w, ok := jnum(im, "w"); ok && w < 80 {
+				c.add("check", fmt.Sprintf("第 %d 页", n), "面板 %s 宽 %.0f，孩子端会撑到 80，挨着的面板会叠上：宽度写到 80 以上、间距跟着放大", id, w)
+			}
+		}
+		if k := jstr(im, "kind"); k == "stand" || k == "panel" || k == "sign" {
+			taps = append(taps, id)
+		} else if k == "flap" {
+			flapIDs[id] = true
+		}
 		if jstr(im, "kind") == "stand" {
 			stands = append(stands, id)
 			x, okx := jnum(im, "x")
@@ -133,6 +155,18 @@ func (c *checker) spread(n int, m map[string]any) {
 			continue
 		}
 		where := fmt.Sprintf("第 %d 页第 %d 步", n, j+1)
+		// focus 孩子端按列表读（story.ts arr(o.focus)），写成字符串就当没有，那张图不会闪（产品 12-30）
+		if f, ok := sm["focus"]; ok {
+			if fs, isArr := f.([]any); !isArr {
+				c.add("check", where, "focus 要写成列表（[\"id\"]），现在孩子端读不到")
+			} else {
+				for _, x := range fs {
+					if id, _ := x.(string); !seen[id] {
+						c.add("check", where, "focus 指的 %v 不在这一页的纸片里", x)
+					}
+				}
+			}
+		}
 		if t := jobj(sm["task"]); t != nil && jobj(sm["ask"]) == nil {
 			tasks++
 			if jstr(t, "type") == "find" {
@@ -141,7 +175,7 @@ func (c *checker) spread(n int, m map[string]any) {
 				if ss := jarr(m, "steps"); j+1 < len(ss) {
 					talk += jstr(jobj(ss[j+1]), "say")
 				}
-				c.find(where, t, stands, talk)
+				c.find(where, t, taps, talk)
 			}
 		}
 		if jobj(sm["ask"]) != nil {
@@ -159,6 +193,18 @@ func (c *checker) spread(n int, m map[string]any) {
 			case "tap":
 				visible[jstr(t, "id")] = true
 				thisTap = jstr(t, "id")
+				// 孩子端 tap 只认这一页的立牌和面板，别的整步任务被丢掉、孩子不用点就往下走（产品 12-31 三下第一批）
+				if hasItems && !slices.Contains(taps, thisTap) {
+					how := "不是这一页的立牌、面板或字牌"
+					if flapIDs[thisTap] {
+						how = "是翻盖（翻盖要用 open）"
+					}
+					c.add("check", where, "点一点的 %s %s，孩子端点不到，这一步的任务会被丢掉", thisTap, how)
+				}
+			case "open":
+				if hasItems && !flapIDs[jstr(t, "id")] {
+					c.add("check", where, "掀翻盖的 %s 不是这一页的翻盖，孩子端会把这一步的任务丢掉", jstr(t, "id"))
+				}
 			case "find":
 				// 孩子端找一找让能点的都出场（架构师 12-23：前后端数法对齐）
 				for _, x := range jarr(t, "things") {
@@ -210,6 +256,7 @@ func (c *checker) spread(n int, m map[string]any) {
 				opts = append(opts, s)
 			}
 		}
+		c.optLen(where, opts)
 		c.choice(where, q, jstr(q, "q"), opts, count)
 		c.wrongs(where, q, opts)
 	}
@@ -256,6 +303,9 @@ func (c *checker) spreadAnswers(hw []any) {
 
 // wrongs 选择题每个错误选项都要写为什么不对
 func (c *checker) wrongs(where string, q map[string]any, opts []string) {
+	if q["guess"] == true { // 猜一猜不判对错，选什么都接住（runner GUESSED），不用写为什么不对
+		return
+	}
 	ans, _ := jnum(q, "answer")
 	w := jarr(q, "wrong")
 	var miss []string
@@ -272,7 +322,7 @@ func (c *checker) wrongs(where string, q map[string]any, opts []string) {
 	}
 }
 
-// find 找一找：要找的东西在 things 里，things 都是这一页立着的纸片、都有名字。talk 是这一步和下一步讲的话
+// find 找一找：要找的东西在 things 里，things 都是这一页立着的纸片或面板、都有名字。talk 是这一步和下一步讲的话
 func (c *checker) find(where string, t map[string]any, stands []string, talk string) {
 	isStand := map[string]bool{}
 	for _, id := range stands {
@@ -316,7 +366,7 @@ func (c *checker) find(where string, t map[string]any, stands []string, talk str
 				gone = append(gone, id)
 			}
 		}
-		c.add("fixed", where, "找一找里 %s 不是这一页立着的纸片或没写名字，孩子点不到，已去掉", strings.Join(gone, "、"))
+		c.add("fixed", where, "找一找里 %s 不是这一页立着的纸片、面板，或没写名字，孩子点不到，已去掉", strings.Join(gone, "、"))
 		var said []string
 		for _, w := range badWords {
 			if strings.Contains(talk, w) && !slices.Contains(said, w) {
@@ -324,12 +374,12 @@ func (c *checker) find(where string, t map[string]any, stands []string, talk str
 			}
 		}
 		if len(said) > 0 {
-			c.add("check", where, "找一找去掉了「%s」，讲的话、提示里还提到它：改话，或者换成这一页立着的纸片", strings.Join(said, "、"))
+			c.add("check", where, "找一找去掉了「%s」，讲的话、提示里还提到它：改话，或者换成这一页立着的纸片、面板", strings.Join(said, "、"))
 		}
 		return
 	}
 	if len(bad) > 0 {
-		c.add("check", where, "找一找的 things 里 %s 不是这一页立着的纸片或没写名字", strings.Join(bad, "、"))
+		c.add("check", where, "找一找的 things 里 %s 不是这一页立着的纸片、面板，或没写名字", strings.Join(bad, "、"))
 	}
 	if len(lost) > 0 || len(jarr(t, "asks")) == 0 {
 		c.add("check", where, "找一找要找的 %s 不在 things 里", strings.Join(lost, "、"))
@@ -375,7 +425,14 @@ func (c *checker) count(where string, t map[string]any, stands []string, count f
 			c.add("check", where, "书页上的 %s 有 %d 个，n 写的是 %d，讲的话和后面的题里的数也要对上", prefix, k, int(n))
 		}
 	}
-	if u := jstr(t, "unit"); utf8.RuneCountInString(u) > 2 {
+	if jstr(t, "lang") == "en" {
+		// 英语课用英文数（产品方案第 9 节 C）：unit 写英文复数名词（apples），数完说“Seven apples!”
+		if u := jstr(t, "unit"); EnCountUnit(u) != u {
+			t["unit"] = EnCountUnit(u)
+			c.changed = true
+			c.add("fixed", where, "英文数一数的 unit「%s」要写英文复数名词，已改成「%s」", u, EnCountUnit(u))
+		}
+	} else if u := jstr(t, "unit"); utf8.RuneCountInString(u) > 2 {
 		t["unit"] = "个"
 		c.changed = true
 		c.add("fixed", where, "数一数的量词「%s」太长，已改成“个”", u)
@@ -424,7 +481,18 @@ func (c *checker) homework(n int, h map[string]any) {
 		c.judge(where, h)
 		return
 	}
-	c.choice(where, h, jstr(h, "stem"), jstrs(h["options"], 4, 30), nil)
+	opts := jstrs(h["options"], 4, 200)
+	c.optLen(where, opts)
+	c.choice(where, h, jstr(h, "stem"), opts, nil)
+}
+
+// optLen 选项孩子端最多 40 字（story.ts ask / homework），多的末尾被截掉，问句会丢掉问号（产品 12-31）
+func (c *checker) optLen(where string, opts []string) {
+	for i, o := range opts {
+		if utf8.RuneCountInString(o) > 40 {
+			c.add("check", where, "第 %d 个选项「%s」超过 40 字，孩子端会截掉末尾", i+1, o)
+		}
+	}
 }
 
 // choice 选择题：按 calc 算出得数核对答案序号；没写 calc、题目本身是“9+5=？”的，按题目里的算式算
@@ -446,7 +514,7 @@ func (c *checker) choice(where string, q map[string]any, question string, opts [
 		calc = askedExpr(question)
 	}
 	if calc == "" {
-		if c.math && allNumbers(opts) {
+		if c.math && allNumbers(opts) && distinctNumbers(opts) {
 			c.add("check", where, "选项都是数，但没写 calc，程序没法核对答案")
 		}
 		return
@@ -1011,6 +1079,25 @@ func allNumbers(opts []string) bool {
 		if _, ok := optionValue(o); !ok {
 			return false
 		}
+	}
+	return true
+}
+
+// distinctNumbers 选项读成的数各不相同：“不一定 / 一定一样”都读成 1、“三班 / 三号 / 三年级”都读成 3，
+// 这种是带数字的字，不是算得出的数，calc 也分不出哪个对，就不要求写 calc
+func distinctNumbers(opts []string) bool {
+	var seen []*big.Rat
+	for _, o := range opts {
+		v, ok := optionValue(o)
+		if !ok {
+			return false
+		}
+		for _, x := range seen {
+			if x.Cmp(v) == 0 {
+				return false
+			}
+		}
+		seen = append(seen, v)
 	}
 	return true
 }

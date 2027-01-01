@@ -7,7 +7,7 @@ import { SCENES } from './scenes';
 import { toWorld, type StageScene } from './scenes/types';
 import type { StageArt } from './scenes/data';
 import { imageCard } from '../vendor/papercraft/paperkit-3d.js';
-import type { PopItem, PopStep, Spread } from '../types';
+import type { PopAct, PopItem, PopStep, Spread } from '../types';
 
 /**
  * 导演：把故事脚本的一页（Spread）摆到 3D 舞台上，替讲课控制器指挥纸片（StageView.vue 把它包成 BookApi）。
@@ -139,6 +139,7 @@ export class StageDirector {
     // 要孩子点 / 翻 / 数 / 找的纸片；带字的（翻盖、字卡、要点的字牌）和“一页 3 个以上要点的立牌”朝向对齐镜头（STYLE 13.10；
     // 设计总监 12-25 第 5 轮：《文具的家》文具盒字卡不在一排翻盖里，没对齐，斜约 15°、字基线斜 19°，规范 ≤ 8°）
     this.targets = targetsOf(sp);
+    this.later = shownLater(sp);
     const tapStands = (sp.items ?? []).filter((it) => it.kind === 'stand' && it.id && this.targets.has(it.id));
     this.plane = new Set(
       (sp.items ?? [])
@@ -243,7 +244,9 @@ export class StageDirector {
     const all = [...this.placed].filter(([, pl]) => typeof pl.item.x === 'number' && typeof pl.item.y === 'number').map(([id]) => id);
     // 藏着的纸片不算，除非它是这一页要点 / 找 / 翻 / 数的目标：迟早要出来、孩子要点它（测试员 en3 01-01：英语拼读的单词卡
     // 开头藏着、第 0 步才出来，回正只按人算，最左那张出画 29～46 px，右边空 270 px）
-    const ids = all.filter((id) => !this.placed.get(id)!.item.hidden || this.targets.has(id));
+    // 架构师 01-01（art-work/review/arch-prefit-0101.md）：和 fitFor 用同一组“这一页某一步会看得见的”——开头看得见的、
+    // 某一步 show 出来的（later），加上找一找的目标（播放器让它出场，acts 里没有，靠 targets 补）
+    const ids = all.filter((id) => !this.placed.get(id)!.item.hidden || this.later.has(id) || this.targets.has(id));
     const at = new Map(ids.map((id) => [id, this.placed.get(id)!.home] as [string, [number, number]]));
     const ext = E.extentIn(ids, this.shot, at);
     if (!ext) return;
@@ -391,6 +394,8 @@ export class StageDirector {
   /** 这一页还是放不下（缩到 0.8、中心距也挤到头）：开发服务器打 T:fit-crowded，后端检查报出来改脚本 */
   fitCrowded = false;
   private targets = new Set<string>();
+  /** 这一页某一步 show 出来的纸片（开头藏着，后面会出来；回正要算进去） */
+  private later = new Set<string>();
   private plane = new Set<string>();
   /** 这一页用上沿转轴的翻盖（一排 ≥ 2 张） */
   private topHinge = new Set<string>();
@@ -771,6 +776,20 @@ export class StageDirector {
   focus(ids: string[]) {
     this.engine.focus(ids);
   }
+}
+
+/** 这一页各步（连选错时演的后果）里 show 出来的纸片 */
+function shownLater(sp: Spread) {
+  const out = new Set<string>();
+  const steps = (sp as Spread & { steps?: PopStep[] }).steps ?? [];
+  const add = (acts?: PopAct[]) => {
+    for (const a of acts ?? []) if (a.op === 'show') out.add(a.id);
+  };
+  for (const st of steps) {
+    add(st.acts);
+    for (const w of st.ask?.wrong ?? []) add(w?.acts);
+  }
+  return out;
 }
 
 /** 这一页要孩子点 / 翻 / 数 / 找的纸片 id（设计总监 13.10：朝向、交叠判据按“目标”算） */
