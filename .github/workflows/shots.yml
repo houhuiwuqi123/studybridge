@@ -73,10 +73,25 @@ jobs:
             curl -fs http://127.0.0.1:$port/ > /dev/null
           done
 
+      - name: 生产包 + preview（探索舱硬关 ARCH 7；计划里用到 4173 才跑）
+        if: hashFiles('web/test/plan.json') != ''
+        working-directory: web
+        run: |
+          grep -q "127.0.0.1:4173" test/plan.json || exit 0
+          npx vite build > ../vite-build.log 2>&1
+          nohup npx vite preview --port 4173 --strictPort > ../vite-preview.log 2>&1 &
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:4173/ > /dev/null && break; sleep 2; done
+          curl -fs http://127.0.0.1:4173/ > /dev/null
+
       - name: 截图
         # 留 10 分钟给提交：超时被掐也要把已截好的图交上去（report.json 每张写一次）
         timeout-minutes: 80
         run: node web/test/shots.mjs web/test/plan.json shots-out
+
+      - name: 探索舱第一次打开的 gz 总和
+        if: always()
+        run: |
+          [ -f web/dist/index.html ] && [ -f shots-out/report.json ] && node web/test/cabin-gz.mjs shots-out/report.json web/dist > shots-out/cabin-gz.json || true
 
       - name: 逐帧小片拼成 mp4 / gif / 帧序列大图（原始帧只留 6 张关键帧，不然一段就上百 MB）
         if: always()
