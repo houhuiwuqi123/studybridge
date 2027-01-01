@@ -1048,6 +1048,8 @@ export class RoomScene {
       // 屋里拐角走弧：弧上每点离家具 ≥ 身体半径 0.45 + 0.1 H（设计总监走路第 13 轮）
       this.pet.stopHereOk = () => {
         const p = this.pet;
+        // 踢球走向站位时说话（“传给我！”）不停下：停了就接不上球（测试员 c7h W2：说话期间在 go 里站了 22 s）
+        if (this.ballPlay?.active) return false;
         return !p || !p.inRoom || this.stopOk(p.where());
       };
       this.pet.arcFree = (pts) => {
