@@ -1220,9 +1220,12 @@ export class RoomScene {
     const rug = kind === 'play' || kind === 'lie' ? [...this.nodes.values()].find((n) => n.slot.place === 'flat' && n.obj.visible) : undefined;
     const away = this.blockers(0.6);
     let scene: ReturnType<RoomScene['stopScene']> | null = null;
+    // 躺：地毯上多找几次、铺满整块地毯找（候选 7 已知问题：默认摆法下单词宝箱名字牌压在地毯中间，中间 ±0.6 里几乎躺不下，“地毯上晒晒太阳～”难得出现）
+    const onRug = rug ? (kind === 'lie' ? 20 : 10) : 0;
+    const rugR = rug && kind === 'lie' ? Math.max(0.6, Math.min(rug.slot.w, rug.slot.d) / 2 - 0.3) : 0.6;
     for (let i = 0; i < 30; i++) {
-      const c = rug && i < 10 ? this.posOf(rug.slot) : { x: 0, z: 0 };
-      const r = rug && i < 10 ? 0.6 : HALF - 0.8;
+      const c = rug && i < onRug ? this.posOf(rug.slot) : { x: 0, z: 0 };
+      const r = rug && i < onRug ? rugR : HALF - 0.8;
       const to = { x: c.x + (Math.random() * 2 - 1) * r, z: c.z + (Math.random() * 2 - 1) * r };
       if (Math.hypot(to.x - from.x, to.z - from.z) < 1.2) continue;
       if (!this.roomFree(to.x, to.z, rects) || !this.roomPath(from, to, rects)) continue;
@@ -2733,11 +2736,10 @@ export class RoomScene {
         why.push(`${side}:tag`);
         continue;
       }
-      // 躺着的身子和家具卡片叠在一起不超过 1 成（不分前后：在后面被挡、在前面像躺在家具上；测试员 c7c 床卡片盖住 3530 px²、c7g 头枕在床头和枕头上叠 34%）
-      const bodyA = (body.r - body.l) * (body.b - body.t);
-      const hid = Math.max(0, ...furn.map((q) => Math.max(0, Math.min(body.r, q.r) - Math.max(body.l, q.l)) * Math.max(0, Math.min(body.b, q.b) - Math.max(body.t, q.t))));
-      if (hid > 0.1 * bodyA) {
-        why.push(`${side}:hidden`);
+      // 躺着的身子离家具卡片 ≥ 0.1 H（屏幕上，设计总监 15.7 final-b 下一版条：别挤着躺；原来只管叠住 ≤ 1 成——测试员 c7c 床卡片盖住 3530 px²、c7g 头枕在床头上叠 34%）
+      const gap = 0.1 * H * ppu;
+      if (furn.some((q) => body.l - gap < q.r && body.r + gap > q.l && body.t - gap < q.b && body.b + gap > q.t)) {
+        why.push(`${side}:near`);
         continue;
       }
       const [px, py] = pts[3];

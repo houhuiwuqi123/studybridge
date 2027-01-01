@@ -1062,6 +1062,7 @@ export class PetActor {
       else this.heading = turn(this.heading, Math.PI / 4, dt * 3);
     }
     if (!stepTurn) {
+      if (!walking) this.headLed = 0;
       this.idleTurn = false;
       this.closeLeft = -1;
       this.closeSteps = 0;
@@ -1417,6 +1418,7 @@ export class PetActor {
     g.dz = dz / d;
     g.k = k;
     g.turn = 0;
+    this.headLed = 0;
     return true;
   }
   /** 新走法到了以后顺着朝向收步：每帧减 DEC·dt（约平常速度 4%），多走 v²/2DEC（0.3 时约 1.4 cm） */
@@ -1438,9 +1440,20 @@ export class PetActor {
     g.dx = hx;
     g.dz = hz;
     g.k = this.v / SPEED;
-    g.turn = 0;
+    // 停下以后要转向镜头的，收步时头就先转过去，这段算进“头先转”（候选 7 已知问题：R 段停下到迈第一步脚和朝向不动 5～6 帧）
+    const want = Math.PI / 4;
+    const dTurn = Math.atan2(Math.sin(want - this.heading), Math.cos(want - this.heading));
+    if (this.gagFace === null && !this.route.length && Math.abs(dTurn) >= IDLE_TURN_MIN) {
+      g.turn = dTurn;
+      this.headLed += dt;
+    } else {
+      g.turn = 0;
+      this.headLed = 0;
+    }
     return true;
   }
+  /** 收步时头已经先转了多久（原地转身的 HEAD_LEAD 扣掉这段） */
+  private headLed = 0;
   /** 站着转到某个朝向：差得多才迈小步转（头先转 0.1 s），差一点点直接收掉；转着返回 true */
   private idleTurn = false;
   private wasStepTurn = false;
@@ -1474,7 +1487,8 @@ export class PetActor {
         return true;
       }
       this.idleTurn = true;
-      this.turnWait = Math.max(0, HEAD_LEAD - this.turnLand);
+      this.turnWait = Math.max(0, HEAD_LEAD - this.turnLand - this.headLed);
+      this.headLed = 0;
       const landed = this.turnLand > 0;
       this.turnLand = 0;
       // 每 60° 一步、向上取整，整段平均分（设计总监 15.2：测试员 d3f4d8e 停下转向镜头 88° 只抬 1 次脚，撑地的脚在地上拧过去）；
