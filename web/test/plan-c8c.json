@@ -1,0 +1,148 @@
+{
+  "base": "http://127.0.0.1:5190/",
+  "viewport": {
+    "width": 1180,
+    "height": 820,
+    "dpr": 2
+  },
+  "timezone": "Asia/Shanghai",
+  "note": "plan-c8c：候选 8 第 3 项第 3 轮（b03a2b6：躺的身子框回到 4 点，头那头 0.12 H、脚那头 0.08 H、上 +0.15 H、下 +0.2 H；去躺随便挑没挑到就按 0.5 格子打乱挨个试）。只测躺：① 地板每 0.25 一格试 lieSide，新 / 旧 faf23e1（5187）对照、记理由；模拟去躺挑点 60 次看找不到几次、落在地毯上几次；② 真的去躺 12 次（startLie 的 done 换掉，不记“刚起来”），躺平 0.6 s 后真身子（网格点投影框）离每张家具卡多远、估的框（now = b03a2b6 算法，was = c8b 算法）每边比真身子多出多少、在不在地毯上、说了哪句，最后一次躺着留图给设计总监。试玩开关：默认打开；没有后端，接口报错不算问题",
+  "shots": [
+    {
+      "name": "c8c-lie-grid",
+      "path": "#/",
+      "time": "2026-07-10T10:00",
+      "wait": 6000,
+      "cap": 240,
+      "storage": {
+        "sb-knock": {
+          "day": "",
+          "n": 0,
+          "last": 0,
+          "met": true,
+          "visits": 3
+        },
+        "sb-nap": {
+          "day": "",
+          "open": "2026-07-10"
+        },
+        "sb-think": {
+          "day": "2026-7-10",
+          "ask": 3,
+          "tip": 0,
+          "refuse": 0
+        }
+      },
+      "steps": [
+        "(() => { console.warn('T:sw ' + JSON.stringify({ play: localStorage.getItem('sb.play'), port: location.port, url: location.href })); return 1; })()",
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => window.__room && __room.pet && __room.pet.feet && window.__helper && window.__roomStep, 30000)",
+        3000,
+        "(function c8hook() {\n  const S = window.__room, p = S.pet, H = window.__helper;\n  if (window.__C8) return 0;\n  window.__C8 = 1;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  window.addEventListener('error', (e) => console.warn('T:err ' + JSON.stringify({ m: String(e.message), f: e.filename ? e.filename.split('/').pop() : '', l: e.lineno })));\n  window.addEventListener('unhandledrejection', (e) => console.warn('T:rej ' + JSON.stringify({ m: String(e.reason && (e.reason.message || e.reason)).slice(0, 200) })));\n  // 自己开始的玩球 / 敲屏幕 / 睡觉 / 在屋里溜达都挡住，只放计划里叫的那一下\n  window.__allow = 0; window.__allowRoam = 0; window.__simWalk = 0;\n  for (const k of ['playBall', 'knock', 'startNap']) if (typeof S[k] === 'function') { const o = S[k].bind(S); S[k] = (...a) => { if (!window.__allow) { console.warn('T:blocked ' + k); return false; } return o(...a); }; }\n  const pr = S.petRoam.bind(S);\n  S.petRoam = (...a) => { if (!window.__allowRoam) { console.warn('T:roam-blocked ' + a[0]); return false; } return pr(...a); };\n  p.wander = () => (console.warn('T:wander-blocked'), false);\n  // 走去哪：记下终点；__simWalk 时只记不走（量去躺挑的点）\n  const rw = p.roomWalk.bind(p);\n  p.roomWalk = (pts, cb) => { const d = pts[pts.length - 1]; window.__lastDest = d ? [q(d.x), q(d.z)] : null; if (window.__simWalk) return true; return rw(pts, cb); };\n  // 躺：开始时记一笔；说话时记说的哪句、当时在不在地毯上\n  const sl = S.startLie.bind(S);\n  S.startLie = (opts) => {\n    if (opts && opts.say) { const s0 = opts.say; opts = { ...opts, say: (l) => { const r = s0(l); window.__lastSay = [l, H.bubble.value, S.petOnRug()]; console.warn('T:c8say ' + JSON.stringify({ l, text: H.bubble.value, onRug: S.petOnRug() })); return r; } }; }\n    // 计划用：done 换掉，不记“刚起来”（useHelper 的 lieEndAt 按真实时间冷却 20 s，测试员 c8a 10 次里挡掉 6 次）\n    if (opts && window.__noDone) opts = { ...opts, done: () => console.warn('T:c8done') };\n    let est = null;\n    try {\n      const b = S.lieSide();\n      if (b) {\n        const sc = S.stopScene(), Hh = p.height, y0 = p.group.position.y, at = p.where(), V = S.camera.position.constructor, fa = b.face;\n        const P = (x, y, z) => sc.page(new V(x, y, z));\n        const hx = at.x - Math.sin(fa) * 0.85 * Hh, hz = at.z - Math.cos(fa) * 0.85 * Hh, ex = at.x - Math.sin(fa) * 1.0 * Hh, ez = at.z - Math.cos(fa) * 1.0 * Hh;\n        const box = (pts, pad) => ({ l: Math.round(Math.min(...pts.map((v) => v[0])) - pad), r: Math.round(Math.max(...pts.map((v) => v[0])) + pad), t: Math.round(Math.min(...pts.map((v) => v[1]))), b: Math.round(Math.max(...pts.map((v) => v[1]))) });\n        const p4 = [P(at.x, y0, at.z), P(at.x, y0 + 0.4 * Hh, at.z), P(hx, y0, hz), P(hx, y0 + 0.55 * Hh, hz)];\n        const p6 = [...p4, P(ex, y0, ez), P(ex, y0 + 0.45 * Hh, ez)];\n        const u = Hh * sc.ppu, headLeft = p4[3][0] < p4[0][0], xl = Math.min(...p4.map((v) => v[0])), xr = Math.max(...p4.map((v) => v[0]));\n        const now = { l: Math.round(xl - (headLeft ? 0.12 : 0.08) * u), r: Math.round(xr + (headLeft ? 0.08 : 0.12) * u), t: Math.round(Math.min(...p4.map((v) => v[1])) - 0.15 * u), b: Math.round(Math.max(...p4.map((v) => v[1])) + 0.2 * u) };\n        est = { side: b.side, headLeft, now, was: box(p6, 0.2 * Hh * sc.ppu) };\n      }\n    } catch (e) { est = { err: String(e).slice(0, 80) }; }\n    window.__lastEst = est;\n    const r = sl(opts);\n    const w = p.where();\n    console.warn('T:c8start ' + JSON.stringify({ r, why: S.lieWhy, onRug: S.petOnRug(), pos: [q(w.x), q(w.z)], est }));\n    return r;\n  };\n  console.warn('T:c8hook ' + JSON.stringify({ port: location.port, inRoom: p.inRoom, newWalk: p.feet().newWalk }));\n  return 1;\n})()",
+        "__room.setInside(true, true)",
+        4000,
+        "(() => { const S = __room, p = S.pet; if (S.petFinish) S.petFinish(); S.testPet(1.8, 4.0); p.route = []; p.onArrive = null; console.warn('T:place ' + JSON.stringify({ inRoom: p.inRoom, pos: [p.pos.x, p.pos.y], inside: S.inside })); return 1; })()",
+        1500,
+        "(() => { __helper.bubble.value = ''; return 1; })()",
+        1300,
+        "(function c8grid() {\n  const S = window.__room, p = S.pet;\n  const q = (v) => Math.round(v * 100) / 100;\n  const sc = S.stopScene(), rects = S.blockers(), away = S.blockers(0.6);\n  const rug = [...S.nodes.values()].find((n) => n.slot.place === 'flat' && n.obj.visible);\n  let R = null;\n  if (rug) { const c = S.posOf(rug.slot); const odd = (rug.slot.rot ?? 0) % 2 === 1; R = { x: q(c.x), z: q(c.z), hw: (odd ? rug.slot.d : rug.slot.w) / 2, hd: (odd ? rug.slot.w : rug.slot.d) / 2, id: rug.slot.id }; }\n  const inRug = (x, z) => !!R && Math.abs(x - R.x) <= R.hw && Math.abs(z - R.z) <= R.hd;\n  const o = { port: location.port, rug: R, H: q(p.height), ppu: q(sc.ppu), n: 0, free: 0, pass: 0, stop: 0, passStop: 0, rugFree: 0, rugPass: 0, rugStop: 0, rugPassStop: 0, why: {}, whyStop: {}, side: {}, sideStop: {}, okStop: [], okRug: [] };\n  const add = (m, k) => (m[k] = (m[k] || 0) + 1);\n  for (let x = -4.75; x <= 4.75 + 1e-6; x += 0.25) for (let z = -4.75; z <= 4.75 + 1e-6; z += 0.25) {\n    o.n++;\n    const sp = { x: q(x), z: q(z) };\n    if (!S.roomFree(sp.x, sp.z, rects)) continue;\n    o.free++;\n    const stop = S.roomFree(sp.x, sp.z, away) && S.stopOk(sp, null, sc);\n    const ru = inRug(sp.x, sp.z);\n    if (ru) o.rugFree++;\n    let r = null;\n    try { r = S.lieSide(sp); } catch (e) { r = null; add(o.why, 'err ' + String(e).slice(0, 40)); }\n    const w = String(S.lieWhy || '');\n    if (stop) o.stop++;\n    if (stop && ru) o.rugStop++;\n    if (r) { o.pass++; if (ru) o.rugPass++; if (stop) { o.passStop++; if (o.okStop.length < 60) o.okStop.push([sp.x, sp.z, r.side]); } if (stop && ru) { o.rugPassStop++; if (o.okRug.length < 30) o.okRug.push([sp.x, sp.z, r.side]); } continue; }\n    add(o.why, w); if (stop) add(o.whyStop, w);\n    for (const t of w.split(' ')) { const k = t.split(':')[1] || t; add(o.side, k); if (stop) add(o.sideStop, k); }\n  }\n  console.warn('T:c8grid ' + JSON.stringify(o));\n  // 去躺挑点：从默认站位 (1.8, 4.0) 出发，petRoam('lie') 60 次，只记终点\n  const picks = [];\n  let none = 0;\n  window.__simWalk = 1; window.__allowRoam = 1;\n  try {\n    for (let i = 0; i < 60; i++) { window.__lastDest = null; const ok = S.petRoam('lie', () => {}); if (!ok || !window.__lastDest) { none++; continue; } picks.push(window.__lastDest); }\n  } finally { window.__simWalk = 0; window.__allowRoam = 0; }\n  const onRug = picks.filter((d) => inRug(d[0], d[1])).length;\n  console.warn('T:c8picks ' + JSON.stringify({ port: location.port, tries: 60, none, picked: picks.length, onRug, picks }));\n  return 1;\n})()"
+      ]
+    },
+    {
+      "name": "c8c-lie-grid-old",
+      "base": "http://127.0.0.1:5187/",
+      "path": "#/",
+      "time": "2026-07-10T10:00",
+      "wait": 6000,
+      "cap": 240,
+      "storage": {
+        "sb-knock": {
+          "day": "",
+          "n": 0,
+          "last": 0,
+          "met": true,
+          "visits": 3
+        },
+        "sb-nap": {
+          "day": "",
+          "open": "2026-07-10"
+        },
+        "sb-think": {
+          "day": "2026-7-10",
+          "ask": 3,
+          "tip": 0,
+          "refuse": 0
+        }
+      },
+      "steps": [
+        "(() => { console.warn('T:sw ' + JSON.stringify({ play: localStorage.getItem('sb.play'), port: location.port, url: location.href })); return 1; })()",
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => window.__room && __room.pet && __room.pet.feet && window.__helper && window.__roomStep, 30000)",
+        3000,
+        "(function c8hook() {\n  const S = window.__room, p = S.pet, H = window.__helper;\n  if (window.__C8) return 0;\n  window.__C8 = 1;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  window.addEventListener('error', (e) => console.warn('T:err ' + JSON.stringify({ m: String(e.message), f: e.filename ? e.filename.split('/').pop() : '', l: e.lineno })));\n  window.addEventListener('unhandledrejection', (e) => console.warn('T:rej ' + JSON.stringify({ m: String(e.reason && (e.reason.message || e.reason)).slice(0, 200) })));\n  // 自己开始的玩球 / 敲屏幕 / 睡觉 / 在屋里溜达都挡住，只放计划里叫的那一下\n  window.__allow = 0; window.__allowRoam = 0; window.__simWalk = 0;\n  for (const k of ['playBall', 'knock', 'startNap']) if (typeof S[k] === 'function') { const o = S[k].bind(S); S[k] = (...a) => { if (!window.__allow) { console.warn('T:blocked ' + k); return false; } return o(...a); }; }\n  const pr = S.petRoam.bind(S);\n  S.petRoam = (...a) => { if (!window.__allowRoam) { console.warn('T:roam-blocked ' + a[0]); return false; } return pr(...a); };\n  p.wander = () => (console.warn('T:wander-blocked'), false);\n  // 走去哪：记下终点；__simWalk 时只记不走（量去躺挑的点）\n  const rw = p.roomWalk.bind(p);\n  p.roomWalk = (pts, cb) => { const d = pts[pts.length - 1]; window.__lastDest = d ? [q(d.x), q(d.z)] : null; if (window.__simWalk) return true; return rw(pts, cb); };\n  // 躺：开始时记一笔；说话时记说的哪句、当时在不在地毯上\n  const sl = S.startLie.bind(S);\n  S.startLie = (opts) => {\n    if (opts && opts.say) { const s0 = opts.say; opts = { ...opts, say: (l) => { const r = s0(l); window.__lastSay = [l, H.bubble.value, S.petOnRug()]; console.warn('T:c8say ' + JSON.stringify({ l, text: H.bubble.value, onRug: S.petOnRug() })); return r; } }; }\n    // 计划用：done 换掉，不记“刚起来”（useHelper 的 lieEndAt 按真实时间冷却 20 s，测试员 c8a 10 次里挡掉 6 次）\n    if (opts && window.__noDone) opts = { ...opts, done: () => console.warn('T:c8done') };\n    let est = null;\n    try {\n      const b = S.lieSide();\n      if (b) {\n        const sc = S.stopScene(), Hh = p.height, y0 = p.group.position.y, at = p.where(), V = S.camera.position.constructor, fa = b.face;\n        const P = (x, y, z) => sc.page(new V(x, y, z));\n        const hx = at.x - Math.sin(fa) * 0.85 * Hh, hz = at.z - Math.cos(fa) * 0.85 * Hh, ex = at.x - Math.sin(fa) * 1.0 * Hh, ez = at.z - Math.cos(fa) * 1.0 * Hh;\n        const box = (pts, pad) => ({ l: Math.round(Math.min(...pts.map((v) => v[0])) - pad), r: Math.round(Math.max(...pts.map((v) => v[0])) + pad), t: Math.round(Math.min(...pts.map((v) => v[1]))), b: Math.round(Math.max(...pts.map((v) => v[1]))) });\n        const p4 = [P(at.x, y0, at.z), P(at.x, y0 + 0.4 * Hh, at.z), P(hx, y0, hz), P(hx, y0 + 0.55 * Hh, hz)];\n        const p6 = [...p4, P(ex, y0, ez), P(ex, y0 + 0.45 * Hh, ez)];\n        const u = Hh * sc.ppu, headLeft = p4[3][0] < p4[0][0], xl = Math.min(...p4.map((v) => v[0])), xr = Math.max(...p4.map((v) => v[0]));\n        const now = { l: Math.round(xl - (headLeft ? 0.12 : 0.08) * u), r: Math.round(xr + (headLeft ? 0.08 : 0.12) * u), t: Math.round(Math.min(...p4.map((v) => v[1])) - 0.15 * u), b: Math.round(Math.max(...p4.map((v) => v[1])) + 0.2 * u) };\n        est = { side: b.side, headLeft, now, was: box(p6, 0.2 * Hh * sc.ppu) };\n      }\n    } catch (e) { est = { err: String(e).slice(0, 80) }; }\n    window.__lastEst = est;\n    const r = sl(opts);\n    const w = p.where();\n    console.warn('T:c8start ' + JSON.stringify({ r, why: S.lieWhy, onRug: S.petOnRug(), pos: [q(w.x), q(w.z)], est }));\n    return r;\n  };\n  console.warn('T:c8hook ' + JSON.stringify({ port: location.port, inRoom: p.inRoom, newWalk: p.feet().newWalk }));\n  return 1;\n})()",
+        "__room.setInside(true, true)",
+        4000,
+        "(() => { const S = __room, p = S.pet; if (S.petFinish) S.petFinish(); S.testPet(1.8, 4.0); p.route = []; p.onArrive = null; console.warn('T:place ' + JSON.stringify({ inRoom: p.inRoom, pos: [p.pos.x, p.pos.y], inside: S.inside })); return 1; })()",
+        1500,
+        "(() => { __helper.bubble.value = ''; return 1; })()",
+        1300,
+        "(function c8grid() {\n  const S = window.__room, p = S.pet;\n  const q = (v) => Math.round(v * 100) / 100;\n  const sc = S.stopScene(), rects = S.blockers(), away = S.blockers(0.6);\n  const rug = [...S.nodes.values()].find((n) => n.slot.place === 'flat' && n.obj.visible);\n  let R = null;\n  if (rug) { const c = S.posOf(rug.slot); const odd = (rug.slot.rot ?? 0) % 2 === 1; R = { x: q(c.x), z: q(c.z), hw: (odd ? rug.slot.d : rug.slot.w) / 2, hd: (odd ? rug.slot.w : rug.slot.d) / 2, id: rug.slot.id }; }\n  const inRug = (x, z) => !!R && Math.abs(x - R.x) <= R.hw && Math.abs(z - R.z) <= R.hd;\n  const o = { port: location.port, rug: R, H: q(p.height), ppu: q(sc.ppu), n: 0, free: 0, pass: 0, stop: 0, passStop: 0, rugFree: 0, rugPass: 0, rugStop: 0, rugPassStop: 0, why: {}, whyStop: {}, side: {}, sideStop: {}, okStop: [], okRug: [] };\n  const add = (m, k) => (m[k] = (m[k] || 0) + 1);\n  for (let x = -4.75; x <= 4.75 + 1e-6; x += 0.25) for (let z = -4.75; z <= 4.75 + 1e-6; z += 0.25) {\n    o.n++;\n    const sp = { x: q(x), z: q(z) };\n    if (!S.roomFree(sp.x, sp.z, rects)) continue;\n    o.free++;\n    const stop = S.roomFree(sp.x, sp.z, away) && S.stopOk(sp, null, sc);\n    const ru = inRug(sp.x, sp.z);\n    if (ru) o.rugFree++;\n    let r = null;\n    try { r = S.lieSide(sp); } catch (e) { r = null; add(o.why, 'err ' + String(e).slice(0, 40)); }\n    const w = String(S.lieWhy || '');\n    if (stop) o.stop++;\n    if (stop && ru) o.rugStop++;\n    if (r) { o.pass++; if (ru) o.rugPass++; if (stop) { o.passStop++; if (o.okStop.length < 60) o.okStop.push([sp.x, sp.z, r.side]); } if (stop && ru) { o.rugPassStop++; if (o.okRug.length < 30) o.okRug.push([sp.x, sp.z, r.side]); } continue; }\n    add(o.why, w); if (stop) add(o.whyStop, w);\n    for (const t of w.split(' ')) { const k = t.split(':')[1] || t; add(o.side, k); if (stop) add(o.sideStop, k); }\n  }\n  console.warn('T:c8grid ' + JSON.stringify(o));\n  // 去躺挑点：从默认站位 (1.8, 4.0) 出发，petRoam('lie') 60 次，只记终点\n  const picks = [];\n  let none = 0;\n  window.__simWalk = 1; window.__allowRoam = 1;\n  try {\n    for (let i = 0; i < 60; i++) { window.__lastDest = null; const ok = S.petRoam('lie', () => {}); if (!ok || !window.__lastDest) { none++; continue; } picks.push(window.__lastDest); }\n  } finally { window.__simWalk = 0; window.__allowRoam = 0; }\n  const onRug = picks.filter((d) => inRug(d[0], d[1])).length;\n  console.warn('T:c8picks ' + JSON.stringify({ port: location.port, tries: 60, none, picked: picks.length, onRug, picks }));\n  return 1;\n})()"
+      ]
+    },
+    {
+      "name": "c8c-lie-real",
+      "path": "#/",
+      "time": "2026-07-10T10:00",
+      "wait": 6000,
+      "cap": 600,
+      "storage": {
+        "sb-knock": {
+          "day": "",
+          "n": 0,
+          "last": 0,
+          "met": true,
+          "visits": 3
+        },
+        "sb-nap": {
+          "day": "",
+          "open": "2026-07-10"
+        },
+        "sb-think": {
+          "day": "2026-7-10",
+          "ask": 3,
+          "tip": 0,
+          "refuse": 0
+        }
+      },
+      "steps": [
+        "(() => { console.warn('T:sw ' + JSON.stringify({ play: localStorage.getItem('sb.play'), port: location.port, url: location.href })); return 1; })()",
+        "window.__w = (f, ms) => new Promise((r) => { const t0 = Date.now(); const t = setInterval(() => { let ok = false; try { ok = !!f(); } catch (e) {} if (ok || Date.now() - t0 > ms) { clearInterval(t); console.warn('T:wait ' + (ok ? 'ok' : 'TIMEOUT') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); r(ok); } }, 100); }); 0",
+        "__w(() => window.__room && __room.pet && __room.pet.feet && window.__helper && window.__roomStep, 30000)",
+        3000,
+        "(function c8hook() {\n  const S = window.__room, p = S.pet, H = window.__helper;\n  if (window.__C8) return 0;\n  window.__C8 = 1;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  window.addEventListener('error', (e) => console.warn('T:err ' + JSON.stringify({ m: String(e.message), f: e.filename ? e.filename.split('/').pop() : '', l: e.lineno })));\n  window.addEventListener('unhandledrejection', (e) => console.warn('T:rej ' + JSON.stringify({ m: String(e.reason && (e.reason.message || e.reason)).slice(0, 200) })));\n  // 自己开始的玩球 / 敲屏幕 / 睡觉 / 在屋里溜达都挡住，只放计划里叫的那一下\n  window.__allow = 0; window.__allowRoam = 0; window.__simWalk = 0;\n  for (const k of ['playBall', 'knock', 'startNap']) if (typeof S[k] === 'function') { const o = S[k].bind(S); S[k] = (...a) => { if (!window.__allow) { console.warn('T:blocked ' + k); return false; } return o(...a); }; }\n  const pr = S.petRoam.bind(S);\n  S.petRoam = (...a) => { if (!window.__allowRoam) { console.warn('T:roam-blocked ' + a[0]); return false; } return pr(...a); };\n  p.wander = () => (console.warn('T:wander-blocked'), false);\n  // 走去哪：记下终点；__simWalk 时只记不走（量去躺挑的点）\n  const rw = p.roomWalk.bind(p);\n  p.roomWalk = (pts, cb) => { const d = pts[pts.length - 1]; window.__lastDest = d ? [q(d.x), q(d.z)] : null; if (window.__simWalk) return true; return rw(pts, cb); };\n  // 躺：开始时记一笔；说话时记说的哪句、当时在不在地毯上\n  const sl = S.startLie.bind(S);\n  S.startLie = (opts) => {\n    if (opts && opts.say) { const s0 = opts.say; opts = { ...opts, say: (l) => { const r = s0(l); window.__lastSay = [l, H.bubble.value, S.petOnRug()]; console.warn('T:c8say ' + JSON.stringify({ l, text: H.bubble.value, onRug: S.petOnRug() })); return r; } }; }\n    // 计划用：done 换掉，不记“刚起来”（useHelper 的 lieEndAt 按真实时间冷却 20 s，测试员 c8a 10 次里挡掉 6 次）\n    if (opts && window.__noDone) opts = { ...opts, done: () => console.warn('T:c8done') };\n    let est = null;\n    try {\n      const b = S.lieSide();\n      if (b) {\n        const sc = S.stopScene(), Hh = p.height, y0 = p.group.position.y, at = p.where(), V = S.camera.position.constructor, fa = b.face;\n        const P = (x, y, z) => sc.page(new V(x, y, z));\n        const hx = at.x - Math.sin(fa) * 0.85 * Hh, hz = at.z - Math.cos(fa) * 0.85 * Hh, ex = at.x - Math.sin(fa) * 1.0 * Hh, ez = at.z - Math.cos(fa) * 1.0 * Hh;\n        const box = (pts, pad) => ({ l: Math.round(Math.min(...pts.map((v) => v[0])) - pad), r: Math.round(Math.max(...pts.map((v) => v[0])) + pad), t: Math.round(Math.min(...pts.map((v) => v[1]))), b: Math.round(Math.max(...pts.map((v) => v[1]))) });\n        const p4 = [P(at.x, y0, at.z), P(at.x, y0 + 0.4 * Hh, at.z), P(hx, y0, hz), P(hx, y0 + 0.55 * Hh, hz)];\n        const p6 = [...p4, P(ex, y0, ez), P(ex, y0 + 0.45 * Hh, ez)];\n        const u = Hh * sc.ppu, headLeft = p4[3][0] < p4[0][0], xl = Math.min(...p4.map((v) => v[0])), xr = Math.max(...p4.map((v) => v[0]));\n        const now = { l: Math.round(xl - (headLeft ? 0.12 : 0.08) * u), r: Math.round(xr + (headLeft ? 0.08 : 0.12) * u), t: Math.round(Math.min(...p4.map((v) => v[1])) - 0.15 * u), b: Math.round(Math.max(...p4.map((v) => v[1])) + 0.2 * u) };\n        est = { side: b.side, headLeft, now, was: box(p6, 0.2 * Hh * sc.ppu) };\n      }\n    } catch (e) { est = { err: String(e).slice(0, 80) }; }\n    window.__lastEst = est;\n    const r = sl(opts);\n    const w = p.where();\n    console.warn('T:c8start ' + JSON.stringify({ r, why: S.lieWhy, onRug: S.petOnRug(), pos: [q(w.x), q(w.z)], est }));\n    return r;\n  };\n  console.warn('T:c8hook ' + JSON.stringify({ port: location.port, inRoom: p.inRoom, newWalk: p.feet().newWalk }));\n  return 1;\n})()",
+        "__room.setInside(true, true)",
+        4000,
+        "(() => { const S = __room, p = S.pet; if (S.petFinish) S.petFinish(); S.testPet(1.8, 4.0); p.route = []; p.onArrive = null; console.warn('T:place ' + JSON.stringify({ inRoom: p.inRoom, pos: [p.pos.x, p.pos.y], inside: S.inside })); return 1; })()",
+        1500,
+        "(() => { __helper.bubble.value = ''; return 1; })()",
+        1300,
+        "window.__petVis = function petVis(tag) {\n  const S = window.__room, p = S.pet, cam = S.camera;\n  const V = cam.position.constructor;\n  const q = (v) => Math.round(v * 1000) / 1000;\n  p.group.updateMatrixWorld(true);\n  const visOk = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };\n  const mine = (o) => { for (let x = o; x; x = x.parent) if (x === p.group) return true; return false; };\n  const all = [];\n  p.group.traverse((m) => { if (!m.isMesh || m.isSprite || !visOk(m) || !m.geometry || !m.geometry.attributes.position) return; const mat = Array.isArray(m.material) ? m.material[0] : m.material; if (mat && mat.transparent && mat.opacity < 0.6) return; all.push(m); });\n  let total = 0;\n  for (const m of all) total += m.geometry.attributes.position.count;\n  const step = Math.max(1, Math.floor(total / 120));\n  const pts = [];\n  let k = 0;\n  for (const m of all) { const g = m.geometry.attributes.position; for (let i = 0; i < g.count; i++, k++) if (k % step === 0) pts.push(new V().fromBufferAttribute(g, i).applyMatrix4(m.matrixWorld)); }\n  const ray = S.seenRay;\n  const objs = S.scene.children;\n  const W0 = S.renderer.domElement.getBoundingClientRect();\n  let vis = 0, visNC = 0;\n  const bb = { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity };\n  const who = {};\n  for (const v of pts) {\n    const n = v.clone().project(cam);\n    const sx = W0.left + ((n.x + 1) / 2) * W0.width, sy = W0.top + ((1 - n.y) / 2) * W0.height;\n    bb.l = Math.min(bb.l, sx); bb.r = Math.max(bb.r, sx); bb.t = Math.min(bb.t, sy); bb.b = Math.max(bb.b, sy);\n    ray.setFromCamera({ x: n.x, y: n.y }, cam);\n    const d = v.clone().sub(ray.ray.origin).dot(ray.ray.direction);\n    let occ = null, occNC = null;\n    for (const h of ray.intersectObjects(objs, true)) {\n      if (h.distance >= d - 0.04) break;\n      if (mine(h.object) || !visOk(h.object)) continue;\n      if (!occ) occ = h.object;\n      if (!h.object.userData.artCard) { occNC = h.object; break; }\n    }\n    if (!occ) vis++;\n    if (!occNC) visNC++;\n    if (occ) { const key = (occ.parent && occ.parent.userData && occ.parent.userData.slot) || occ.name || occ.type; who[key] = (who[key] || 0) + 1; }\n  }\n  const tr = S.tagRects ? S.tagRects() : [];\n  const gap = tr.length ? Math.min(...tr.map((R) => Math.max(R.l - bb.r, bb.l - R.r, R.t - bb.b, bb.t - R.b))) : null;\n  const o = { tag, pos: [q(p.pos.x), q(p.pos.y)], n: pts.length, frac: q(vis / pts.length), fracNoCard: q(visNC / pts.length), who, tagGap: gap === null ? null : Math.round(gap), bb: { l: Math.round(bb.l), t: Math.round(bb.t), r: Math.round(bb.r), b: Math.round(bb.b) }, stopOk: S.stopOk({ x: p.pos.x, z: p.pos.y }) };\n  if (tag) console.warn('T:petvis ' + JSON.stringify(o));\n  return o;\n}; 1",
+        "window.__trial = async function trial(i, keep) {\n  const S = window.__room, p = S.pet, H = window.__helper;\n  const q = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);\n  const tick = () => new Promise((r) => setTimeout(r, 0));\n  const rnd = S.renderer.render;\n  S.renderer.render = () => {};\n  const out = { i, keep: !!keep };\n  try {\n    if (S.lieStop) S.lieStop('lost');\n    if (S.petFinish) S.petFinish();\n    S.testPet(1.8, 4.0); p.route = []; p.onArrive = null;\n    for (let k = 0; k < 96; k += 4) { window.__roomStep(4, 1 / 60); await tick(); }\n    H.bubble.value = '';\n    S.lieTest.dur = keep ? [60, 60] : [3, 3]; S.lieTest.sleepyDur = S.lieTest.dur;\n    window.__lastSay = null; window.__lastDest = null; window.__lastEst = null; window.__noDone = 1;\n    out.why0 = H.lieWhy(false, true);\n    window.__allowRoam = 1;\n    try { out.r = H.maybeLie(false, true); } finally { window.__allowRoam = 0; }\n    out.dest = window.__lastDest;\n    let f = 0, st = '';\n    for (; f < 2400; f += 4) { const s = S.lieInfo(); st = (s && s.state) || ''; if (st === 'lie') break; window.__roomStep(4, 1 / 60); await tick(); }\n    out.frames = f; out.state = st; out.bubbleAtLie = H.bubble.value; out.onRug = S.petOnRug();\n    const w = p.where(); out.pos = [q(w.x), q(w.z)];\n    for (let k = 0; k < 36; k += 4) { window.__roomStep(4, 1 / 60); await tick(); }\n    out.say = window.__lastSay;\n    if (st === 'lie') {\n      const v = window.__petVis('');\n      const sc = S.stopScene();\n      const furn = [...sc.furn.map((a) => ['f', a]), ...(sc.decor || []).map((a) => ['d', a])];\n      const sep = (a) => Math.round(Math.max(a.l - v.bb.r, v.bb.l - a.r, a.t - v.bb.b, v.bb.t - a.b));\n      const gaps = furn.map(([k, a]) => [sep(a), k, [Math.round(a.l), Math.round(a.t), Math.round(a.r), Math.round(a.b)]]).sort((a, b) => a[0] - b[0]);\n      out.bb = v.bb; out.frac = v.frac; out.tagGap = v.tagGap; out.nFurn = gaps.length;\n      out.minGap = gaps.length ? gaps[0][0] : null; out.near3 = gaps.slice(0, 3);\n      out.Hs01 = q(0.1 * p.height * sc.ppu); out.Hs01w = q(0.1 * p.worldH * sc.ppu);\n      const E = window.__lastEst;\n      const spare = (e) => (e && e.l != null ? { l: Math.round(v.bb.l - e.l), r: Math.round(e.r - v.bb.r), t: Math.round(v.bb.t - e.t), b: Math.round(e.b - v.bb.b) } : null);\n      out.est = E; out.spareNow = spare(E && E.now); out.spareWas = spare(E && E.was);\n      // 按估的框（新算法）离每张卡多远：规则看到的缝\n      if (E && E.now) { const e = E.now; out.estGap = Math.min(...furn.map(([k, a]) => Math.round(Math.max(a.l - e.r, e.l - a.r, a.t - e.b, e.t - a.b)))); }\n    }\n    out.info = S.lieInfo();\n  } finally {\n    S.renderer.render = rnd;\n  }\n  if (!keep) { if (S.lieStop) S.lieStop('lost'); window.__roomStep(1, 1 / 60); } else window.__roomStep(1, 0);\n  console.warn('T:c8trial ' + JSON.stringify(out));\n  return 1;\n}; 1",
+        "__trial(0, false)",
+        "__trial(1, false)",
+        "__trial(2, false)",
+        "__trial(3, false)",
+        "__trial(4, false)",
+        "__trial(5, false)",
+        "__trial(6, false)",
+        "__trial(7, false)",
+        "__trial(8, false)",
+        "__trial(9, false)",
+        "__trial(10, false)",
+        "__trial(11, true)",
+        "(async () => { for (let k = 0; k < 4; k++) { const s = __room.lieInfo(); if (s && s.state === 'lie') return 1; await __trial(100 + k, true); } return 1; })()",
+        1500
+      ]
+    }
+  ]
+}
