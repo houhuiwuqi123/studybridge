@@ -1228,6 +1228,14 @@ export class RoomScene {
     const last = this.lastLie;
     const nearLast = (to: { x: number; z: number }) => !!last && Math.hypot(to.x - last.x, to.z - last.z) < 1;
     let spare: { x: number; z: number } | null = null;
+    // 到了停的地方会差一点（测试员 c8d：终点 (−0.7, 3.8) 停在 (−0.653, 3.804)，差 0.05，边上的格子点走到了却躺不下，14 次里 3 次）：
+    // 挑点时终点四周 ±0.07 也都要躺得下
+    const lieFits = (to: { x: number; z: number }) => {
+      if (!this.lieSide(to)) return false;
+      const D = 0.07;
+      for (const [dx, dz] of [[D, D], [D, -D], [-D, D], [-D, -D]]) if (!this.lieSide({ x: to.x + dx, z: to.z + dz })) return false;
+      return !!this.lieSide(to);
+    };
     for (let i = 0; i < tries; i++) {
       const c = rug && i < onRug ? this.posOf(rug.slot) : { x: 0, z: 0 };
       const r = rug && i < onRug ? rugR : HALF - 0.8;
@@ -1237,7 +1245,7 @@ export class RoomScene {
       // 停下的地方别挡家具、名字牌、便签（设计总监 / 产品 12-23；走路经过不算）
       if (!this.roomFree(to.x, to.z, away) || !this.stopOk(to, null, (scene ??= this.stopScene()))) continue;
       // 去躺：到了那里至少一头躺得下（测试员 c7e：随便走到的点两头都压名字牌，走过去了却不躺）
-      if (kind === 'lie' && !this.lieSide(to)) continue;
+      if (kind === 'lie' && !lieFits(to)) continue;
       if (kind === 'lie' && nearLast(to)) {
         spare ??= to;
         continue;
@@ -1257,7 +1265,7 @@ export class RoomScene {
       for (const to of cells) {
         if (Math.hypot(to.x - from.x, to.z - from.z) < 1.2) continue;
         if (!this.roomFree(to.x, to.z, rects) || !this.roomFree(to.x, to.z, away)) continue;
-        if (!this.stopOk(to, null, (scene ??= this.stopScene())) || !this.lieSide(to)) continue;
+        if (!this.stopOk(to, null, (scene ??= this.stopScene())) || !lieFits(to)) continue;
         if (paths++ >= 20) break;
         if (!this.roomPath(from, to, rects)) continue;
         if (nearLast(to)) {
