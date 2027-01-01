@@ -44,7 +44,8 @@
         <LearnedSlip :runner="runner" :buddy="buddy" :buddy-image="buddyImage" :picture="picture" :homework="hasHomework" />
         <GotCard :item="runner.st.justGot" @close="runner.closeGot()" />
         <FxLayer ref="fxRef" />
-        <LessonBar v-if="runner.st.lesson" :runner="runner" :avatar="picture ? '' : helper" :compact="picture" :float-say="picture && onLesson && !atHome" :up="capUp" />
+        <!-- 3D 舞台没有书页印字幕（StageView 不接 captions）：镜头在原角度也要浮条，不然回到原角度屏幕上一句字幕都没有（测试员 en3b 01-01：数满以后没字幕） -->
+        <LessonBar v-if="runner.st.lesson" :runner="runner" :avatar="picture ? '' : helper" :compact="picture" :float-say="picture && onLesson && (!!stage || !atHome)" :up="capUp" />
     </div>
 </template>
 
