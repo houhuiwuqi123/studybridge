@@ -541,6 +541,14 @@ export class StageEngine {
     const p = this.byId.get(id);
     return p && p.h.group.visible ? this.liftPx(p, p.hopAmp) : 0;
   }
+  /**
+   * 这张纸片如果现在跳，跳到最高在屏幕上抬多少 CSS px（按 hopCap 算，结果是确定的）：名字牌预留字牌位置时用
+   * （架构师 01-01：hopPx 读运行中的 hopAmp，第一次跳之前是 0，两次重选会算得不一样）
+   */
+  hopPeakPx(id: string) {
+    const p = this.byId.get(id);
+    return p && p.h.group.visible ? this.liftPx(p, this.hopCap(p)) : 0;
+  }
   /** 谁在说话：轻轻晃（'' = 没人说） */
   setTalk(id: string) {
     for (const p of this.pieces) p.talk = p.id === id && !!id;

@@ -8,6 +8,10 @@
                 <template v-else-if="m.cls === 'talk'"><i /><i /><i /></template>
             </div>
         </div>
+        <!-- 量尺：这一页会出的字牌 / 数字签换页时一次量好大小，名字牌提前给它们留位置（架构师 01-01）。不带 .mark，不进 markEls -->
+        <div v-if="probeWords.length" ref="probeRef" class="probe" aria-hidden="true">
+            <span v-for="w in probeWords" :key="w.key" class="word" :class="{ num: w.num }" :data-key="w.key">{{ w.text }}</span>
+        </div>
         <transition name="fade">
             <div v-if="phase !== 'ready'" class="veil">
                 <div class="veil-card">
@@ -29,11 +33,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
 import { StageDirector } from './director';
 import { dataScene, type StageArt, type StageSceneData } from './scenes/data';
 import { paperFlap, unlockPaper } from '../sound';
-import type { Spread, View } from '../types';
+import type { PopStep, Spread, View } from '../types';
 import { WORD_HI } from '../context';
 
 /**
@@ -228,6 +232,48 @@ const marks = computed<Mark[]>(() => {
 // 标记元素列表：标记变了才重新找（数一数一页最多 20 多个，每帧 querySelectorAll 白找，架构师 12-23）
 let markEls: HTMLElement[] | null = null;
 watch(marks, () => (markEls = null), { flush: 'post' });
+/**
+ * 这一页会出的字牌 / 数字签（找一找的字、数一数的数字）：名字牌摆定时提前给它们留位置（架构师 01-01 arch-tags-0101：
+ * en3b 第 5 页 cake、seventeen 字牌压住后排小红的名字牌）。数一数每张都按最大的数（最宽）、放大 1.15 算
+ */
+interface PageWord {
+    id: string;
+    text: string;
+    num: boolean;
+}
+const pageWords = computed<PageWord[]>(() => {
+    const out: PageWord[] = [];
+    // 播放器传进来的是课的那一页展开，带着 steps；类型 Spread 上没写（同 director.targetsOf）
+    for (const st of (cur.value as (Spread & { steps?: PopStep[] }) | null)?.steps ?? []) {
+        const t = st.task;
+        if (t?.type === 'find') for (const x of t.things) out.push({ id: x.id, text: x.word, num: false });
+        if (t?.type === 'count') for (const x of t.things) out.push({ id: x, text: String(t.things.length), num: true });
+    }
+    return out;
+});
+const wordKey = (w: { text: string; num: boolean }) => (w.num ? '#' : '') + w.text;
+/** 字牌的排版大小（offsetWidth，不算放大动画）：换页时量尺一次量完，组件在就一直留着 */
+const wordBox = new Map<string, { w: number; h: number }>();
+const probeWords = ref<{ key: string; text: string; num: boolean }[]>([]);
+const probeRef = ref<HTMLElement | null>(null);
+watch(
+    pageWords,
+    (ws) => {
+        const need = new Map<string, { key: string; text: string; num: boolean }>();
+        for (const w of ws) {
+            const k = wordKey(w);
+            if (!wordBox.has(k)) need.set(k, { key: k, text: w.text, num: w.num });
+        }
+        if (!need.size) return;
+        probeWords.value = [...need.values()];
+        void nextTick(() => {
+            // 一次读完（只排一次版）；量不到（舞台藏着）就不存，用的时候退回 wordRect 的估算（估大了，偏保守）
+            for (const el of probeRef.value?.querySelectorAll<HTMLElement>('.word') ?? []) if (el.offsetWidth) wordBox.set(el.dataset.key || '', { w: el.offsetWidth, h: el.offsetHeight });
+            probeWords.value = [];
+        });
+    },
+    { immediate: true },
+);
 type Rect = { l: number; t: number; r: number; b: number };
 const meet = (a: Rect, b: Rect) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
 const area = (a: Rect, b: Rect) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
@@ -287,10 +333,17 @@ const grow = (r: Rect, m: number): Rect => ({ l: r.l - m, t: r.t - m, r: r.r + m
  * 上沿 ≥ topMin、左右离屏幕边 ≥ 8、离 hud / 控制条 ≥ 12，按跳到最高那一刻算，夹在线上就不动；
  * 往下推最多压住自己 16，再多放右边（左沿离纸片 6），右边放不下放左边
  */
-function fitWord(id: string, b: Box, size: { w: number; h: number }, W: number): { x: number; y: number } {
+function fitWord(
+    id: string,
+    b: Box,
+    size: { w: number; h: number },
+    W: number,
+    // 名字牌预留时传没跳时的框、按规则算的最高跳（planTags）；每帧摆放用运行中的
+    rest: Box = director?.box(id, false) ?? b,
+    peak: number = director?.hopPx(id) ?? 0,
+): { x: number; y: number; side: boolean } {
     const { w, h } = size;
-    const rest = director?.box(id, false) ?? b;
-    const peakTop = rest.top - (director?.hopPx(id) ?? 0) - 8 - h;
+    const peakTop = rest.top - peak - 8 - h;
     const x = Math.min(Math.max(b.x, 8 + w / 2), W - 8 - w / 2);
     const across = (u: Rect) => u.l - 12 < x + w / 2 && x - w / 2 < u.r + 12;
     // 上面的 hud / 控制条（让位到顶上时）：签的上沿压到它下边 + 12 以下
@@ -300,13 +353,13 @@ function fitWord(id: string, b: Box, size: { w: number; h: number }, W: number):
         let y = Math.max(b.top - 8, line + h);
         // 下面的控制条 / 提问卡：签的底边在它上边 − 12 以上
         for (const u of ui) if (across(u) && (u.t + u.b) / 2 > y - h / 2 && u.t - 12 < y && u.b > y - h) y = Math.min(y, u.t - 12);
-        return { x, y };
+        return { x, y, side: false };
     }
     // 放侧面：上沿和纸片头顶齐、不高过线；不跟着跳
     const y = Math.max(line, rest.top) + h;
     let sx = b.r + 6 + w / 2;
     if (sx + w / 2 > W - 8) sx = b.l - 6 - w / 2;
-    return { x: Math.min(Math.max(sx, 8 + w / 2), W - 8 - w / 2), y };
+    return { x: Math.min(Math.max(sx, 8 + w / 2), W - 8 - w / 2), y, side: true };
 }
 const HAND = { up: '👇', down: '👆', left: '👉', right: '👈' } as const;
 type Dir = keyof typeof HAND;
@@ -362,6 +415,7 @@ watch(cur, () => {
     tagSig = tagPend = '';
 });
 const TAG_M = 4; // .tag 的 margin-top
+const GAP_WT = 8; // 名字牌离字牌 / 数字签的最小缝（架构师 01-01 默认 8，等设计总监定）
 const TAG_FADE = 150;
 /** 这一帧所有名字牌：重选（要的话），els 是名字牌元素 */
 function planTags(tags: HTMLElement[]) {
@@ -422,13 +476,37 @@ function planTags(tags: HTMLElement[]) {
         const b = rest.get(id)!;
         return { l: b.x - w / 2, r: b.x + w / 2, t: b.top - 6 - h, b: b.top - 6 };
     };
-    // ① 脚底下那块压到前面的纸片
+    // 预留区：这一页会出的字牌 / 数字签（按放大后的大小、跳到最高）摆在哪——当障碍，一次选好；字牌出现、消失、跳都不进 sig，
+    // 名字牌不跟着换（架构师 01-01：字牌一出来再换会在孩子看着的时候动，和 13.10“任务中不换”冲突）。
+    // 目标自己的名字牌在它出字牌时本来就收起来（marks 里 !words[id]），所以不用算“字牌放在自己名字牌上面”那一遍
+    const zones: { id: string; r: Rect }[] = [];
+    for (const w of pageWords.value) {
+        const b = rest.get(w.id);
+        if (!b) continue; // 藏着的纸片不算；它出来时 sig 会变，到时候再选
+        let s = wordBox.get(wordKey(w));
+        if (!s) {
+            const e = wordRect(0, 0, w.text, w.num);
+            s = { w: e.r - e.l, h: e.b - e.t };
+        }
+        if (w.num) s = { w: s.w * 1.15, h: s.h * 1.15 };
+        const peak = d.hopPeakPx(w.id);
+        const p = fitWord(w.id, b, s, W, b, peak);
+        // 贴头顶那档跟着跳，往上多留 peak；放旁边那档不跳
+        zones.push({ id: w.id, r: { l: p.x - s.w / 2, r: p.x + s.w / 2, t: p.y - s.h - (p.side ? 0 : peak), b: p.y } });
+    }
+    const wordHits = (id: string, r: Rect) => zones.filter((z) => z.id !== id && meet(grow(r, GAP_WT), z.r)).map((z) => z.id);
+    // ① 脚底下那块压到前面的纸片，或者压到这一页会出的字牌
     const want = new Set<string>();
+    const byWord = new Set<string>();
     for (const { id, size } of info) {
         const me = rest.get(id)!;
         const r = footRect(id, size.w, size.h);
         // 离别的纸片 ≥ 8（设计总监 12-25：名字牌离自己那件要比离别的近）
         for (const [o, ob] of rest) if (o !== id && ob.foot > me.foot + 4 && meet(grow(r, 8), lids.get(o) ?? boxRect(ob))) want.add(id);
+        if (!want.has(id) && wordHits(id, r).length) {
+            want.add(id);
+            byWord.add(id);
+        }
     }
     // ② 同一排一起换
     for (const { id } of info) {
@@ -453,6 +531,7 @@ function planTags(tags: HTMLElement[]) {
             for (const o of rest.keys()) if (o !== me) c += 10 * area(face(o), q) + 0.2 * area(face(o), grow(q, 8));
             for (const [o, lr] of lids) if (o !== me) c += 3 * area(lr, q) + 0.1 * area(lr, grow(q, 8));
             for (const pr of placed) c += 3 * area(pr, q) + 0.1 * area(pr, grow(q, 4));
+            for (const z of zones) if (z.id !== me) c += 3 * area(z.r, q) + 0.1 * area(z.r, grow(q, GAP_WT));
             return c;
         };
         // 头顶那档左右挪着找空位（最多半个名字牌宽），挑压得最少的（设计总监 12-25 第 5 轮退路）
@@ -480,7 +559,7 @@ function planTags(tags: HTMLElement[]) {
             if (cf <= ch) {
                 want.delete(id);
                 placed.push(f);
-                if (import.meta.env.DEV) console.warn('T:tag-stuck', JSON.stringify({ id, head: Number.isFinite(ch) ? Math.round(ch) : null, foot: Math.round(cf), why, ready: d.layoutReady, waited: Math.round(t - standSince) }));
+                if (import.meta.env.DEV) console.warn('T:tag-stuck', JSON.stringify({ id, head: Number.isFinite(ch) ? Math.round(ch) : null, foot: Math.round(cf), why, word: wordHits(id, f), ready: d.layoutReady, waited: Math.round(t - standSince) }));
                 continue;
             }
         }
@@ -490,8 +569,16 @@ function planTags(tags: HTMLElement[]) {
         const up = want.has(id);
         const was = tagPlan.get(id);
         if (!was) tagPlan.set(id, { up, at: 0 });
-        else if (was.up !== up) tagPlan.set(id, { up, from: was.up, at: t });
+        else if (was.up !== up) {
+            tagPlan.set(id, { up, from: was.up, at: t });
+            if (import.meta.env.DEV) console.warn('T:tag-flip', JSON.stringify({ id, up }));
+        }
     }
+    if (import.meta.env.DEV)
+        console.warn(
+            'T:tag-plan',
+            JSON.stringify({ ms: +(performance.now() - t).toFixed(2), zones: zones.length, tags: info.length, up: [...want], byWord: [...byWord].filter((x) => want.has(x)) }),
+        );
 }
 /** 一张名字牌这一帧的位置和透明度（换位置时 150 ms 淡出、150 ms 淡入） */
 function tagAt(id: string, el: HTMLElement): { x: number; y: number; o?: number } | null {
@@ -592,7 +679,11 @@ function placeMarks() {
             return;
         }
         el.style.visibility = 'visible';
-        if (el.dataset.cls === 'tag') el.style.opacity = p.o === undefined ? '' : p.o.toFixed(2);
+        if (el.dataset.cls === 'tag') {
+            el.style.opacity = p.o === undefined ? '' : p.o.toFixed(2);
+            // 测试员直接读名字牌在头顶还是脚下
+            if (import.meta.env.DEV) el.dataset.up = tagPlan.get(el.dataset.at || '')?.up ? '1' : '0';
+        }
         // 位置写在 translate 属性上：CSS 的 scale 在 transform 之后、translate 之前算，写在 transform 里会把位置也放大（测试 12-24：强调的“5”跑到右下）
         el.style.translate = `${p.x.toFixed(1)}px ${p.y.toFixed(1)}px`;
         // 测试员用：这一帧摆在哪（和同一帧的纸片框比，镜头在动时别拿下一刻的 box 去比）
@@ -666,6 +757,17 @@ defineExpose({ open, go, replace, setView, tweenVal, move, show, hop, setTalk, r
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
+}
+.probe {
+    position: absolute;
+    left: 0;
+    top: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+.probe .word {
+    position: absolute;
+    animation: none;
 }
 .marks {
     position: absolute;
