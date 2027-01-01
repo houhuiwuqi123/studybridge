@@ -14,6 +14,9 @@ import { prof } from '@/utils/frameProf';
  * 坐标：x 向右，z 向近处（镜头在 +z 那边往远处看），y 向上；1 个单位约是纸偶身高的 1/4。
  */
 
+/** 纸片没跳时在屏幕上的框（CSS px，hopCap 借调用方算好的） */
+type RestBox = { x: number; top: number; foot: number; hw: number };
+
 export interface Shot {
   /** 镜头对着的点 */
   target: [number, number, number];
@@ -509,13 +512,15 @@ export class StageEngine {
    * 跳多高（设计总监 数一数第 3 轮）：后面（屏幕上方）还有一排纸片时，签跟着跳会压到后排的花——
    * 屏幕上抬高 = clamp(不算跳时到后排的空当 − 48, 8, 原高度)，48 = 签离头顶 8 + 签高 34 + 留 6。签照样跟着跳
    */
-  private hopCap(p: Piece) {
-    const b = this.box(p.id, false);
+  private hopCap(p: Piece, rest?: ReadonlyMap<string, RestBox>) {
+    // rest：调用方已经算好的没跳时的框（名字牌重选时一次算全页，免得每个目标再把全页 box 一遍，测试员 68ea755：重选 16 ms）
+    const boxOf = (id: string) => (rest ? (rest.get(id) ?? null) : this.box(id, false));
+    const b = boxOf(p.id);
     if (!b) return 0.9;
     let gap = Infinity;
     for (const q of this.pieces) {
       if (q === p || !q.pick || !q.shown) continue;
-      const c = this.box(q.id, false);
+      const c = boxOf(q.id);
       // 在后面（脚底比它高 20 以上）、左右和签（宽约 45）对得上
       if (!c || c.foot >= b.foot - 20 || Math.abs(c.x - b.x) > c.hw + 23) continue;
       gap = Math.min(gap, b.top - c.foot);
@@ -545,9 +550,9 @@ export class StageEngine {
    * 这张纸片如果现在跳，跳到最高在屏幕上抬多少 CSS px（按 hopCap 算，结果是确定的）：名字牌预留字牌位置时用
    * （架构师 01-01：hopPx 读运行中的 hopAmp，第一次跳之前是 0，两次重选会算得不一样）
    */
-  hopPeakPx(id: string) {
+  hopPeakPx(id: string, rest?: ReadonlyMap<string, RestBox>) {
     const p = this.byId.get(id);
-    return p && p.h.group.visible ? this.liftPx(p, this.hopCap(p)) : 0;
+    return p && p.h.group.visible ? this.liftPx(p, this.hopCap(p, rest)) : 0;
   }
   /** 谁在说话：轻轻晃（'' = 没人说） */
   setTalk(id: string) {

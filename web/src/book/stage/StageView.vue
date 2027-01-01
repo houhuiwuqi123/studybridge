@@ -481,6 +481,7 @@ function planTags(tags: HTMLElement[]) {
     // 目标自己的名字牌在它出字牌时本来就收起来（marks 里 !words[id]），所以不用算“字牌放在自己名字牌上面”那一遍
     // r：没跳时字牌的框（缝 ≥ GAP_WT）；hop：跳上去多出来的那一截（只要不交叠，留 2 是取整误差；设计总监 01-01 tagword-ui 第 3 点）
     const zones: { id: string; r: Rect; hop?: Rect }[] = [];
+    const tz = performance.now();
     for (const w of pageWords.value) {
         const b = rest.get(w.id);
         if (!b) continue; // 藏着的纸片不算；它出来时 sig 会变，到时候再选
@@ -490,12 +491,13 @@ function planTags(tags: HTMLElement[]) {
             s = { w: e.r - e.l, h: e.b - e.t };
         }
         if (w.num) s = { w: s.w * 1.15, h: s.h * 1.15 };
-        const peak = d.hopPeakPx(w.id);
+        const peak = d.hopPeakPx(w.id, rest);
         const p = fitWord(w.id, b, s, W, b, peak);
         // 贴头顶那档跟着跳，往上多留 peak；放旁边那档不跳
         const r: Rect = { l: p.x - s.w / 2, r: p.x + s.w / 2, t: p.y - s.h, b: p.y };
         zones.push({ id: w.id, r, hop: !p.side && peak > 0 ? { ...r, t: r.t - peak, b: r.t } : undefined });
     }
+    const msZones = performance.now() - tz;
     const wordHits = (id: string, r: Rect) =>
         zones.filter((z) => z.id !== id && (meet(grow(r, GAP_WT), z.r) || (!!z.hop && meet(grow(r, 2), z.hop)))).map((z) => z.id);
     // ① 脚底下那块压到前面的纸片，或者压到这一页会出的字牌
@@ -584,7 +586,7 @@ function planTags(tags: HTMLElement[]) {
     if (import.meta.env.DEV)
         console.warn(
             'T:tag-plan',
-            JSON.stringify({ ms: +(performance.now() - t).toFixed(2), zones: zones.length, tags: info.length, up: [...want], byWord: [...byWord].filter((x) => want.has(x)) }),
+            JSON.stringify({ ms: +(performance.now() - t).toFixed(2), msZones: +msZones.toFixed(2), zones: zones.length, tags: info.length, up: [...want], byWord: [...byWord].filter((x) => want.has(x)) }),
         );
 }
 /** 一张名字牌这一帧的位置和透明度（换位置时 150 ms 淡出、150 ms 淡入） */
@@ -634,6 +636,19 @@ function placeMarks() {
             return b && fitWord(id, b, sizeOf(el), W);
         }
         if (cls === 'tag') return tagAt(id, el);
+        // 说话的三个点：这件名字牌在头顶时放在名字牌上面缝 6，高过 topMin 就放名字牌右边缝 6（设计总监 01-01 STYLE 13.10；测试员 68ea755：原来放 1.08 倍高，压头顶名字牌十几 px）
+        if (cls === 'talk' && tagPlan.get(id)?.up) {
+            const tagEl = els.find((e) => e.dataset.cls === 'tag' && e.dataset.at === id);
+            const now = tagEl && boxOf(id);
+            if (tagEl && now) {
+                const t = sizeOf(tagEl);
+                const s = sizeOf(el);
+                const x = now.x + (headDx.get(id) ?? 0);
+                const tagTop = now.top - 6 - t.h;
+                if (tagTop - 6 - s.h >= topMin) return { x, y: tagTop - 6 };
+                return { x: x + t.w / 2 + 6 + s.w / 2, y: tagTop + t.h };
+            }
+        }
         return d.project(id, Number(el.dataset.k) || 1);
     });
     if (els.some((el) => el.dataset.cls === 'point')) {
