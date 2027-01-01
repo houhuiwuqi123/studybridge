@@ -1237,6 +1237,25 @@ export class RoomScene {
       if (kind === 'lie' && !this.lieSide(to)) continue;
       return pet.roomWalk([to], () => then?.());
     }
+    // 躺：随便挑没挑到，按 0.5 的格子打乱了挨个试（测试员 c8b：离家具 0.1 H 以后能躺的格子只剩旧的 46%，挑 60 次还有 15% 找不到）；
+    // 先筛便宜的（到得了的空地、停得下、躺得下），走得过去（roomPath）最多试 20 个
+    if (kind === 'lie') {
+      const cells: { x: number; z: number }[] = [];
+      for (let x = -HALF + 0.8; x <= HALF - 0.8; x += 0.5) for (let z = -HALF + 0.8; z <= HALF - 0.8; z += 0.5) cells.push({ x, z });
+      for (let i = cells.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [cells[i], cells[j]] = [cells[j], cells[i]];
+      }
+      let paths = 0;
+      for (const to of cells) {
+        if (Math.hypot(to.x - from.x, to.z - from.z) < 1.2) continue;
+        if (!this.roomFree(to.x, to.z, rects) || !this.roomFree(to.x, to.z, away)) continue;
+        if (!this.stopOk(to, null, (scene ??= this.stopScene())) || !this.lieSide(to)) continue;
+        if (paths++ >= 20) break;
+        if (!this.roomPath(from, to, rects)) continue;
+        return pet.roomWalk([to], () => then?.());
+      }
+    }
     return false;
   }
   /**
@@ -2716,23 +2735,23 @@ export class RoomScene {
         why.push(`${side}:floor`);
         continue;
       }
-      // 头顶那头再往外 0.15 H、两边各留 0.2 H（测试员 c8a：真躺下的身子往头那头比估的宽 18～30 px，约 0.15～0.25 H，离落地灯卡只剩 2 / 10 px）
-      const ex = at.x - Math.sin(face) * 1.0 * H;
-      const ez = at.z - Math.cos(face) * 1.0 * H;
       const pts = [
         page(new THREE.Vector3(at.x, y0, at.z)),
         page(new THREE.Vector3(at.x, y0 + 0.4 * H, at.z)),
         page(new THREE.Vector3(hx, y0, hz)),
         page(new THREE.Vector3(hx, y0 + 0.55 * H, hz)),
-        page(new THREE.Vector3(ex, y0, ez)),
-        page(new THREE.Vector3(ex, y0 + 0.45 * H, ez)),
       ];
-      const pad = 0.2 * H * ppu;
+      // 按真躺下的身子量过的边（测试员 c8b 11 次：原来 6 点 + 两边 0.2 H 时头那头多 +33 px、脚那头 +17～21 px，上边少 15～17 px、下边少 22～24 px；1 Hs = 125.5 px）：
+      // 头那头留 0.12 H、脚那头 0.08 H，上边再高 0.15 H、下边再往下 0.2 H（每边比量到的多 2～6 px）
+      const u = H * ppu;
+      const headLeft = pts[3][0] < pts[0][0];
+      const xl = Math.min(...pts.map((p) => p[0]));
+      const xr = Math.max(...pts.map((p) => p[0]));
       const body = {
-        l: Math.min(...pts.map((p) => p[0])) - pad,
-        r: Math.max(...pts.map((p) => p[0])) + pad,
-        t: Math.min(...pts.map((p) => p[1])),
-        b: Math.max(...pts.map((p) => p[1])),
+        l: xl - (headLeft ? 0.12 : 0.08) * u,
+        r: xr + (headLeft ? 0.08 : 0.12) * u,
+        t: Math.min(...pts.map((p) => p[1])) - 0.15 * u,
+        b: Math.max(...pts.map((p) => p[1])) + 0.2 * u,
       };
       if (body.l < r.left + 16 || body.r > r.right - 16 || body.t < r.top + 16 || body.b > r.bottom - 16) {
         why.push(`${side}:frame`);
