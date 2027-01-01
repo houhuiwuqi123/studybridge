@@ -1162,6 +1162,10 @@ export class PlushPet {
     return Math.max(this.footOff[0].length(), this.footOff[1].length());
   }
   /** 两只脚尖和身子朝向差得最多的那只差多少（弧度，0～π） */
+  /** 踢的那只脚现在伸出去多远（接住球后收脚收到多少） */
+  kickOut() {
+    return this.kickNow;
+  }
   footYawOffMax() {
     const w = (a: number) => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
     return Math.max(w(this.footYaw[0]), w(this.footYaw[1]));

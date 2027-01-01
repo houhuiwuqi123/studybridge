@@ -20,6 +20,8 @@ export type BallHost = {
     gagFaced: boolean;
     /** 两只脚都着地（不在迈小步） */
     feetDown(): boolean;
+    /** 踢的那只脚还伸出去多远 */
+    kickOut(): number;
     stopWalk(hard?: boolean): void;
     /** 被球撞上缩一下（整只往后让 + 压扁 + 挤眼 + 耳朵抖，共 0.36 s） */
     flinch(): void;
@@ -651,6 +653,8 @@ export class BallPlay {
       case 'caught':
         if (this.t < 0.4 || this.host.rolling()) return;
         pet.setKickReach(null);
+        // 伸出去的脚收回到 ≤ 0.15、两脚着地再带球转身（设计总监 15.3 c7h W1：脚还伸着 0.47 另一只就抬，像劈叉踩在球上）；最多多等 0.5 s
+        if ((pet.kickOut() > 0.15 || !pet.feetDown()) && this.t < 0.9) return;
         return this.plan();
       case 'stuck': {
         // 拉不了（墙角）：歪头看球 0.8 s，等孩子再踢（产品 12-27 A）

@@ -620,6 +620,10 @@ export class PetActor {
   feetDown() {
     return this.pet.feet().every((f) => f.down);
   }
+  /** 踢的那只脚还伸出去多远 */
+  kickOut() {
+    return this.pet.kickOut();
+  }
   /** 不走了（玩皮球被点助手收掉：测试员皮球第 3 轮，菜单弹了还在往站位走） */
   /** hard：当帧停住，不再顺着余速滑（被球撞上缩一下、溜达中接球：测试员 1862843 溜达中被撞滑了 0.247，设计总监“身子不平移”） */
   /** 小特效事件（RoomScene 接到 RoomFx） */

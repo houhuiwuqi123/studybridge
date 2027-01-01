@@ -359,6 +359,49 @@ HF_HUB_DISABLE_SYMLINKS_WARNING=1 $R/venv/Scripts/python.exe -I -c "from hugging
 
 **要知道的局限**：Whisper 自带很强的“猜词”能力，读得有点含糊的常见词也会被它“听”成对的，所以机器过 ≠ 发音好。它擅长抓的是读错词、漏词、多词、中文腔读成别的词；字母名和最小对比词靠人听（第 6.3 条第 2 点），存疑句也进人听清单。
 
+## 10. 探索舱拆分（候选 7，默认打开前；2026-12-31，代码 7dde782，读代码出的方案）
+**这次没构建。** 本机 CPU 被别的进程占满（100%），低优先级构建会饿死，所以没跑；scratchpad 里的 deps.cjs 也已经被清掉了。下面的 KB：总数和各块用的是 695bafe / 90d533c 实测的 gz；新拆出来的部分是按源码 gzip 估的（标“估”），做完以后构建一次再核对。
+
+### 10.1 现在第一次点开探索舱，下载的是什么（+178.6 KB gz，线 150）
+- 不含 three-stage、立体书舞台、PopLessonPlayer：它们在 AcademyPanels 里已经是异步的，点“翻开书”才取。
+- `StarExplore.vue`（源码 64 KB）**静态**引了下面这些，所以全打进了第一次打开：
+
+| 部分 | 孩子什么时候用到 | 实测 / 估（gz） |
+|---|---|---|
+| naive-ui 公共部分（adminGlobals 块）+ Button | 一直（n-button、useMessage） | 25.1 + 18.6（实测） |
+| StarExplore 本身 | 一直 | 31.5（实测，含只被它引的小组件） |
+| academyLessons（4 门课的课文全在一起） | 进一个知识点时取**当前这门**的 | 26.4（实测） |
+| TalkPlayer 白板课（TalkItem、TalkFigure、MathText、talk.ts） | **孩子端用不到**：`sub === 'lesson' && popLesson` 在前，孩子端注入了 sb-pop-lesson，永远走立体书；“看图文版 / 听老师讲”切换钮也只在没有 popLesson 时才出 | 23.1（实测） |
+| LabPlayer + SimPlayer / MakePlayer / AskPlayer + TutorAvatar + utils/lab | 只在挑战里打开实验时（`labCur`） | 约 15（估） |
+| TrainBot / RoverGame + utils/rover | 只在挑战选了游戏时（`active.ch.game`） | 约 10（估） |
+| StarCheck + CheckQuestion、MentorChat、TryitRecord、collab、celebrate | 小检查、问导师、记录 | 约 12（估），留着 |
+
+### 10.2 怎么拆（按顺序做；只改 StarExplore 的引法，后台用的还是同一个组件，行为不变）
+1. **TalkPlayer 改成 `defineAsyncComponent`**：孩子端永远不取。后台走到白板课时才取（后台网好，加一个 loading 就行）。**省约 23 KB，没有风险。**
+2. **LabPlayer 改成异步**：`labCur` 有值、打开实验时才取。用 AcademyPanels 已有的 `lazy()`（150 ms 后才出“正在打开……”）。省约 15 KB（估）。
+3. **TrainBot、RoverGame 改成异步**：进到挑战那一步、`active.ch.game` 定了才取。省约 10 KB（估）。
+4. **academyLessons 按课拆（只在 1～3 做完还超时才做）**：拆成 `academyLessons/<course>.ts`，加一个 `lessonOfAsync(course, node)`；原来的 `academyLessons.ts` 改成把 4 份重新导出，保证后台的同步 `lessonOf` 一点不变（后台照旧全量）。孩子端 StarExplore 改用异步版。省约 20 KB，但碰到 frontadmin 的共用文件，要回归后台。
+- **预计**：做完 1～3，178.6 − 23 − 15 − 10 ≈ **130 KB**（离线 150 留约 20）；再做 4，约 110 KB。**我建议只做 1～3**，第 4 条留给第二版重写探索舱。
+- **不做**：在这次把探索舱里的 naive-ui 换掉（约 44 KB）。这是第二版重写的事，现在动就要全面回归。
+
+### 10.3 风险和预取
+- **iPad 第一次走到实验 / 游戏那一步会多一次下载**：几十 KB，网一般时几百毫秒，期间显示“正在打开……”。补救：进入挑战那一步时（或者探索舱打开 2 s 后、空闲时），**只预取这个知识点挑战用得上的那一块**：看 `active.ch.game` 和 `labOf(...)` 的类型，不要全取；`navigator.connection?.saveData` 为真时不预取。
+- **学院首页对探索舱的预取照旧**：现在预取的这一块变小了，更省。
+- **共用的小模块**（celebrate、collab、SayInput）可能被拆成几个小块，多几次请求。线上走 HTTP/2，可以接受；要是数到超过 3 个小于 2 KB 的块，就在 vite 里把它们合进 StarExplore 那一块（`manualChunks` 只针对这几个文件）。
+- **异步组件第一次挂上时没有 ref**：父组件要是在 onMounted 里直接调子组件（例如 `labRef.value.open()`），会拿到 null。改的时候搜一遍 `ref=` 和 `.value.` 的调用。
+
+### 10.4 怎么量（做完一次）
+- 低优先级 vite build 一次，按 import 闭包、扣掉学院首屏，报：第一次打开探索舱的新下载（线 **≤ 150**，目标约 130）、TalkPlayer / LabPlayer / 游戏三块各自的 gz、学院首屏（照旧 ≤ 120）、AdminShell 闭包（不应该变大）。
+- 测试员在孩子端走一遍“打开探索舱 → 翻开书 → 小检查”，网络日志里**不应该有** TalkPlayer 那一块的请求；再走一遍“挑战 → 游戏 / 实验”，看“正在打开……”出现多久，以及有没有因为 ref 拿到 null 报错。
+- 后台照旧能上白板课（回归一张）。
+
+### 10.5 结果（2026-12-31，第 1～3 条已做，本地提交未推；主 Claude 低优先级构建一次，按 manifest 算闭包）
+- StarExplore 第一次打开、在 index + Academy + AcademyPanels 之外的新下载：**125.7 → 65.4 KB gz，省 60.3**（同一次构建，把四块并回去算出的“改前”）。换算到原来 178.6 的口径约 **118**，线 150，过。比我估的（约 48）省得多，估计是那几块各自带的 naive-ui 组件也一起挪出去了（猜测）。
+- 各块自己的大小：TalkPlayer 23.1、LabPlayer 8.2、TrainBot 3.3、RoverGame 6.0。这几个组件上没有模板 ref，ref 为 null 的风险不存在。
+- 第 4 条（课文按课拆）不做，留给第二版。
+- **定向预取：现在就加，不等测试员看。** 云端截图测试没有网络延迟，看不到“正在打开……”；iPad 网一般时，主要是一次往返的延迟。改法：几行，用的就是 defineAsyncComponent 里同一个 import，模块缓存会去重。`active` 变了、进到挑战那一步时：`labOf(active)` 有值就 `void import('./LabPlayer.vue')`；`active.ch.game === 'trainbot'` 就取 TrainBot，其他游戏取 RoverGame。只取这个知识点会用到的那一块，几 KB，孩子马上就要点，不看 saveData。TalkPlayer 不预取。
+- 剩下要量的：学院首屏、AdminShell 闭包这次没报，跟预取一起再构建时补报；测试员孩子端那两遍（没有 TalkPlayer 请求；挑战 → 游戏 / 实验能正常打开）。
+
 ## 6. 已知风险
 
 | 编号 | 风险 | 影响 | 处理 |
@@ -652,3 +695,25 @@ HF_HUB_DISABLE_SYMLINKS_WARNING=1 $R/venv/Scripts/python.exe -I -c "from hugging
   - 没有新依赖，package.json、lock、vite.config、deploy.sh 都没变，服务器编译内存照旧。后端只有 421dbb4 一处（不是“没有后端改动”）：一键合成声音前用 `cosyUp` 问合成服务在不在，最多问 4 次、每次隔 31 s，能被 ctx 取消，跑在后台批处理里，有上限，不碍事。线上本来就没有合成服务，所以这一步在线上会等约 93 s 才报“没开着”，只有后台点了才会碰到。
   - 读代码确认了 12-29 定的几条：`fxOn` 只读一次（关着不再每帧跑 playOn），`RoomFx.dispose` 在 RoomScene.dispose 里调到了；诊断、探针都挪到调用处的 DEV 里，生产包里只剩空方法。
   - 遗留（都不挡）：探索舱 +178.6 的软线；名字牌 toneMapped 等设计总监；iPad 真机三件，最终版本部署后用户看：冬夜进屋、刚进书屋头 30 s 助手走动顺不顺、S 页第一次点光圈。
+- 2027-01-01（进页回正 prefit 算哪些纸片，52cf3f3，`art-work/review/arch-prefit-0101.md`）：**回正量的集合必须和 fitFor 摆的集合一样，都是“这一页某一步会看得见的”（开头就看得见的 + acts 里会 show 的 + 任务目标）。** fitFor 左右各留 6% 屏宽且只挪到贴线，prefit 居中最多挪 8%，所以集合一不一样，被排除的纸片最多被推出 2% 屏宽（约 24 px，实测 29～46 px）。改摆法 / 镜头 / 回正后的“重扫全部课”用离线模拟做（`prefit_sim.py`，建议存成 `art-work/lessons/_prefit_scan.py`；读本机库、按 story.ts 读课、按 director.ts 算 fitFor，651 课约 2 s）：看“后面会出来的纸片出画页数 = 0”“开头看得见的出画页数 = 0”，再列出回正挪动量变了的页交测试员挑样课截图；模拟的像素是估计（偏小），只判名单和方向。Actions 上没有真课，不要为截图把课程脚本放进 git。
+- 2027-01-01（候选 7 技术关，第 1 部分：读 695bafe..e8175f7 的改动，没量）：**稳定和每帧开销没有挡的。** 试玩开关改成默认打开（`?play=0` 关，记在 localStorage）。
+  - 躺一躺（lie.ts）：纯状态机，每帧只做计时和比较，没有分配；在 RoomScene.dispose 里收掉；拎起、球来、出门都会 stop。`lieSide` 只在挑地方时跑（petRoam 'lie' 最多试 30 个点，每个点 2 头 × 4 次投影，`stopScene` 已经按帧缓存），一次性的，没关系。
+  - PetActor：talkHold / 对齐脚尖 / 收步都是每帧几次比较，有上限（alignT ≤ 0.6 s、补步 ≤ 2、endLand ≤ 0.25 s），不会卡在循环里。
+  - [低] `holdForTalk`：说着话、背对着走、而且当前位置不许停（talkWait）时，每帧都调一次 `stopHereOk` → `stopOk(p.where())`，里面是一次 stopScene（按帧缓存，每帧最多一次：getBoundingClientRect + 名字牌和家具投影）。只在“说话 + 背对 + 走在名字牌底下”那几百毫秒里有；可以改成最多 0.2 s 查一次，可以等。
+  - [低] Room.vue 问“想学哪一个？”时，placeBubble 每帧多算两次 `cardRect`（8 次投影和几个小数组），放不下时还每帧 filter + sort 一次。只在问句气泡开着的几秒里有，单次 < 0.1 ms（猜测）；可以按“镜头 / 布置没变就用上次的”缓存，可以等。
+  - useHelper：说话前等转正脸的 rAF 循环最多 1.8 s；躺下前等站稳最多重试 20 次 × 150 ms，都有上限。`playOn()` 每次调用都要读 URL 和 localStorage，但只在事件里调（说话、排活动），不在每帧里，不用改。
+  - ask-glow 是一个 fixed 的 div，动画只改 opacity（box-shadow 只画一次），0.8 s，iPad 上没问题。
+  - 没有新依赖、没有后端 / 构建配置改动。
+- 2027-01-01（候选 7 两道硬关怎么量，给测试员写进云端计划）：
+  - **硬关 1：开关开 / 关的每帧耗时**（开发服务器，照 ARCH 5.1 的 `__roomRun`）
+    - 每页地址都明写 `?play=1` 或 `?play=0`（开关记在 localStorage，不写就沿用上一页的）。页面顺序：关 / 开 / 关 / 开，各跑两遍，每页都是新的浏览器上下文。
+    - 每页先等 `T:prime-done`（预编和 prime 跑完），再按下面的场景跑：
+      - A 院子站着 240 帧；B 屋里站着 240 帧；C 屋里走 4 个单位 180 帧（`walkTo`）。都用 `__roomRun(n, {draw: false, dt: 1/60})`，量纯 JS。
+      - D 画图跑：屋里站着 10 帧，`{draw: true, sync: true}`，只看相对数。
+      - 开着再加 E：屋里玩球一段、躺一躺一段（force 叫起来，躺下到起来），只和预算比，不和关着比。
+    - 要的数：每个场景一帧 JS 合计的 p50 / p95 / 最大、分项每帧均值；rays / stopScene 计数；programs（全程不变）、T:program+ / T:prog-first（一条都不要）；D 的 draw call、三角形、gpuSync。
+    - **线**：开着每个场景一帧 JS p95 ≤ 4 ms；A～C 开比关每帧均值多 ≤ 0.5 ms（两遍之间波动超过 10% 时，用 4 遍的中位数判）；D 开 / 关 draw call 差 ≤ 20、gpuSync 开 / 关 ≤ 1.05；E 事件帧按 12-29 的判法（分项中位数 ≤ 4 ms，一次性事件 ≤ 8 ms，只看同一事件 5 遍里出现 ≥ 3 遍的 > 16 ms 长帧）；B 之后站 60 s，看 longtask（≥ 50 ms）开和关的个数差 ≤ 1。
+  - **硬关 2：探索舱第一次打开 ≤ 150 KB gz**
+    - 以构建为准：候选号干净生产构建一次，主 Claude 用 manifest 闭包脚本算“index + Academy + AcademyPanels 之外，StarExplore 第一次打开要取的 JS”的 gz。这是判关的数，线 150。
+    - 测试员在云端用生产包核对“实际取了哪些文件”（开发服务器是一个个源文件，不能用）：Actions 里 `vite build` + `vite preview`，新上下文进学院首页，用 PerformanceObserver('resource') 记 JS 请求。首页显示 1.5 s 时记一份集合 S0（学院首页 2 s 后会预取探索舱，要在那之前记），然后点进探索舱、等 2 s 没有新请求，记集合 S1。S1 − S0 里每个文件从 dist 读出来，在 node 里 `zlib.gzipSync(buf, {level: 9})` 求和（vite preview 不压缩，不能看 transferSize）。
+    - **线**：这个和 ≤ 150，并且和主 Claude 的数差 ≤ 5。S1 − S0 里**不能有** TalkPlayer、LabPlayer、TrainBot、RoverGame、three-stage、PopLessonPlayer 这几块（没点到的不该取）。再点“翻开书”，这时才出现 PopLessonPlayer / three-stage 的请求；进挑战时对应的游戏或实验块应该已经被定向预取了。
