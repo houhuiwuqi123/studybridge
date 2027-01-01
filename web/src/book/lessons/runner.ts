@@ -338,8 +338,9 @@ export function useRunner(
     );
   }
   /**
-   * 讲座模式（没人点）：说完问题按顺序读选项，读到哪个哪个亮。
-   * 点点看模式不读（用户 01-01：选项一出来孩子就点，点了马上判对错；原来要等正在读的那个选项读完才有反应）；要听点选项角上的 🔊
+   * 说完问题按顺序读选项，读到哪个哪个亮（讲座模式、点点看模式都读）。
+   * 点点看模式边读边能点：一点选项马上停读、判对错，不算听（用户 01-01 第 2 次定：照原来默认读，点答案就判，不触发朗读；
+   * 8f7a3f5 改成不读以后，一二年级纯文字选项只能瞎猜，产品设计师不通过）；要再听一个点选项角上的 🔊
    */
   /** 孩子点了 🔊 自己听：顺着读就停下，不抢他的 */
   let optManual = 0;
@@ -829,6 +830,14 @@ export function useRunner(
       st.revealed = false;
       st.phase = 'ask';
       if (st.mode === 'lecture') await readOptions(q);
+      else {
+        // 不 await 读完：读的时候孩子就能点，点了（pick 里停读）马上往下判；8 秒没动的提醒等读完或点了再开始计
+        const picked = until(() => st.picked >= 0 || st.mode === 'lecture' || st.ask !== q);
+        const reading = readOptions(q);
+        picked.catch(() => undefined);
+        reading.catch(() => undefined);
+        await Promise.race([reading, picked]);
+      }
       if (q.guess) {
         // 猜一猜（S3）：选什么都接住，不判对错，接着往下揭晓
         if (st.mode === 'interactive') {
@@ -1137,16 +1146,19 @@ export function useRunner(
       st.reading = -1;
       if (q?.guess) {
         if (st.picked < 0) {
+          optManual++;
+          stopSpeak();
           st.picked = i;
           fx('small');
         }
         return;
       }
       if (!q || st.revealed || st.picked === q.answer) return;
+      // 点了就判：正在读的选项、提醒、🔊 读的马上停（顺着读也不再往下读），选对接着说“答对啦”、选错说为什么
+      optManual++;
+      stopSpeak();
       st.picked = i;
       if (i === q.answer) {
-        // 选对了：正在说的（提醒、🔊 读的选项）马上停，接着就说“答对啦”
-        stopSpeak();
         fx('good');
         return;
       }
