@@ -601,6 +601,12 @@ export function useHelper(getScene: () => RoomScene | null) {
     here: '你在呀！',
   };
   /**
+   * 敲屏幕 v2（哈气画画 + 修好 / 擦掉后接“想学哪一个？”）的总开关：候选 8 关着，只出裂纹、和 6db9a64 一样；
+   * 候选 9 测完再打开（项目经理 01-02：没过关卡的功能进主线要放在默认关的开关后面）。
+   * 测试：地址带 ?antic=knock&v=fog 仍能指定出雾（孩子碰不到）
+   */
+  const KNOCK_V2 = false;
+  /**
    * 敲屏幕 v2 这次演哪招（产品 knock-v2-scope）：第一次见（还没见过裂纹）先出裂纹，好把“真的 iPad 要轻轻点”说到；
    * 之后两招轮流，不连着两次同一招。测试：地址带 ?antic=knock&v=fog|crack 指定
    */
@@ -611,6 +617,7 @@ export function useHelper(getScene: () => RoomScene | null) {
     } catch {
       /* 不管 */
     }
+    if (!KNOCK_V2) return 'crack';
     const k = knockLog();
     if (!k.met) return 'crack';
     return k.kind === 'fog' ? 'crack' : 'fog';
@@ -663,7 +670,7 @@ export function useHelper(getScene: () => RoomScene | null) {
         if (kind === 'crack' && (how === 'self' || how === 'crack' || how === 'pet')) k.met = true;
         if (how !== 'lost' && how !== 'other') k.kind = kind;
         saveKnock(k);
-        if (playOn() && (how === 'crack' || how === 'pet' || how === 'wiped')) askAfterKnock();
+        if (playOn() && (KNOCK_V2 || kind === 'fog') && (how === 'crack' || how === 'pet' || how === 'wiped')) askAfterKnock();
       },
     });
     if (PD) m0 = prof.lap('qScene', m0);
