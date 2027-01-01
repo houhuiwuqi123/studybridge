@@ -603,6 +603,7 @@ export class KnockShow {
       const pool = FOG_PICS.filter((p) => p !== this.lastPic);
       const pic = pool[Math.floor(Math.random() * pool.length)];
       this.lastPic = pic;
+      this.fog.nearSide = -dir;
       this.fog.setup(cx, cy, Math.round(W), Math.round(H), pic, this.host.night());
       this.fogBorn = -1;
       this.wipeAt = null;

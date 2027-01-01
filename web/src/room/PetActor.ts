@@ -1123,7 +1123,8 @@ export class PetActor {
       flying: !!this.fly,
       noTurn: true,
       gait: this.newWalk && (walking || stepTurn) ? this.gait : undefined,
-      look: this.fogGaze ?? this.look,
+      // 画的时候头只按 fogGaze 转 ≤ 10°（plush fog-draw），基础姿势的 look 清零；瞳孔在 plush 里按 fogGaze 走（测试员 c9b 读代码：叠起来 34°）
+      look: this.fogGaze ? { x: 0, y: 0 } : this.look,
       fogGaze: this.fogGaze,
       x: this.screen.x,
       y: this.screen.y,

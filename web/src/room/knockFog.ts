@@ -76,6 +76,8 @@ export class FogArt {
   private maskEls: SVGPathElement[] = [];
   private edgeEls: SVGPathElement[] = [];
   private stars: HTMLDivElement[] = [];
+  /** 头在雾的哪一侧（屏幕，−1 左 / 1 右 / 0 不知道）：软影不往头那边出（测试员 c9b 读代码：近边离头 4 px，影子外扩 12 会压进头） */
+  nearSide = 0;
   /** 雾的外框（页面 px） */
   box = { l: 0, t: 0, r: 0, b: 0 };
   w = 0;
@@ -158,7 +160,9 @@ export class FogArt {
     this.fogPath.setAttribute('d', `${d}Z`);
     // 白天雾外一圈软影（0 2px 10px walnut 0.18，画成环形渐变，不用滤镜）把雾从浅底上托出来；夜里不加
     this.shade.setAttribute('d', `${d}Z`);
-    this.shade.setAttribute('transform', `translate(0 2) scale(${((w / 2 + 12) / (w / 2)).toFixed(3)} ${((h / 2 + 12) / (h / 2)).toFixed(3)})`);
+    // 软影只往远离头的那边和下面出：横向外扩 6、再往远侧挪 6，近边正好和雾边齐
+    const ex = this.nearSide ? 6 : 12;
+    this.shade.setAttribute('transform', `translate(${(-this.nearSide * 6).toFixed(0)} 2) scale(${((w / 2 + ex) / (w / 2)).toFixed(3)} ${((h / 2 + 12) / (h / 2)).toFixed(3)})`);
     this.shade.style.display = night ? 'none' : '';
     this.pen.setAttribute('opacity', '0');
     // 外圈 30% 里 8～14 个小水珠，直径 2～4、左上 1 px 高光

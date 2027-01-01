@@ -1758,7 +1758,8 @@ export class PlushPet {
         const g = p.fogGaze;
         if (g) {
           headY += THREE.MathUtils.clamp(g.x * 2, -1, 1) * 0.1745;
-          headX += THREE.MathUtils.clamp(g.y * 2, -1, 1) * 0.08;
+          // 上下和基础姿势的 look 同一个方向约定（headX = −look.y × 0.16）
+          headX -= THREE.MathUtils.clamp(g.y * 2, -1, 1) * 0.08;
         }
         break;
       }
@@ -2023,8 +2024,10 @@ export class PlushPet {
     this.exprSleep.visible = !expr && closed;
     this.eyeBalls.forEach((e) => (e.scale.y = Math.max(0.06, c.eyeOpen)));
     // 躺着望天花板：瞳孔往上挪眼睛半径的 30%（设计总监 15.7）
-    const lookY = p.look.y * (1 - this.pupilUp) - 0.9 * this.pupilUp;
-    this.pupils.forEach((pu) => pu.position.set(p.look.x * 0.07 * (1 - this.pupilUp), -lookY * 0.055, 0));
+    // 哈气画画：瞳孔跟着笔尖（fogGaze，≤ 眼半径 30%）；别的时候跟 look
+    const lk = p.fogGaze ?? p.look;
+    const lookY = lk.y * (1 - this.pupilUp) - 0.9 * this.pupilUp;
+    this.pupils.forEach((pu) => pu.position.set(lk.x * 0.07 * (1 - this.pupilUp), -lookY * 0.055, 0));
     if (expr === 'love') this.exprLove.children.forEach((h) => h.scale.setScalar(1 + Math.sin(t * 9) * 0.12));
     if (expr === 'dizzy') {
       this.exprDizzy.children.forEach((d, i) => (d.rotation.z = t * (i ? -7 : 7)));
