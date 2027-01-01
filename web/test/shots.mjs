@@ -38,6 +38,8 @@ const launch = () =>
   puppeteer.launch({
     executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome',
     headless: true,
+    // 云端 SwiftShader 一帧能到 3 s，主线程一卡单条命令就过了默认 180 s：放宽，让单张上限（cap）来掐（测试员 en3 第 3 轮：6 张报 Runtime.evaluate / captureScreenshot timed out）
+    protocolTimeout: 290000,
     args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
   });
 let browser = await launch();
