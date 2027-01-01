@@ -1452,6 +1452,11 @@ export class PetActor {
         this.turnLand = 0;
         return false;
       }
+      // 踢 / 接球伸着的脚还没收回（> 0.15）不起转：迈第一步时另一只脚会抬，像劈叉踩在球上（设计总监 15.3；测试员 final-b W2：进 caught 伸着 0.30 就按球的方向迈步转）
+      if (this.pet.kickOut() > 0.15) {
+        this.turnLand = 0;
+        return false;
+      }
       // 停下那一刻一只脚还在空中（测试员 fx2 F2：右脚刚抬起，转身一开始重置相位，脚一帧落地、再重新抬，多踏一步、走停到站定 1.15 s）：
       // 先原地把它放下（推到刚落地就停），放脚的时间算进头先转的 0.1 s
       if (this.pet.airborne() && this.turnLand < 0.5) {
