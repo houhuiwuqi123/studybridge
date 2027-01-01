@@ -722,3 +722,8 @@ HF_HUB_DISABLE_SYMLINKS_WARNING=1 $R/venv/Scripts/python.exe -I -c "from hugging
   - 探索舱本身（AcademyPanels 壳 + naive-ui 那几块 + StarExplore + academyLessons + 小检查 / 导师等）= 165.5 − 30.7 − 8.2 = **126.6 KB**（level 9），线 150，过。和候选 6 拆完后的约 118 比多了约 8（口径差：壳和 naive 的公共块算法不完全一样，加上几个小 store 块，猜测）。清单里没有 useHelper、lie、Room 的东西，书屋的新代码没有漏进学院这条路。S0 没漏：Academy 首屏的块都在 S0 里，S1 − S0 里的 AcademyPanels 和 naive 几块本来就该算（点进去才取的壳）。
   - **量法改正**：T:cab-s1 改在 StarExplore 挂好、自动翻开之前记（autoOpen 的 watch 里调 openPop 之前打点，只在开发服务器上）；再加一个 T:cab-s2，在立体书翻开、第一页出来后记。S2 − S1 就是立体书自己的下载，单独报，不算进探索舱这道关。
   - **另记（不挡，要知道）**：孩子从书屋来时，three-stage 没有缓存（书屋用的是 three-room）。学院里第一次翻开立体书，下载量 = PopLessonPlayer + progress 约 39，加上 StageView + three-stage 约 203，合计约 240 KB gz，接在探索舱后面。这就是风险 R1（两份 three）的代价，先照旧。可以做的便宜补救：探索舱打开 2 s 后、空闲时预取 PopLessonPlayer（它马上就要自动翻开）；three-stage 不预取。
+- 2027-01-01（候选 7 技术关终判，test-c7j / c7k / c7-ball-0101；改动范围 e8175f7..c18c424 读了 diff）：**通过。**
+  - 硬关 1：A～C 过（见 c7j）。D 复测 4 遍：draw call 179 / 三角形 91866 开关一样，programs 44 → 44，gpuSync 开 / 关 1.038（关对关的噪声就有 7.5%），线 1.05 以内。c7j on-1 那次 p95 4.6 ms：D 只有 10 帧，p95 差不多就是最大值，复测 4 遍都 ≤ 1.2，判为噪声。E 躺一躺 6 遍：每帧均值 0.14～0.28，p95 ≤ 1.2，最大 10.4，没有 > 16 ms 的帧，programs 不变；玩球中位数 0.2、开始那一下 3.3 / 5.5、最大 5.3，都在 12-29 的判法里。longtask：探针自检 60 ms 那条 4 页都记到了，说明观察器能用；之后 60 s 开关都是 0 条（云端几乎不怎么画，iPad 还要看）。
+  - 硬关 2：探索舱 126.6 KB（上一条），过。
+  - 改动范围：ball / PetActor / plush / lie 都是常数级的判断和参数；stopScene 多收了一组没名字牌的落地家具（decor），里面会做一次 Box3 投影，stopScene 按帧缓存，只在挑地方和说话等停下的时候调，不碍事；director 的 `shownLater` 每页进页算一次；后端 story_check 是纯 CPU 的检查循环，没有网络、也没有新表；shots.yml 只在计划里用到 4173 时才 build + preview，只影响 CI。没有新依赖。
+  - 最终版本前 iPad 真机看（用户）：冬夜进屋；刚进书屋头 30 s 助手走动顺不顺；S 页第一次点光圈；学院第一次翻开立体书要等多久（约 240 KB，R1）。
