@@ -1061,6 +1061,7 @@ export class PetActor {
       this.idleTurn = false;
       this.closeLeft = -1;
       this.closeSteps = 0;
+      this.endLand = 0;
     }
     this.wasStepTurn = stepTurn;
     if (!this.fly) this.lift += (this.liftTarget - this.lift) * Math.min(1, dt * 12);
@@ -1481,6 +1482,21 @@ export class PetActor {
       // 测试员 r3 动作 ①：5 次里 3 次转完另外收脚（停 0.1～0.18 s）——结束那帧刚好 0.12 没过线（毛绒那边并脚门槛也是 0.12、落地后才算成 0.14），
       // 或者补完一步另一只脚还差着。改成：门槛放到 0.1（比毛绒的 0.12 低一点，毛绒会收的这里都先收）；补完一步再看一次，最多补 2 步
       const need = () => this.pet.footOffMax() > CLOSE_MIN && this.closeSteps < 2;
+      // 第 2 轮（测试员 c7f2 R 段）：转到了最后那只脚还在空中，这时量 need() 会漏——落地后毛绒自己再收另一只。
+      // 先按转身的节奏把它落下（最多 0.25 s），两脚着地再看要不要补
+      if (this.closeLeft <= 1e-4 && this.pet.airborne() && this.endLand < 0.25) {
+        this.endLand += dt;
+        g.dx = g.dz = 0;
+        g.k = 0.45;
+        g.turn = 0;
+        let adv = 0;
+        for (let i = 0; i < 2; i++) {
+          const u = (((g.phase + i) % 2) + 2) % 2;
+          if (u >= 1.05 && u < 1.95) adv = Math.max(adv, 1.96 - u);
+        }
+        g.phase += Math.min(adv, (IDLE_TURN * dt) / this.turnStepA);
+        return true;
+      }
       if (this.closeLeft <= 1e-4 && need()) {
         let adv = Infinity;
         for (let i = 0; i < 2; i++) {
@@ -1501,6 +1517,7 @@ export class PetActor {
       }
       this.closeLeft = -1;
       this.closeSteps = 0;
+      this.endLand = 0;
       this.idleTurn = false;
       return false;
     }
@@ -1520,6 +1537,8 @@ export class PetActor {
   private closeLeft = -1;
   /** 这次转完已经补了几步（最多 2） */
   private closeSteps = 0;
+  /** 转到了、等最后那只脚落地用了多久 */
+  private endLand = 0;
   /** 这次原地转身一步转多少（≤ 60°） */
   private turnStepA = Math.PI / 3;
   /** 转身前放下空中那只脚用了多久 */
