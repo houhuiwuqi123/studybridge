@@ -1264,6 +1264,8 @@ export class RoomScene {
       return [r.left + ((p.x + 1) / 2) * r.width, r.top + ((1 - p.y) / 2) * r.height];
     };
     const furn: { l: number; t: number; r: number; b: number }[] = [];
+    /** 没有名字牌的落地家具（床等）：只给躺一躺挑地方用 */
+    const decor: { l: number; t: number; r: number; b: number }[] = [];
     let tags: { l: number; t: number; r: number; b: number }[] = [];
     let note: { l: number; t: number; r: number; b: number } | null = null;
     if (this.pet?.inRoom) {
@@ -1272,7 +1274,9 @@ export class RoomScene {
       const box = new THREE.Box3();
       const v = new THREE.Vector3();
       for (const n of this.nodes.values()) {
-        if (!n.tag?.visible || !n.obj.visible) continue;
+        if (!n.obj.visible) continue;
+        const tagged = !!n.tag?.visible;
+        if (!tagged && (n.slot.place !== 'floor' || n.style === 'ball')) continue;
         const q = { l: Infinity, r: -Infinity, t: Infinity, b: -Infinity };
         const add = (w: THREE.Vector3) => {
           const [x, y] = page(w);
@@ -1293,10 +1297,10 @@ export class RoomScene {
           if (box.isEmpty()) continue;
           for (let i = 0; i < 8; i++) add(v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z));
         }
-        furn.push(q);
+        (tagged ? furn : decor).push(q);
       }
     }
-    return { r, ppu, page, furn, tags, note };
+    return { r, ppu, page, furn, decor, tags, note };
   }
   stopOk(to: { x: number; z: number }, avoid?: { l: number; t: number; r: number; b: number } | null, scene = this.stopScene()) {
     const pet = this.pet;
@@ -2683,7 +2687,9 @@ export class RoomScene {
     const pet = this.pet;
     if (!pet) return null;
     const sc = this.stopScene();
-    const { r, ppu, page, tags, furn } = sc;
+    const { r, ppu, page, tags } = sc;
+    // 床没有名字牌，也要算（测试员 c7i：c72d22e 没生效，头还是枕在床头上，床不在 furn 里）
+    const furn = [...sc.furn, ...sc.decor];
     const H = pet.height;
     const y0 = pet.group.position.y;
     const at = spot ?? pet.where();
