@@ -536,10 +536,14 @@ export class StageEngine {
     if (room !== undefined) cap = Math.min(cap, Math.max(8, room));
     return (0.9 * cap) / full;
   }
-  /** 纸片（不算跳）往上抬 dy 世界单位，在屏幕上是多少 CSS px */
+  /**
+   * 纸片（不算跳）往上抬 dy 世界单位，头顶在屏幕上走多少 CSS px。按头顶算：名字牌、字牌、三个点都跟着头顶摆，
+   * 透视下头顶比脚底走得多（测试员 4d1212c：按脚底算少 25%～35%，规则上离 hud 刚好 12 的实际只剩 1～9）。
+   * 头顶 = 脚底 + 身高（不管现在立没立起来，藏着的也能算）
+   */
   private liftPx(p: Piece, dy: number) {
     p.node.localToWorld(this._f.set(0, 0, 0));
-    this._f.y -= p.hopY;
+    this._f.y += p.height - p.hopY;
     this.v.copy(this._f).project(this.camera);
     const y0 = this.v.y;
     this.v.copy(this._f);
