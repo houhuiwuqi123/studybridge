@@ -45,6 +45,8 @@ export interface PetPose {
   armAim?: { side: 1 | -1; x: number; z: number } | null;
   /** 哈气画画：雾在哪一侧（1 右手那侧 / −1 左手那侧），头往那边转 */
   fogSide?: number;
+  /** 哈气画画：头跟着笔尖转（−1～1 → 头转 ≤ 10°；瞳孔走 look，≤ 眼半径 30%） */
+  fogGaze?: { x: number; y: number } | null;
 }
 
 interface Spec {
@@ -1147,6 +1149,14 @@ export class PlushPet {
     arm.updateWorldMatrix(false, false);
     return out;
   }
+  /** 头在世界里的中心和横向半径（哈气画画按真的头宽放雾：测试员 c9a 量猫头鹰头宽是身子框的 0.90，不是 0.62） */
+  headBall(out = new THREE.Vector3()) {
+    this.headG.updateWorldMatrix(true, false);
+    this.headG.getWorldPosition(out);
+    const s = new THREE.Vector3();
+    this.headG.getWorldScale(s);
+    return { c: out, r: 1.12 * s.x };
+  }
   /** 那只手现在的关节角（rotation.x / z）：反着解从这里起步 */
   armRot(side: 1 | -1) {
     const arm = side === 1 ? this.armR : this.armL;
@@ -1742,10 +1752,16 @@ export class PlushPet {
         armLx = sd === -1 ? -1.6 : armLx;
         break;
       }
-      case 'fog-draw':
+      case 'fog-draw': {
         lean = 0.12;
-        headY += (p.fogSide ?? 1) * 0.3;
+        // 头跟着笔尖转 ≤ 10°（设计总监 15.8 c9a 第 2 次改）；朝镜头是 +z，屏幕往右看 = headY 正
+        const g = p.fogGaze;
+        if (g) {
+          headY += THREE.MathUtils.clamp(g.x * 2, -1, 1) * 0.1745;
+          headX += THREE.MathUtils.clamp(g.y * 2, -1, 1) * 0.08;
+        }
         break;
+      }
       case 'fog-wait':
         lean = 0.04;
         headZ += Math.sin(at * 1.6) * 0.08;

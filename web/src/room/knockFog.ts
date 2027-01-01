@@ -66,6 +66,8 @@ export class FogArt {
   private svg: SVGSVGElement;
   private fogPath: SVGPathElement;
   private grad: SVGStopElement[];
+  private shade: SVGPathElement;
+  private pen: SVGCircleElement;
   private drops: SVGGElement;
   private maskLines: SVGGElement;
   private edgeLines: SVGGElement;
@@ -78,6 +80,9 @@ export class FogArt {
   box = { l: 0, t: 0, r: 0, b: 0 };
   w = 0;
   h = 0;
+  /** 图（缩放后）的宽高 px：爪子画小图按它缩 */
+  picW = 0;
+  picH = 0;
   /** 总长（px），画的进度按长度分 */
   total = 0;
 
@@ -104,13 +109,17 @@ export class FogArt {
     svg.innerHTML =
       `<defs><radialGradient id="${id}g"><stop offset="0" stop-color="${CREAM}"/><stop offset="0.6" stop-color="${CREAM}"/><stop offset="1" stop-color="${CREAM}" stop-opacity="0"/></radialGradient>` +
       `<mask id="${id}m" maskUnits="userSpaceOnUse"><rect x="-2000" y="-2000" width="4000" height="4000" fill="#fff"/><g class="ml" fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round"/><circle class="mw" r="0" fill="#000"/></mask></defs>` +
-      `<g mask="url(#${id}m)"><path class="fg" fill="url(#${id}g)"/><g class="dr"/><g class="el" fill="none" stroke="${CREAM}" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+      `<radialGradient id="${id}s"><stop offset="0" stop-color="#7a4a2a" stop-opacity="0"/><stop offset="0.78" stop-color="#7a4a2a" stop-opacity="0"/><stop offset="0.9" stop-color="#7a4a2a" stop-opacity="0.18"/><stop offset="1" stop-color="#7a4a2a" stop-opacity="0"/></radialGradient>` +
+      `<radialGradient id="${id}p"><stop offset="0" stop-color="${CREAM}" stop-opacity="0.8"/><stop offset="0.5" stop-color="${CREAM}" stop-opacity="0.8"/><stop offset="1" stop-color="${CREAM}" stop-opacity="0"/></radialGradient>` +
+      `<g mask="url(#${id}m)"><path class="sh" fill="url(#${id}s)"/><path class="fg" fill="url(#${id}g)"/><g class="dr"/><g class="el" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g><circle class="pn" r="6" fill="url(#${id}p)" opacity="0"/>`;
     d.appendChild(svg);
     parent.appendChild(d);
     this.el = d;
     this.svg = svg;
     this.fogPath = svg.querySelector('.fg')!;
-    this.grad = [...svg.querySelectorAll('stop')] as SVGStopElement[];
+    this.grad = [...svg.querySelectorAll(`#${id}g stop`)] as SVGStopElement[];
+    this.shade = svg.querySelector('.sh')!;
+    this.pen = svg.querySelector('.pn')!;
     this.drops = svg.querySelector('.dr')!;
     this.maskLines = svg.querySelector('.ml')!;
     this.edgeLines = svg.querySelector('.el')!;
@@ -121,8 +130,7 @@ export class FogArt {
    * 摆好一片新雾：中心 (cx, cy)、宽 w（高 0.65～0.75 w）；画 pic；夜里雾淡一点、亮边淡一点。
    * 线宽 7～9 px；图占雾宽 55%，路径抖 ±1.5 px
    */
-  setup(cx: number, cy: number, w: number, pic: FogPic, night: boolean) {
-    const h = Math.round(w * (0.65 + Math.random() * 0.1));
+  setup(cx: number, cy: number, w: number, h: number, pic: FogPic, night: boolean) {
     this.w = w;
     this.h = h;
     this.box = { l: cx - w / 2, t: cy - h / 2, r: cx + w / 2, b: cy + h / 2 };
@@ -131,8 +139,8 @@ export class FogArt {
     s.setAttribute('height', String(h));
     s.setAttribute('viewBox', `${-w / 2} ${-h / 2} ${w} ${h}`);
     Object.assign(this.el.style, { width: `${w}px`, height: `${h}px`, transform: `translate3d(${cx - w / 2}px, ${cy - h / 2}px, 0) scale(0.6)`, opacity: '0', display: 'block' });
-    // 雾的深浅：白天 0.55、夜里 0.40（不吃夜色）
-    const a = night ? 0.4 : 0.55;
+    // 雾的深浅：白天 0.78、夜里 0.45（不吃夜色；设计总监 c9a：白天 0.55 在浅地板上几乎看不见）
+    const a = night ? 0.45 : 0.78;
     this.grad[0].setAttribute('stop-opacity', String(a));
     this.grad[1].setAttribute('stop-opacity', String(a));
     // 不规则软椭圆：边上 3～4 个浅鼓包
@@ -141,12 +149,18 @@ export class FogArt {
     let d = '';
     for (let i = 0; i <= 48; i++) {
       const t = (i / 48) * Math.PI * 2;
-      const k = 1 + 0.06 * Math.sin(t * bumps + ph) + 0.03 * Math.sin(t * (bumps + 2) + ph * 1.7);
+      // 鼓包 ≤ 半径 8%（设计总监 c9a：别像撕下来的纸片）
+      const k = 1 + 0.05 * Math.sin(t * bumps + ph) + 0.02 * Math.sin(t * (bumps + 2) + ph * 1.7);
       const x = Math.cos(t) * (w / 2) * k;
       const y = Math.sin(t) * (h / 2) * k;
       d += `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`;
     }
     this.fogPath.setAttribute('d', `${d}Z`);
+    // 白天雾外一圈软影（0 2px 10px walnut 0.18，画成环形渐变，不用滤镜）把雾从浅底上托出来；夜里不加
+    this.shade.setAttribute('d', `${d}Z`);
+    this.shade.setAttribute('transform', `translate(0 2) scale(${((w / 2 + 12) / (w / 2)).toFixed(3)} ${((h / 2 + 12) / (h / 2)).toFixed(3)})`);
+    this.shade.style.display = night ? 'none' : '';
+    this.pen.setAttribute('opacity', '0');
     // 外圈 30% 里 8～14 个小水珠，直径 2～4、左上 1 px 高光
     let dr = '';
     const nd = 8 + Math.floor(Math.random() * 7);
@@ -160,20 +174,42 @@ export class FogArt {
     }
     this.drops.innerHTML = dr;
     // 画的线
-    const lw = 7 + Math.random() * 2;
+    // 线宽 8～9；线两边：白天 1.5 px walnut 0.22 暗湿边，夜里 1 px 奶油亮边 0.25（设计总监 c9a）
+    const lw = 8 + Math.random();
+    const ew = night ? 1 : 1.5;
     this.maskLines.setAttribute('stroke-width', lw.toFixed(1));
-    this.edgeLines.setAttribute('stroke-width', (lw + 2).toFixed(1));
-    this.edgeLines.setAttribute('stroke-opacity', night ? '0.25' : '0.35');
+    this.edgeLines.setAttribute('stroke-width', (lw + ew * 2).toFixed(1));
+    this.edgeLines.setAttribute('stroke', night ? CREAM : '#7a4a2a');
+    this.edgeLines.setAttribute('stroke-opacity', night ? '0.25' : '0.22');
     this.maskLines.innerHTML = '';
     this.edgeLines.innerHTML = '';
     this.wipeDot.setAttribute('r', '0');
-    const sc = (w * 0.55) / 2;
+    // 图居中、宽占雾 55%，四周至少留 12 px 雾边（含半个线宽和抖动）：爱心下尖比上边长，不居中会画出雾框（测试员 c9a：−1 px）
+    const raws = shape(pic);
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    for (const st of raws)
+      for (const [x, y] of st) {
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+        y0 = Math.min(y0, y);
+        y1 = Math.max(y1, y);
+      }
+    const pad = 12 + lw / 2 + 1.5;
+    const sc = Math.min(Math.max(w * 0.55, 76) / (x1 - x0), (h - 2 * pad) / (y1 - y0), (w - 2 * pad) / (x1 - x0));
+    this.picW = (x1 - x0) * sc;
+    this.picH = (y1 - y0) * sc;
+    const mx = (x0 + x1) / 2;
+    const my = (y0 + y1) / 2;
     const jit = () => (Math.random() * 2 - 1) * 1.5;
     this.strokes = [];
     this.maskEls = [];
     this.edgeEls = [];
     this.total = 0;
-    for (const raw of shape(pic)) {
+    for (const raw0 of raws) {
+      const raw = raw0.map(([x, y]) => [x - mx, y - my] as [number, number]);
       // 抖动：隔几个点取一个随机偏移再连起来，像手画的（±1.5 px）
       let jx = jit();
       let jy = jit();
@@ -225,8 +261,16 @@ export class FogArt {
       if (want > 0) head = this.at(s, got);
       want -= s.len;
     }
+    // 线头的奶油软点（直径 6、羽化 3）：画着的时候在线头上
+    this.pen.setAttribute('cx', head[0].toFixed(1));
+    this.pen.setAttribute('cy', head[1].toFixed(1));
+    if (u > 0 && u < 1) this.pen.setAttribute('opacity', '1');
     const b = this.box;
     return { x: b.l + this.w / 2 + head[0], y: b.t + this.h / 2 + head[1] };
+  }
+  /** 画完软点淡掉（150 ms）：v = 1 → 0 */
+  penFade(v: number) {
+    this.pen.setAttribute('opacity', clamp01(v).toFixed(3));
   }
 
   /** 下一笔的起点（页面 px）：两笔之间手挪过去 */

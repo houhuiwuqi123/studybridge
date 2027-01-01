@@ -610,12 +610,21 @@ export class PetActor {
   setArmAim(a: { side: 1 | -1; x: number; z: number } | null) {
     this.armAim = a;
   }
+  /** 哈气画画：头和眼睛跟着笔尖（−1～1，null 放开） */
+  private fogGaze: { x: number; y: number } | null = null;
+  setFogGaze(g: { x: number; y: number } | null) {
+    this.fogGaze = g;
+  }
   setFogSide(s: 1 | -1) {
     this.fogSide = s;
   }
   /** 插画形象没有毛绒的手：画画时手不跟线（线照画） */
   get canAim() {
     return !this.art?.ready;
+  }
+  /** 头的中心和横向半径（世界）；插画形象没有 3D 头，给 null（按身子框估） */
+  headBall() {
+    return this.art?.ready ? null : this.pet.headBall();
   }
   pawAt(side: 1 | -1, x: number, z: number, out = new THREE.Vector3()) {
     return this.pet.pawAt(side, x, z, out);
@@ -1114,7 +1123,8 @@ export class PetActor {
       flying: !!this.fly,
       noTurn: true,
       gait: this.newWalk && (walking || stepTurn) ? this.gait : undefined,
-      look: this.look,
+      look: this.fogGaze ?? this.look,
+      fogGaze: this.fogGaze,
       x: this.screen.x,
       y: this.screen.y,
       dir: 'right',
