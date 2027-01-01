@@ -1478,19 +1478,14 @@ export class PlushPet {
           feetW = 1 - sitUp;
           sitW = sitUp * (1 - stand);
           hop = Math.sin(Math.PI * stand) * 0.12;
-          if (!q) {
-            const st = ss(at, 0.9, 1.3) * (1 - ss(at, 1.6, 1.9));
-            armLz = 0.32 + 2.4 * st;
-            armRz = -armLz;
-            squash = 1 + 0.06 * st;
-            mouth = 0.9 * st;
-          }
+          // 伸懒腰拆成 lie-stretch：先转到正脸再伸（设计总监 15.7 c7g：背对着伸看不出来）
           swing = false;
         }
         // 往后倒 80°（身子转轴在脚底，倒下后身子会沉进地里 0.73：抬回去 0.68，留 0.05 贴着地毯；设计总监 ≤ 0.05 H）
         lean = -1.4 * w;
         rootY = 0.68 * w - 0.3 * sitW * (1 - w);
-        sit = 0.32 * Math.max(sitW, w);
+        // 坐下那段脚往前伸；往后倒时收回到身子底那一头（设计总监 15.7 c7g：脚往前挪远了，和身子中间露出一截地板）
+        sit = 0.32 * sitW * (1 - w) - 0.1 * w;
         rootZ = 0;
         // 横着躺（PetActor 先转到和镜头垂直，napSide = 往哪边），身子往镜头那边侧 25°、头再朝镜头转 12°；瞳孔往上（下面写回眼睛时用 pupilUp）
         // 身子朝 heading、后仰后脸朝上，rotation.y 为正时脸往 heading + 90° 那边侧；heading = 镜头 + side·90° 时镜头在 −side 那边
@@ -1530,6 +1525,16 @@ export class PlushPet {
             eyeOpen = 0.15;
           }
         }
+        break;
+      }
+      // 躺完起来、转到正脸后伸懒腰 0.75 s（设计总监 15.7 c7g：0.7～0.8 s）
+      case 'lie-stretch': {
+        const st = Math.sin(Math.PI * THREE.MathUtils.clamp(at / 0.75, 0, 1));
+        armLz = 0.32 + 2.4 * st;
+        armRz = -armLz;
+        squash = 1 + 0.06 * st;
+        mouth = 0.9 * st;
+        headX -= 0.12 * st;
         break;
       }
       // 睡懒觉（孩子端书屋院子，设计总监 helper-look 3.1）：坐在地上往一边歪睡 → 被点翻个身 → 伸懒腰 → 揉眼睛 → 站起来

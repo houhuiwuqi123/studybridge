@@ -16,6 +16,8 @@ export type LieHost = {
     setGagFace(a: number | null): void;
     setNapSide(s: number): void;
     readonly gagFaced: boolean;
+    /** 脸看得见（转回朝镜头了） */
+    readonly faceShown: boolean;
   } | null;
 };
 export type LieOpts = {
@@ -30,13 +32,16 @@ export type LieOpts = {
 export const lieTest = { dur: [20, 40] as [number, number], sleepyDur: [30, 60] as [number, number] };
 
 const DOWN = 1.6;
-const UP = 2.5;
+/** 自己起来：坐起 0.5 + 小跳站起 0.4 → 迈步转回朝镜头（最多 0.8 s）→ 伸懒腰 0.75，合计 ≤ 2.5 s（设计总监 15.7 c7g） */
+const UP = 0.9;
+const FACE_MAX_T = 0.8;
+const STRETCH = 0.75;
 const QUICK = 0.9;
 const CALM = 0.4;
 
 export class LieShow {
   private opts: LieOpts | null = null;
-  private state: '' | 'turn' | 'down' | 'lie' | 'up' = '';
+  private state: '' | 'turn' | 'down' | 'lie' | 'up' | 'face' | 'stretch' = '';
   private t = 0;
   private dur = 0;
   private upDur = 0;
@@ -71,7 +76,8 @@ export class LieShow {
   tap() {
     if (!this.state) return false;
     // 还在转身没躺下：直接算起来了
-    if (this.state === 'turn') this.end('tap');
+    // 已经站起来在转身 / 伸懒腰：也直接收掉（再演“起来”会一下躺回去）
+    if (this.state === 'turn' || this.state === 'face' || this.state === 'stretch') this.end('tap');
     else if (this.state !== 'up') this.getUp('tap');
     return true;
   }
@@ -102,8 +108,22 @@ export class LieShow {
         return;
       case 'up':
         if (this.t < this.upDur) return;
+        if (this.how === 'self' && !reduced) {
+          // 站起来了：放开朝向，按平常的迈步转回朝镜头，转到了再伸懒腰
+          this.host.pet.setGagFace(null);
+          this.begin('face', '');
+          return;
+        }
         if (this.how === 'self' && Math.random() < 0.5) this.opts?.say('up');
         return this.end(this.how);
+      case 'face':
+        if (!this.host.pet.faceShown && this.t < FACE_MAX_T) return;
+        this.begin('stretch', 'lie-stretch');
+        return;
+      case 'stretch':
+        if (this.t < STRETCH) return;
+        if (Math.random() < 0.5) this.opts?.say('up');
+        return this.end('self');
     }
   }
 
