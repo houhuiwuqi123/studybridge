@@ -28,6 +28,7 @@ export type KnockHost = {
     readonly flying: boolean;
     readonly following: boolean;
     readonly inside: boolean;
+    readonly inRoom: boolean;
     pawWorld(): THREE.Vector3;
     headWorld(): THREE.Vector3;
     setArmAim(a: { side: 1 | -1; x: number; z: number } | null): void;

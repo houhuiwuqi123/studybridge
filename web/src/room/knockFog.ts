@@ -411,7 +411,8 @@ export class FogArt {
         live = true;
         continue;
       }
-      if (u >= 0.5) {
+      // 减少动态：150 淡入 + 停 200 + 300 淡出 = 650 ms（设计总监 15.8 第 7 节；测试员 c9e：淡出只有 150）
+      if (u >= (this.reduced ? 0.65 : 0.5)) {
         el.style.opacity = '0';
         continue;
       }
@@ -419,9 +420,9 @@ export class FogArt {
       const sc = u < 0.08 ? (u / 0.08) * 1.15 : u < 0.12 ? 1.15 - ((u - 0.08) / 0.04) * 0.15 : 1;
       const f = 1 - (1 - u / 0.5) ** 2;
       if (this.reduced) {
-        // 原地 150 ms 淡入 → 停 200 ms → 淡出（不飘、不转、不缩放；整段按 500 ms 收完）
+        // 原地 150 ms 淡入 → 停 200 ms → 300 ms 淡出（不飘、不转、不缩放）
         el.style.transform = 'none';
-        el.style.opacity = ((u < 0.15 ? u / 0.15 : u < 0.35 ? 1 : 1 - (u - 0.35) / 0.15) * (night ? 0.85 : 1)).toFixed(3);
+        el.style.opacity = ((u < 0.15 ? u / 0.15 : u < 0.35 ? 1 : 1 - (u - 0.35) / 0.3) * (night ? 0.85 : 1)).toFixed(3);
         continue;
       }
       el.style.transform = `translate3d(${(Number(el.dataset.dx) * f).toFixed(1)}px, ${(Number(el.dataset.dy) * f).toFixed(1)}px, 0) scale(${sc.toFixed(3)}) rotate(${(20 * Math.min(1, u / 0.12)).toFixed(1)}deg)`;
@@ -579,6 +580,8 @@ export class FogRun {
     const pet = this.c.host.pet;
     const pb = this.c.host.petBox();
     if (!pet || !pb) return false;
+    // 只在屋里出雾：院子里头小（头宽 59 px，图只有 47.6 px、爪子按进 3.7 px，测试员 c9e），院子里一律裂纹（项目经理 01-02）
+    if (!pet.inRoom) return false;
     // 头（脸）的中心和真的头宽：3D 助手把头的球投到屏幕上量（测试员 c9a：按身子框 0.62 估成 58 px，实际 84～86，雾压上了脸）；
     // 插画形象没有 3D 头，按身子框估（中心从头顶往下 28%、宽 0.9）
     let hx = (pb.l + pb.r) / 2;
@@ -627,6 +630,12 @@ export class FogRun {
       }
       if (!best) continue;
       const cy = best.cy;
+      if (import.meta.env.DEV) {
+        // 放的那一刻离名字牌 / 便签 / 要躲的东西最近多少（测试员拿来和截图时量的对）
+        const B = { l: cx - W / 2, r: cx + W / 2, t: cy - H / 2, b: cy + H / 2 };
+        const gap = blocks.length ? Math.round(Math.min(...blocks.map((q) => Math.max(q.l - B.r, B.l - q.r, q.t - B.b, B.t - q.b)))) : null;
+        console.warn('T:fog-place ' + JSON.stringify({ dir, side, box: [B.l, B.t, B.r, B.b].map(Math.round), gap, n: blocks.length }));
+      }
       this.fogDrop = best.drop;
       this.mini = best.sq;
       this.fogDir = dir;
@@ -761,7 +770,8 @@ export class FogRun {
     const m = this.mini;
     const f = this.fog;
     if (!m || !f) return null;
-    if (m.s <= 0) return { x: m.x, y: m.y };
+    // 只按不画：按下去就不动（项目经理 01-02：够得着又在雾里的只有 6～12 px 一条，看不出在跟笔尖，产品“轻轻挪”那条免掉）
+    if (m.s < TRACE_MIN) return { x: m.x, y: m.y };
     const k = m.s / Math.max(1, f.picW, f.picH);
     const pc = { x: (f.box.l + f.box.r) / 2, y: (f.box.t + f.box.b) / 2 };
     let dx = (head.x - pc.x) * k;
@@ -950,7 +960,8 @@ export class FogRun {
         this.gazeAt(null);
       }
     } else if (key === 'fog-wait') {
-      fog.penFade(1 - this.stepT / 0.15);
+      // 减少动态没有笔尖，不闪（测试员 c9e：进 fog-wait 跳到 0.889 再淡）
+      fog.penFade(fog.reduced ? 0 : 1 - this.stepT / 0.15);
       if (this.t - this.fogBorn >= FOG_LIFE) {
         this.fadeAt = this.t;
         this.c.say('here');

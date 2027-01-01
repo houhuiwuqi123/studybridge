@@ -624,6 +624,8 @@ export function useHelper(getScene: () => RoomScene | null) {
       /* 不管 */
     }
     if (!KNOCK_V2) return 'crack';
+    // 只在屋里出雾（项目经理 01-02）：院子里直接裂纹，不取 knockFog
+    if (!actor()?.inRoom) return 'crack';
     const k = knockLog();
     if (!k.met) return 'crack';
     return k.kind === 'fog' ? 'crack' : 'fog';

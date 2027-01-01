@@ -2664,9 +2664,10 @@ export class RoomScene {
       night: () => this.dyn.night,
       stage: () => this.host,
       // 雾不盖：名字牌、便签、hud 的字和按钮
+      // 名字牌现量（不用按帧缓存的 stopScene：测试员 c9e 右边的雾离“单词宝箱”牌只有 9 px，放的时候拿到的牌框不是这一刻的）
       blocks: () => {
-        const sc = this.stopScene();
-        return [...sc.tags, ...(sc.note ? [sc.note] : []), ...this.knockAvoid];
+        const note = this.pet?.inRoom ? this.noteRect() : null;
+        return [...(this.pet?.inRoom ? this.tagRects() : []), ...(note ? [note] : []), ...this.knockAvoid];
       },
     });
     this.knockAvoid = avoid;
