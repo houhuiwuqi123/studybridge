@@ -537,7 +537,8 @@ export class StageEngine {
       // 说话时身子还上下点（最高 0.06）：按点到最高那一下算；b 里带着这一刻点头的高度，先扣回来（测试员 df01611：说话的人多抬 1～4 px）
       const n = (p.talk ? this.liftPx(p, 0.06) : 0) - this.liftPx(p, p.node.position.y);
       // 设计总监 01-02 第 5 轮（STYLE 13.10）：跳高 = min(原来, max(8, g − 12 − n))，硬线 ≤ g − 4 − n；不到 4 就不往上跳（说话只点头）
-      cap = Math.min(cap, Math.max(8, g - 12 - n), g - 4 - n);
+      // 说话的人多留 2（设计总监 01-02 第 6 轮：说话时还左右晃，实测差 1～2 px）
+      cap = Math.min(cap, Math.max(8, g - (p.talk ? 14 : 12) - n), g - 4 - n);
       if (cap < 4) return 0;
     }
     return (0.9 * cap) / full;
