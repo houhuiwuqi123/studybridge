@@ -72,7 +72,7 @@
                         </div>
                     </div>
 
-                    <div v-for="l in u.lessons" :key="l.id" class="lesson">
+                    <div v-for="(l, li) in u.lessons" :key="l.id" class="lesson">
                         <div class="lesson-head">
                             <span class="l-kind">{{ LESSON_KINDS[l.kind].emoji }}</span>
                             <b>{{ l.no ? `${l.no} ` : '' }}{{ l.title }}</b>
@@ -82,6 +82,8 @@
                             <n-button v-if="l.content" size="tiny" text @click="toggleContent(l.id)">{{ shownContent.has(l.id) ? '收起原文' : '原文' }}</n-button>
                             <span class="spacer" />
                             <template v-if="canEdit">
+                                <n-button size="tiny" text :disabled="li === 0" @click="moveLesson(u, li, -1)">↑</n-button>
+                                <n-button size="tiny" text :disabled="li === u.lessons.length - 1" @click="moveLesson(u, li, 1)">↓</n-button>
                                 <n-button size="tiny" text @click="openPoint(u, undefined, l.id)">+ 知识点</n-button>
                                 <n-button size="tiny" text type="primary" @click="openLesson(u, l)">修改</n-button>
                                 <n-button size="tiny" text type="error" @click="removeRow('lesson', l.id, l.title)">删除</n-button>
@@ -465,6 +467,14 @@ const moveUnit = async (i: number, d: number) => {
     units.splice(i + d, 0, x);
     await sortCourse('unit', units.map((u) => u.id));
     book.value!.units = units;
+};
+// 单元里的课调先后（新加的课排在最后；英语第六单元新加的课要排到 Revision 前面，01-01）
+const moveLesson = async (u: CourseUnitTree, i: number, d: number) => {
+    const lessons = [...u.lessons];
+    const [x] = lessons.splice(i, 1);
+    lessons.splice(i + d, 0, x);
+    await sortCourse('lesson', lessons.map((l) => l.id));
+    u.lessons = lessons;
 };
 
 type RowType = 'book' | 'unit' | 'lesson' | 'point';
