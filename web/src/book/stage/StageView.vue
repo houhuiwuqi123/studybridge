@@ -479,7 +479,8 @@ function planTags(tags: HTMLElement[]) {
     // 预留区：这一页会出的字牌 / 数字签（按放大后的大小、跳到最高）摆在哪——当障碍，一次选好；字牌出现、消失、跳都不进 sig，
     // 名字牌不跟着换（架构师 01-01：字牌一出来再换会在孩子看着的时候动，和 13.10“任务中不换”冲突）。
     // 目标自己的名字牌在它出字牌时本来就收起来（marks 里 !words[id]），所以不用算“字牌放在自己名字牌上面”那一遍
-    const zones: { id: string; r: Rect }[] = [];
+    // r：没跳时字牌的框（缝 ≥ GAP_WT）；hop：跳上去多出来的那一截（只要不交叠，留 2 是取整误差；设计总监 01-01 tagword-ui 第 3 点）
+    const zones: { id: string; r: Rect; hop?: Rect }[] = [];
     for (const w of pageWords.value) {
         const b = rest.get(w.id);
         if (!b) continue; // 藏着的纸片不算；它出来时 sig 会变，到时候再选
@@ -492,9 +493,11 @@ function planTags(tags: HTMLElement[]) {
         const peak = d.hopPeakPx(w.id);
         const p = fitWord(w.id, b, s, W, b, peak);
         // 贴头顶那档跟着跳，往上多留 peak；放旁边那档不跳
-        zones.push({ id: w.id, r: { l: p.x - s.w / 2, r: p.x + s.w / 2, t: p.y - s.h - (p.side ? 0 : peak), b: p.y } });
+        const r: Rect = { l: p.x - s.w / 2, r: p.x + s.w / 2, t: p.y - s.h, b: p.y };
+        zones.push({ id: w.id, r, hop: !p.side && peak > 0 ? { ...r, t: r.t - peak, b: r.t } : undefined });
     }
-    const wordHits = (id: string, r: Rect) => zones.filter((z) => z.id !== id && meet(grow(r, GAP_WT), z.r)).map((z) => z.id);
+    const wordHits = (id: string, r: Rect) =>
+        zones.filter((z) => z.id !== id && (meet(grow(r, GAP_WT), z.r) || (!!z.hop && meet(grow(r, 2), z.hop)))).map((z) => z.id);
     // ① 脚底下那块压到前面的纸片，或者压到这一页会出的字牌
     const want = new Set<string>();
     const byWord = new Set<string>();
@@ -531,7 +534,11 @@ function planTags(tags: HTMLElement[]) {
             for (const o of rest.keys()) if (o !== me) c += 10 * area(face(o), q) + 0.2 * area(face(o), grow(q, 8));
             for (const [o, lr] of lids) if (o !== me) c += 3 * area(lr, q) + 0.1 * area(lr, grow(q, 8));
             for (const pr of placed) c += 3 * area(pr, q) + 0.1 * area(pr, grow(q, 4));
-            for (const z of zones) if (z.id !== me) c += 3 * area(z.r, q) + 0.1 * area(z.r, grow(q, GAP_WT));
+            for (const z of zones) {
+                if (z.id === me) continue;
+                c += 3 * area(z.r, q) + 0.1 * area(z.r, grow(q, GAP_WT));
+                if (z.hop) c += 3 * area(z.hop, q) + 0.1 * area(z.hop, grow(q, 2));
+            }
             return c;
         };
         // 头顶那档左右挪着找空位（最多半个名字牌宽），挑压得最少的（设计总监 12-25 第 5 轮退路）
