@@ -1184,7 +1184,10 @@ export function useHelper(getScene: () => RoomScene | null) {
   let visitThinks = 0;
   let visitAsked = false;
   let lastThink = 0;
-  /** 离开屋子从什么时候起（连着出去 2 s 才算这一趟结束：测试员 c9c，走到门口那一下 inRoom 闪一下 false 把“这一趟问过”清掉，同一趟问了两次） */
+  /**
+   * 离开屋子从什么时候起：出去了、过 2 s 再看一次还在外面，才算这一趟结束（测试员 c9c：走到门口那一下 inRoom 闪一下 false 把“这一趟问过”清掉，同一趟问了两次）。
+   * trackRoom 跟着助手定时轮走（22～40 s 一轮），所以实际是连着两轮都看到在外面：出去 ≥ 一轮才算新的一趟，进进出出不重新问（测试员 c9e 读代码）
+   */
   let outSince = 0;
   function trackRoom() {
     const a = actor();

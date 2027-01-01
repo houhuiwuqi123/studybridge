@@ -194,6 +194,8 @@ export class FogArt {
     this.maskLines.innerHTML = '';
     this.edgeLines.innerHTML = '';
     this.wipeDot.setAttribute('r', '0');
+    this.maskLines.setAttribute('stroke-opacity', '1');
+    this.edgeLines.style.opacity = '1';
     // 图居中、宽占雾 55%，四周至少留 12 px 雾边（含半个线宽和抖动）：爱心下尖比上边长，不居中会画出雾框（测试员 c9a：−1 px）
     const raws = shape(pic);
     let x0 = Infinity;
@@ -290,6 +292,12 @@ export class FogArt {
     this.pen.setAttribute('cx', (x - b.l - this.w / 2).toFixed(1));
     this.pen.setAttribute('cy', (y - b.t - this.h / 2).toFixed(1));
     this.pen.setAttribute('opacity', '1');
+  }
+  /** 减少动态：图整幅 200 ms 淡入（擦开的线和两边的边一起）；v = 0 → 1 */
+  picFade(v: number) {
+    const k = clamp01(v);
+    this.maskLines.setAttribute('stroke-opacity', k.toFixed(3));
+    this.edgeLines.style.opacity = k.toFixed(3);
   }
   /** 画完软点淡掉（150 ms）：v = 1 → 0 */
   penFade(v: number) {
@@ -892,6 +900,7 @@ export class FogRun {
       // 减少动态：图整幅出、笔尖不走，爪子按着不动（设计总监 15.8 第 7 节）
       if (fog.reduced) {
         fog.draw(1);
+        fog.picFade(this.stepT / 0.2);
         fog.penFade(0);
         this.penPt = null;
         this.gazeAt(null);
@@ -911,7 +920,7 @@ export class FogRun {
         const k = ease(T / PEN_GO);
         head = { x: this.penFrom.x + (st.x - this.penFrom.x) * k, y: this.penFrom.y + (st.y - this.penFrom.y) * k };
         fog.penAt(head.x, head.y);
-        lead = st;
+        lead = head;
       } else if (T < PEN_GO + PEN_DRAW) {
         head = fog.draw((T - PEN_GO) / PEN_DRAW);
         this.penEnd = head;
@@ -923,10 +932,10 @@ export class FogRun {
         const k = ease(Math.min(1, (T - PEN_GO - PEN_DRAW) / PEN_BACK));
         head = { x: end.x + (to.x - end.x) * k, y: end.y + (to.y - end.y) * k };
         fog.penAt(head.x, head.y);
-        lead = end;
+        lead = head;
       }
       this.penPt = head;
-      // 爪子跟着笔尖在自己那块里挪（走回去那段停在画完的位置）
+      // 爪子跟着笔尖在自己那块里挪：笔尖走它就走、停它就停（走过去、走回来两段也跟，设计总监 15.8：起停差 ≤ 2 帧）
       const tg = this.pawTarget(lead);
       const sol = tg ? this.solveArm(tg.x, tg.y) : null;
       this.pawTo = tg;
