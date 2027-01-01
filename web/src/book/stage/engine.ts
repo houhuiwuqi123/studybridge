@@ -512,6 +512,8 @@ export class StageEngine {
    * 跳多高（设计总监 数一数第 3 轮）：后面（屏幕上方）还有一排纸片时，签跟着跳会压到后排的花——
    * 屏幕上抬高 = clamp(不算跳时到后排的空当 − 48, 8, 原高度)，48 = 签离头顶 8 + 签高 34 + 留 6。签照样跟着跳
    */
+  /** 这件头顶上最多还能抬多少 CSS px（StageView 按头顶名字牌和 hud 给；undefined = 不限） */
+  hopRoom?: (id: string, b: RestBox) => number | undefined;
   private hopCap(p: Piece, rest?: ReadonlyMap<string, RestBox>) {
     // rest：调用方已经算好的没跳时的框（名字牌重选时一次算全页，免得每个目标再把全页 box 一遍，测试员 68ea755：重选 16 ms）
     const boxOf = (id: string) => (rest ? (rest.get(id) ?? null) : this.box(id, false));
@@ -525,10 +527,14 @@ export class StageEngine {
       if (!c || c.foot >= b.foot - 20 || Math.abs(c.x - b.x) > c.hw + 23) continue;
       gap = Math.min(gap, b.top - c.foot);
     }
-    if (gap === Infinity) return 0.9;
     const full = this.liftPx(p, 0.9);
     if (full <= 0) return 0.9;
-    return (0.9 * Math.min(full, Math.max(8, gap - 48))) / full;
+    let cap = full;
+    if (gap !== Infinity) cap = Math.min(cap, Math.max(8, gap - 48));
+    // 头顶有名字牌：名字牌（连说话的三个点）跳到最高不进上方 hud（设计总监 01-01 第 2 轮：1024 数一数小红跳起来名字牌离书名条只剩 6）
+    const room = this.hopRoom?.(p.id, b);
+    if (room !== undefined) cap = Math.min(cap, Math.max(8, room));
+    return (0.9 * cap) / full;
   }
   /** 纸片（不算跳）往上抬 dy 世界单位，在屏幕上是多少 CSS px */
   private liftPx(p: Piece, dy: number) {

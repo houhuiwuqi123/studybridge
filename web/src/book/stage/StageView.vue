@@ -77,6 +77,7 @@ function ensure() {
         try {
             director = await StageDirector.create(host, typeof props.scene === 'string' ? props.scene : dataScene(props.scene, props.art ?? {}), { base: `${import.meta.env.BASE_URL}stage/`, art: props.art, onFlap: (s, up) => paperFlap(s, up, 'stage') });
             director.engine.onFrame(placeMarks);
+            director.engine.hopRoom = hopRoom;
             phase.value = 'wait';
             return director;
         } catch (e) {
@@ -399,6 +400,23 @@ function handAt(id: string, b: Box, others: Rect[], W: number, H: number, lift =
  * 按没跳时的框判断，位置跟着纸片一起跳
  */
 type TagPlan = { up: boolean; from?: boolean; at: number };
+/** 名字牌大小（planTags 记）、说话三个点的高（placeMarks 记）：hopRoom 用 */
+const tagSize = new Map<string, { w: number; h: number }>();
+let talkH = 0;
+/**
+ * 头顶有名字牌的纸片最多跳多高（CSS px）：名字牌连同上面说话的三个点当一摞，跳到最高时上沿离左右对得上的上方 hud 下沿 ≥ 12，
+ * 没有 hud 就到 topMin（设计总监 01-01 第 2 轮 STYLE 13.10）。名字牌在脚下不限
+ */
+function hopRoom(id: string, b: { x: number; top: number }) {
+    const s = tagSize.get(id);
+    if (!s || !tagPlan.get(id)?.up) return undefined;
+    let top = b.top - 6 - s.h;
+    if (talk.value === id && talkH) top -= 6 + talkH;
+    const x = b.x + (headDx.get(id) ?? 0);
+    let line = topMin;
+    for (const u of ui) if (u.l - 12 < x + s.w / 2 && x - s.w / 2 < u.r + 12 && u.b <= top + 1) line = Math.max(line, u.b + 12);
+    return top - line;
+}
 const tagPlan = new Map<string, TagPlan>();
 let tagSig = '';
 let tagPend = '';
@@ -412,6 +430,7 @@ watch(cur, () => {
     standSince = 0;
     headDx.clear();
     tagPlan.clear();
+    tagSize.clear();
     tagSig = tagPend = '';
 });
 const TAG_M = 4; // .tag 的 margin-top
@@ -468,6 +487,7 @@ function planTags(tags: HTMLElement[]) {
     const info = tags
         .map((el) => ({ id: el.dataset.at || '', size: sizeOf(el) }))
         .filter((x) => rest.has(x.id));
+    for (const x of info) tagSize.set(x.id, x.size);
     const footRect = (id: string, w: number, h: number): Rect => {
         const b = rest.get(id)!;
         return { l: b.x - w / 2, r: b.x + w / 2, t: b.foot + TAG_M, b: b.foot + TAG_M + h };
@@ -643,6 +663,7 @@ function placeMarks() {
             if (tagEl && now) {
                 const t = sizeOf(tagEl);
                 const s = sizeOf(el);
+                talkH = s.h;
                 const x = now.x + (headDx.get(id) ?? 0);
                 const tagTop = now.top - 6 - t.h;
                 if (tagTop - 6 - s.h >= topMin) return { x, y: tagTop - 6 };
