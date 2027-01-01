@@ -427,8 +427,8 @@ type TagPlan = { up: boolean; from?: boolean; at: number };
 const tagSize = new Map<string, { w: number; h: number }>();
 let talkH = 0;
 /**
- * 头顶有名字牌的纸片最多跳多高（CSS px）：名字牌连同上面说话的三个点当一摞，跳到最高时上沿离左右对得上的上方 hud 下沿 ≥ 12，
- * 没有 hud 就到 topMin（设计总监 01-01 第 2 轮 STYLE 13.10）。名字牌在脚下不限
+ * 头顶有名字牌的纸片：名字牌连同上面说话的三个点当一摞，静止时上沿离左右对得上的上方 hud 下沿（没有就离 topMin）多少 px；
+ * engine.hopCap 按它限跳高（设计总监 01-01 第 2 轮、01-02 第 5 轮 STYLE 13.10）。名字牌在脚下不限
  */
 function hopRoom(id: string, b: { x: number; top: number }) {
     const s = tagSize.get(id);
@@ -437,8 +437,9 @@ function hopRoom(id: string, b: { x: number; top: number }) {
     // 三个点还没量到（刚开始说）按 24 算
     if (talk.value === id) top -= 6 + (talkH || 24);
     const x = b.x + (headDx.get(id) ?? 0);
+    // g：静止时这一摞上沿到上方左右对得上的 hud 下沿；没有就到 topMin = max(8, 安全区 + 8)（跳高公式在 engine.hopCap）
     let line = topMin;
-    for (const u of ui) if (u.l - 12 < x + s.w / 2 && x - s.w / 2 < u.r + 12 && u.b <= top + 1) line = Math.max(line, u.b + 12);
+    for (const u of ui) if (u.l - 12 < x + s.w / 2 && x - s.w / 2 < u.r + 12 && u.b <= top + 1) line = Math.max(line, u.b);
     return top - line;
 }
 const tagPlan = new Map<string, TagPlan>();
