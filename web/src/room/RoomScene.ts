@@ -2742,14 +2742,15 @@ export class RoomScene {
         page(new THREE.Vector3(hx, y0 + 0.55 * H, hz)),
       ];
       // 按真躺下的身子量过的边（测试员 c8b 11 次：原来 6 点 + 两边 0.2 H 时头那头多 +33 px、脚那头 +17～21 px，上边少 15～17 px、下边少 22～24 px；1 Hs = 125.5 px）：
-      // 头那头留 0.12 H、脚那头 0.08 H，上边再高 0.15 H、下边再往下 0.2 H（每边比量到的多 2～6 px）
+      // 头那头留 0.23 H、脚那头收 0.03 H（脚那个点本身就比真身子往外约 8 px），上边再高 0.15 H、下边再往下 0.2 H，每边比量到的多 2～6 px
+      // （测试员 c8c 更正：c8b 把头脚标反了，b03a2b6 头那头没包住 8～11 px、脚那头多 17～18 px）
       const u = H * ppu;
       const headLeft = pts[3][0] < pts[0][0];
       const xl = Math.min(...pts.map((p) => p[0]));
       const xr = Math.max(...pts.map((p) => p[0]));
       const body = {
-        l: xl - (headLeft ? 0.12 : 0.08) * u,
-        r: xr + (headLeft ? 0.08 : 0.12) * u,
+        l: xl - (headLeft ? 0.23 : -0.03) * u,
+        r: xr + (headLeft ? -0.03 : 0.23) * u,
         t: Math.min(...pts.map((p) => p[1])) - 0.15 * u,
         b: Math.max(...pts.map((p) => p[1])) + 0.2 * u,
       };
