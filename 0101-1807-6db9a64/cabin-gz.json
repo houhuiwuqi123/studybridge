@@ -1,0 +1,105 @@
+[
+  {
+    "shot": "fd-fin-cabin-1",
+    "files": [
+      {
+        "file": "assets/AcademyPanels-CSCYKl1Y.js",
+        "raw": 5150,
+        "gz9": 2331
+      },
+      {
+        "file": "assets/adminGlobals-_GfgqpiU.js",
+        "raw": 35027,
+        "gz9": 12919
+      },
+      {
+        "file": "assets/context-Cuk5Jr9T.js",
+        "raw": 86749,
+        "gz9": 27472
+      },
+      {
+        "file": "assets/replaceable-BaftVUiK.js",
+        "raw": 3642,
+        "gz9": 1632
+      },
+      {
+        "file": "assets/Modal-CEMFZUX7.js",
+        "raw": 38921,
+        "gz9": 11501
+      },
+      {
+        "file": "assets/context-BJnaoOy7.js",
+        "raw": 8305,
+        "gz9": 3037
+      },
+      {
+        "file": "assets/StarExplore-DFPX-2Cw.js",
+        "raw": 48273,
+        "gz9": 18065
+      },
+      {
+        "file": "assets/CheckQuestion-C1DnFR7o.js",
+        "raw": 4423,
+        "gz9": 2016
+      },
+      {
+        "file": "assets/use-message-jdxZIrVc.js",
+        "raw": 44630,
+        "gz9": 13706
+      },
+      {
+        "file": "assets/MentorChat-DTNtNeNI.js",
+        "raw": 4936,
+        "gz9": 2279
+      },
+      {
+        "file": "assets/MicOutline-Lm7bL4D4.js",
+        "raw": 2805,
+        "gz9": 1295
+      },
+      {
+        "file": "assets/user-Cw_o1P2Q.js",
+        "raw": 337,
+        "gz9": 257
+      },
+      {
+        "file": "assets/family-Cg7Kx1XY.js",
+        "raw": 314,
+        "gz9": 225
+      },
+      {
+        "file": "assets/academyLessons-DZch4ujA.js",
+        "raw": 64228,
+        "gz9": 27024
+      },
+      {
+        "file": "assets/petSound-CTNx0XC5.js",
+        "raw": 2558,
+        "gz9": 1227
+      },
+      {
+        "file": "assets/celebrate-BreMvPV7.js",
+        "raw": 1893,
+        "gz9": 864
+      },
+      {
+        "file": "assets/PopLessonPlayer-DDAWPR2R.js",
+        "raw": 89313,
+        "gz9": 30731
+      },
+      {
+        "file": "assets/progress-Cxm6BiIP.js",
+        "raw": 19468,
+        "gz9": 8205
+      },
+      {
+        "file": "assets/tutor-BoBiybIf.js",
+        "raw": 1077,
+        "gz9": 766
+      }
+    ],
+    "sumBytes": 165552,
+    "sumKiB": 161.7,
+    "sumKB": 165.6
+  }
+]
