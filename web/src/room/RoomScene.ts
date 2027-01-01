@@ -1225,6 +1225,9 @@ export class RoomScene {
     const rugR = rug && kind === 'lie' ? Math.max(0.6, Math.min(rug.slot.w, rug.slot.d) / 2 - 0.3) : 0.6;
     // 躺多找几次（测试员 c8a：离家具 0.1 H 以后 30 次里 42% 一个地方都找不到；地板格子能躺的还有 94 / 320）
     const tries = kind === 'lie' ? 60 : 30;
+    const last = this.lastLie;
+    const nearLast = (to: { x: number; z: number }) => !!last && Math.hypot(to.x - last.x, to.z - last.z) < 1;
+    let spare: { x: number; z: number } | null = null;
     for (let i = 0; i < tries; i++) {
       const c = rug && i < onRug ? this.posOf(rug.slot) : { x: 0, z: 0 };
       const r = rug && i < onRug ? rugR : HALF - 0.8;
@@ -1235,6 +1238,10 @@ export class RoomScene {
       if (!this.roomFree(to.x, to.z, away) || !this.stopOk(to, null, (scene ??= this.stopScene()))) continue;
       // 去躺：到了那里至少一头躺得下（测试员 c7e：随便走到的点两头都压名字牌，走过去了却不躺）
       if (kind === 'lie' && !this.lieSide(to)) continue;
+      if (kind === 'lie' && nearLast(to)) {
+        spare ??= to;
+        continue;
+      }
       return pet.roomWalk([to], () => then?.());
     }
     // 躺：随便挑没挑到，按 0.5 的格子打乱了挨个试（测试员 c8b：离家具 0.1 H 以后能躺的格子只剩旧的 46%，挑 60 次还有 15% 找不到）；
@@ -1253,8 +1260,16 @@ export class RoomScene {
         if (!this.stopOk(to, null, (scene ??= this.stopScene())) || !this.lieSide(to)) continue;
         if (paths++ >= 20) break;
         if (!this.roomPath(from, to, rects)) continue;
+        if (nearLast(to)) {
+          spare ??= to;
+          continue;
+        }
         return pet.roomWalk([to], () => then?.());
       }
+    }
+    if (spare) {
+      const to = spare;
+      return pet.roomWalk([to], () => then?.());
     }
     return false;
   }
@@ -1979,8 +1994,12 @@ export class RoomScene {
       this.open = t;
       this.applyOpen();
     }
+    // 每次进屋重新算“上次躺在哪”（产品 01-01：同一次进屋第 2 次躺换个地方）
+    this.lastLie = null;
     this.ev.onInside?.(on);
   }
+  /** 这次进屋上次躺的地方（第 2 次躺离它 ≥ 1 单位，找不到才躺回附近） */
+  private lastLie: { x: number; z: number } | null = null;
   /** 按 open 摆好外墙和屋顶：墙往下沉进地里，屋顶往上飘、变淡；全打开了就藏起来（也不挡点击） */
   private applyOpen() {
     const f = this.facade;
@@ -2705,7 +2724,9 @@ export class RoomScene {
     });
     const pick = this.lieSide();
     if (!pick) return false;
-    return this.lieShow.start(opts, pick.face, pick.side);
+    const ok = this.lieShow.start(opts, pick.face, pick.side);
+    if (ok) this.lastLie = pet.where();
+    return ok;
   }
   /**
    * 横着躺往哪头（设计总监 15.7）：身子长轴顺着屏幕横向（朝向和镜头垂直），头朝离最近名字牌远的那头；
@@ -2718,6 +2739,23 @@ export class RoomScene {
     const { r, ppu, page, tags } = sc;
     // 床没有名字牌，也要算（测试员 c7i：c72d22e 没生效，头还是枕在床头上，床不在 furn 里）
     const furn = [...sc.furn, ...sc.decor];
+    // 皮球当时在哪也算（设计总监 01-01 c8c：头边顶着个球看着挤，孩子点球会点到助手）；躺下以后球滚过来照“球冲过来”起身
+    const ball = this.ballNode();
+    if (ball) {
+      const bb = new THREE.Box3().setFromObject(ball.obj);
+      if (!bb.isEmpty()) {
+        const q = { l: Infinity, r: -Infinity, t: Infinity, b: -Infinity };
+        const v = new THREE.Vector3();
+        for (let i = 0; i < 8; i++) {
+          const [x, y] = page(v.set(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z));
+          q.l = Math.min(q.l, x);
+          q.r = Math.max(q.r, x);
+          q.t = Math.min(q.t, y);
+          q.b = Math.max(q.b, y);
+        }
+        furn.push(q);
+      }
+    }
     const H = pet.height;
     const y0 = pet.group.position.y;
     const at = spot ?? pet.where();
