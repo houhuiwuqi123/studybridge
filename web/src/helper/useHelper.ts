@@ -620,13 +620,18 @@ export function useHelper(getScene: () => RoomScene | null) {
    * 和演完的邀请共用这一趟的名额（visitAsked），一天问几次、被拒几次照旧；不再要求“25 s 没点”——孩子刚被叫回来。
    * 星星淡完、转回正脸以后（knock 的 done 已经等过），再让“谢谢 / 擦掉啦”那句露 1.5 s
    */
-  const askAfterKnock = () => {
+  const askAfterKnock = (tries = 0) => {
     window.setTimeout(() => {
       if (!playOn() || visitAsked) return;
+      // 第一次修好说的“真的 iPad 可要轻轻点哦”不能被盖掉：等它说完再问（最多再等 3 s）
+      if (bubble.value === KNOCK_LINES.gentle) return tries < 3 ? askAfterKnock(tries + 1) : undefined;
       const k = thinkLog();
       if (k.ask >= askTest.dayAsk || k.refuse >= askTest.dayRefuse) return;
+      // “谢谢 / 擦掉啦 / 被你发现啦”那句还挂着会挡住问（talking；测试员 c9a 读代码）：是这几句就先收掉
+      const lines = [KNOCK_LINES.thanks, KNOCK_LINES.wiped, KNOCK_LINES.found, KNOCK_LINES.fixed];
+      if (lines.includes(bubble.value)) bubble.value = '';
       startAsk(true);
-    }, 1500);
+    }, tries ? 1000 : 1500);
   };
   /** 试着敲一次屏幕：门槛不过、找不到站的地方就不演（force：测试用，只看助手和界面忙不忙） */
   const knock = (force = false) => {

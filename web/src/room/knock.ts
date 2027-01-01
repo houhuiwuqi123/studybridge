@@ -535,7 +535,9 @@ export class KnockShow {
     const pet = this.host.pet;
     const pb = this.host.petBox();
     if (!pet || !pb) return false;
-    const [hx, hy] = this.host.toPage(pet.headWorld());
+    // 脸的中心：身子框从头顶往下 28%（headWorld 是头顶再往上 0.25 的气泡锚点，测试员 c9a 读代码：按它放雾会比脸高）
+    const hx = (pb.l + pb.r) / 2;
+    const hy = pb.t + (pb.b - pb.t) * 0.28;
     const headW = (pb.r - pb.l) * 0.62;
     const W = Math.min(window.innerWidth / 4, headW * 1.8);
     const H = W * 0.7;
@@ -685,8 +687,8 @@ export class KnockShow {
     const inFog = this.fogBorn >= 0 && e.clientX >= f.l - padX && e.clientX <= f.r + padX && e.clientY >= f.t - padY && e.clientY <= f.b + padY;
     const b = this.host.petBox();
     if (b && e.clientX >= b.l && e.clientX <= b.r && e.clientY >= b.t && e.clientY <= b.b) {
-      // 雾边压在头上那一点：雾那层会接住这一下，场景收不到，这里直接从雾中心擦
-      if (inFog) {
+      // 点助手也算擦，按下那一刻就从雾中心擦（走场景的单击要等 320 ms 看是不是双击，会超过 0.3 s：测试员 c9a 读代码）；这一下不再交给场景
+      if (this.fogBorn >= 0) {
         e.stopPropagation();
         e.preventDefault();
         this.startWipe((f.l + f.r) / 2, (f.t + f.b) / 2);
