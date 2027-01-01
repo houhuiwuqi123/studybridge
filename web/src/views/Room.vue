@@ -378,7 +378,10 @@ function placeBubble(sc: RoomScene) {
     cands.push(...around(face, 'left', bw, bh, 6, 8, sideSlides, 'side-l', 20), ...around(face, 'right', bw, bh, 6, 8, sideSlides, 'side-r', 20));
     // ④ 停靠：下方正中 → 左下 → 右下 → 左上
     const bottom = H - 20 - safe;
+    // 停靠也尽量靠近助手：先试下方、气泡中心对准助手的 x（离屏幕边 ≥ 16），放不下再退回正中（设计总监 15.7 c7f2：书架前停正中离助手约 200 px，孩子要找“谁在问”）
+    const px = Math.max(16, Math.min(W - 16 - dw, (face.l + face.r) / 2 - dw / 2));
     for (const [key, l, t] of [
+        ['dock-bp', px, bottom - dh],
         ['dock-bc', (W - dw) / 2, bottom - dh],
         ['dock-bl', 16, bottom - dh],
         ['dock-br', W - 16 - dw, bottom - dh],
