@@ -361,7 +361,10 @@ export class PetActor {
   setTalking(on: boolean) {
     this.talking = on;
     if (!on) this.talkHold = this.talkWait = false;
+    this.talkHoldT = 0;
   }
+  /** 为说话停住了多久：最长的气泡（问“想学哪一个？”）12 s，过了 14 s 还停着就放开接着走（测试员 c8f：去躺挑好终点 2400 帧一步不走，route 在、v 0） */
+  private talkHoldT = 0;
 
   /**
    * 自定义形象（图片地址；空 = 用毛绒模型）：图片贴在一张有奶油色纸边的立牌上，底下一个小纸托，
@@ -1052,7 +1055,10 @@ export class PetActor {
         const c = clampYard(this.pos.x, this.pos.y, this.where());
         this.pos.set(c.x, c.z);
       }
-    } else if (this.route.length && !this.held && !this.holdForTalk()) {
+    } else if (this.route.length && (this.held || this.holdForTalk(dt))) {
+      // 有路不走：记下是哪一样挡着（测试员 c8f 那次没有 route-stall，原因没记到）
+      if (import.meta.env.DEV) this.probeStall(dt, this.held ? 'held' : 'talk');
+    } else if (this.route.length) {
       this.gait.ahead = 0;
       let moving = this.newWalk ? this.routeStep(dt) : this.stepTo(this.route[0], dt, 0.06);
       // 新走法：到了中间的路点接着走下一段，不在这一帧停住（停住会把速度清零）
@@ -1290,7 +1296,7 @@ export class PetActor {
    * （测试员皮球改法轮：院子里 (6.7,2.6) 原地 32 s，分不清是云端帧没来还是走路卡住）。clampTo / clampAt：路点、当前位置被 clampYard 推回多少
    */
   private stall = { t: 0, x: 0, z: 0, said: false };
-  private probeStall(dt: number) {
+  private probeStall(dt: number, block = '') {
     if (!import.meta.env.DEV) return;
     const s = this.stall;
     if (Math.hypot(this.pos.x - s.x, this.pos.y - s.z) >= 0.01) {
@@ -1310,7 +1316,7 @@ export class PetActor {
     const r2 = (v: number) => +v.toFixed(2);
     console.warn('T:route-stall ' + JSON.stringify({
       at: [r2(this.pos.x), r2(this.pos.y)], to: [r2(to.x), r2(to.z)], end: [r2(end.x), r2(end.z)], n: this.route.length, sim: r2(s.t),
-      v: +this.v.toFixed(3), onArc: this.onArc, turning: this.turning, newWalk: this.newWalk, inside: this.inside,
+      v: +this.v.toFixed(3), onArc: this.onArc, turning: this.turning, newWalk: this.newWalk, inside: this.inside, block, talking: this.talking, talkHold: this.talkHold, held: this.held,
       clampTo: r2(Math.hypot(ct.x - to.x, ct.z - to.z)), clampAt: r2(Math.hypot(ca.x - this.pos.x, ca.z - this.pos.y)),
     }));
   }
@@ -1705,7 +1711,7 @@ export class PetActor {
     return this.gag.startsWith('lie');
   }
   /** 新走法、在说话、走着背对镜头：停住，直到说完 */
-  private holdForTalk() {
+  private holdForTalk(dt: number) {
     if (!this.newWalk || !this.talking) return false;
     if (!this.talkHold) {
       const d = Math.atan2(Math.sin(this.heading - CAM), Math.cos(this.heading - CAM));
@@ -1715,7 +1721,15 @@ export class PetActor {
         this.talkWait = !ok;
       }
     }
-    if (this.talkHold) this.talkWait = false;
+    if (this.talkHold) {
+      this.talkWait = false;
+      this.talkHoldT += dt;
+      if (this.talkHoldT > 14) {
+        if (import.meta.env.DEV) console.warn('T:talk-hold-timeout ' + JSON.stringify({ at: [+this.pos.x.toFixed(2), +this.pos.y.toFixed(2)], n: this.route.length }));
+        this.talkHold = false;
+        this.talking = false;
+      }
+    }
     return this.talkHold;
   }
   /** 脸看得到（身子离面朝镜头 ≤ FACE_MAX）：出气泡前等它。插画 / 自定义立牌本来就正对镜头 */
