@@ -519,7 +519,8 @@ export function useHelper(getScene: () => RoomScene | null) {
   /** 上一次躺完起来的时间：起来后 20 s 内不开始大动作（产品 A） */
   let lieEndAt = 0;
   const KNOCK_KEY = 'sb-knock';
-  type KnockLog = { day: string; n: number; last: number; met: boolean; visits: number };
+  /** kind：上一次演的是哪招（v2 两招轮流，不连着两次同一招） */
+  type KnockLog = { day: string; n: number; last: number; met: boolean; visits: number; kind?: 'crack' | 'fog' };
   const knockLog = (): KnockLog => {
     const empty = { day: '', n: 0, last: 0, met: false, visits: 0 };
     try {
@@ -547,6 +548,12 @@ export function useHelper(getScene: () => RoomScene | null) {
   const setKnockAvoid = (f: () => KnockRect[]) => (knockAvoid = f);
   /** 测试用（开发服务器上 __helper.knockTest）：把 60 秒没点、30 秒刚进来、3 / 10 分钟间隔、一天 2 次缩短 */
   const knockTest = { idle: 60, enter: 30, big: 180, gap: 600, day: 2 };
+  // 地址带 ?antic=knock（可加 &v=fog|crack 指定哪招）：门槛缩短（产品 knock-v2-scope 测试钩子）
+  try {
+    if (/[?&]antic=knock(?![a-z])/.test(location.search + location.hash)) Object.assign(knockTest, { idle: 2, enter: 3, big: 0, gap: 5, day: 99 });
+  } catch {
+    /* 不管 */
+  }
   /** 门槛：第一个不满足的原因，'' = 可以演（测试员按产品第一节的单子逐条验） */
   /** 三样互动共用的门槛（产品第一节）：第一个不满足的原因 */
   const gagCommon = () => {
@@ -589,6 +596,37 @@ export function useHelper(getScene: () => RoomScene | null) {
     gentle: '真的 iPad 可要轻轻点哦。',
     thanks: '谢谢你帮我修好！',
     found: '被你发现啦～',
+    hah: '哈——',
+    wiped: '嘿嘿，被你擦掉啦！',
+    here: '你在呀！',
+  };
+  /**
+   * 敲屏幕 v2 这次演哪招（产品 knock-v2-scope）：第一次见（还没见过裂纹）先出裂纹，好把“真的 iPad 要轻轻点”说到；
+   * 之后两招轮流，不连着两次同一招。测试：地址带 ?antic=knock&v=fog|crack 指定
+   */
+  const knockKind = (): 'crack' | 'fog' => {
+    try {
+      const m = /[?&]v=(fog|crack)\b/.exec(location.search + location.hash);
+      if (m && /[?&]antic=knock\b/.test(location.search + location.hash)) return m[1] as 'crack' | 'fog';
+    } catch {
+      /* 不管 */
+    }
+    const k = knockLog();
+    if (!k.met) return 'crack';
+    return k.kind === 'fog' ? 'crack' : 'fog';
+  };
+  /**
+   * 孩子帮着修好 / 擦掉以后接“想学哪一个？”（产品 knock-v2-scope：被叫回来的孩子马上有事做）：
+   * 和演完的邀请共用这一趟的名额（visitAsked），一天问几次、被拒几次照旧；不再要求“25 s 没点”——孩子刚被叫回来。
+   * 星星淡完、转回正脸以后（knock 的 done 已经等过），再让“谢谢 / 擦掉啦”那句露 1.5 s
+   */
+  const askAfterKnock = () => {
+    window.setTimeout(() => {
+      if (!playOn() || visitAsked) return;
+      const k = thinkLog();
+      if (k.ask >= askTest.dayAsk || k.refuse >= askTest.dayRefuse) return;
+      startAsk(true);
+    }, 1500);
   };
   /** 试着敲一次屏幕：门槛不过、找不到站的地方就不演（force：测试用，只看助手和界面忙不忙） */
   const knock = (force = false) => {
@@ -604,14 +642,21 @@ export function useHelper(getScene: () => RoomScene | null) {
     if (PD) m0 = prof.lap('qAvoid', m0);
     const ok = sc.knock(avoid, {
       say: (l) => {
+        // “哈——”只出气泡不出声（产品 knock-v2-scope）
+        if (l === 'hah') return say(KNOCK_LINES[l], 1200, false, '');
         say(KNOCK_LINES[l], l === 'gentle' ? 3200 : 2200);
         // “哎呀！”：汗滴（STYLE 15.6）
         if (l === 'oops') getScene()?.fxSweat();
       },
       sfx: (n) => sfx(n),
       first: !knockLog().met,
-      done: (how) => {
-        if (how === 'self' || how === 'crack' || how === 'pet') saveKnock({ ...knockLog(), met: true });
+      kind: playOn() ? knockKind() : 'crack',
+      done: (how, kind) => {
+        const k = knockLog();
+        if (kind === 'crack' && (how === 'self' || how === 'crack' || how === 'pet')) k.met = true;
+        if (how !== 'lost' && how !== 'other') k.kind = kind;
+        saveKnock(k);
+        if (playOn() && (how === 'crack' || how === 'pet' || how === 'wiped')) askAfterKnock();
       },
     });
     if (PD) m0 = prof.lap('qScene', m0);

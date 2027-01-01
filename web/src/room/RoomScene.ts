@@ -2633,6 +2633,7 @@ export class RoomScene {
 
   // ---------------------------------------------------------------- 敲屏幕（第 2 块 ①，knock.ts）
   private knockShow: KnockShow | null = null;
+  private knockAvoid: KnockRect[] = [];
   get knocking() {
     return !!this.knockShow?.active;
   }
@@ -2662,7 +2663,13 @@ export class RoomScene {
       petBox: () => this.petBox(),
       night: () => this.dyn.night,
       stage: () => this.host,
+      // 雾不盖：名字牌、便签、hud 的字和按钮
+      blocks: () => {
+        const sc = this.stopScene();
+        return [...sc.tags, ...(sc.note ? [sc.note] : []), ...this.knockAvoid];
+      },
     });
+    this.knockAvoid = avoid;
     if (PD && fresh) m0 = prof.lap('qNew', m0);
     const ok = this.knockShow.start((arrive) => (pet.inRoom ? pet.roomWalk([to], arrive) : pet.yardWalk(to, arrive)), opts);
     if (PD) prof.lap('qWalk', m0);

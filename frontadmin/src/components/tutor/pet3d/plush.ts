@@ -38,6 +38,13 @@ export interface PetPose {
   kickReach?: number;
   /** 睡懒觉往哪边歪（1 / −1；翻身时是翻过去的那一边） */
   napSide?: number;
+  /**
+   * 哈气画画（孩子端书屋敲屏幕 v2，STYLE 15.8）：用哪只手画（1 右手 / −1 左手）、那只手的关节角直接给（rotation.x / z，不平滑），
+   * 爪子尖跟着线头走；外面按 pawAt 反着解出来
+   */
+  armAim?: { side: 1 | -1; x: number; z: number } | null;
+  /** 哈气画画：雾在哪一侧（1 右手那侧 / −1 左手那侧），头往那边转 */
+  fogSide?: number;
 }
 
 interface Spec {
@@ -1128,6 +1135,23 @@ export class PlushPet {
     this.armR.updateWorldMatrix(true, false);
     return this.armR.localToWorld(out.set(0, -0.9, 0));
   }
+  /** 哈气画画反着解手的角用：那只手摆成 (x, z) 时爪子尖在世界里哪（算完摆回去） */
+  pawAt(side: 1 | -1, x: number, z: number, out = new THREE.Vector3()) {
+    const arm = side === 1 ? this.armR : this.armL;
+    const rx = arm.rotation.x;
+    const rz = arm.rotation.z;
+    arm.rotation.set(x, 0, z);
+    arm.updateWorldMatrix(true, false);
+    arm.localToWorld(out.set(0, -0.9, 0));
+    arm.rotation.set(rx, 0, rz);
+    arm.updateWorldMatrix(false, false);
+    return out;
+  }
+  /** 那只手现在的关节角（rotation.x / z）：反着解从这里起步 */
+  armRot(side: 1 | -1) {
+    const arm = side === 1 ? this.armR : this.armL;
+    return { x: arm.rotation.x, z: arm.rotation.z };
+  }
 
   /** 测试用：身子现在的横滚、前探、转圈角、在做的动作（量站定后歪一下是哪一层） */
   poseDebug() {
@@ -1706,6 +1730,26 @@ export class PlushPet {
           armRx = -1.6 + Math.sin(w) * 0.2;
         }
         break;
+      // 哈气画画（STYLE 15.8）：身子前倾 6～8°；哈的时候头往雾那边转 20～30°、嘴成小圆 o 0.35 s；画的时候手由 armAim 直接给、头微微看着雾；等的时候转回正脸、歪头 ≤ 10°
+      case 'fog-hah': {
+        const sd = p.fogSide ?? 1;
+        lean = 0.12;
+        headY += sd * 0.45 * THREE.MathUtils.smoothstep(at, 0, 0.12);
+        mouth = Math.sin(Math.min(1, at / 0.35) * Math.PI) * 0.9;
+        armRz = sd === 1 ? -1.5 : armRz;
+        armRx = sd === 1 ? -1.6 : armRx;
+        armLz = sd === -1 ? 1.5 : armLz;
+        armLx = sd === -1 ? -1.6 : armLx;
+        break;
+      }
+      case 'fog-draw':
+        lean = 0.12;
+        headY += (p.fogSide ?? 1) * 0.3;
+        break;
+      case 'fog-wait':
+        lean = 0.04;
+        headZ += Math.sin(at * 1.6) * 0.08;
+        break;
       case 'knock-yay':
         rootY = at < 0.8 ? jump(0.4, 0.28) : 0;
         footL = footR = rootY * 0.8;
@@ -1849,7 +1893,7 @@ export class PlushPet {
     // ---- 平滑过渡
     // 敲屏幕的手要跟得上 80 ms 的前推
     // 减少动态招手只挥 1 个来回、幅度小：要跟得上（测试员睡懒觉第 3 轮：来回被平滑吃掉，只回摆 0.04）
-    const k = a.startsWith('knock-') || a === 'wave-calm' ? 40 : 14;
+    const k = a.startsWith('knock-') || a.startsWith('fog-') || a === 'wave-calm' ? 40 : 14;
     c.armLz = damp(c.armLz, armLz, k, dt);
     c.armRz = damp(c.armRz, armRz, k, dt);
     c.armLx = damp(c.armLx, armLx, k, dt);
@@ -1926,6 +1970,19 @@ export class PlushPet {
     }
     this.armL.rotation.set(c.armLx, 0, -c.armLz + vx * 0.5);
     this.armR.rotation.set(c.armRx, 0, -c.armRz + vx * 0.5);
+    // 哈气画画：画的那只手直接摆到解出来的角（爪子尖跟着线头，不平滑）；平滑的量跟着对上，放手时不跳
+    const aim = p.armAim;
+    if (aim) {
+      if (aim.side === 1) {
+        this.armR.rotation.set(aim.x, 0, aim.z);
+        c.armRx = aim.x;
+        c.armRz = vx * 0.5 - aim.z;
+      } else {
+        this.armL.rotation.set(aim.x, 0, aim.z);
+        c.armLx = aim.x;
+        c.armLz = vx * 0.5 - aim.z;
+      }
+    }
     this.footL.position.y = c.footL * 0.3 + (air ? 0.2 : 0);
     this.footR.position.y = c.footR * 0.3 + (air ? 0.2 : 0);
     this.footL.rotation.x = c.footL * 0.6;

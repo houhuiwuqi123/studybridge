@@ -604,6 +604,25 @@ export class PetActor {
     this.kickReach = r?.reach ?? null;
     this.kickAim = r?.aim ?? null;
   }
+  /** 哈气画画（knock.ts）：画的那只手的关节角（null 放手）、雾在哪一侧 */
+  private armAim: { side: 1 | -1; x: number; z: number } | null = null;
+  private fogSide = 1;
+  setArmAim(a: { side: 1 | -1; x: number; z: number } | null) {
+    this.armAim = a;
+  }
+  setFogSide(s: 1 | -1) {
+    this.fogSide = s;
+  }
+  /** 插画形象没有毛绒的手：画画时手不跟线（线照画） */
+  get canAim() {
+    return !this.art?.ready;
+  }
+  pawAt(side: 1 | -1, x: number, z: number, out = new THREE.Vector3()) {
+    return this.pet.pawAt(side, x, z, out);
+  }
+  armRot(side: 1 | -1) {
+    return this.pet.armRot(side);
+  }
   /** 毛绒内部 1 单位在世界里多长（脚挪多少按这个换算） */
   footScale() {
     return this.pet.footScale();
@@ -1088,6 +1107,8 @@ export class PetActor {
       kickYaw: (this.kickAim ?? this.heading) - this.faced(),
       ...(this.kickReach !== null ? { kickReach: this.kickReach } : {}),
       napSide: this.napSide,
+      armAim: this.armAim,
+      fogSide: this.fogSide,
       walking: walking || stepTurn,
       held: this.held,
       flying: !!this.fly,

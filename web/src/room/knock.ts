@@ -1,5 +1,6 @@
 import { prof } from '@/utils/frameProf';
 import * as THREE from 'three';
+import { FogArt, type FogPic } from './knockFog';
 
 /**
  * 敲屏幕碎玻璃（新主线第 2 块 ①，试玩开关后面）。
@@ -9,10 +10,16 @@ import * as THREE from 'three';
  *
  * 流程：走到前面（离镜头近的地板）→ 站定转向镜头 → 好奇地看 0.8 → 轻敲两下 0.8 → 用力一下 0.6（出裂纹）→ 糟了 1.0 → 哈气擦三圈 1.4 → 好啦 0.8
  * 孩子：点裂纹 / 点助手 → 马上修好、说谢谢；点别的 → 裂纹 0.6 s 内收掉，助手停下不演了
+ *
+ * v2“哈气画画”（候选 9；产品 art-work/product/knock-v2-scope.md、设计总监 STYLE 15.8、架构师 ARCH 11）：和裂纹共用这个状态机和门槛，
+ * 走到前面 → 哈 0.35（雾长出来、气泡“哈——”）→ 画 1.35（爪子尖跟着线头，手的角反着解）→ 等（雾出来满 4 s 自己淡掉 600 ms、不出星、说“你在呀！”）；
+ * 孩子点雾 / 点助手 → ≤ 0.3 s 开始擦（250 ms 清完）+ 4～5 颗奶油四角闪光、说“嘿嘿，被你擦掉啦！”，闪光淡完、转回正脸才算完。
+ * 雾在头的一侧、脸上不盖；两侧都放不下就这次改出裂纹
  */
 
 export type Rect = { l: number; t: number; r: number; b: number };
-export type KnockLine = 'oops' | 'fixed' | 'gentle' | 'thanks' | 'found';
+export type KnockLine = 'oops' | 'fixed' | 'gentle' | 'thanks' | 'found' | 'hah' | 'wiped' | 'here';
+export type KnockHow = 'self' | 'crack' | 'pet' | 'other' | 'lost' | 'wiped' | 'faded';
 export type KnockHost = {
   pet: {
     setGag(k: string): void;
@@ -23,6 +30,11 @@ export type KnockHost = {
     readonly inside: boolean;
     pawWorld(): THREE.Vector3;
     headWorld(): THREE.Vector3;
+    setArmAim(a: { side: 1 | -1; x: number; z: number } | null): void;
+    setFogSide(s: 1 | -1): void;
+    readonly canAim: boolean;
+    pawAt(side: 1 | -1, x: number, z: number, out?: THREE.Vector3): THREE.Vector3;
+    armRot(side: 1 | -1): { x: number; z: number };
   } | null;
   toPage(v: THREE.Vector3): [number, number];
   /** 助手身体在屏幕上的框（点到它算“点助手”） */
@@ -30,14 +42,26 @@ export type KnockHost = {
   night(): boolean;
   /** 整页“顿一下”用的那层（画布外面那个） */
   stage(): HTMLElement | null;
+  /** 雾不许盖的：名字牌、便签、hud 的字和按钮（页面 px） */
+  blocks(): Rect[];
 };
 export type KnockOpts = {
   say: (line: KnockLine) => void;
   sfx: (name: 'tap' | 'ding') => void;
   /** 第一次碎屏：修好后多说一句“真的 iPad 可要轻轻点哦” */
   first: boolean;
-  done: (how: 'self' | 'crack' | 'pet' | 'other' | 'lost') => void;
+  /** 这次演哪一招（v2 轮流，useHelper 挑）；雾放不下会改成裂纹，done 里给实际演的那招 */
+  kind?: 'crack' | 'fog';
+  done: (how: KnockHow, kind: 'crack' | 'fog') => void;
 };
+const FOG_STEPS: [string, number][] = [
+  ['fog-hah', 0.35],
+  ['fog-draw', 1.35],
+  ['fog-wait', 99],
+];
+/** 雾出来满 4 s 自己淡掉（600 ms） */
+const FOG_LIFE = 4;
+const FOG_PICS: FogPic[] = ['star', 'smile', 'heart'];
 
 const CREAM = '#fffaf0';
 const BROWN = 'rgba(122,74,42,0.35)';
@@ -73,6 +97,20 @@ export class KnockShow {
   private fixT = 0;
   private nudgeT = -1;
   private onDown = (e: PointerEvent) => this.pointer(e);
+  /** 这一次实际演的是哪招 */
+  private kind: 'crack' | 'fog' = 'crack';
+  private fog: FogArt | null = null;
+  /** 雾：哪只手画（1 右 / −1 左）、雾出来的时刻、擦的起点和时刻、自己散的时刻、手的角（反着解的起点） */
+  private fogSide: 1 | -1 = 1;
+  private fogBorn = -1;
+  private wipeAt: { x: number; y: number; t: number } | null = null;
+  private fadeAt = -1;
+  private aim: { x: number; z: number } | null = null;
+  private aimFrom: { x: number; z: number } | null = null;
+  /** 测试看：爪子尖离线头多少 px */
+  private pawErr = 0;
+  private lastPic: FogPic | null = null;
+  private readonly _v = new THREE.Vector3();
 
   constructor(private host: KnockHost) {}
 
@@ -101,6 +139,7 @@ export class KnockShow {
   /** 中途收掉（菜单打开、离开书屋、被拎起来）：裂纹 0.6 s 内淡掉，助手不演了 */
   stop(how: 'other' | 'lost' = 'other') {
     if (!this.state) return;
+    if (this.kind === 'fog' && this.fogBorn >= 0) return this.beginFix(how === 'lost' ? 'other' : how);
     if (this.state === 'go' || this.state === 'wait' || !this.crack) return this.end(how);
     this.beginFix(how === 'lost' ? 'other' : how);
   }
@@ -108,6 +147,11 @@ export class KnockShow {
   /** 孩子点了助手（useHelper 收到点助手的事件时调）：演着的时候算“帮着修”，返回 true 表示这一下被敲屏幕用掉了 */
   touchPet() {
     if (this.state !== 'show' && this.state !== 'fix') return false;
+    if (this.kind === 'fog') {
+      // 点助手也算擦（从雾中心擦开）；雾还没出来（走着、站定）不算
+      if (this.state === 'show' && this.fog && this.fogBorn >= 0 && !this.wipeAt && this.fadeAt < 0) this.startWipe((this.fog.box.l + this.fog.box.r) / 2, (this.fog.box.t + this.fog.box.b) / 2);
+      return true;
+    }
     if (this.state === 'show') this.beginFix('pet');
     return true;
   }
@@ -124,10 +168,13 @@ export class KnockShow {
       else if (this.t > 0.45) {
         this.state = 'show';
         this.step = -1;
+        // 哈气画画：雾在头的一侧放得下才演，放不下这次改出裂纹（设计总监 15.8）
+        this.kind = this.opts?.kind === 'fog' && this.placeFog() ? 'fog' : 'crack';
         this.next();
       }
       return;
     }
+    if (this.kind === 'fog') return this.state === 'fix' ? this.tickFix(dt) : this.tickFog(dt);
     this.tickFx();
     if (this.nudgeT >= 0) this.tickNudge(dt);
     if (this.state === 'fix') return this.tickFix(dt);
@@ -173,9 +220,12 @@ export class KnockShow {
   /** 测试员记日志用：在演哪一格、裂纹中心和半径、爪子尖在屏幕上哪、三块各剩多少 */
   info() {
     const c = this.crack;
+    const f = this.fog && this.fogBorn >= 0 ? this.fog : null;
     return {
+      kind: this.kind,
+      fog: f ? { box: { l: Math.round(f.box.l), t: Math.round(f.box.t), r: Math.round(f.box.r), b: Math.round(f.box.b) }, side: this.fogSide, age: +(this.t - this.fogBorn).toFixed(3), pawErr: +this.pawErr.toFixed(1), pic: this.lastPic, wiping: !!this.wipeAt, fading: this.fadeAt >= 0 } : null,
       state: this.state,
-      step: this.state === 'show' && this.step >= 0 ? STEPS[this.step]?.[0] ?? '' : '',
+      step: this.state === 'show' && this.step >= 0 ? (this.kind === 'fog' ? FOG_STEPS : STEPS)[this.step]?.[0] ?? '' : '',
       stepT: +this.stepT.toFixed(3),
       paw: this.host.pet ? this.paw().map((v) => Math.round(v)) : null,
       crack: c ? { x: Math.round(c.x), y: Math.round(c.y), r: Math.round(c.r), age: +(this.t - c.born).toFixed(3), left: c.groups.map((g) => +g.el.getAttribute('opacity')!) } : null,
@@ -187,32 +237,53 @@ export class KnockShow {
   private next() {
     this.step++;
     this.stepT = 0;
-    if (this.step >= STEPS.length) return this.end('self');
-    this.host.pet?.setGag(STEPS[this.step][0]);
+    const steps = this.kind === 'fog' ? FOG_STEPS : STEPS;
+    if (this.step >= steps.length) return this.end('self');
+    this.host.pet?.setGag(steps[this.step][0]);
   }
 
-  private end(how: 'self' | 'crack' | 'pet' | 'other' | 'lost') {
+  private end(how: KnockHow) {
     const opts = this.opts;
+    const kind = this.kind;
     this.state = '';
     this.opts = null;
     this.fixHow = null;
     window.removeEventListener('pointerdown', this.onDown, true);
     this.host.pet?.setGag('');
-    this.layer?.remove();
-    this.layer = null;
+    this.host.pet?.setArmAim(null);
+    this.fog?.hide();
+    this.fogBorn = -1;
+    this.wipeAt = null;
+    this.fadeAt = -1;
+    this.aim = this.aimFrom = null;
+    this.kind = 'crack';
+    // 雾那层留着下次用（ARCH 11：收起来 display none，不反复新建）；只有裂纹的时候整层拿掉
+    if (!this.fog) {
+      this.layer?.remove();
+      this.layer = null;
+    } else this.layer?.querySelectorAll(':scope > svg').forEach((e) => e.remove());
     this.crack = null;
     this.fx = [];
     const st = this.host.stage();
     if (st && this.nudgeT >= 0) st.style.transform = '';
     this.nudgeT = -1;
     // 第一次修好（自己修、孩子帮着修都算）多说一句，不让孩子学着敲（产品第四节第 5 条）
-    if ((how === 'self' || how === 'crack' || how === 'pet') && opts?.first) opts.say('gentle');
-    opts?.done(how);
+    if (kind === 'crack' && (how === 'self' || how === 'crack' || how === 'pet') && opts?.first) opts.say('gentle');
+    opts?.done(how, kind);
   }
 
   /** 孩子点了裂纹 / 助手 / 别的：裂纹 0.6 s 内收掉；帮着修的话冒闪光、助手欢呼说谢谢 */
   private beginFix(how: 'crack' | 'pet' | 'other') {
     if (this.state === 'fix') return;
+    if (this.kind === 'fog') {
+      // 被打断：雾 0.6 s 淡掉，不出星，助手不演了
+      this.state = 'fix';
+      this.fixHow = 'other';
+      this.fixT = 0;
+      this.host.pet?.setArmAim(null);
+      this.host.pet?.setGag('');
+      return;
+    }
     this.state = 'fix';
     this.fixHow = how;
     this.fixT = 0;
@@ -230,6 +301,11 @@ export class KnockShow {
 
   private tickFix(dt: number) {
     this.fixT += dt;
+    if (this.kind === 'fog') {
+      this.fog?.fade(1 - this.fixT / 0.6);
+      if (this.fixT >= 0.6) this.end('other');
+      return;
+    }
     this.tickCrack();
     const wait = this.fixHow === 'other' ? 0.6 : 0.8;
     if (this.fixT >= wait) this.end(this.fixHow ?? 'other');
@@ -237,6 +313,7 @@ export class KnockShow {
 
   private pointer(e: PointerEvent) {
     if (this.state !== 'show') return;
+    if (this.kind === 'fog') return this.fogPointer(e);
     const c = this.crack;
     // 先看点没点到助手：裂纹中心在爪子上，整只助手都在裂纹那一圈里（测试敲屏幕第 1 轮：点助手全被当成点裂纹）
     const b = this.host.petBox();
@@ -447,6 +524,182 @@ export class KnockShow {
       c.dot.setAttribute('opacity', '0');
       c.fog.setAttribute('opacity', '0');
     }
+  }
+
+  // ------------------------------------------------------------ 哈气画画（v2）
+  /**
+   * 雾放在头的一侧、脸的高度（STYLE 15.8 第 2 节）：宽 1.8 个头宽且 ≤ 屏宽 1/4；雾边压进头轮廓 ≤ 头宽 15%；
+   * 离名字牌、按钮、hud ≥ 12 px，离屏幕边 ≥ 16；先试离得近的那只手那侧，不行换另一侧；都不行返回 false（这次出裂纹）
+   */
+  private placeFog() {
+    const pet = this.host.pet;
+    const pb = this.host.petBox();
+    if (!pet || !pb) return false;
+    const [hx, hy] = this.host.toPage(pet.headWorld());
+    const headW = (pb.r - pb.l) * 0.62;
+    const W = Math.min(window.innerWidth / 4, headW * 1.8);
+    const H = W * 0.7;
+    const blocks = this.host.blocks();
+    // 两只手各在屏幕哪一侧（平伸到敲屏幕那个姿势时爪子尖的 x）
+    const sides: { side: 1 | -1; dir: number }[] = ([1, -1] as const).map((side) => {
+      const [px] = this.host.toPage(pet.pawAt(side, -1.6, side === 1 ? 1.5 : -1.5, this._v));
+      return { side, dir: Math.sign(px - hx) || side };
+    });
+    // 画的那只手离雾近：先试右手那侧，再试左手那侧（哪侧放得下用哪侧）
+    for (const { side, dir } of sides) {
+      const cx = hx + dir * (headW / 2 - headW * 0.15 + W / 2);
+      const cy = hy;
+      const box = { l: cx - W / 2, r: cx + W / 2, t: cy - H / 2, b: cy + H / 2 };
+      if (box.l < 16 || box.t < 16 || box.r > window.innerWidth - 16 || box.b > window.innerHeight - 16) continue;
+      if (blocks.some((q) => box.l - 12 < q.r && box.r + 12 > q.l && box.t - 12 < q.b && box.b + 12 > q.t)) continue;
+      this.fogSide = side;
+      pet.setFogSide(side);
+      this.fog ??= new FogArt(this.ensureLayer());
+      // 三个图里挑，不连着两次同一个
+      const pool = FOG_PICS.filter((p) => p !== this.lastPic);
+      const pic = pool[Math.floor(Math.random() * pool.length)];
+      this.lastPic = pic;
+      this.fog.setup(cx, cy, Math.round(W), pic, this.host.night());
+      this.fogBorn = -1;
+      this.wipeAt = null;
+      this.fadeAt = -1;
+      this.aim = null;
+      this.aimFrom = pet.armRot(side);
+      return true;
+    }
+    return false;
+  }
+
+  /** 反着解手的角：让爪子尖落在页面 (tx, ty)；高斯–牛顿 3 步、差分求导，从上一帧的解起步 */
+  private solveArm(tx: number, ty: number) {
+    const pet = this.host.pet;
+    if (!pet || !pet.canAim) return null;
+    const side = this.fogSide;
+    let { x, z } = this.aim ?? this.aimFrom ?? pet.armRot(side);
+    const f = (ax: number, az: number) => this.host.toPage(pet.pawAt(side, ax, az, this._v));
+    const h = 0.02;
+    for (let it = 0; it < 3; it++) {
+      const [px, py] = f(x, z);
+      const ex = tx - px;
+      const ey = ty - py;
+      if (ex * ex + ey * ey < 1) break;
+      const [ax, ay] = f(x + h, z);
+      const [bx, by] = f(x, z + h);
+      const j11 = (ax - px) / h;
+      const j21 = (ay - py) / h;
+      const j12 = (bx - px) / h;
+      const j22 = (by - py) / h;
+      const det = j11 * j22 - j12 * j21;
+      if (Math.abs(det) < 1e-3) break;
+      let dx = (j22 * ex - j12 * ey) / det;
+      let dz = (-j21 * ex + j11 * ey) / det;
+      const m = Math.hypot(dx, dz);
+      if (m > 0.4) {
+        dx *= 0.4 / m;
+        dz *= 0.4 / m;
+      }
+      x = Math.min(0.8, Math.max(-3.2, x + dx));
+      z = side === 1 ? Math.min(3.1, Math.max(0, z + dz)) : Math.min(0, Math.max(-3.1, z + dz));
+    }
+    const [px, py] = f(x, z);
+    this.pawErr = Math.hypot(tx - px, ty - py);
+    return { x, z };
+  }
+
+  private tickFog(dt: number) {
+    const fog = this.fog;
+    const pet = this.host.pet;
+    if (!fog || !pet) return this.end('lost');
+    // 擦：250 ms 清完 + 星星淡完（第 5 颗 0.2 s 弹出、500 ms）、转回正脸，才算完
+    if (this.wipeAt) {
+      const u = (this.t - this.wipeAt.t) / 0.25;
+      fog.wipe(this.wipeAt.x, this.wipeAt.y, u);
+      const done = fog.tickSparks(this.t - this.wipeAt.t, this.host.night());
+      if (u >= 1 && done && this.t - this.wipeAt.t >= 0.5) this.end('wiped');
+      return;
+    }
+    // 自己散：600 ms 淡掉，不出星
+    if (this.fadeAt >= 0) {
+      fog.fade(1 - (this.t - this.fadeAt) / 0.6);
+      if (this.t - this.fadeAt >= 0.6) this.end('faded');
+      return;
+    }
+    const before = this.stepT;
+    this.stepT += dt;
+    const [key, dur] = FOG_STEPS[this.step];
+    const crossed = (at: number) => before < at && this.stepT >= at;
+    if (key === 'fog-hah') {
+      if (before === 0) this.opts?.say('hah');
+      if (this.fogBorn < 0) this.fogBorn = this.t;
+      fog.grow(this.stepT / 0.35);
+      // 手从现在的角慢慢抬到第 1 笔起点的角（下一格开始就跟着线头）
+      const st = fog.strokeStart(0);
+      const sol = st ? this.solveArm(st.x, st.y) : null;
+      if (sol && this.aimFrom) {
+        const k = Math.min(1, this.stepT / dur);
+        const e = k * k * (3 - 2 * k);
+        pet.setArmAim({ side: this.fogSide, x: this.aimFrom.x + (sol.x - this.aimFrom.x) * e, z: this.aimFrom.z + (sol.z - this.aimFrom.z) * e });
+        this.aim = sol;
+      }
+    } else if (key === 'fog-draw') {
+      fog.grow(1);
+      const u = Math.min(1, this.stepT / dur);
+      // 两笔之间：手从上一笔的尾挪到下一笔的头（这段不出线）
+      const head = fog.draw(u);
+      const sol = this.solveArm(head.x, head.y);
+      if (sol) {
+        this.aim = sol;
+        pet.setArmAim({ side: this.fogSide, ...sol });
+      }
+      if (this.stepT >= dur) {
+        // 画完手放下、转回正脸看孩子
+        pet.setArmAim(null);
+      }
+    } else if (key === 'fog-wait') {
+      if (this.t - this.fogBorn >= FOG_LIFE) {
+        this.fadeAt = this.t;
+        this.opts?.say('here');
+        return;
+      }
+    }
+    if (this.stepT >= dur) this.next();
+  }
+
+  private startWipe(x: number, y: number) {
+    const fog = this.fog;
+    if (!fog) return;
+    this.wipeAt = { x, y, t: this.t };
+    this.host.pet?.setArmAim(null);
+    this.host.pet?.setGag('knock-yay');
+    fog.sparks(this.ensureLayer(), fog.linePoints(4 + Math.floor(Math.random() * 2)), this.host.night());
+    this.opts?.say('wiped');
+  }
+
+  private fogPointer(e: PointerEvent) {
+    const fog = this.fog;
+    if (!fog || this.wipeAt || this.fadeAt >= 0) return;
+    // 点助手交给场景（它发 tap 事件，useHelper 调 touchPet → 从雾中心擦）
+    const f = fog.box;
+    const padX = Math.max(0, (44 - (f.r - f.l)) / 2);
+    const padY = Math.max(0, (44 - (f.b - f.t)) / 2);
+    const inFog = this.fogBorn >= 0 && e.clientX >= f.l - padX && e.clientX <= f.r + padX && e.clientY >= f.t - padY && e.clientY <= f.b + padY;
+    const b = this.host.petBox();
+    if (b && e.clientX >= b.l && e.clientX <= b.r && e.clientY >= b.t && e.clientY <= b.b) {
+      // 雾边压在头上那一点：雾那层会接住这一下，场景收不到，这里直接从雾中心擦
+      if (inFog) {
+        e.stopPropagation();
+        e.preventDefault();
+        this.startWipe((f.l + f.r) / 2, (f.t + f.b) / 2);
+      }
+      return;
+    }
+    // 点雾（雾的外框，至少 44 pt）：从点的地方擦开，这一下不往下传
+    if (inFog) {
+      e.stopPropagation();
+      e.preventDefault();
+      return this.startWipe(e.clientX, e.clientY);
+    }
+    this.beginFix('other');
   }
 
   /**
