@@ -369,6 +369,10 @@ export class StageDirector {
   hopPx(id: string) {
     return this.engine.hopPx(id);
   }
+  /** 按立好、没跳的样子算的框（藏着的也算） */
+  boxStood(id: string) {
+    return this.engine.boxStood(id);
+  }
   /** 现在跳的话跳到最高抬多少 CSS px（按规则算，不看跳没跳过） */
   hopPeakPx(id: string, rest?: ReadonlyMap<string, { x: number; top: number; foot: number; hw: number }>) {
     return this.engine.hopPeakPx(id, rest);

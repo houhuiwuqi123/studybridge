@@ -37,7 +37,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowR
 import { StageDirector } from './director';
 import { dataScene, type StageArt, type StageSceneData } from './scenes/data';
 import { paperFlap, unlockPaper } from '../sound';
-import type { PopStep, Spread, View } from '../types';
+import type { PopAct, PopStep, Spread, View } from '../types';
 import { WORD_HI } from '../context';
 
 /**
@@ -252,6 +252,29 @@ const pageWords = computed<PageWord[]>(() => {
     }
     return out;
 });
+/**
+ * 这一页某一刻看得见的纸片：一开始就在的、哪一步（连选错时演的后果）show 出来的、任务目标。名字牌按它们立好的样子一次选好，
+ * 纸片一张张出来 / 藏起来都不换（测试员 48c9034：第 1 页四张卡一张张出来，名字牌任务刚开始时从脚下换到头顶）
+ */
+const pageEver = computed(() => {
+    const out = new Set<string>();
+    const sp = cur.value as (Spread & { steps?: PopStep[] }) | null;
+    if (!sp) return out;
+    for (const it of sp.items ?? []) if (it.id && !it.hidden) out.add(it.id);
+    const add = (acts?: PopAct[]) => {
+        for (const a of acts ?? []) if (a.op === 'show') out.add(a.id);
+    };
+    for (const st of sp.steps ?? []) {
+        add(st.acts);
+        for (const w of st.ask?.wrong ?? []) add(w?.acts);
+        const t = st.task;
+        if (!t) continue;
+        if ('id' in t && t.id) out.add(t.id);
+        if (t.type === 'find') for (const x of t.things) out.add(x.id);
+        if (t.type === 'count') for (const x of t.things) out.add(x);
+    }
+    return out;
+});
 const wordKey = (w: { text: string; num: boolean }) => (w.num ? '#' : '') + w.text;
 /** 字牌的排版大小（offsetWidth，不算放大动画）：换页时量尺一次量完，组件在就一直留着 */
 const wordBox = new Map<string, { w: number; h: number }>();
@@ -446,9 +469,11 @@ function planTags(tags: HTMLElement[]) {
     const rest = new Map<string, Box>();
     // 翻盖：按翻到最开的整个框（连翻起来的盖子）当障碍，合着的也算——进页就选好，翻开前后名字牌不换位置
     const lids = new Map<string, Rect>();
+    const ever = pageEver.value;
     for (const it of cur.value?.items ?? []) {
         if (!it.id) continue;
-        const b = d.box(it.id, false);
+        // 这一页会出来的：按立好的样子算（还藏着、还在立也算），一页选一次
+        const b = ever.has(it.id) ? d.boxStood(it.id) : d.box(it.id, false);
         if (b) rest.set(it.id, b);
         if (it.kind === 'flap') {
             const o = d.openRect(it.id);
@@ -466,7 +491,7 @@ function planTags(tags: HTMLElement[]) {
         return;
     }
     // 纸片还在立起来（摆好以后新出来的）：等立好再选，最多 1.5 秒
-    if ([...rest.keys()].some((id) => d.standing(id) < 0.97)) {
+    if ([...rest.keys()].some((id) => !ever.has(id) && d.standing(id) < 0.97)) {
         if (!standSince) standSince = t;
         if (t - standSince < 1500) return;
     } else standSince = 0;

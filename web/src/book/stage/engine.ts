@@ -558,7 +558,8 @@ export class StageEngine {
    */
   hopPeakPx(id: string, rest?: ReadonlyMap<string, RestBox>) {
     const p = this.byId.get(id);
-    return p && p.h.group.visible ? this.liftPx(p, this.hopCap(p, rest)) : 0;
+    // 传了 rest（名字牌预留）：藏着、稍后出来的也按规则算（它在 rest 里就是按立好的样子算过的）
+    return p && (p.h.group.visible || rest?.has(id)) ? this.liftPx(p, this.hopCap(p, rest)) : 0;
   }
   /** 谁在说话：轻轻晃（'' = 没人说） */
   setTalk(id: string) {
@@ -1032,6 +1033,26 @@ export class StageEngine {
       this._bb2.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld);
       this._bb.union(this._bb2);
     });
+  }
+  /**
+   * 按立好、没跳的样子算 box（藏着、还在立的也算）：名字牌提前给这一页稍后出来的纸片留位置，一页选一次
+   * （测试员 48c9034：第 1 页四张卡一张一张出来，名字牌先按前一两张选、后两张出来又换到头顶，正好在任务刚开始时）
+   */
+  boxStood(id: string) {
+    const p = this.byId.get(id);
+    if (!p) return null;
+    if (p.h.group.visible && p.h.p >= 0.97) return this.box(id, false);
+    const piv = p.h.pivot;
+    const rx = piv.rotation.x;
+    const vis = p.h.group.visible;
+    piv.rotation.x = p.h.rest;
+    p.h.group.visible = true;
+    p.h.group.updateWorldMatrix(true, true);
+    const b = this.box(id, false);
+    p.h.group.visible = vis;
+    piv.rotation.x = rx;
+    p.h.group.updateWorldMatrix(true, true);
+    return b;
   }
   /** 纸片立起来几成（0 平躺 ～ 1 立好）；看不见 / 没有返回 1。名字牌等全立好再选位置 */
   standing(id: string) {
