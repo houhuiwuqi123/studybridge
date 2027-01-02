@@ -450,6 +450,63 @@ HF_HUB_DISABLE_SYMLINKS_WARNING=1 $R/venv/Scripts/python.exe -I -c "from hugging
 - 知识库、复习：同样的 S0 / S1 量法，各自 ≤ 60。
 - 敲屏幕 v2：见 11.1 最后一条。
 
+### 11.4 候选 10 探索舱第二版：技术评审（2027-01-02，代码 abbf610；读范围第 2 稿、STYLE 15.5.2 第 7 条和代码定的，新代码还没写，没量）
+结论：**可以开工**，按下面 7 条做。11.2 的分块照旧，这里只补范围第 2 稿带来的新问题。
+
+1. **“组队挑战”点了才取：能做到，用现成的 AcademyPanels，不在探索舱里引任何组队代码。**
+   - 读代码：组队界面**不是单独的组件**，是旧 StarExplore 里“闯一闯”那一段（teamMode、队伍号、同步抽卡、团队方案、submitTeam → lightStar），连着 collab、useMessage、n-checkbox / n-input / n-button。要“功能一点不少”，只能打开整个旧 StarExplore。
+   - 做法：新探索舱点“组队挑战”只 emit 一个事件给 Academy.vue；Academy.vue 关掉新舱，照 T21 的路打开 `AcademyPanels`（panel = 'explore'）。AcademyPanels 本来就是点了才取，里面有 naive 的 provider 和立体书宿主（StarExplore 要 `inject('sb-pop-lesson')`），什么都不用新包。
+   - StarExplore 加一个可选 prop `team?: boolean`（3～5 行，仿现有的 `join` watch：`team` 为真并且已学完时，teamMode = true、step = 'play'），孩子不用在旧界面里再点一次“组队挑战”。后台不传这个 prop，行为不变；AdminShell 闭包不变（改动只在 StarExplore 自己那块里）。
+   - 代价：点“组队挑战”那一下要下旧探索舱那一套（约 126 KB，候选 7 量的；只在点的时候付），AcademyPanels 照旧显示“正在打开……”。组队广场 / 提醒带队伍号进来的那条路（`join`）照旧走旧舱，这次不动。
+   - 要改的一处：Academy.vue 首页 2 s 后空闲预取 `AcademyPanels` + `StarExplore`（第 711～722 行）。**开关开着时改成预取新探索舱壳**（Cabin.vue 那一块），不再预取 StarExplore；不然每次进学院还是白下约 126 KB。开关关着时照旧。
+
+2. **“我觉得”选的那句：现有 thought 字段够用，不改后端、不加字段。**
+   - 读 `backend/internal/controller/lab.go`：`lab/star/learn` 和 `lab/star/light` 都收 `thought`，各自截到 800 字，存在 `lab_star.thought` 同一列；light 另外记一条 `lab_star_event`（家长看的记录、周报读它，读时截 300）。一句 ≤ 20 字，装得下。
+   - **要注意**：两个接口写的是同一列，后写的盖前面的。旧舱里 learn 的 thought 是“想一想”，light 的 thought 是做卡写的字（`【卡名】…`）。
+   - 定：
+     - 想一想选完（或自己写完）**当场再调一次 `learnStar`，只带 thought**（不带 mastery）。读代码确认这个接口可以重复调：已有记录时只补 learned_on（已有就不动）、不重排复习、只更新带了的字段。这样走一半退出，这句也已经存上了。
+     - 点亮时 `lightStar` 的 thought：卡本身有写的字（AI 卡、动手记录）就照旧传 `【卡名】…`，前面加一行这句；卡没有字（游戏、实验）就只传这句。这样家长记录里点亮那条一定带着孩子的想法，也不会把做卡写的字盖掉。两段怎么拼（用不用“我觉得：”开头）是展示问题，交产品定；技术上只要总长 ≤ 800。
+     - 跳过、没写：两处都不传 thought（后端空串不覆盖）。
+
+3. **退出再进接着走：不加表、不加接口，“服务器推得出来的”为底，本机记录补前两步。**
+   - 读代码：v1 的“接着探险”不是一条存下来的记录，是 Academy.vue 按进度**算出来的**（学完、还没点亮的第一颗星）；`saveAcad` 只是存到本机给书屋读。所以 11.2 说的“放在那份记录里”落不了地，这里改定：
+     - 服务器推得出的：没学完 → 书；学完、没有 thought → 想一想；学完、有 thought → 闯一闯；点亮了 → 点亮。
+     - 本机补一份 `sb-cabin-step`（localStorage，`{ '<孩子 id>:<课>:<星>': 第几步 }`，只留最近 20 条），记“书讲完了 → 小检查”、“想一想跳过了 → 闯一闯”这两件服务器不知道的事。
+     - 打开时取两个里**靠后的那一步**；本机没有（换了设备、清了数据）就按服务器的走，最多重做一步，不会丢进度。
+   - 首页卡片“接着闯一闯”照 v1 的算法（学完没点亮），不用读本机记录。
+
+4. **第一次打开 ≤ 80（硬线 150），第一次打开的文件里没有 naive-ui：能做到，条件是下面几条都守住。**
+   - Academy.vue 只用 `defineAsyncComponent` 引 Cabin.vue，不静态引 `cabin/` 下任何文件（开关函数单独放，见第 7 条），学院首屏照旧 ≤ 120。
+   - Cabin.vue 壳只静态引：vue / pinia（index 里已有）、`@/api/lab`、`@/utils/academy`（学院首屏已有）、当前这门课的课文（`import()`，每门 ≤ 10，32 × 3 条“我觉得”也放在这里）。**不静态引**：StarCheck、想一想、闯一闯、点亮、PopLessonPlayer、naive 外壳、`celebrate`、`@/utils/academyLessons` 整份、`academyLibrary`、`academyMissions`、collab。
+   - 读代码确认：StarCheck、CheckQuestion 不用 naive（只引 vue 和 `@/utils/speech`，speech 源文件 9.8 KB），可以直接复用，单独一块（11.2 表里 ≤ 20）。
+   - 过关时查：manifest 里 Cabin 那一块的静态闭包减去 index + Academy，≤ 80；闭包里的文件名没有 use-message、Modal、context-、adminGlobals、naive 这些；测试员第一次打开时的网络记录里也没有。
+   - 估（猜测，没量）：壳 + 圆点 + 助手那句 + 一门课文，约 20～35 KB gz，离 80 有余地。
+
+5. **游戏、实验、AI 导师：包在 naive 外壳里，点了才取。**
+   - 读代码：RoverGame、TryitRecord 调 `useMessage`；MentorChat、LabPlayer 用 n-button / n-modal / n-spin（web 里 naive 组件按 SFC 自动引入，谁用谁带 naive 的块）；TrainBot 不用 naive。
+   - 外壳 `cabin/NaiveShell.vue`：只有 `n-config-provider`（学院主题）+ `n-message-provider`，用 `defineAsyncComponent` 引；里面再各自 `defineAsyncComponent` 引 RoverGame / TrainBot / LabPlayer / TryitRecord / MentorChat。点卡片时才渲染外壳。TrainBot 不用 naive，可以不进外壳。
+   - 预取照 10.5“定向”：闯一闯那屏出来后，空闲时只预取**这颗星第一张卡**对应的那个组件（不是全部）；外壳本身很小，可以一起预取。
+   - 开发前照 11.2 先搜一遍这几个组件里的 `useMessage|useDialog|inject(`：读到的只有 useMessage，外壳的 message-provider 盖得住；要是搜到 `useDialog`，外壳再加 `n-dialog-provider`。
+
+6. **StarCheck 复用，外面包一层改样式：同意。**
+   - 新写 `cabin/CheckStep.vue` 包住 StarCheck，只用 `:deep()` 改样式（奶油卡、选项高 ≥ 64、字 20 px、对 sage 边、错 terracotta 边），**不改 StarCheck 的逻辑和后台的样子**。
+   - 错了“晃两下”只用 `transform: translateX`（CSS animation，≤ 300 ms），不动 left / margin / box-shadow；减少动态时不晃，只换边色。
+   - 小检查通过调 `learnStar`（带 mastery），和旧舱一样。
+
+7. **开关：`cabinV2On()`，放在新文件 `web/src/academy/flags.ts`，默认关。**
+   - 写法照 `room/trial.ts` 的 `playOn()`：地址带 `cabin2=1` 打开（记在这台设备上，localStorage 键 `sb.cabin2` = '1'），`cabin2=0` 关掉（删键）；没有就是关。读 search 和 hash 里的参数，try/catch 里出错按关。
+   - 只在 Academy.vue setup 里读一次（决定“出发！”开哪个舱、预取哪个），不在每帧、每次点击里读。
+   - flags.ts 单独一个小文件，**不要放进 Cabin.vue 或 cabin/ 的任何组件**，不然学院首屏会把新舱静态引进来。
+   - 过关打开时照 playOn 的做法翻过来：默认开，`cabin2=0` 关掉（记在设备上）。
+   - 关着时孩子看到的就是 T21：“出发！”开 AcademyPanels，预取照旧。测试计划里开着测都带 `cabin2=1`。
+
+**动画和帧**：圆点亮起、“下一步”0.5 → 1（200 ms）只改 opacity / transform；纸卡里放不下时在卡里滚（`overflow: auto`），页面不滚；不用 backdrop-filter、大面积 box-shadow 动画、filter: blur。点亮那屏 STYLE 说不放撒花，`celebrate` 就不要引进点亮那块。
+
+**量法（候选 10 技术关）**：
+- 照 11.3：`T:cab-s1` 在自动翻开书之前打点，`T:cab-s2` 量立体书；manifest 闭包和测试员量的差 ≤ 5。
+- 另外量三个“点了才取”：点“组队挑战”（AcademyPanels + StarExplore 那一套）、第一张游戏卡、第一张实验卡，各记一次下了多少 KB、几个文件；只记录，不设线（不在第一次打开的路上）。
+- 学院首屏 ≤ 120、后台 AdminShell 闭包不变大：主 Claude 低优先级构建一次时算。
+
 ## 6. 已知风险
 
 | 编号 | 风险 | 影响 | 处理 |
@@ -787,3 +844,10 @@ HF_HUB_DISABLE_SYMLINKS_WARNING=1 $R/venv/Scripts/python.exe -I -c "from hugging
   - 每帧开销：lie 挑地方（随机格子、最多找 20 条路）、lieSide 把皮球也算进去（Box3 + 8 次投影），都只在挑地方时跑；knock 的 blocks 只在开演时取一次 stopScene。雾本身照 11.1 做的（radialGradient，外层只改 transform / opacity，星是 ≤ 5 个元素），看过，符合。
   - 学到的：功能开关关着，代码照样进块、照样算进预算；“先合进 main、开关关着”的东西，要么懒加载，要么在量包大小时就算进去。
 - 2027-01-01（候选 8 复量，d103732，本机低优先级构建一次，closure.cjs 口径）：**通过。** Room 块 122.9 → **117.7**（gzip -9 字节 119.2 KB），线 120，目标 ≤ 118 达到。knockFog 单独一块 6.4（它引的 three 在书屋里本来就有，取它不会多下别的）。Room 里剩的 v2 代码（plush 的三个雾姿势和 pawAt / headBall、PetActor 的 setter、useHelper 的 knockKind）不用再挪。
+- 2027-01-02（候选 9 技术关，d103732..cccb235，只改了孩子端，后端、依赖、vite 配置都没动；本机低优先级各构建一次，closure.cjs 口径）：**通过。**
+  - **Room 块**：d103732 **117.7**（gzip 后 120,564 B），cccb235 **117.9**（120,730 B），+0.2，线 120，余 2.1。knockFog 6.4 → 7.3（只在开演时取）。index 44.5 不变。**vite 打印的数不是我们的口径**：同一个文件 vite 印 121.59 kB，实际 gzip 后是 120.73 千字节 = 117.9 KiB，vite 印的比文件 gzip 多约 0.86 KB（它压的内容和最后写出的文件不完全一样）。判线一律用 closure.cjs 或“gzip 后字节 ÷ 1024”，别拿 vite 那一列比 120。
+  - **knockFog 只在屋里、要出雾时取**：manifest 里它只被 Room 块动态引（没有静态引用），它只引 three-room（书屋本来就有）。读代码：knockKind 在开关关着、不在屋里（`!actor()?.inRoom`）、第一次见时都给裂纹；knock.start 只在 kind 为 fog 时 `import()`；FogRun.place 不在屋里再拒一次。测试员 c9f 第 8 行：院子里 2 次都是裂纹，没取模块。`?antic=knock&v=fog` 在院子里会取模块然后被 place 拒掉，这个只有测试地址能触发，孩子碰不到。
+  - **blocks() 改成现量**：tagRects = 一次 getBoundingClientRect + 每块名字牌一次投影（十几块），noteRect 是 4 个角的投影，只在放雾那一下调一次，可以不计。
+  - **放雾那一下**（新的凸包 + 二分找正方形，外加两侧各 625 次 pawAt 采样）：本机 node 照搬 miniSquare 做了个小测试（两侧 × 4 个高度，比实际多一倍；机器在合成声音，数偏大）：热的时候采样约 1.4 ms + 找正方形 0.7～1.5 ms；第一次（JIT 还没热）找正方形 5.5～10.7 ms。实际只试到第一个放得下的那一侧，估第一次 4～7 ms，落在一次性事件 ≤ 8 ms 以内（猜测，iPad 没量）。**可以等**：T:fog-place 的 DEV 日志里加上 place() 用了多少 ms（performance.now 前后一减），候选 10 的截图顺带记 5 次以上，中位数 > 8 ms 再改（把凸包每条边的单位法向先算好、外层格子从 2 px 放到 3 px）。
+  - **PetActor**：说话停住 14 s 超时放开、每帧只多一次加法；probeStall 和两条 T: 日志都包在 `import.meta.env.DEV` 里，生产包里查过没有 `T:talk-hold-timeout`、`T:route-stall`、`T:fog-place`、`__room`、`__helper`。KNOCK_V2 的正则只在 useHelper() 建立时跑一次。
+  - **学到的**：(1) 包大小判线前先对口径：vite 那一列和文件真压出来的差将近 1 KB，线附近的时候会报错警。(2) Room 块现在只剩 2.1 的余地；书屋里以后新加的东西，超过 2 KB 的一律做成 `import()` 懒加载，不然下一次就过线。

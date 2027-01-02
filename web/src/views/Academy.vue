@@ -127,9 +127,27 @@
         </Transition>
 
         <div v-if="panelLoading" class="loading">正在打开……</div>
+        <!-- 第二版探索舱（候选 10，开关 cabin2=1 后面，默认关；ARCH 11.4） -->
+        <Cabin
+            v-if="cabinNode && course && kid.childId"
+            :course="course"
+            :node="cabinNode"
+            :child-id="kid.childId"
+            :me="me"
+            :games="games"
+            :labs="labs"
+            :grade="kid.child?.grade ?? null"
+            :helper-kind="helperKind"
+            :avatar="avatar"
+            @close="closeCabin"
+            @changed="games = $event"
+            @lit="onLit"
+            @team="cabinTeam"
+        />
         <AcademyPanels
             v-if="panel && kid.childId"
             :panel="panel"
+            :team="panelTeam"
             :child-id="kid.childId"
             :course="course ?? null"
             :node="panelNode"
@@ -163,9 +181,15 @@ import { speak } from '@/utils/speech';
 import { helperClip } from '@/helper/helperVoice';
 import { saveAcad, saveLit } from '@/helper/thoughts';
 import type { PanelKind } from './AcademyPanels.vue';
+import { cabinV2On } from '@/academy/flags';
 
 const AcademyPanels = defineAsyncComponent({
     loader: () => import('./AcademyPanels.vue').finally(() => (panelLoading.value = false)),
+});
+/** 第二版探索舱开没开（进学院时读一次；架构师 ARCH 11.4 第 7 条） */
+const CAB2 = cabinV2On();
+const Cabin = defineAsyncComponent({
+    loader: () => import('@/academy/cabin/Cabin.vue').finally(() => (panelLoading.value = false)),
 });
 
 const route = useRoute();
@@ -538,7 +562,23 @@ const panelNode = computed(() => nodes.value.find((n) => n.id === panelNodeId.va
 const libStar = ref('');
 const joinCode = ref('');
 let panelsLoaded = false;
-function openPanel(kind: PanelKind, nodeId = '') {
+/** 第二版探索舱开着的那颗星（开关开着、不是带队伍号进来时，“出发！”开新舱） */
+const cabinId = ref('');
+const cabinNode = computed(() => nodes.value.find((n) => n.id === cabinId.value) ?? null);
+let cabinLoaded = false;
+/** 从新舱点“组队挑战”：开原来的探索舱，直接进组队 */
+const panelTeam = ref(false);
+/** old：组队时跟着队友去别的星（goto），还是开原来的探索舱 */
+function openPanel(kind: PanelKind, nodeId = '', old = false) {
+    panelTeam.value = false;
+    if (CAB2 && !old && kind === 'explore' && !joinCode.value && nodeId) {
+        if (!cabinLoaded) {
+            cabinLoaded = true;
+            panelLoading.value = true;
+        }
+        cabinId.value = nodeId;
+        return;
+    }
     if (!panelsLoaded) {
         panelsLoaded = true;
         panelLoading.value = true;
@@ -546,6 +586,22 @@ function openPanel(kind: PanelKind, nodeId = '') {
     panelNodeId.value = kind === 'explore' ? nodeId : '';
     libStar.value = kind === 'library' ? nodeId : '';
     panel.value = kind;
+}
+function closeCabin() {
+    cabinId.value = '';
+    if (justLit) runLitShow(justLit);
+    justLit = '';
+}
+function cabinTeam() {
+    const id = cabinId.value;
+    cabinId.value = '';
+    if (!panelsLoaded) {
+        panelsLoaded = true;
+        panelLoading.value = true;
+    }
+    panelNodeId.value = id;
+    panel.value = 'explore';
+    panelTeam.value = true;
 }
 function closePanel() {
     const was = panel.value;
@@ -576,7 +632,7 @@ function goto(c: string, id: string) {
         return;
     }
     panel.value = null;
-    router.push({ query: { course: c } }).then(() => openPanel('explore', id));
+    router.push({ query: { course: c } }).then(() => openPanel('explore', id, true));
 }
 // 从书屋助手的“想学哪一个？”点进来：?course=&node=（不带 room）→ 进星图选中这颗（helper-talk-1231 B）
 watch(
@@ -713,10 +769,13 @@ onMounted(() => {
     prefetchTimer = window.setTimeout(() => {
         const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
         if (conn?.saveData) return;
-        const go = () => {
-            void import('./AcademyPanels.vue').catch(() => undefined);
-            void import('@/components/lab/StarExplore.vue').catch(() => undefined);
-        };
+        // 第二版探索舱开着：只预取新舱的壳，不再白下老探索舱那一套（约 126 KB，架构师 11.4 第 1 条）
+        const go = CAB2
+            ? () => void import('@/academy/cabin/Cabin.vue').catch(() => undefined)
+            : () => {
+                  void import('./AcademyPanels.vue').catch(() => undefined);
+                  void import('@/components/lab/StarExplore.vue').catch(() => undefined);
+              };
         const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
         if (w.requestIdleCallback) w.requestIdleCallback(go, { timeout: 3000 });
         else go();

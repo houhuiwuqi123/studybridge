@@ -577,6 +577,7 @@ export class FogRun {
    * 离名字牌、按钮、hud ≥ 12 px，离屏幕边 ≥ 16；先试离得近的那只手那侧，不行换另一侧；都不行返回 false（这次出裂纹）
    */
   place() {
+    const t0 = import.meta.env.DEV ? performance.now() : 0;
     const pet = this.c.host.pet;
     const pb = this.c.host.petBox();
     if (!pet || !pb) return false;
@@ -636,7 +637,7 @@ export class FogRun {
         // 放的那一刻离名字牌 / 便签 / 要躲的东西最近多少（测试员拿来和截图时量的对）
         const B = { l: cx - W / 2, r: cx + W / 2, t: cy - H / 2, b: cy + H / 2 };
         const gap = blocks.length ? Math.round(Math.min(...blocks.map((q) => Math.max(q.l - B.r, B.l - q.r, q.t - B.b, B.t - q.b)))) : null;
-        console.warn('T:fog-place ' + JSON.stringify({ dir, side, box: [B.l, B.t, B.r, B.b].map(Math.round), gap, n: blocks.length }));
+        console.warn('T:fog-place ' + JSON.stringify({ dir, side, box: [B.l, B.t, B.r, B.b].map(Math.round), gap, n: blocks.length, ms: +(performance.now() - t0).toFixed(2) }));
       }
       this.fogDrop = best.drop;
       this.mini = best.sq;

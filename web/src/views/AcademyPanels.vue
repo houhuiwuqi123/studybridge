@@ -13,6 +13,7 @@
                     :games="games"
                     :labs="labs"
                     :join="join"
+                    :team="team"
                     @close="emit('close')"
                     @changed="emit('changed', $event)"
                     @lit="emit('lit', $event)"
@@ -61,6 +62,8 @@ const props = defineProps<{
     games: GameProgress | null;
     labs: LabChallengeItem[];
     join?: string;
+    /** 从第二版探索舱点“组队挑战”进来：直接进闯一闯的组队 */
+    team?: boolean;
     lit: string[];
     read: string[];
     /** 知识库从哪一条开始（给了星的 id 就翻到和这颗星有关的第一条） */

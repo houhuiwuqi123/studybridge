@@ -362,7 +362,8 @@ import { celebrate } from '@/utils/celebrate';
  *   ③ 点亮：学完 + 完成一张卡，这颗星才亮，和它相连的星跟着亮起来
  */
 /** join：从组队广场 / 提醒点进来时要加入的队伍号 */
-const props = defineProps<{ course: Course; node: KNode; childId: number; me: { name: string; avatar: string }; games: GameProgress | null; labs: LabChallengeItem[]; join?: string }>();
+/** team：孩子端第二版探索舱点“组队挑战”进来，学完了就直接进闯一闯的组队（后台不传，行为不变） */
+const props = defineProps<{ course: Course; node: KNode; childId: number; me: { name: string; avatar: string }; games: GameProgress | null; labs: LabChallengeItem[]; join?: string; team?: boolean }>();
 const emit = defineEmits<{ close: []; changed: [GameProgress]; lit: [KNode]; goto: [string, string] }>();
 const message = useMessage();
 const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -846,6 +847,15 @@ watch(
         picked.value = null;
         step.value = 'play';
         connect(code);
+    },
+    { immediate: true },
+);
+watch(
+    () => [props.team, learned.value] as const,
+    ([t, l]) => {
+        if (!t || !l || teamMode.value) return;
+        teamMode.value = true;
+        step.value = 'play';
     },
     { immediate: true },
 );
