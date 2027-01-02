@@ -1,0 +1,105 @@
+[
+  {
+    "shot": "c9z-fd-fin-cabin-1",
+    "files": [
+      {
+        "file": "assets/AcademyPanels-B-7Ng_Gt.js",
+        "raw": 5150,
+        "gz9": 2332
+      },
+      {
+        "file": "assets/adminGlobals-BnWM7vGw.js",
+        "raw": 35027,
+        "gz9": 12919
+      },
+      {
+        "file": "assets/context-BpRpRBeq.js",
+        "raw": 86749,
+        "gz9": 27472
+      },
+      {
+        "file": "assets/replaceable-DJpUUn21.js",
+        "raw": 3642,
+        "gz9": 1630
+      },
+      {
+        "file": "assets/Modal-CbqyDPlY.js",
+        "raw": 38921,
+        "gz9": 11500
+      },
+      {
+        "file": "assets/context-BYFgbFIL.js",
+        "raw": 8305,
+        "gz9": 3036
+      },
+      {
+        "file": "assets/StarExplore-BP0i1sRg.js",
+        "raw": 48273,
+        "gz9": 18060
+      },
+      {
+        "file": "assets/use-message-C0uOZWWx.js",
+        "raw": 44630,
+        "gz9": 13707
+      },
+      {
+        "file": "assets/CheckQuestion-DELmq2C0.js",
+        "raw": 4423,
+        "gz9": 2015
+      },
+      {
+        "file": "assets/MentorChat-CkdK0Dxu.js",
+        "raw": 4936,
+        "gz9": 2280
+      },
+      {
+        "file": "assets/MicOutline-0hkk8VzV.js",
+        "raw": 2805,
+        "gz9": 1296
+      },
+      {
+        "file": "assets/user-xaF4XVWG.js",
+        "raw": 337,
+        "gz9": 255
+      },
+      {
+        "file": "assets/family-B4Q8Ht07.js",
+        "raw": 314,
+        "gz9": 223
+      },
+      {
+        "file": "assets/academyLessons-DZch4ujA.js",
+        "raw": 64228,
+        "gz9": 27024
+      },
+      {
+        "file": "assets/petSound-CTNx0XC5.js",
+        "raw": 2558,
+        "gz9": 1227
+      },
+      {
+        "file": "assets/celebrate-BreMvPV7.js",
+        "raw": 1893,
+        "gz9": 864
+      },
+      {
+        "file": "assets/PopLessonPlayer-DcRq1Wm6.js",
+        "raw": 89575,
+        "gz9": 30803
+      },
+      {
+        "file": "assets/progress-t-kZF2QL.js",
+        "raw": 19468,
+        "gz9": 8204
+      },
+      {
+        "file": "assets/tutor-CkhMkPnf.js",
+        "raw": 1077,
+        "gz9": 766
+      }
+    ],
+    "sumBytes": 165613,
+    "sumKiB": 161.7,
+    "sumKB": 165.6
+  }
+]

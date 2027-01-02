@@ -1,0 +1,142 @@
+[36mvite v8.4.1 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 4553 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/version.json                                      0.02 kB │ gzip:   0.04 kB
+dist/index.html                                        1.17 kB │ gzip:   0.64 kB
+dist/assets/relief-B7n4G37k.webp                     305.43 kB
+dist/assets/pdf.worker.min-DKQKFyKK.js             1,087.21 kB
+dist/assets/progress-I5QY1JE7.css                      0.06 kB │ gzip:   0.08 kB
+dist/assets/Sample-Bel-tJjD.css                        0.38 kB │ gzip:   0.26 kB
+dist/assets/VoiceWave-CPg5unja.css                     0.50 kB │ gzip:   0.30 kB
+dist/assets/MentorChat-BdX25jyI.css                    1.30 kB │ gzip:   0.52 kB
+dist/assets/ReviewCards-V4QsxcIP.css                   1.34 kB │ gzip:   0.59 kB
+dist/assets/TalkChars-D_EDeoev.css                     1.42 kB │ gzip:   0.63 kB
+dist/assets/adminGlobals-CZ9UBAH0.css                  1.80 kB │ gzip:   0.77 kB
+dist/assets/Setup-NRK1LRXA.css                         1.86 kB │ gzip:   0.71 kB
+dist/assets/AdminShell-DEhKvgNY.css                    2.16 kB │ gzip:   0.84 kB
+dist/assets/TrainBot-xUthtt0X.css                      2.47 kB │ gzip:   0.88 kB
+dist/assets/TutorAvatar-BwOvOnJQ.css                   2.54 kB │ gzip:   0.76 kB
+dist/assets/TeamPlaza-BmUzh7Jq.css                     2.56 kB │ gzip:   0.94 kB
+dist/assets/ProjectPlayer-CIg45z_M.css                 2.97 kB │ gzip:   0.99 kB
+dist/assets/CheckQuestion-D-fNTOzj.css                 3.56 kB │ gzip:   0.99 kB
+dist/assets/AcademyPanels-BJjqlQP4.css                 3.72 kB │ gzip:   1.33 kB
+dist/assets/StageView-ai-UwlGu.css                     3.79 kB │ gzip:   1.26 kB
+dist/assets/index-Cj6VrIUA.css                         4.47 kB │ gzip:   2.02 kB
+dist/assets/words-Bc_zS0xx.css                         5.86 kB │ gzip:   1.37 kB
+dist/assets/RoverGame-BPQ8KWk1.css                     5.93 kB │ gzip:   1.65 kB
+dist/assets/hall-Bhr4rS5q.css                          7.36 kB │ gzip:   1.76 kB
+dist/assets/read-DpopWQC5.css                          7.50 kB │ gzip:   1.84 kB
+dist/assets/space-D_g74H6p.css                         8.54 kB │ gzip:   2.09 kB
+dist/assets/LabPlayer-DLIBC-XQ.css                     8.55 kB │ gzip:   1.80 kB
+dist/assets/Academy-BK4sODax.css                      11.36 kB │ gzip:   2.83 kB
+dist/assets/hall-L1qWS8Zr.css                         11.68 kB │ gzip:   3.05 kB
+dist/assets/book-BBpPpa5d.css                         11.96 kB │ gzip:   2.70 kB
+dist/assets/StarLibrary-CqumB7mF.css                  15.06 kB │ gzip:   3.12 kB
+dist/assets/PracticeRunner-DfFg1Wd6.css               16.19 kB │ gzip:   3.37 kB
+dist/assets/StarExplore-DCPskV-o.css                  19.24 kB │ gzip:   4.02 kB
+dist/assets/Room-DClay047.css                         21.77 kB │ gzip:   4.87 kB
+dist/assets/TalkPlayer-la8hvpQ1.css                   27.05 kB │ gzip:   5.78 kB
+dist/assets/hall-yKLAAXVL.css                         27.71 kB │ gzip:   5.75 kB
+dist/assets/PopLessonPlayer-CaBeL_d6.css              47.65 kB │ gzip:  10.07 kB
+dist/assets/filestore-DvRzgUhA.js                      0.04 kB │ gzip:   0.06 kB
+dist/assets/create-ref-setter-AIudcg5Z.js              0.06 kB │ gzip:   0.08 kB
+dist/assets/relief-B-fhWc9X.js                         0.08 kB │ gzip:   0.09 kB
+dist/assets/pdf.worker.min-Ck9VHK1b.js                 0.08 kB │ gzip:   0.10 kB
+dist/assets/composables-ccgjEwtB.js                    0.26 kB │ gzip:   0.20 kB
+dist/assets/child-sI_SVuWl.js                          0.30 kB │ gzip:   0.23 kB
+dist/assets/family-B4Q8Ht07.js                         0.31 kB │ gzip:   0.22 kB
+dist/assets/user-xaF4XVWG.js                           0.33 kB │ gzip:   0.25 kB
+dist/assets/english-CuSjtsVY.js                        0.51 kB │ gzip:   0.26 kB
+dist/assets/VoiceWave-Ov_ykwFn.js                      0.58 kB │ gzip:   0.42 kB
+dist/assets/english-DVy9Po8q.js                        0.90 kB │ gzip:   0.55 kB
+dist/assets/plaza-B99KfbO-.js                          1.02 kB │ gzip:   0.66 kB
+dist/assets/tutor-CkhMkPnf.js                          1.07 kB │ gzip:   0.76 kB
+dist/assets/rolldown-runtime-9C0vUP4u.js               1.16 kB │ gzip:   0.64 kB
+dist/assets/lab-CYonMx-K.js                            1.30 kB │ gzip:   0.61 kB
+dist/assets/course-CuPpTRH4.js                         1.59 kB │ gzip:   0.69 kB
+dist/assets/celebrate-BreMvPV7.js                      1.89 kB │ gzip:   0.86 kB
+dist/assets/Sample-vWtLa84J.js                         2.15 kB │ gzip:   1.38 kB
+dist/assets/petSound-CTNx0XC5.js                       2.55 kB │ gzip:   1.23 kB
+dist/assets/TeamPlaza-CBI634__.js                      2.57 kB │ gzip:   1.47 kB
+dist/assets/MicOutline-0hkk8VzV.js                     2.80 kB │ gzip:   1.29 kB
+dist/assets/speech-ESYIJGpW.js                         2.96 kB │ gzip:   1.69 kB
+dist/assets/CloseOutline-DOXVIi4k.js                   3.33 kB │ gzip:   1.53 kB
+dist/assets/ReviewCards-DuAvZ0ih.js                    3.57 kB │ gzip:   1.87 kB
+dist/assets/replaceable-DJpUUn21.js                    3.64 kB │ gzip:   1.63 kB
+dist/assets/Spin-Cg5gC-jD.js                           3.96 kB │ gzip:   1.69 kB
+dist/assets/Setup-wj3UBAfD.js                          4.34 kB │ gzip:   2.11 kB
+dist/assets/CheckQuestion-DELmq2C0.js                  4.42 kB │ gzip:   2.02 kB
+dist/assets/Empty-C_wslttv.js                          4.54 kB │ gzip:   1.99 kB
+dist/assets/MentorChat-CkdK0Dxu.js                     4.93 kB │ gzip:   2.28 kB
+dist/assets/AcademyPanels-B-7Ng_Gt.js                  5.15 kB │ gzip:   2.34 kB
+dist/assets/ProjectPlayer-DSldjy54.js                  5.42 kB │ gzip:   2.77 kB
+dist/assets/stage-sample-C-Kd6rlr.js                   5.67 kB │ gzip:   2.40 kB
+dist/assets/TrainBot-CTkAChLh.js                       6.97 kB │ gzip:   3.42 kB
+dist/assets/study-CE602GPY.js                          7.33 kB │ gzip:   3.34 kB
+dist/assets/Alert-Cxw2YkLJ.js                          7.52 kB │ gzip:   2.56 kB
+dist/assets/context-BYFgbFIL.js                        8.30 kB │ gzip:   3.03 kB
+dist/assets/story-D25vfKbq.js                          8.50 kB │ gzip:   4.39 kB
+dist/assets/InputNumber-9SvvjOos.js                   10.37 kB │ gzip:   3.64 kB
+dist/assets/TutorAvatar-COouzov7.js                   10.43 kB │ gzip:   2.58 kB
+dist/assets/academy-tR5LtFFm.js                       10.52 kB │ gzip:   4.73 kB
+dist/assets/words-gJQNhuey.js                         12.36 kB │ gzip:   5.29 kB
+dist/assets/StarLibrary-ZtkBsHkF.js                   13.05 kB │ gzip:   5.17 kB
+dist/assets/thoughts-CQ5K2BPL.js                      13.36 kB │ gzip:   6.15 kB
+dist/assets/RoverGame-w2Ql6fei.js                     14.78 kB │ gzip:   6.14 kB
+dist/assets/Progress-DJbSNuq4.js                      16.57 kB │ gzip:   4.44 kB
+dist/assets/hall-BksUFVJC.js                          17.77 kB │ gzip:   7.25 kB
+dist/assets/DrawerContent-Bdy_eVZY.js                 18.39 kB │ gzip:   5.19 kB
+dist/assets/progress-t-kZF2QL.js                      19.46 kB │ gzip:   8.23 kB
+dist/assets/knockFog-CCx7nT5s.js                      19.99 kB │ gzip:   7.51 kB
+dist/assets/story-C_ak_ogi.js                         21.30 kB │ gzip:   8.11 kB
+dist/assets/LabPlayer-Dnb0Pxcx.js                     22.79 kB │ gzip:   8.42 kB
+dist/assets/hall-DxaxCRMy.js                          23.30 kB │ gzip:   9.77 kB
+dist/assets/Academy-MNAw4AyO.js                       24.00 kB │ gzip:   9.68 kB
+dist/assets/AdminShell-UDLK495w.js                    24.05 kB │ gzip:   8.43 kB
+dist/assets/utils-B6riPDK0.js                         24.33 kB │ gzip:   8.40 kB
+dist/assets/read-DnWJPZGs.js                          25.35 kB │ gzip:   9.68 kB
+dist/assets/PracticeRunner-Cuc-HFkM.js                30.51 kB │ gzip:  11.06 kB
+dist/assets/adminGlobals-BnWM7vGw.js                  35.02 kB │ gzip:  12.96 kB
+dist/assets/index.esm-Cnc3bvjN.js                     35.08 kB │ gzip:  10.43 kB
+dist/assets/Modal-CbqyDPlY.js                         38.92 kB │ gzip:  11.57 kB
+dist/assets/types-BsZo5leg.js                         39.48 kB │ gzip:  15.99 kB
+dist/assets/create-DPcrQFio.js                        43.57 kB │ gzip:  14.18 kB
+dist/assets/use-message-C0uOZWWx.js                   44.63 kB │ gzip:  13.76 kB
+dist/assets/Select-DKwLYAv_.js                        46.72 kB │ gzip:  12.69 kB
+dist/assets/space-CBQEvbww.js                         46.96 kB │ gzip:  16.57 kB
+dist/assets/StarExplore-BP0i1sRg.js                   48.27 kB │ gzip:  18.14 kB
+dist/assets/academyLibrary-DUawirlR.js                49.79 kB │ gzip:  22.74 kB
+dist/assets/provinces-DIfACIUq.js                     59.96 kB │ gzip:  15.79 kB
+dist/assets/StageView-DTBhCHiF.js                     60.56 kB │ gzip:  23.89 kB
+dist/assets/book-qZlV_sSt.js                          62.70 kB │ gzip:  26.67 kB
+dist/assets/academyLessons-DZch4ujA.js                64.22 kB │ gzip:  27.16 kB
+dist/assets/TalkPlayer-DkFs9BpU.js                    69.22 kB │ gzip:  23.82 kB
+dist/assets/_plugin-vue_export-helper-DJLOrBEf.js     69.62 kB │ gzip:  27.17 kB
+dist/assets/hall-DJgFaMNb.js                          71.70 kB │ gzip:  27.90 kB
+dist/assets/context-BpRpRBeq.js                       86.74 kB │ gzip:  27.64 kB
+dist/assets/PopLessonPlayer-DcRq1Wm6.js               89.57 kB │ gzip:  31.05 kB
+dist/assets/lakes-CdOC8oYK.js                         98.41 kB │ gzip:  31.40 kB
+dist/assets/index-cLJfUtxH.js                        118.39 kB │ gzip:  45.01 kB
+dist/assets/rivers-CQcvYQIX.js                       163.15 kB │ gzip:  57.18 kB
+dist/assets/TalkChars-kyUEs4sp.js                    289.91 kB │ gzip: 143.38 kB
+dist/assets/pdf-B_IDIkYj.js                          304.86 kB │ gzip:  87.94 kB
+dist/assets/Room-CW-Hq_us.js                         333.92 kB │ gzip: 121.58 kB
+dist/assets/three-room-Dy6UbBxp.js                   534.74 kB │ gzip: 135.87 kB
+dist/assets/land-50m-DTdHccgT.js                     545.55 kB │ gzip: 179.01 kB
+dist/assets/three-stage-DGvUYJmC.js                  742.47 kB │ gzip: 187.31 kB
+
+[33m[EVAL] Use of direct `eval` function is strongly discouraged as it poses security risks and may cause issues with minification.
+      ╭─[ ../frontadmin/node_modules/pdfjs-dist/build/pdf.js:1982:24 ]
+      │
+ 1982 │         const worker = eval("require")(this.workerSrc);
+      │                        ──┬─  
+      │                          ╰─── Use of direct `eval` here.
+      │ 
+      │ Help: Consider using indirect eval. For more information, check the documentation: https://rolldown.rs/guide/troubleshooting#avoiding-direct-eval
+──────╯
+[39m
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] ../frontadmin/src/utils/filestore.ts is dynamically imported by ../frontadmin/src/utils/pdf.ts but also statically imported by ../frontadmin/src/components/course/PdfBook.vue?vue&type=script&setup=true&lang.ts, ../frontadmin/src/views/course/book/index.vue?vue&type=script&setup=true&lang.ts, dynamic import will not move module into another chunk.
+[39m
+[32m✓ built in 2.90s[39m
