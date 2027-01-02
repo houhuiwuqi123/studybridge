@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -37,6 +38,8 @@ var (
 	runnerCountHint  = "一个一个点着数"
 	runnerCountLines = []string{"这个数过啦。", "还有没数到的，找一找。"}
 	runnerNums       = []string{"一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二", "十三", "十四", "十五", "十六", "十七", "十八", "十九", "二十"}
+	// 英文数一数（runner.ts 的 EN_NUMS，慢读）：只在这一课有 lang:"en" 的数一数时加
+	runnerNumsEn = []string{"one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"}
 	// 读选项（runner.ts 的 OPT_NO：“第 1 个，”+ 选项）和作业页的固定句（JUDGE_ASK、RIGHT_AGAIN、answerIs），2026-12-22
 	runnerOptNo    = []string{"第 1 个，", "第 2 个，", "第 3 个，", "第 4 个，"}
 	runnerHomework = []string{"对，还是错？", "对啦！改对了！", "答对啦！"}
@@ -80,7 +83,8 @@ func StoryLines(script string) []VoiceLine {
 		out = append(out, VoiceLine{text, mood})
 	}
 	asked := false
-	counted := false // 有数一数
+	counted := false                     // 有数一数
+	countedCn, countedEn := false, false // 用中文 / 英文数（英语课 lang:"en"）
 	for _, sp := range jarr(m, "spreads") {
 		spm := jobj(sp)
 		if spm == nil {
@@ -121,9 +125,9 @@ func StoryLines(script string) []VoiceLine {
 					// 说完问题按顺序读选项（story.ts：选项是字符串或 {text}，最多 20 个字）
 					add(runnerOptNo[i], "")
 					if om := jobj(o); om != nil {
-						add(vstr(om["text"], 20), "")
+						add(vstr(om["text"], 40), "")
 					} else {
-						add(vstr(o, 20), "")
+						add(vstr(o, 40), "")
 					}
 					add(fmt.Sprintf("答案是第 %d 个。", i+1), "")
 				}
@@ -147,7 +151,7 @@ func StoryLines(script string) []VoiceLine {
 						break
 					}
 					if xm := jobj(x); xm != nil {
-						if w := vstr(xm["word"], 12); w != "" {
+						if w := vstr(xm["word"], 16); w != "" {
 							words[vstr(xm["id"], 40)] = w
 							add(w, "")
 						}
@@ -169,6 +173,14 @@ func StoryLines(script string) []VoiceLine {
 				add(hint, "")
 				counted = true
 				n, _ := jnum(t, "n")
+				if vstr(t["lang"], 4) == "en" {
+					countedEn = true
+					if k := int(n); k >= 2 && k <= 20 {
+						add(countTotalEn(k, EnCountUnit(vstr(t["unit"], 16))), "慢读")
+					}
+					break
+				}
+				countedCn = true
 				unit := vstr(t["unit"], 4)
 				if unit == "" || utf8.RuneCountInString(unit) > 2 {
 					unit = "个"
@@ -195,7 +207,7 @@ func StoryLines(script string) []VoiceLine {
 			opts = []string{"错", "对"}
 		} else {
 			for _, o := range jarr(hm, "options") {
-				if t := vstr(o, 30); t != "" && len(opts) < 4 {
+				if t := vstr(o, 40); t != "" && len(opts) < 4 {
 					opts = append(opts, t)
 				}
 			}
@@ -238,8 +250,15 @@ func StoryLines(script string) []VoiceLine {
 		for _, s := range runnerCountLines {
 			add(s, "")
 		}
-		for _, s := range runnerNums {
-			add(s, "")
+		if countedCn {
+			for _, s := range runnerNums {
+				add(s, "")
+			}
+		}
+		if countedEn {
+			for _, s := range runnerNumsEn {
+				add(s, "慢读")
+			}
 		}
 	}
 	// 今天我学会了每一句（孩子端 story.ts 裁到 45 个字）
@@ -424,6 +443,23 @@ func importVoices(ctx context.Context, voices map[string]string) (int, error) {
 // isMP3 开头是 ID3 标签或 MP3 帧同步字
 func isMP3(b []byte) bool {
 	return string(b[:3]) == "ID3" || (b[0] == 0xFF && b[1]&0xE0 == 0xE0)
+}
+
+// EnCountUnit 英文数一数的 unit（story.ts 一样）：英文字母和空格、最多 16 个字，不合格的用 things
+func EnCountUnit(u string) string {
+	u = strings.TrimSpace(u)
+	if u == "" || len(u) > 16 || !enUnitRe.MatchString(u) {
+		return "things"
+	}
+	return u
+}
+
+var enUnitRe = regexp.MustCompile(`^[A-Za-z][A-Za-z ]*$`)
+
+// countTotalEn 英文数完说的那句（runner.ts 的 countTotalEn，一字不差）：“Seven apples!”
+func countTotalEn(n int, unit string) string {
+	w := runnerNumsEn[n-1]
+	return strings.ToUpper(w[:1]) + w[1:] + " " + unit + "!"
 }
 
 // countTotal 数完说的那句（runner.ts 的 countTotal，一字不差）
