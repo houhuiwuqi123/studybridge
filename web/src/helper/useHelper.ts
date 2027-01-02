@@ -601,15 +601,15 @@ export function useHelper(getScene: () => RoomScene | null) {
     here: '你在呀！',
   };
   /**
-   * 敲屏幕 v2（哈气画画 + 修好 / 擦掉后接“想学哪一个？”）的总开关：候选 8 关着，只出裂纹、和 6db9a64 一样；
-   * 候选 9 测完再打开（项目经理 01-02：没过关卡的功能进主线要放在默认关的开关后面）。
-   * 测试：地址带 ?antic=knock&v=fog 仍能指定出雾；带 knockv2=1 按打开了测（轮流、修好 / 擦掉后接问），孩子碰不到
+   * 敲屏幕 v2（哈气画画 + 修好 / 擦掉后接“想学哪一个？”）的总开关：候选 8 关着（只出裂纹）；
+   * 候选 9 打开（c9f 设计总监看过、c9g 小检查过，项目经理 01-02 方案 b）。哈气画画只在屋里出，院子里裂纹。
+   * 测试：地址带 knockv2=0 关掉（只出裂纹、不接问，和候选 8 一样）；?antic=knock&v=fog 仍能指定出雾
    */
   const KNOCK_V2 = ((): boolean => {
     try {
-      return /[?&]knockv2=1(?![0-9])/.test(location.search + location.hash);
+      return !/[?&]knockv2=0(?![0-9])/.test(location.search + location.hash);
     } catch {
-      return false;
+      return true;
     }
   })();
   /**
