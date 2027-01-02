@@ -621,7 +621,9 @@ export class FogRun {
         const cy = hy + drop * H;
         const box = { l: cx - W / 2, r: cx + W / 2, t: cy - H / 2, b: cy + H / 2 };
         if (box.l < 16 || box.t < 16 || box.r > window.innerWidth - 16 || box.b > window.innerHeight - 16) continue;
-        if (blocks.some((q) => box.l - 12 < q.r && box.r + 12 > q.l && box.t - 12 < q.b && box.b + 12 > q.t)) continue;
+        // 离名字牌 / 便签 ≥ 12 px，再加名字牌上下浮动的 4 px（测试员 c9f：放的时候 12，1 s 后牌子飘到 9～10；项目经理 01-02 12 + 4）
+        const M = 12 + 4;
+        if (blocks.some((q) => box.l - M < q.r && box.r + M > q.l && box.t - M < q.b && box.b + M > q.t)) continue;
         const sq = reach ? this.miniSquare(cx, cy, W, H, reach) : null;
         // 大 2 px 以上才往下挪（能不挪就不挪）
         // 正方形大 2 px 以上才往下挪；都是只按的，按得深的优先
