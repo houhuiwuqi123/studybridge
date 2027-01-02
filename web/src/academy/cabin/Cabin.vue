@@ -70,7 +70,7 @@
                         <i class="cab-ring" aria-hidden="true" />
                     </div>
                     <p class="cab-title">「{{ node.name }}」点亮啦！</p>
-                    <p v-if="savedThought" class="cab-text small">你的想法：{{ savedThought }}</p>
+                    <p v-if="shownThought" class="cab-text small">你的想法：{{ shownThought }}</p>
                 </section>
             </main>
 
@@ -151,6 +151,12 @@ const ck = computed(() => props.course.key);
 const learned = computed(() => !!props.games?.learned?.[ck.value]?.includes(props.node.id));
 const lit = computed(() => !!props.games?.stars?.[ck.value]?.includes(props.node.id));
 const savedThought = computed(() => props.games?.thoughts?.[`${ck.value}:${props.node.id}`] ?? '');
+/** 点亮页上给孩子看的那句：只要想一想那句，不出“【想一想】”“【卡名】”这些记号 */
+const shownThought = computed(() => {
+    const sv = savedThought.value;
+    if (sv.startsWith('【想一想】')) return sv.slice(5).split('\n')[0];
+    return sv.startsWith('【') ? '' : sv;
+});
 
 // ---------------------------------------------------------------- 退出再进接着走（架构师 ARCH 11.4 第 3 条）：服务器推得出的为底，本机补“书讲完了”“想一想跳过了”
 const LOCAL = 'sb-cabin-step';
@@ -315,9 +321,12 @@ const grade = computed(() => props.grade);
 async function onComplete(title: string, text?: string) {
     if (busy.value) return;
     busy.value = true;
-    const mine = myThought.value || savedThought.value;
-    // 点亮那条带着孩子的想法；卡上写了字就接在后面，不把做卡写的字盖掉（架构师 11.4 第 2 条）
-    const body = text?.trim() ? `${mine ? `${mine}\n` : ''}【${title}】${text.trim()}` : mine || undefined;
+    // 已存的可能是上次点亮时拼好的“【想一想】…\n【卡】…”（learn 和 light 写同一列）：只取想一想那句
+    const mine = skipped.value ? '' : myThought.value || shownThought.value;
+    // 点亮那条带着孩子的想法，卡上写了字接在后面、不盖掉（架构师 11.4 第 2 条）；
+    // 格式产品定：“【想一想】我觉得……\n【卡名】卡上写的”，跳过了就不放想一想那段，两样都没有就不传
+    const parts = [mine ? `【想一想】${mine}` : '', text?.trim() ? `【${title}】${text.trim()}` : ''].filter(Boolean);
+    const body = parts.length ? parts.join('\n') : undefined;
     try {
         const was = lit.value;
         const g = await lightStar({ child_id: props.childId, course: ck.value, node: props.node.id, challenge: title, thought: body });
